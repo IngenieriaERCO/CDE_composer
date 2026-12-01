@@ -799,6 +799,11 @@ cada hoja, en su entrada de `"hojas"`:
     "copiado_de": {"hoja": "Planta", "revisar": ["notas"]}}]}
 ```
 
+Cada hoja puede llevar `"cuadricula": {"visible": true, "intervalo_m": 10}` (Fase 13): la
+cuadrícula de coordenadas de esa hoja. Sin ella vale la de `"ortofoto"`; sin `intervalo_m`, el de
+componedor.json. `intervalo_m`: cualquier número mayor que 0. Un Componedor anterior no abre un
+proyecto que la traiga.
+
 - `dxf` y `ortofoto` son del proyecto y se comparten.
 - Cada hoja es como un plano versión 7: `detalles` (puede ir vacía), `rosa_vientos`, `rotulo`,
   `copiado_de`; sus zonas del Model Space van en `zonas`, cada una con `"dxf"` (el id del DXF) y

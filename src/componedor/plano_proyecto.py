@@ -15,6 +15,9 @@ DWG). Lo que es del proyecto va una vez; lo de cada hoja, en su entrada de "hoja
   "copiado_de"), y sus zonas del Model Space van en su lista "zonas", cada una con "dxf" (el id
   del DXF) y los campos de siempre (plano_zonas.py). Los nombres de zona son únicos en todo el
   proyecto (cada zona da un paquete).
+- "ortofoto" es una sola para todas las hojas; la cuadrícula de coordenadas es de cada hoja
+  (Fase 13): su "cuadricula" opcional {"visible", "intervalo_m"}. Una hoja que no la trae usa la
+  de "ortofoto" (como los proyectos anteriores). Sin ortofoto no cuenta.
 - «Hoja», «de» y el número de plano salen solos de la posición de la hoja en la lista
   (hojas_proyecto.automaticos_de_lista), si la hoja no los escribe.
 
@@ -29,10 +32,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from componedor.plano import Plano, PlanoInvalido, plano_desde_datos
+from componedor.plano_ortofoto import leer_cuadricula
 
 VERSION = 8
 CLAVES_PROYECTO = {"version", "formato", "plantilla", "dxf", "ortofoto", "hojas"}
-CLAVES_HOJA = {"nombre", "detalles", "zonas", "rosa_vientos", "rotulo", "copiado_de"}
+CLAVES_HOJA = {"nombre", "detalles", "zonas", "rosa_vientos", "rotulo", "copiado_de",
+              "cuadricula"}
 
 
 class ProyectoInvalido(PlanoInvalido):
@@ -111,6 +116,8 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
     for i, h in enumerate(hojas):
         problemas = [f"{clave}: campo no reconocido en una hoja (campos válidos: "
                      f"{', '.join(sorted(CLAVES_HOJA))})" for clave in sorted(set(h) - CLAVES_HOJA)]
+        if "cuadricula" in h:
+            leer_cuadricula(h["cuadricula"], problemas, "cuadricula")
         zonas = h.get("zonas", [])
         if not isinstance(zonas, list):
             problemas.append("zonas: se esperaba una lista de zonas del Model Space")
@@ -159,6 +166,8 @@ def _datos_de_hoja(datos: dict, hoja: dict, zonas: list) -> dict:
         plano["dxf"] = lista
     if "ortofoto" in datos:
         plano["ortofoto"] = copy.deepcopy(datos["ortofoto"])
+        if "cuadricula" in hoja and isinstance(plano["ortofoto"], dict):
+            plano["ortofoto"]["cuadricula"] = copy.deepcopy(hoja["cuadricula"])
     plano["detalles"] = copy.deepcopy(hoja.get("detalles", []))
     for clave in ("rosa_vientos", "rotulo", "copiado_de"):
         if clave in hoja:

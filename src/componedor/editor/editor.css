@@ -456,3 +456,6 @@ main { flex: 1; display: flex; min-height: 0; }
 .dialogo-bloque .medida { font-size: 12px; color: var(--suave); }
 .dialogo-bloque .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
 .dialogo-bloque .medida.aviso-escala { color: #92400e; }
+/* Ortofoto: lo del proyecto y lo de cada hoja (Fase 13). */
+.subtitulo-ortofoto { font-weight: 600; margin: 8px 0 2px; }
+.ortofoto-hoja { border-left: 3px solid #2563eb; padding-left: 8px; margin: 8px 0; }

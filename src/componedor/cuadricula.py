@@ -92,6 +92,14 @@ def valores(minimo: float, maximo: float, intervalo: float) -> list[float]:
     return [k * intervalo for k in range(k0, k1 + 1) if minimo + eps < k * intervalo < maximo - eps]
 
 
+def contar(minimo: float, maximo: float, intervalo: float) -> int:
+    """Cuántos daría `valores`, sin armar la lista (un intervalo diminuto daría millones)."""
+    if (maximo - minimo) / MAX_LINEAS > intervalo * 2:  # sin dividir por algo casi 0
+        n = (maximo - minimo) / intervalo if intervalo > (maximo - minimo) / 1e9 else 1e9
+        return int(min(n, 1e9))
+    return len(valores(minimo, maximo, intervalo))
+
+
 def _cruza(a: RectMM, b: RectMM) -> bool:
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
@@ -118,14 +126,14 @@ def armar(ident: str, region: RectMM, ocupado: RectMM, matriz: MatrizCad, mm_por
         return informe
     k = mm_por_unidad / 1000.0  # unidades CAD → m
     caja_m = tuple(v * k for v in caja)
+    total = contar(caja_m[0], caja_m[2], intervalo_m) + contar(caja_m[1], caja_m[3], intervalo_m)
+    if total > MAX_LINEAS:
+        informe.avisos.append(f"Cuadrícula de '{ident}': cada {intervalo_m:g} m saldrían "
+                              f"{total} líneas: no se dibuja "
+                              f"(aumente el intervalo).")
+        return informe
     informe.este = valores(caja_m[0], caja_m[2], intervalo_m)
     informe.norte = valores(caja_m[1], caja_m[3], intervalo_m)
-    if len(informe.este) + len(informe.norte) > MAX_LINEAS:
-        informe.avisos.append(f"Cuadrícula de '{ident}': cada {intervalo_m:g} m saldrían "
-                              f"{len(informe.este) + len(informe.norte)} líneas: no se dibuja "
-                              f"(aumente el intervalo).")
-        informe.este, informe.norte = [], []
-        return informe
     alto = ocupado[3] - ocupado[1]
 
     def a_papel(x_m, y_m):

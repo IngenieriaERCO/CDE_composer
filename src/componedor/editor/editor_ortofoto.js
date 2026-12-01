@@ -269,7 +269,7 @@
           if (k !== "visible" && k !== "intervalo_m") errores.push("ortofoto.cuadricula." + k + ": campo no reconocido (campos válidos: intervalo_m, visible).");
         }
         if (c.visible !== undefined && typeof c.visible !== "boolean") errores.push("ortofoto.cuadricula.visible: se esperaba true o false.");
-        if (c.intervalo_m !== undefined && c.intervalo_m !== null && !(esNumero(c.intervalo_m) && c.intervalo_m > 0 && c.intervalo_m <= 100000)) {
+        if (c.intervalo_m !== undefined && c.intervalo_m !== null && !(esNumero(c.intervalo_m) && c.intervalo_m > 0)) {
           errores.push("ortofoto.cuadricula.intervalo_m: se esperaba un número de m > 0.");
         }
       }
@@ -318,6 +318,19 @@
     return salida;
   }
 
+  /** Cuántos daría valoresCuadricula, sin armar la lista (cuadricula.contar). */
+  function contarCuadricula(minimo, maximo, intervalo) {
+    const largo = maximo - minimo;
+    if (largo / CUADRICULA.max_lineas > intervalo * 2) {
+      return Math.floor(Math.min(intervalo > largo / 1e9 ? largo / intervalo : 1e9, 1e9));
+    }
+    return valoresCuadricula(minimo, maximo, intervalo).length;
+  }
+
+  // La cuadrícula de una hoja (Fase 13): {visible, intervalo_m (null: el de componedor.json)}.
+  const cuadriculaDe = (o) => ({ visible: !!(o && o.cuadricula === true), intervalo_m: o && esNumero(o.intervalo_m) ? o.intervalo_m : null });
+  const igualCuadricula = (a, b) => a.visible === b.visible && a.intervalo_m === b.intervalo_m;
+
   const cruza = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const dentro = (a, b) => a[0] >= b[0] - 1e-9 && a[1] >= b[1] - 1e-9 && a[2] <= b[2] + 1e-9 && a[3] <= b[3] + 1e-9;
 
@@ -327,14 +340,14 @@
    * {este, norte, lineas: [[x0, y0, x1, y1]], etiquetas: [{eje, texto, rect, base, giro}], omitidas, paso_mm}.
    */
   function cuadricula(region, cajaM, intervalo, obstaculos, limite, medir, altura) {
-    const r = { este: valoresCuadricula(cajaM[0], cajaM[2], intervalo),
-      norte: valoresCuadricula(cajaM[1], cajaM[3], intervalo), lineas: [], etiquetas: [], omitidas: 0, paso_mm: 0 };
-    if (r.este.length + r.norte.length > CUADRICULA.max_lineas) {
-      r.demasiadas = r.este.length + r.norte.length;
-      r.este = [];
-      r.norte = [];
+    const total = contarCuadricula(cajaM[0], cajaM[2], intervalo) + contarCuadricula(cajaM[1], cajaM[3], intervalo);
+    const r = { este: [], norte: [], lineas: [], etiquetas: [], omitidas: 0, paso_mm: 0 };
+    if (total > CUADRICULA.max_lineas) {
+      r.demasiadas = total;
       return r;
     }
+    r.este = valoresCuadricula(cajaM[0], cajaM[2], intervalo);
+    r.norte = valoresCuadricula(cajaM[1], cajaM[3], intervalo);
     const [x0, y0, x1, y1] = region;
     const kx = (x1 - x0) / (cajaM[2] - cajaM[0]);
     const ky = (y1 - y0) / (cajaM[3] - cajaM[1]);
@@ -385,5 +398,5 @@
 
   return { LADO_PX, avisoCobertura, leerSistema, cajaCadDetalle, cajaCadBloque, clavePrevia, textoBytes, lineasFicha,
     avisos, listaParaPrevias, textoCobertura, diferencias, esLaDelPlano, leerOrtofoto, ortofotoParaGuardar,
-    CUADRICULA, textoCoordenada, valoresCuadricula, cuadricula, medidorCuadricula, alturaCuadricula };
+    CUADRICULA, textoCoordenada, cuadriculaDe, igualCuadricula, valoresCuadricula, cuadricula, medidorCuadricula, alturaCuadricula };
 });

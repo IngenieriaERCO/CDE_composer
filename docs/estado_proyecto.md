@@ -3568,6 +3568,26 @@ Edge (`verificar_bloque_archivo.mjs`): todo OK, con 033, 060 y 001 compuestos en
 
 **Pendientes**: que un bloque se actualice solo si cambia su DXF; escalas no enteras.
 
+### Cuadrícula por hoja y ortofoto recordada — Fase 13 (2026-12-01)
+
+Decisiones: la ortofoto es del proyecto (archivo, sistemas, opacidad, extender); de cada hoja, la
+cuadrícula (sí/no e intervalo, cualquier número > 0). Sin abscisado ni cuadrícula sin ortofoto.
+
+**Qué se hizo**
+- 13a: `"cuadricula"` opcional en cada hoja de la versión 8 (`plano_proyecto`); sin ella, la de
+  `"ortofoto"`. `cuadricula.contar`: un intervalo diminuto no arma millones de líneas.
+- 13b: cada hoja del editor tiene su cuadrícula; panel «Del proyecto» / «De esta hoja». Solo se
+  escribe si difiere de la del proyecto (o si ya venía escrita). Hoja nueva y Duplicar la copian.
+- 13c: `ortofotos_recordadas.py` (`data/cache_exportador/ortofotos.json`) y `/api/ortofoto/abrir`:
+  al abrir un plano se abre sola su foto si ya se eligió en este equipo y no cambió. El editor
+  manda nombre, tamaño y fecha solo para comparar: nunca se lee una ruta suya.
+
+**Verificación**: en Edge con el exportador real (`verificar_cuadricula_hoja.mjs`): 3 hojas (50 m,
+10 m y sin cuadrícula), guardar, reabrir (la foto se abre sola) y componer. Los 38 planos del
+usuario: lo que se lee y lo que se guarda es idéntico antes y después.
+
+**Pruebas**: `test_cuadricula_por_hoja` (42). Suite: **1654 pasan** y 1 se salta (antes 1612).
+
 ### Pendiente en la Fase 4 (al 2026-11-11)
 
 - **4.4 — en pausa, se va a redefinir.** El alcance anterior (tablas de cantidades de

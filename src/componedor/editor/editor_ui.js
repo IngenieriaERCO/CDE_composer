@@ -49,6 +49,8 @@
     // Ortofoto del plano (versión 4): {archivo, bytes, crs, crs_dibujo, opacidad} o null. Se
     // conserva aunque el editor esté sin servidor (se guarda igual).
     ortofoto: null,
+    // La cuadrícula de coordenadas de la hoja activa (Fase 13): cada hoja tiene la suya.
+    cuadricula: { visible: false, intervalo_m: null },
     // Varias hojas (versión 7): el nombre del plano.json abierto o guardado (en la carpeta del
     // editor), los campos copiados de otra hoja que faltan revisar ({hoja, revisar, valores al
     // abrir}) y los valores automáticos del rótulo (hoja, de, número de plano) del índice.
@@ -68,7 +70,8 @@
   };
   R.prellenar(estado.rotulo, PRELLENADO); // plano nuevo: los datos del proyecto quedan copiados
   const P8 = window.EditorProyecto;
-  const CAMPOS_HOJA = ["colocaciones", "seleccion", "rosa", "rosaSeleccionada", "rotulo", "original", "copiado"];
+  const CAMPOS_HOJA = ["colocaciones", "seleccion", "rosa", "rosaSeleccionada", "rotulo", "original", "copiado",
+    "cuadricula"];
   function hojaDesdeEstado(nombre) {
     const h = { nombre, avisos: 0 };
     for (const k of CAMPOS_HOJA) h[k] = estado[k];
@@ -441,9 +444,9 @@
     capaCuadricula.replaceChildren();
     ultimasCuadriculas = [];
     const o = estado.ortofoto;
-    if (!o || !o.cuadricula) return;
+    if (!o || !estado.cuadricula.visible) return;
     const panel = PO();
-    const intervalo = o.intervalo_m || (panel && panel.intervalo ? panel.intervalo() : null) || 50;
+    const intervalo = estado.cuadricula.intervalo_m || (panel && panel.intervalo ? panel.intervalo() : null) || 50;
     const medir = O.medidorCuadricula(FUENTE_ROTULO);
     const altura = O.alturaCuadricula(FUENTE_ROTULO);
     const rosa = rosaParaLogica();
@@ -1702,6 +1705,7 @@
     // Versión 8: todas las hojas en un archivo; cada una se escribe como siempre (objetoPlano).
     guardarActiva();
     return P8.serializarProyecto(estado.hojas.map((h) => ({ nombre: h.nombre, colocaciones: h.colocaciones,
+      cuadricula: h.cuadricula,
       extra: { rosa: h.rosa, rotulo: R.paraGuardar(h.rotulo), original: h.original, copiado: h.copiado } })),
     DATOS, { ortofoto: estado.ortofoto });
   }
@@ -1729,14 +1733,14 @@
       mensaje("No se pudo abrir el plano:\n- " + l.errores.join("\n- "), "error");
       return false; // el plano de antes sigue abierto, con su nombre
     }
-    return abrirHojas(l.hojas, archivo, l.version !== P8.VERSION);
+    return abrirHojas(l.hojas, archivo, l.version !== P8.VERSION, l.ortofoto || null);
   }
 
   /** Varias hojas ya leídas ([{nombre, resultado}] de EditorLogica.leerPlano) como el proyecto
    *  abierto. `viejo`: no venían de un archivo versión 8 (al guardar, otro nombre). */
-  function abrirHojas(hojas, archivo, viejo) {
+  function abrirHojas(hojas, archivo, viejo, ortofoto) {
     const avisos = [];
-    estado.hojas = hojas.map(({ nombre, resultado }) => {
+    estado.hojas = hojas.map(({ nombre, resultado, cuadricula }) => {
       for (const c of resultado.colocaciones) { // un DXF = una entrada (por sha256), como al agregar
         const dueño = esBloque(c) ? c.bloque : c.zona || null; // c.zona: exportado desde una zona
         if (!dueño) continue;
@@ -1751,11 +1755,12 @@
       return { nombre, avisos: 0, colocaciones: resultado.colocaciones, seleccion: null,
         // Sin "rosa_vientos" en el plano: visible y en su sitio (lo mismo que hace componer).
         rosa: ROSA ? resultado.rosa || { visible: true, pos: ROSA_ORIGEN.slice() } : null,
-        rosaSeleccionada: false, rotulo, original: resultado.original, copiado };
+        rosaSeleccionada: false, rotulo, original: resultado.original, copiado,
+        cuadricula: cuadricula || O.cuadriculaDe(resultado.ortofoto) };
     });
     estado.activa = 0;
     cargarActiva();
-    estado.ortofoto = (hojas.find((h) => h.resultado.ortofoto) || { resultado: {} }).resultado.ortofoto || null;
+    estado.ortofoto = ortofoto !== undefined ? ortofoto : (hojas.find((h) => h.resultado.ortofoto) || { resultado: {} }).resultado.ortofoto || null;
     estado.archivo = archivo || null;
     estado.viejo = !!viejo;
     calcularAutomaticos();
@@ -1802,6 +1807,7 @@
   function repintarHoja() {
     arrastre = null;
     calcularAutomaticos();
+    if (PO() && PO().repintar) PO().repintar(); // la cuadrícula de esta hoja
     if (window.EditorPanelLocalizacion) window.EditorPanelLocalizacion.repintar();
     pintarRotulo();
     actualizar();
@@ -1819,6 +1825,9 @@
 
   const nombresHojas = (salvo) => estado.hojas.filter((h, i) => i !== salvo).map((h) => h.nombre);
 
+  /** Una hoja nueva o duplicada empieza con la cuadrícula de la activa; desde ahí, la suya. */
+  const copiaCuadricula = (h) => ({ visible: h.cuadricula.visible, intervalo_m: h.cuadricula.intervalo_m });
+
   /** «+»: hoja nueva después de la activa, con el rótulo copiado sin título ni automáticos;
    *  notas, convenciones y revisiones quedan «por revisar» (como «Nueva hoja a partir de esta»). */
   function nuevaHoja() {
@@ -1829,7 +1838,7 @@
     const rotulo = R.crearModelo(plano.rotulo, DEFINICION_ROTULO);
     const hoja = { nombre: P8.nombreHojaNueva(nombresHojas()), avisos: 0, colocaciones: [], seleccion: null,
       rosa: fuente.rosa ? JSON.parse(JSON.stringify(fuente.rosa)) : null, rosaSeleccionada: false, rotulo, original: null,
-      copiado: revisar.length ? { hoja: fuente.nombre, revisar: revisar.slice(),
+      cuadricula: copiaCuadricula(fuente), copiado: revisar.length ? { hoja: fuente.nombre, revisar: revisar.slice(),
         valores: Object.fromEntries(revisar.map((c) => [c, R.valor(rotulo, c)])) } : null };
     estado.hojas.splice(estado.activa + 1, 0, hoja);
     estado.activa += 1;
@@ -1879,7 +1888,8 @@
     for (let n = 2; otros.has(nombre.toLowerCase()); n++) nombre = fuente.nombre + " (copia " + n + ")";
     const hoja = { nombre, avisos: 0, colocaciones, seleccion: null,
       rosa: fuente.rosa ? JSON.parse(JSON.stringify(fuente.rosa)) : null, rosaSeleccionada: false,
-      rotulo: R.crearModelo(R.serializar(fuente.rotulo) || null, DEFINICION_ROTULO), original: null, copiado: null };
+      rotulo: R.crearModelo(R.serializar(fuente.rotulo) || null, DEFINICION_ROTULO), original: null, copiado: null,
+      cuadricula: copiaCuadricula(fuente) };
     estado.hojas.splice(estado.activa + 1, 0, hoja);
     estado.activa += 1;
     cargarActiva();
@@ -2120,6 +2130,14 @@
     actualizar();
   }
 
+  /** La cuadrícula de la hoja ACTIVA (panel de la ortofoto): {visible?, intervalo_m?}. Objeto nuevo:
+   *  el de otra hoja nunca se toca. */
+  function fijarCuadricula(cambios) {
+    estado.cuadricula = Object.assign({}, estado.cuadricula, cambios);
+    marcarCambios();
+    actualizar();
+  }
+
   window.EditorUI = { agregarBloque, catalogoCambiado, refrescar: () => actualizar(),
     // Varias hojas (editor_panel_hojas.js): el plano como texto y objeto, abrir otro con su
     // nombre, si hay cambios, el rótulo y los valores automáticos (hoja, de, número de plano).
@@ -2159,6 +2177,7 @@
     agregarZona, actualizarZona, nombresEnUso: () => [...new Set(estado.colocaciones.map((c) => c.id)
       .concat([...zonasDelProyecto()]))],
     ortofoto: () => estado.ortofoto, fijarOrtofoto, cajasOrtofoto,
+    cuadriculaHoja: () => estado.cuadricula, fijarCuadricula, nombreHoja: () => estado.hojas[estado.activa].nombre,
     marcadosOrtofoto: () => marcados().length, extendida, cuadriculas: () => ultimasCuadriculas,
     // Imagen de localización (y su escala): valores del rótulo que no edita el formulario.
     rotuloValor: (campo) => R.valor(estado.rotulo, campo),

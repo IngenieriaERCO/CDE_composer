@@ -572,6 +572,15 @@ En el PDF la pone `componer` (o `Componer.bat`), detrás de los detalles y recor
 en el editor, a 300 ppp en JPEG (`componedor.json` → `ortofoto`). Ver
 [formato_plano.md](formato_plano.md#ortofoto-de-fondo-versión-4).
 
+### La cuadrícula, por hoja; la foto, una vez
+
+- **Del proyecto** (todas las hojas): la foto, los sistemas de coordenadas, la opacidad y
+  «Extender». En cualquier hoja se usa con «Usar ortofoto» en el detalle.
+- **De esta hoja**: «Cuadrícula de coordenadas» y cada cuántos metros (cualquier número mayor que
+  0). Cambiarlo en una hoja no toca las otras; hoja nueva y Duplicar copian el de la activa.
+- La foto se elige una vez por equipo: al reabrir el plano se abre sola. Si el archivo se movió o
+  cambió, lo dice y hay que elegirla otra vez.
+
 ## 2h. Imagen de localización (con servidor local)
 
 Solo con `Abrir editor.bat`. Al principio del Rótulo (arriba, como en el rótulo), la sección

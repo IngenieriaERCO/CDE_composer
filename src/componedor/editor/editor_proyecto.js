@@ -23,6 +23,7 @@
 
   const enNode = typeof module === "object" && module.exports;
   const L = enNode ? require("./editor_logica.js") : self.EditorLogica;
+  const O = enNode ? require("./editor_ortofoto.js") : self.EditorOrtofoto;
   const B = enNode ? require("./editor_bloques.js") : self.EditorBloques;
 
   const VERSION = 8;
@@ -48,7 +49,11 @@
         return e;
       });
     }
-    if (proyecto.ortofoto !== undefined) plano.ortofoto = clonar(proyecto.ortofoto);
+    if (proyecto.ortofoto !== undefined) {
+      plano.ortofoto = clonar(proyecto.ortofoto);
+      // La cuadrícula es de cada hoja (Fase 13); la que no la trae usa la de la ortofoto.
+      if (h.cuadricula !== undefined && esObjeto(plano.ortofoto)) plano.ortofoto.cuadricula = clonar(h.cuadricula);
+    }
     plano.detalles = clonar(Array.isArray(h.detalles) ? h.detalles : []);
     for (const clave of ["rosa_vientos", "rotulo", "copiado_de"]) if (h[clave] !== undefined) plano[clave] = clonar(h[clave]);
     return plano;
@@ -69,7 +74,7 @@
     if (!esObjeto(proyecto) || proyecto.version !== VERSION) {
       const r = L.leerPlano(texto, datos);
       return { version: esObjeto(proyecto) ? proyecto.version : null, hojas: r.errores.length ? []
-        : [{ nombre: "Hoja 1", resultado: r }], errores: r.errores };
+        : [{ nombre: "Hoja 1", resultado: r, cuadricula: cuadriculaLeida(r) }], ortofoto: r.ortofoto, errores: r.errores };
     }
     const errores = [];
     const validas = ["version", "formato", "plantilla", "dxf", "ortofoto", "hojas"];
@@ -96,13 +101,32 @@
       }
       const r = L.leerPlano(JSON.stringify(planoDeHoja(proyecto, h)), datos);
       for (const e of r.errores) errores.push(donde + ": " + e);
-      hojas.push({ nombre, resultado: r });
+      // Lo del proyecto queda sin la cuadrícula de la hoja: así se guarda igual si no se toca.
+      if (esObjeto(r.original) && proyecto.ortofoto !== undefined) r.original.ortofoto = clonar(proyecto.ortofoto);
+      hojas.push({ nombre, resultado: r, cuadricula: cuadriculaLeida(r, esObjeto(h) ? h.cuadricula : undefined) });
     });
-    return { version: VERSION, hojas: errores.length ? [] : hojas, errores };
+    const ortofoto = proyecto.ortofoto === undefined ? null : O.leerOrtofoto(proyecto.ortofoto, []);
+    return { version: VERSION, hojas: errores.length ? [] : hojas, ortofoto, errores };
+  }
+
+  /** La cuadrícula de una hoja leída: {visible, intervalo_m, escrita: la de su archivo o undefined}. */
+  function cuadriculaLeida(resultado, escrita) {
+    return Object.assign(O.cuadriculaDe(resultado.ortofoto), { escrita: clonar(escrita) });
+  }
+
+  /** "cuadricula" de la hoja para guardar; undefined si es la del proyecto y no la traía escrita. */
+  function cuadriculaParaGuardar(c, ortofoto) {
+    if (!c || !ortofoto) return undefined;
+    if (esObjeto(c.escrita) && O.igualCuadricula(c, { visible: c.escrita.visible === true,
+      intervalo_m: typeof c.escrita.intervalo_m === "number" ? c.escrita.intervalo_m : null })) return clonar(c.escrita);
+    if (c.escrita === undefined && O.igualCuadricula(c, O.cuadriculaDe(ortofoto))) return undefined;
+    const s = { visible: c.visible };
+    if (c.intervalo_m !== null) s.intervalo_m = c.intervalo_m;
+    return s;
   }
 
   /**
-   * El objeto plano.json versión 8 del proyecto. `hojas`: [{nombre, colocaciones, extra}] con el
+   * El objeto plano.json versión 8 del proyecto. `hojas`: [{nombre, colocaciones, extra, cuadricula}] con el
    * `extra` de EditorLogica.objetoPlano de cada hoja (rosa, rotulo, original, copiado); `comun`:
    * {ortofoto}. Los DXF reciben el mismo id en todas las hojas (mismo sha256 = mismo DXF).
    */
@@ -134,6 +158,8 @@
         if (!lista.has(e.id)) lista.set(e.id, e);
       }
       if (zonas.length) hoja.zonas = zonas;
+      const cuadricula = cuadriculaParaGuardar(h.cuadricula, comun.ortofoto);
+      if (cuadricula !== undefined) hoja.cuadricula = cuadricula;
       if (o.rosa_vientos !== undefined) hoja.rosa_vientos = o.rosa_vientos;
       if (o.rotulo !== undefined) hoja.rotulo = o.rotulo;
       if (o.copiado_de !== undefined) hoja.copiado_de = o.copiado_de;

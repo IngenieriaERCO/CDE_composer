@@ -62,6 +62,28 @@ def _tipo(v) -> str:
             type(None): "null"}.get(type(v), "un número")
 
 
+def leer_cuadricula(c, errores: list[str], donde: str) -> tuple[bool, float | None]:
+    """(visible, intervalo_m) de una sección "cuadricula": la de la ortofoto o, en un proyecto
+    versión 8, la propia de una hoja. El intervalo, cualquier número mayor que 0."""
+    if not isinstance(c, dict):
+        errores.append(f"{donde}: se esperaba un objeto {{\"visible\", \"intervalo_m\"}}; tiene "
+                       f"{_tipo(c)}")
+        return False, None
+    for clave in sorted(set(c) - CLAVES_CUADRICULA):
+        errores.append(f"{donde}.{clave}: campo no reconocido (campos válidos: intervalo_m, "
+                       f"visible)")
+    visible = c.get("visible", False)
+    if not isinstance(visible, bool):
+        errores.append(f"{donde}.visible: se esperaba true o false; tiene {visible!r}")
+    intervalo = c.get("intervalo_m")
+    if intervalo is not None and (isinstance(intervalo, bool)
+                                  or not isinstance(intervalo, (int, float))
+                                  or not math.isfinite(intervalo) or not intervalo > 0):
+        errores.append(f"{donde}.intervalo_m: se esperaba un número de m > 0; tiene {intervalo!r}")
+        return False, None
+    return visible is True, float(intervalo) if intervalo is not None else None
+
+
 def leer_ortofoto(valor, carpeta: Path, errores: list[str]) -> OrtofotoPlano | None:
     """La sección "ortofoto" (o None, con sus problemas en `errores`)."""
     if not isinstance(valor, dict):
@@ -93,27 +115,8 @@ def leer_ortofoto(valor, carpeta: Path, errores: list[str]) -> OrtofotoPlano | N
     extender = valor.get("extender", False)
     if not isinstance(extender, bool):
         errores.append(f"ortofoto.extender: se esperaba true o false; tiene {extender!r}")
-    visible, intervalo = False, None
-    if "cuadricula" in valor:
-        c = valor["cuadricula"]
-        if not isinstance(c, dict):
-            errores.append(f"ortofoto.cuadricula: se esperaba un objeto {{\"visible\", "
-                           f"\"intervalo_m\"}}; tiene {_tipo(c)}")
-        else:
-            for clave in sorted(set(c) - CLAVES_CUADRICULA):
-                errores.append(f"ortofoto.cuadricula.{clave}: campo no reconocido (campos "
-                               f"válidos: intervalo_m, visible)")
-            visible = c.get("visible", False)
-            if not isinstance(visible, bool):
-                errores.append(f"ortofoto.cuadricula.visible: se esperaba true o false; tiene "
-                               f"{visible!r}")
-            intervalo = c.get("intervalo_m")
-            if intervalo is not None and (isinstance(intervalo, bool)
-                                          or not isinstance(intervalo, (int, float))
-                                          or not math.isfinite(intervalo)
-                                          or not 0 < intervalo <= 100000):
-                errores.append(f"ortofoto.cuadricula.intervalo_m: se esperaba un número de m "
-                               f"> 0; tiene {intervalo!r}")
+    visible, intervalo = (leer_cuadricula(valor["cuadricula"], errores, "ortofoto.cuadricula")
+                          if "cuadricula" in valor else (False, None))
     opacidad = valor.get("opacidad", 1)
     if (isinstance(opacidad, bool) or not isinstance(opacidad, (int, float))
             or not math.isfinite(opacidad) or not 0 <= opacidad <= 1):
@@ -122,4 +125,4 @@ def leer_ortofoto(valor, carpeta: Path, errores: list[str]) -> OrtofotoPlano | N
         return None
     return OrtofotoPlano((carpeta / archivo).resolve(), tamano, valor.get("crs"),
                          valor.get("crs_dibujo"), float(opacidad), modificado, extender,
-                         visible, float(intervalo) if intervalo is not None else None)
+                         visible, intervalo)

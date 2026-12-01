@@ -55,7 +55,7 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previ
               "/api/exportar", "/api/exportar/zona", "/api/zonas/nombre", "/api/textos/zona",
               "/api/bloque/elegir", "/api/bloque/abrir",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
-              "/api/ortofoto/elegir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
+              "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir", "/api/localizacion/quitar",
               "/api/planos/leer", "/api/planos/guardar", "/api/hojas", "/api/hojas/indice",
               "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar")
@@ -263,6 +263,9 @@ def _manejador(servidor: ServidorEditor):
                 return {"ortofoto": app.ortofoto.estado()}
             if ruta == "/api/ortofoto/elegir":
                 return app.ortofoto.elegir(cuerpo.get("archivo_plano"))
+            if ruta == "/api/ortofoto/abrir":
+                return app.ortofoto.abrir(cuerpo.get("archivo_plano"), cuerpo.get("bytes"),
+                                          cuerpo.get("modificado"))
             if ruta == "/api/ortofoto/quitar":
                 return app.ortofoto.quitar()
             if ruta == "/api/ortofoto/previa":

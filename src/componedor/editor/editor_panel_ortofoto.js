@@ -19,7 +19,10 @@
  * - Va solo detrás de los detalles con «Usar ortofoto» (casilla en Selección, plano versión 5).
  * - «Extender a todo el layout» (solo con UN detalle marcado): la foto cubre toda el área de
  *   dibujo con el mismo mapeo CAD → papel; los demás detalles, con fondo blanco.
- * - «Cuadrícula de coordenadas» e intervalo (m; por defecto el de componedor.json).
+ * - La ortofoto es una para todo el proyecto. «Cuadrícula de coordenadas» e intervalo (m; por
+ *   defecto el de componedor.json) son de CADA hoja (Fase 13).
+ * - Al abrir un plano, el servidor abre solo su foto si ya se eligió antes en este equipo
+ *   (/api/ortofoto/abrir: nombre, tamaño y fecha; nunca se lee una ruta del editor).
  * - Vistas previas: una por caja CAD (la página de cada detalle), pedidas 250 ms después del
  *   último cambio (al arrastrar el tirador de escala no se pide una por cada paso).
  *
@@ -221,6 +224,34 @@
     }
   }
 
+  /** «De esta hoja»: la cuadrícula de la hoja activa (Fase 13). No cambia la de las otras. */
+  function seccionHoja() {
+    const c = UI().cuadriculaHoja();
+    const caja = nodo("div", { class: "ortofoto-hoja", id: "ortofoto-hoja" });
+    caja.appendChild(nodo("div", { class: "subtitulo-ortofoto" }, "De esta hoja: " + UI().nombreHoja()));
+    caja.appendChild(casilla("cuadricula-ortofoto", "Cuadrícula de coordenadas", c.visible, (si) => {
+      UI().fijarCuadricula({ visible: si });
+      pintar();
+    }, "Líneas cada tantos metros (en el sistema del dibujo) y sus coordenadas en el borde. Es solo de esta hoja."));
+    if (!c.visible) return caja;
+    const fila = nodo("label", { class: "campo-intervalo" }, "Cada ");
+    const campo = nodo("input", { type: "number", id: "intervalo-cuadricula", min: "0", step: "any",
+      value: String(c.intervalo_m || intervalo()) });
+    campo.addEventListener("change", () => {
+      const v = Number(campo.value);
+      if (!(v > 0 && isFinite(v))) {
+        campo.value = String(c.intervalo_m || intervalo());
+        UI().mensaje("El intervalo de la cuadrícula debe ser un número mayor que 0.", "error");
+        return;
+      }
+      UI().fijarCuadricula({ intervalo_m: v === intervalo() && !c.intervalo_m ? null : v });
+      pintar();
+    });
+    fila.append(campo, " m" + (c.intervalo_m ? "" : " (el de componedor.json)"));
+    caja.appendChild(fila);
+    return caja;
+  }
+
   function pintar() {
     const o = planoOrtofoto();
     const hijos = [];
@@ -230,6 +261,7 @@
         ? "El plano usa la ortofoto «" + o.archivo + "» (opacidad " + Math.round(o.opacidad * 100) +
           " %). " + SIN_SERVIDOR
         : SIN_SERVIDOR));
+      if (o) hijos.push(seccionHoja());
       panel.replaceChildren(...hijos);
       return;
     }
@@ -238,7 +270,7 @@
       hijos.push(nodo("p", { class: "ayuda" }, o
         ? "El plano usa la ortofoto «" + o.archivo + "»: cárguela con «Cargar ortofoto» para verla."
         : "Sin ortofoto. «Cargar ortofoto» elige un GeoTIFF: va detrás de los detalles, recortada a cada uno."));
-      if (o) hijos.push(botonQuitar("Quitar la ortofoto del plano"));
+      if (o) hijos.push(seccionHoja(), botonQuitar("Quitar la ortofoto del proyecto"));
       panel.replaceChildren(...hijos);
       return;
     }
@@ -264,10 +296,11 @@
       const usar = nodo("button", { type: "button" }, "Usar la cargada en el plano");
       usar.addEventListener("click", () => cambiarPlano(nuevaParaPlano(o)));
       aviso.appendChild(usar);
-      hijos.push(aviso);
+      hijos.push(aviso, seccionHoja());
       panel.replaceChildren(...hijos);
       return;
     }
+    hijos.push(nodo("div", { class: "subtitulo-ortofoto" }, "Del proyecto (todas las hojas)"));
     for (const a of O.avisos(e.ficha, o, e.cambio, crsDxf())) {
       hijos.push(nodo("div", { class: "aviso-ortofoto " + a.nivel }, a.texto));
     }
@@ -303,26 +336,9 @@
       hijos.push(nodo("div", { class: "aviso-ortofoto info" }, "«Extender a todo el layout» vale con un solo " +
         "detalle con ortofoto (hay " + n + "): cada una va recortada a su página."));
     }
-    hijos.push(casilla("cuadricula-ortofoto", "Cuadrícula de coordenadas", o.cuadricula === true,
-      (si) => cambiarPlano({ cuadricula: si }),
-      "Líneas cada tantos metros (en el sistema del dibujo) y sus coordenadas en el borde, como el plano de AutoCAD."));
-    if (o.cuadricula) {
-      const fila = nodo("label", { class: "campo-intervalo" }, "Cada ");
-      const campo = nodo("input", { type: "number", id: "intervalo-cuadricula", min: "1", step: "1",
-        value: String(o.intervalo_m || intervalo()) });
-      campo.addEventListener("change", () => {
-        const v = Number(campo.value);
-        if (!(v > 0)) {
-          campo.value = String(o.intervalo_m || intervalo());
-          return;
-        }
-        cambiarPlano({ intervalo_m: v === intervalo() && !o.intervalo_m ? null : v });
-      });
-      fila.append(campo, " m" + (o.intervalo_m ? "" : " (el de componedor.json)"));
-      hijos.push(fila);
-    }
+    hijos.push(seccionHoja());
     hijos.push(estadoDetalles);
-    hijos.push(botonQuitar("Quitar ortofoto"));
+    hijos.push(botonQuitar("Quitar ortofoto del proyecto"));
     panel.replaceChildren(...hijos);
     pintarDetalles();
   }
@@ -359,7 +375,7 @@
   }
 
   async function quitar() {
-    if (!window.confirm("¿Quitar la ortofoto del plano? (El archivo no se toca.)")) return;
+    if (!window.confirm("¿Quitar la ortofoto del proyecto, en TODAS las hojas? (El archivo no se toca.)")) return;
     olvidarPrevias();
     if (cliente && vista.estado) {
       try {
@@ -369,6 +385,7 @@
       }
     }
     vista.estado = null;
+    pedida = null;
     UI().fijarOrtofoto(null);
     pintar();
   }
@@ -382,6 +399,34 @@
       vista.error = err.message;
     }
     pintar();
+  }
+
+  let pedida = null; // la foto del plano que ya se intentó abrir sola
+  /** La foto del plano abierto, si ya se eligió antes en este equipo, se abre sin preguntar. */
+  async function abrirRecordada() {
+    const o = planoOrtofoto();
+    if (!cliente || !o || vista.ocupado || (vista.estado && O.esLaDelPlano(o, vista.estado))) return;
+    const clave = [o.archivo, o.bytes, o.modificado].join("|");
+    if (pedida === clave) return;
+    pedida = clave;
+    try {
+      const r = await cliente.abrirOrtofoto({ archivo_plano: o.archivo, bytes: o.bytes, modificado: o.modificado });
+      const ahora = planoOrtofoto(); // pudo abrirse otro plano o elegirse otra foto mientras tanto
+      if (!ahora || [ahora.archivo, ahora.bytes, ahora.modificado].join("|") !== clave) return;
+      olvidarPrevias();
+      vista.estado = r.ortofoto;
+      vista.error = null;
+      if (r.ortofoto.archivo_plano !== ahora.archivo) {
+        UI().fijarOrtofoto(Object.assign({}, ahora, { archivo: r.ortofoto.archivo_plano }));
+        UI().mensaje("La ortofoto se abrió desde otra carpeta (" + r.ortofoto.archivo_plano + "): guarde el plano para " +
+          "que quede esa ruta.", "aviso");
+      }
+    } catch (err) {
+      if (err.estadoHttp !== 404) vista.error = err.message;
+      else vista.error = "No se pudo abrir sola la ortofoto del plano: " + err.message;
+    }
+    pintar();
+    if (UI()) UI().refrescar();
   }
 
   async function cargar() {
@@ -412,7 +457,8 @@
     }
   }
 
-  window.EditorPanelOrtofoto = { previa, repintar: pintar, intervalo,
+  window.EditorPanelOrtofoto = { previa, intervalo,
+    repintar: () => { pintar(); abrirRecordada(); },
     alCambiarPlano: () => {
       if (prellenar()) return;
       // «Extender» aparece o desaparece según cuántos detalles usan la ortofoto.
@@ -427,7 +473,7 @@
     boton.disabled = false;
     boton.title = "Elegir un GeoTIFF para el fondo del plano (detrás de los detalles)";
     boton.addEventListener("click", cargar);
-    refrescarEstado();
+    refrescarEstado().then(abrirRecordada);
   }
   pintar();
 })();

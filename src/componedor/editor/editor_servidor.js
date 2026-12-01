@@ -101,6 +101,8 @@
       // archivoPlano: la ruta que guardó el plano, solo para abrir el cuadro en su carpeta.
       elegirOrtofoto: (archivoPlano) => pedir("POST", "/api/ortofoto/elegir",
         archivoPlano ? { archivo_plano: archivoPlano } : {}),
+      // La del plano abierto, si ya se eligió antes en este equipo: {archivo_plano, bytes, modificado}.
+      abrirOrtofoto: (cuerpo) => pedir("POST", "/api/ortofoto/abrir", cuerpo),
       quitarOrtofoto: () => pedir("POST", "/api/ortofoto/quitar"),
       previaOrtofoto: (cuerpo) => pedir("POST", "/api/ortofoto/previa", cuerpo),
       // Imagen de localización (rótulo): la elige el cuadro nativo; la ruta del plano, solo

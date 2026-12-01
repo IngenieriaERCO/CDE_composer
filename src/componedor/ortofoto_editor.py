@@ -5,6 +5,9 @@
   SOLO el cuadro, igual que el DXF. `archivo_plano` (la ruta que guardó el plano abierto) sirve
   únicamente para que el cuadro se abra en esa carpeta: no se lee ni se abre nada con ella. Si
   lo elegido no coincide con el plano, lo dice el editor (nombre, tamaño, fecha).
+- `abrir(archivo_plano, bytes, modificado)` (Fase 13): la foto de un plano que se abre, sin
+  cuadro, si es una de las que el usuario YA eligió en el cuadro en este equipo
+  (`ortofotos_recordadas`). Lo que manda el editor solo se compara.
 - `estado()`: la ficha (con sus avisos), la ruta para el plano.json y los sistemas del selector.
   Si el archivo cambió en el disco desde que se leyó, lo dice (hay que volver a cargarla).
 - `previa(cuerpo)`: la vista previa de UNA caja de detalle. El cuerpo trae solo números y
@@ -31,6 +34,7 @@ from componedor.ortofoto import (
     leer_sistema,
     validar_ruta,
 )
+from componedor.ortofotos_recordadas import OrtofotosRecordadas
 from componedor.previa_ortofoto import (
     LADO_PX,
     MAX_LADO_PX,
@@ -56,10 +60,12 @@ class ErrorOrtofoto(Exception):
 class OrtofotoEditor:
     def __init__(self, carpeta_editor: Path,
                  elegir: Callable[[Path | None], Path | None] = elegir_ortofoto,
-                 intervalo_m: float = 50.0):
+                 intervalo_m: float = 50.0, recordadas: Path | None = None):
         self.carpeta_editor = Path(carpeta_editor)
         self.intervalo_m = intervalo_m  # cuadrícula: el de componedor.json (ortofoto)
         self._elegir = elegir
+        # Las fotos que el usuario ya eligió en el cuadro (ortofotos_recordadas).
+        self.recordadas = OrtofotosRecordadas(recordadas) if recordadas else None
         self.ruta: Path | None = None
         self.ficha: dict | None = None
         self._firma: tuple[int, int] | None = None
@@ -121,12 +127,48 @@ class OrtofotoEditor:
             raise ErrorOrtofoto(400, str(e)) from None
         finally:
             self._dialogo.release()
+        self._usar(ruta, ficha, huella)
+        if self.recordadas is not None:
+            self.recordadas.agregar(ruta)
+        return {"elegida": ruta.name, "ortofoto": self.estado()}
+
+    def _usar(self, ruta: Path, ficha: dict, huella: tuple[int, int]) -> None:
         with self._candado:
             self.ruta, self.ficha, self._firma = ruta, ficha, huella
             self._previas.clear()
             self._por_clave.clear()
         self.carpeta_inicial = ruta.parent
-        return {"elegida": ruta.name, "ortofoto": self.estado()}
+
+    def abrir(self, archivo_plano, bytes_, modificado) -> dict:
+        """La ortofoto del plano abierto, sin cuadro, SOLO si es una que el usuario ya eligió en
+        él en este equipo y no ha cambiado. {"ortofoto": estado}; 404 si no. Lo que manda el
+        editor solo se COMPARA con la lista: nunca se abre ni se lee esa ruta."""
+        if not (isinstance(archivo_plano, str) and 0 < len(archivo_plano) <= 1024
+                and (bytes_ is None or type(bytes_) is int)
+                and (modificado is None or isinstance(modificado, str))):
+            raise ErrorOrtofoto(400, "Se esperaba {archivo_plano, bytes, modificado} del plano.")
+        nombre = archivo_plano.replace("\\", "/").rsplit("/", 1)[-1].lower()
+        candidatas = [r for r in (self.recordadas.rutas() if self.recordadas else ())
+                      if r.name.lower() == nombre]
+        if not candidatas:
+            raise ErrorOrtofoto(404, "todavía no la ha elegido en este equipo. Use «Cargar "
+                                     "ortofoto» (solo esta vez).")
+        # La de la misma ruta que dice el plano primero; si no, la última que se eligió.
+        candidatas.sort(key=lambda r: self.archivo_para_plano(r) != archivo_plano)
+        for ruta in candidatas:
+            try:
+                ruta = validar_ruta(ruta)
+                huella = firma(ruta)
+                ficha = leer_cabecera(ruta)
+            except (OrtofotoInvalida, OSError):
+                continue
+            if ((bytes_ is None or ficha["bytes"] == bytes_)
+                    and (modificado is None or ficha["modificado"] == modificado)):
+                if self.ruta != ruta or self._firma != huella:
+                    self._usar(ruta, ficha, huella)
+                return {"ortofoto": self.estado()}
+        raise ErrorOrtofoto(404, "el archivo se movió o cambió desde que la eligió. Use «Cargar "
+                                 "ortofoto» para elegirla otra vez.")
 
     def quitar(self) -> dict:
         with self._candado:

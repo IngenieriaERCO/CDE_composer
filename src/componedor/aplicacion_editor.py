@@ -99,6 +99,7 @@ from componedor.inventario import ESCALA_MAXIMA
 from componedor.localizacion_editor import LocalizacionEditor
 from componedor.mensajes_trabajador import para_el_usuario
 from componedor.ortofoto_editor import OrtofotoEditor
+from componedor.ortofotos_recordadas import ARCHIVO_RECORDADAS
 from componedor.preparacion_previa import PREPARANDO, PreparacionPrevia, pedido_preparar
 from componedor.previa_dxf import (
     CARPETA_PREVIAS,
@@ -163,10 +164,13 @@ class AplicacionEditor:
         self.localizacion = (LocalizacionEditor(self.ruta_html.parent, elegir_localizacion)
                              if elegir_localizacion else LocalizacionEditor(self.ruta_html.parent))
         # «Cargar ortofoto» no usa el trabajador: funciona aunque falte la sección exportador.
+        # Las fotos ya elegidas se recuerdan en la carpeta de trabajo (fuera de git).
+        recordadas = config.trabajo / ARCHIVO_RECORDADAS if config else None
         self.ortofoto = (OrtofotoEditor(self.ruta_html.parent, elegir_ortofoto,
-                                        intervalo_cuadricula_m)
+                                        intervalo_cuadricula_m, recordadas)
                          if elegir_ortofoto else OrtofotoEditor(
-                             self.ruta_html.parent, intervalo_m=intervalo_cuadricula_m))
+                             self.ruta_html.parent, intervalo_m=intervalo_cuadricula_m,
+                             recordadas=recordadas))
         self.zona = zona
         # «Nueva hoja a partir de esta» y el selector de hojas: los plano.json de su carpeta.
         from componedor.planos_editor import (
