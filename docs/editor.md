@@ -337,6 +337,29 @@ biblioteca: una **muestra** que `componer` dibuja como **vector** en la casilla 
 - Los renglones de símbolo funcionan y se guardan como antes. El color tomado de la capa del DXF
   (según la CTB) llega cuando se puedan escoger símbolos del DXF; por ahora el color se elige aquí.
 
+## 2e-bis. Agregar bloque (un DXF por bloque)
+
+Solo con `Abrir editor.bat`. Cada DXF de `carpeta_bloques` (componedor.json; `data/input/bloques`)
+es un dibujo completo, suelto en el Model Space. Se usa el de la carpeta o de sus subcarpetas; si
+se elige otro lugar, avisa.
+
+1. **Agregar bloque** → elegir el DXF. El cuadro lo muestra completo (sin zonas ni recortes).
+2. La escala sale de los textos «ESCALA 1:N» del dibujo:
+   - dice 1:N: se sugiere esa, para no cambiar sus dimensiones;
+   - dice 1:1: tamaño real; 1:1 si cabe y, si no, la primera escala que quepa;
+   - no dice nada: pregunta, y no se puede poner hasta elegirla;
+   - dice varias: se muestran, con la más repetida marcada;
+   - dice una no entera (1:12,5): pregunta (el Componedor usa N entero).
+3. **Poner en la hoja**. Se mueve, se cambia de escala y se exporta como siempre («Exportar bloques
+   del plano»). Se pueden tener bloques de muchos DXF: el servidor carga cada uno en su turno.
+
+Si el DXF cambia en el disco, hay que quitar el bloque y agregarlo otra vez (el tamaño puede haber
+cambiado). En el plano.json es una zona del tamaño del dibujo: no hay versión nueva.
+
+Con `"modelspace": false` (componedor.json) no se muestran «Cargar DXF», «Zonas del modelo» ni la
+lista de bloques del DXF; con `true` vuelven. Un plano viejo con zonas se abre igual, y para
+exportarlas ofrece «Cargar ese DXF…» en «Exportar».
+
 ## 2f. Cargar DXF (con servidor local)
 
 Solo con `Abrir editor.bat` (o `componedor servidor`). **Cargar DXF**, en la barra de arriba,

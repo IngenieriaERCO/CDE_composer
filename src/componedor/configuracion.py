@@ -15,6 +15,10 @@ Esquema (versión 1):
                                                 50 mm; la página del paquete se recorta a su
                                                 dibujo más esto. Para los dos; 1. Un detalle
                                                 puede llevar otro en el plano.json)
+      "carpeta_bloques": "data/input/bloques", (opcional: un DXF por bloque, «Agregar bloque»;
+                                                se crea al usarla)
+      "modelspace": false,                     (opcional: false apaga «Zonas del modelo» y la
+                                                lista de bloques del DXF; true)
       "editor": {
         "paquetes": "data/input",              (obligatorio: carpeta con los paquetes)
         "salida":   "editor",                  (obligatorio: carpeta del editor; se crea)
@@ -81,7 +85,8 @@ from componedor.recorte_detalle import (
 )
 
 VERSION = 1
-CLAVES_GENERALES = ("version", "formato", "carpeta_simbolos", "margen_detalle_mm", "editor",
+CLAVES_GENERALES = ("version", "formato", "carpeta_simbolos", "margen_detalle_mm",
+                    "carpeta_bloques", "modelspace", "editor",
                     "componer", "exportador", "ortofoto")
 # Por sección: (obligatorias, opcionales, {clave: "carpeta" | "archivo"} de las que deben existir).
 SECCIONES = {
@@ -106,6 +111,8 @@ class ConfigEditor:
     proyecto: Path | None = None
     simbolos: Path | None = None  # carpeta_simbolos (None: la biblioteca del formato)
     margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM  # recorte de cada detalle en la hoja
+    carpeta_bloques: Path | None = None  # «Agregar bloque»: un DXF por bloque (None: sin botón)
+    modelspace: bool = True  # False: sin «Zonas del modelo» ni la lista de bloques del DXF
 
 
 @dataclass(frozen=True)
@@ -159,7 +166,19 @@ PPP_LIMITES = (72, 1200)
 def leer_config_editor(ruta: Path | str, verificar_rutas: bool = True) -> ConfigEditor:
     """Formato y sección "editor", con las rutas resueltas. Con `verificar_rutas`, comprueba
     que formato y proyecto sean archivos y paquetes, notas y firmas, carpetas."""
-    return ConfigEditor(**_leer_seccion(ruta, "editor", verificar_rutas))
+    ruta = Path(ruta)
+    seccion = _leer_seccion(ruta, "editor", verificar_rutas)
+    datos, problemas = _leer_json(ruta), []
+    # La carpeta de bloques no tiene que existir todavía: se crea al usarla.
+    bloques = _ruta(datos.get("carpeta_bloques"), "carpeta_bloques", False, ruta.parent, problemas)
+    modelspace = datos.get("modelspace", True)
+    if not isinstance(modelspace, bool):
+        problemas.append("modelspace: se esperaba true o false.")
+    if problemas:
+        raise ConfigInvalida(f"El archivo de configuración '{ruta}' tiene "
+                             f"{len(problemas)} problema(s):\n"
+                             + "\n".join(f"- {p}" for p in problemas))
+    return ConfigEditor(**seccion, carpeta_bloques=bloques, modelspace=modelspace)
 
 
 def leer_config_componer(ruta: Path | str, verificar_rutas: bool = True) -> ConfigComponer:

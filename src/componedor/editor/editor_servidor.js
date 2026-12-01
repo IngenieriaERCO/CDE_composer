@@ -81,6 +81,9 @@
       // Etapa 3: un pedido «export» por bloque; «Detener a la fuerza»; lo ya exportado.
       exportar: (bloques, estilo) => pedir("POST", "/api/exportar", estilo ? { bloques, estilo } : { bloques }),
       detener: () => pedir("POST", "/api/trabajador/detener"),
+      // «Agregar bloque»: lo elige el cuadro nativo; al abrir un plano, por su SHA-256.
+      elegirBloque: (estilo) => pedir("POST", "/api/bloque/elegir", estilo ? { estilo } : {}),
+      abrirBloque: (sha256, estilo) => pedir("POST", "/api/bloque/abrir", estilo ? { sha256, estilo } : { sha256 }),
       // Zonas del Model Space (Fase 10d): solo números y nombres de capa; nunca rutas.
       previaZona: (cuerpo) => pedir("POST", "/api/previa/zona", cuerpo),
       exportarZona: (cuerpo) => pedir("POST", "/api/exportar/zona", cuerpo),

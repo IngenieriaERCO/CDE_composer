@@ -15,6 +15,7 @@ Los recursos (editor.html, editor.css, editor_logica.js, editor_ui.js) están en
 import base64
 import copy
 import json
+import os
 import tempfile
 from importlib import resources
 from pathlib import Path
@@ -36,6 +37,7 @@ MARCADORES = {
     "/*@@CSS@@*/": "editor.css",
     "/*@@JS_SIN_AUTORRELLENO@@*/": "editor_sin_autorrelleno.js",  # el primero: vigila los cuadros
     "/*@@JS_BLOQUES@@*/": "editor_bloques.js",  # antes de la lógica: la usa (plano versión 3)
+    "/*@@JS_BLOQUE_ARCHIVO@@*/": "editor_bloque_archivo.js",  # «Agregar bloque»: lógica
     "/*@@JS_ORTOFOTO@@*/": "editor_ortofoto.js",  # antes de la lógica: la usa (plano versión 4)
     "/*@@JS_LOCALIZACION@@*/": "editor_localizacion.js",  # imagen de localización (rótulo)
     "/*@@JS_HOJAS@@*/": "editor_hojas.js",  # antes de la lógica: la usa (plano versión 7)
@@ -60,6 +62,7 @@ MARCADORES = {
     "/*@@JS_ZONAS@@*/": "editor_zonas.js",  # Fase 10d: lógica de «Zonas del modelo»
     "/*@@JS_PANEL_DXF@@*/": "editor_panel_dxf.js",
     "/*@@JS_PANEL_ZONAS@@*/": "editor_panel_zonas.js",  # el diálogo «Zonas del modelo»
+    "/*@@JS_PANEL_BLOQUES@@*/": "editor_panel_bloques.js",  # el cuadro de «Agregar bloque»
     "/*@@JS_PANEL_ORTOFOTO@@*/": "editor_panel_ortofoto.js",
     "/*@@JS_PANEL_LOCALIZACION@@*/": "editor_panel_localizacion.js",
     "/*@@JS_PANEL_HOJAS@@*/": "editor_panel_hojas.js",  # proyectos con índice en pestañas
@@ -77,7 +80,8 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                    carpeta_firmas: Path | str | None = None,
                    ruta_proyecto: Path | str | None = None,
                    carpeta_simbolos: Path | str | None = None,
-                   margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM) -> Path:
+                   margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM,
+                   carpeta_bloques: Path | str | None = None, modelspace: bool = True) -> Path:
     """Escribe `editor.html` en `carpeta_salida` (nada más). Devuelve su ruta.
 
     Mismas reglas que `preparar-editor`: no pisa una carpeta con contenido salvo con
@@ -94,12 +98,25 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                                 ruta_proyecto=ruta_proyecto, carpeta_archivos=temporal,
                                 carpeta_simbolos=carpeta_simbolos,
                                 margen_detalle_mm=margen_detalle_mm)
+        # «Agregar bloque»: la carpeta, tal como la escriben los planos (relativa al editor).
+        datos["carpeta_bloques"] = (None if carpeta_bloques is None
+                                    else ruta_relativa(carpeta_bloques, carpeta_salida))
+        datos["modelspace"] = modelspace
         html = construir_html(datos, Path(temporal), carpeta_salida)
     carpeta_salida.mkdir(parents=True, exist_ok=True)
     ruta = carpeta_salida / ARCHIVO_HTML
     ruta.write_text(html, encoding="utf-8", newline="\n")
     _quitar_subproductos(carpeta_salida)
     return ruta
+
+
+def ruta_relativa(ruta: Path | str, carpeta: Path | str) -> str:
+    """Con «/»; absoluta si está en otro disco (como AplicacionEditor.archivo_para_plano)."""
+    ruta, carpeta = Path(ruta).resolve(), Path(carpeta).resolve()
+    try:
+        return os.path.relpath(ruta, carpeta).replace(os.sep, "/")
+    except ValueError:
+        return str(ruta)
 
 
 def _quitar_subproductos(carpeta: Path) -> None:

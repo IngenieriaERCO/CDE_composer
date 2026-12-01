@@ -360,8 +360,10 @@
    * zonas», Fase 10e4). Las mismas reglas que los bloques (editor_bloques.pedidosExportar):
    * el DXF cargado y su sesión, que quepa y no se salga del área de dibujo. El cuerpo lleva el
    * centro del borrador (centro_mm): el detalle exportado queda donde estaba.
+   * `catalogoDe(dxf)` (bloques de «Agregar bloque»): el catálogo de su DXF, {error} o null si no es
+   * de la carpeta de bloques (entonces vale el DXF cargado). El pedido lleva su sha256.
    */
-  function pedidosZonas(colocaciones, catalogo, areaDibujo, estilo, todas) {
+  function pedidosZonas(colocaciones, cargado, areaDibujo, estilo, todas, catalogoDe) {
     const pedidos = [];
     const omitidos = [];
     for (const c of colocaciones) {
@@ -369,8 +371,11 @@
       const b = datosParaExportar(c);
       const pagina = B.paginaMm(b.tamano_m, b.escala, B.margenHoja()); // lo que se verá en la hoja
       const e = B.estadoCaja(b.centro, pagina, areaDibujo);
+      const propio = catalogoDe ? catalogoDe(b.dxf) : null;
+      const catalogo = propio || cargado;
       let motivo = null;
-      if (!catalogo) motivo = "cargue «" + b.dxf.nombre + "» con «Cargar DXF»";
+      if (propio && !propio.dxf) motivo = propio.error || "su DXF no se ha abierto todavía";
+      else if (!catalogo) motivo = "cargue «" + b.dxf.nombre + "» con «Cargar DXF»";
       else if (catalogo.dxf.sha256 !== b.dxf.sha256) {
         motivo = catalogo.dxf.nombre === b.dxf.nombre
           ? "el DXF cambió desde que se dibujó la zona: «Volver a cargar» primero"
@@ -388,6 +393,7 @@
       if (z.capas) cuerpo.capas = z.capas.slice();
       if (z.excluir) cuerpo.excluir = z.excluir.slice();
       if (estilo) cuerpo.estilo = estilo;
+      if (propio) cuerpo.sha256 = b.dxf.sha256;
       pedidos.push({ id: c.id, cuerpo });
     }
     return { pedidos, omitidos };
@@ -437,12 +443,12 @@
    * id, bloque | zona}], omitidos: [{hoja, nombreHoja, id, motivo}]}. soloZonas: «Volver a exportar
    * zonas de todas las hojas» (todas las zonas, borradores y exportadas).
    */
-  function colaDeHojas(hojas, catalogo, area, estilo, soloZonas) {
+  function colaDeHojas(hojas, catalogo, area, estilo, soloZonas, catalogoDe) {
     const cola = [];
     const omitidos = [];
     for (const h of hojas) {
       const bloques = soloZonas ? { pedidos: [], omitidos: [] } : B.pedidosExportar(h.colocaciones, catalogo, area);
-      const zonas = pedidosZonas(h.colocaciones, catalogo, area, estilo, !!soloZonas);
+      const zonas = pedidosZonas(h.colocaciones, catalogo, area, estilo, !!soloZonas, catalogoDe);
       const de = { hoja: h.indice, nombreHoja: h.nombre };
       for (const o of bloques.omitidos.concat(zonas.omitidos)) omitidos.push(Object.assign({}, de, { id: o.id, motivo: o.motivo }));
       for (const p of bloques.pedidos) cola.push(Object.assign({}, de, { id: p.id, bloque: p }));

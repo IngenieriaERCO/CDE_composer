@@ -402,6 +402,11 @@ falla no sale nada, y el mensaje dice todas las que fallaron. Ver
 
 **Mostrar escala**: en el panel Selección, cada detalle tiene el casillero «Mostrar escala»; desmarcado, no se escribe su «ESC: 1:N» (ni en el editor ni en el PDF), para los dibujos que ya traen su escala escrita. Una zona con su «ESC 1:N» leído, exportada a esa escala, empieza desmarcada.
 
+**Agregar bloque** (con `Abrir editor.bat`): un DXF por bloque, de `carpeta_bloques`
+(componedor.json), completo en la hoja y con la escala leída del dibujo (ver
+[docs/editor.md](docs/editor.md)). Con `"modelspace": false` no se muestran «Cargar DXF», «Zonas
+del modelo» ni la lista de bloques.
+
 **Zonas del modelo** (Fase 10, con `Abrir editor.bat` y un DXF cargado): el botón «Zonas del
 modelo…» de la carpeta del DXF abre un cuadro con la vista previa de todo el **Model Space** y sus
 grupos de dibujo. La vista se maneja **como en AutoCAD** (rueda: acercar y alejar hacia el cursor;

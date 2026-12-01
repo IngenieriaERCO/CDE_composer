@@ -120,6 +120,10 @@
   // Zona borrador (Fase 10e): un «bloque» sin exportar cuyo origen es un rectángulo del Model
   // Space (c.bloque.zona = {rect, capas, excluir, modo, desmarcadas}); su nombre es c.bloque.nombre.
   const esZona = (c) => !!(c.bloque && c.bloque.zona);
+  // De «Agregar bloque» (un DXF de la carpeta de bloques, completo); por dentro es una zona.
+  const BA = window.EditorBloqueArchivo;
+  const esDeArchivo = (c) => !!BA && (esZona(c) || (!c.bloque && !!c.zona)) &&
+    BA.esDeCarpeta((c.bloque ? c.bloque.dxf : c.zona.dxf || {}).archivo, DATOS.carpeta_bloques);
   // Lo que se ve en la hoja (Fase 11): el dibujo y el margen de la hoja (el del detalle o el de
   // componedor.json), no la página del paquete con el margen de la exportación. c.pos sigue
   // siendo la esquina de la PÁGINA del paquete (posicion_mm): el dibujo no se mueve.
@@ -132,7 +136,8 @@
     : L.dibujoEnPapel(c.detalle, c.pos);
   const escalaDe = (c) => esBloque(c) ? c.escala : c.detalle.escala;
   const estadoBloque = (c) => B.estadoCaja(c.centro, paginaBloque(c), ZONA);
-  const sugeridaDe = (c) => c.bloque.sugerida !== undefined && c.bloque.sugerida !== null ? c.bloque.sugerida
+  const sugeridaDe = (c) => esDeArchivo(c) && c.bloque.zona.escala_dibujo ? c.bloque.zona.escala_dibujo
+    : c.bloque.sugerida !== undefined && c.bloque.sugerida !== null ? c.bloque.sugerida
     : B.escalaSugerida(c.bloque.tamano_m, B.margenHoja(), ZONA, escalasDe(c));
   const escalasDe = (c) => c.bloque.escalas || B.ESCALAS;
   const P = () => window.EditorPanelDxf || null; // el panel del DXF (vista previa); null sin él
@@ -308,11 +313,16 @@
           B.textoEscala(c.escala) + ")." });
       }
     }
-    const zonas = bloques.filter(esZona);
-    const soloBloques = bloques.length - zonas.length;
+    const deArchivo = bloques.filter(esDeArchivo);
+    const zonas = bloques.filter((c) => esZona(c) && !esDeArchivo(c));
+    const soloBloques = bloques.length - zonas.length - deArchivo.length;
     if (soloBloques) {
       lista.push({ nivel: "aviso", ids: [], texto: soloBloques + " bloque(s) del DXF sin exportar: el plano " +
         "se guarda como versión 3 y componer pedirá exportarlos primero." });
+    }
+    if (deArchivo.length) {
+      lista.push({ nivel: "aviso", ids: [], texto: deArchivo.length + " bloque(s) sin exportar: componer pedirá " +
+        "exportarlos primero («Exportar bloques del plano»)." });
     }
     if (zonas.length) {
       lista.push({ nivel: "aviso", ids: [], texto: zonas.length + " zona(s) borrador sin exportar: el plano " +
@@ -575,7 +585,7 @@
     rectSvg(nodoSvg("rect", { class: "pagina" }, g), pagina);
     rectSvg(nodoSvg("rect", { class: "dibujo" }, g), dibujoDe(c));
     nodoSvg("text", { class: "etiqueta", x: r.x + 3, y: r.y + 11 }, g).textContent =
-      c.id + " · " + B.textoEscala(c.escala) + (esZona(c) ? " · zona borrador (sin exportar)" : " · vista previa (sin exportar)");
+      c.id + " · " + B.textoEscala(c.escala) + (esDeArchivo(c) ? " · bloque (sin exportar)" : esZona(c) ? " · zona borrador (sin exportar)" : " · vista previa (sin exportar)");
     if (esZona(c)) g.classList.add("zona-borrador");
     const estadoTexto = !e.cabe ? "no cabe: sobran " + mm1(e.exceso[0]) + " × " + mm1(e.exceso[1]) + " mm" +
       (sugeridaDe(c) ? "; sugerida " + B.textoEscala(sugeridaDe(c)) : "")
@@ -771,7 +781,8 @@
       nodo("div", { class: "fila" }, ""),
       campo("X (mm)", guardada[0], 0),
       campo("Y (mm)", guardada[1], 1),
-      ...(c.zona ? [nodo("div", { class: "medida" }, "Exportado desde la zona «" + c.zona.nombre + "» del Model " +
+      ...(c.zona ? [nodo("div", { class: "medida" }, esDeArchivo(c) ? "Exportado desde el bloque «" +
+        c.zona.dxf.nombre + "», completo." : "Exportado desde la zona «" + c.zona.nombre + "» del Model " +
         "Space. Si cambia el DXF: «Volver a cargar» y «Volver a exportar zonas» (queda en este mismo lugar)."),
       ...(c.zona.escala_dibujo ? lineasEscalaDibujo(c.zona.escala_dibujo, c.detalle.escala) : [])] : []),
       nodo("div", { class: "medida" }, "Esquina inferior izquierda de la PÁGINA (posicion_mm)."),
@@ -897,12 +908,14 @@
     const titulo = nodo("div", { class: "fila" });
     titulo.appendChild(nodo("strong", {}, c.id));
     const etiqueta = etiquetaDe(b); // un anónimo se muestra por capa + handle, no por su *U
-    titulo.appendChild(nodo("span", { class: "medida" }, esZona(c) ? " · zona borrador del Model Space · sin exportar"
+    titulo.appendChild(nodo("span", { class: "medida" }, esDeArchivo(c) ? " · bloque completo · sin exportar"
+      : esZona(c) ? " · zona borrador del Model Space · sin exportar"
       : " · bloque «" + etiqueta + "» · sin exportar"));
     const filas = [titulo, ...(esZona(c) ? filasZona(c) : [
       nodo("div", { class: "medida" }, b.dxf.nombre + (etiqueta !== b.nombre ? " · anónimo " + b.nombre : "") +
         (b.ocurrencia > 1 || b.total_ocurrencias > 1 ? " · ocurrencia " + b.ocurrencia : "") + " · handle " + b.handle)]),
-      nodo("div", { class: "medida" }, "Tamaño real: " + numero1(b.tamano_m[0]) + " × " + numero1(b.tamano_m[1]) + " m")];
+      nodo("div", { class: "medida" }, (esDeArchivo(c) ? "Tamaño con holgura (al componer se recorta al dibujo): "
+        : "Tamaño real: ") + numero1(b.tamano_m[0]) + " × " + numero1(b.tamano_m[1]) + " m")];
     const fila = nodo("div", { class: "fila" });
     fila.appendChild(nodo("label", { for: "escala-bloque" }, "Escala"));
     const selector = nodo("select", { id: "escala-bloque" });
@@ -941,7 +954,7 @@
     filas.push(nodo("div", { class: "medida" }, "Teclas + y − (o el tirador de la esquina) cambian la escala."));
     const botones = nodo("div", { class: "botones" });
     const acciones = [
-      ...(esZona(c) && window.EditorPanelZonas ? [["Editar zona…", () => window.EditorPanelZonas.editar(c)]] : []),
+      ...(esZona(c) && !esDeArchivo(c) && DATOS.modelspace !== false && window.EditorPanelZonas ? [["Editar zona…", () => window.EditorPanelZonas.editar(c)]] : []),
       ["Centrar", () => moverCentro(c, B.centroZona(ZONA))],
       ["Escala sugerida", () => sugerida && cambiarEscala(c, sugerida)],
       ["Ajustar a la hoja", () => ajustarALaHoja(c)],
@@ -970,6 +983,10 @@
     input.title = "El nombre del paquete al exportar (<nombre>_1-N). No cambia al exportar.";
     input.addEventListener("change", () => renombrarZona(c, input.value));
     fila.appendChild(input);
+    if (esDeArchivo(c)) {
+      return [fila, nodo("div", { class: "medida" }, "El dibujo completo de " + b.dxf.nombre + "."),
+        ...(z.escala_dibujo ? lineasEscalaDibujo(z.escala_dibujo, c.escala) : [])];
+    }
     const n = (v) => v.toFixed(3).replace(".", ",");
     const capas = z.capas ? "solo " + z.capas.length + " capa(s)" : z.excluir ? "todas menos " + z.excluir.length
       : "todas las capas";
@@ -1148,7 +1165,7 @@
     lista.replaceChildren(...estado.colocaciones.map((c) => {
       const li = nodo("li", { class: c.id === estado.seleccion ? "sel" : "" }, esBloque(c)
         ? c.id + " (centro " + mm1(c.centro[0]) + "; " + mm1(c.centro[1]) + ") · " + B.textoEscala(c.escala) +
-          (esZona(c) ? " · zona borrador" : " · sin exportar")
+          (esZona(c) && !esDeArchivo(c) ? " · zona borrador" : " · sin exportar")
         : c.id + " (" + mm1(c.pos[0]) + "; " + mm1(c.pos[1]) + ")");
       li.addEventListener("click", () => seleccionar(c.id));
       return li;

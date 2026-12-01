@@ -61,6 +61,14 @@
   const previas = new Map(); // "sha256|handle|estilo" → estado de su vista previa
   window.EditorPruebaDxf = { vista, conexion, previas };
   const UI = () => window.EditorUI || null;
+  // «Agregar bloque» (editor_panel_bloques.js): un DXF por bloque, cada uno con su catálogo.
+  const PB = () => window.EditorPanelBloques || null;
+  const catalogoDe = (dxf) => (PB() ? PB().catalogo(dxf) : null);
+  const DATOS = JSON.parse(document.getElementById("datos-editor").textContent);
+  // "modelspace": false (componedor.json): sin «Cargar DXF» en la barra, ni «Zonas del modelo», ni
+  // la lista de bloques. El DXF de un plano viejo se carga desde «Exportar».
+  const MODELSPACE = DATOS.modelspace !== false;
+  boton.hidden = !MODELSPACE;
 
   if (!conexion) {
     boton.disabled = true;
@@ -219,7 +227,7 @@
       linea.appendChild(nodo("span", {}, prep.texto));
       c.appendChild(linea);
     }
-    if (window.EditorPanelZonas) {
+    if (MODELSPACE && window.EditorPanelZonas) {
       const zonas = nodo("button", { type: "button", id: "btn-zonas-modelo" }, "Zonas del modelo…");
       zonas.disabled = !catalogo.sesion_activa || !!vista.recargar;
       zonas.title = zonas.disabled ? "Vuelva a cargar el DXF para usar las zonas del modelo."
@@ -239,6 +247,7 @@
     }
     if (catalogo.avisos.length) c.appendChild(lista(catalogo.avisos, "avisos-dxf"));
     if (catalogo.problemas.length) c.appendChild(lista(catalogo.problemas, "problemas-dxf"));
+    if (!MODELSPACE) return c;
     const bloques = nodo("div", { class: "bloques-dxf" });
     const { nombrados, anonimos } = D.separarBloques(catalogo);
     for (const b of nombrados) bloques.appendChild(tarjetaBloque(b, catalogo));
@@ -351,6 +360,7 @@
   function alCambiarCarpeta(catalogo) {
     if (catalogo.sesion_activa) vista.recargar = null;
     for (const [k, e] of previas) {
+      if (e.sha256) continue; // de un bloque de «Agregar bloque»: no depende del DXF cargado
       if (e.estado !== "lista" || !k.startsWith(catalogo.dxf.sha256 + "|")) previas.delete(k);
     }
     if (UI()) UI().catalogoCambiado(catalogo);
@@ -370,6 +380,15 @@
   function previa(b) {
     const k = clave(b);
     if (previas.has(k)) return previas.get(k);
+    const propio = b.zona ? catalogoDe(b.dxf) : null; // un bloque de «Agregar bloque»
+    if (propio) {
+      if (propio.error) return { estado: "error", mensaje: "Sin vista previa: " + propio.error };
+      if (!propio.dxf) {
+        PB().abrir(b.dxf);
+        return { estado: "pidiendo" };
+      }
+      return empezarZona(k, b, propio.unidades.mm_por_unidad, b.dxf.sha256);
+    }
     const catalogo = vista.estado && vista.estado.dxf;
     if (!catalogo || catalogo.dxf.sha256 !== b.dxf.sha256) {
       return { estado: "sin_dxf", mensaje: "Sin vista previa: cargue «" + b.dxf.nombre + "» con «Cargar DXF»." };
@@ -380,12 +399,7 @@
     if (b.zona) { // zona borrador: la vista de la zona, con su filtro de capas
       const mmU = catalogo.unidades ? catalogo.unidades.mm_por_unidad : null;
       if (!mmU) return { estado: "error", mensaje: "El DXF no tiene unidades verificadas: sin vista previa." };
-      const e = { estado: "pidiendo", zona: b.zona, caja_cad: { min: [b.zona.rect[0], b.zona.rect[1]],
-        max: [b.zona.rect[2], b.zona.rect[3]] }, estilo: vista.estilo, mm_por_unidad: mmU, url: null, datos: null,
-        tarea: null };
-      previas.set(k, e);
-      pedirPrevia(k, e);
-      return e;
+      return empezarZona(k, b, mmU, null);
     }
     const bc = catalogo.bloques.find((x) => x.handle === b.handle);
     if (!bc) return { estado: "error", mensaje: "El bloque ya no está en el DXF cargado." };
@@ -399,12 +413,21 @@
     return e;
   }
 
+  function empezarZona(k, b, mmU, sha256) {
+    const e = { estado: "pidiendo", zona: b.zona, caja_cad: { min: [b.zona.rect[0], b.zona.rect[1]],
+      max: [b.zona.rect[2], b.zona.rect[3]] }, estilo: vista.estilo, mm_por_unidad: mmU, url: null, datos: null,
+      tarea: null, sha256 };
+    previas.set(k, e);
+    pedirPrevia(k, e);
+    return e;
+  }
+
   async function pedirPrevia(k, e) {
     try {
       const r = e.zona
         ? await cliente.previaZona(Object.assign({ zona: e.zona.rect, vista: e.zona.rect },
           e.zona.capas ? { capas: e.zona.capas } : {}, e.zona.excluir ? { excluir: e.zona.excluir } : {},
-          e.estilo ? { estilo: e.estilo } : {}))
+          e.estilo ? { estilo: e.estilo } : {}, e.sha256 ? { sha256: e.sha256 } : {}))
         : await cliente.previa(e.ref, e.estilo || undefined);
       e.tarea = r.tarea.id;
       const fin = await S.seguirTarea(cliente, r.tarea.id, () => {});
@@ -415,7 +438,7 @@
         e.estado = "lista";
       } else {
         const codigo = fin.error && fin.error.codigo;
-        if (codigo === "DXF_CHANGED" || codigo === "NO_SESSION") {
+        if (!e.sha256 && (codigo === "DXF_CHANGED" || codigo === "NO_SESSION")) {
           previas.delete(k);
           vista.recargar = codigo === "DXF_CHANGED"
             ? "El DXF cambió en el disco desde que se cargó: vuelva a cargarlo para ver las vistas previas."
@@ -430,7 +453,7 @@
       }
     } catch (err) {
       if (previas.get(k) !== e) return;
-      if (err.estadoHttp === 409) {
+      if (err.estadoHttp === 409 && !e.sha256) {
         previas.delete(k);
         vista.recargar = err.message;
         pintar();
@@ -453,6 +476,7 @@
   function reintentar(b) {
     const e = previas.get(clave(b));
     if (e && e.estado === "error") previas.delete(clave(b));
+    if (PB() && PB().es(b.dxf)) PB().abrir(b.dxf, true);
   }
 
   // La sección «Exportar» va en su propio contenedor (debajo del panel): el editor la repinta
@@ -476,7 +500,8 @@
 
   function pintarEstilo() {
     const e = vista.estado;
-    const visible = !!(vista.estilos && e && e.exportador && e.exportador.disponible && e.dxf);
+    const visible = !!(vista.estilos && e && e.exportador && e.exportador.disponible &&
+      (e.dxf || (e.bloques && e.bloques.disponible)));
     anfitrionEstilo.hidden = !visible;
     if (!visible) {
       anfitrionEstilo.replaceChildren();
@@ -574,6 +599,23 @@
 
   const esZonaDelPlano = (c) => (c.bloque && c.bloque.zona) || (!c.bloque && c.zona);
 
+  /** Del DXF de un plano viejo: ni de la carpeta de bloques, ni el que está cargado. */
+  const deDxfViejo = (c) => {
+    const dxf = c.bloque ? c.bloque.dxf : c.zona ? c.zona.dxf : null;
+    return !!dxf && !(PB() && PB().es(dxf));
+  };
+
+  /** "modelspace": false: cargar el DXF de un plano hecho con «Zonas del modelo», para exportarlo. */
+  function filaDxfViejo() {
+    const fila = nodo("div", { class: "dato" }, "Este plano tiene zonas o bloques de un DXF del flujo anterior. Solo " +
+      "hace falta cargarlo para exportarlos. ");
+    const cargar = nodo("button", { type: "button", id: "btn-cargar-dxf-viejo" }, "Cargar ese DXF…");
+    cargar.disabled = boton.disabled;
+    cargar.addEventListener("click", () => boton.click());
+    fila.appendChild(cargar);
+    return fila;
+  }
+
   function seccionExportar() {
     const ui = UI();
     const pendientes = ui ? ui.colocaciones().filter((c) => c.bloque) : [];
@@ -590,6 +632,9 @@
     const caja = nodo("div", { class: "exportar-dxf" });
     caja.appendChild(nodo("div", { class: "nombre" }, "Exportar"));
     const enCurso = x.trabajos.some(enMarcha) || !!(x.todas && x.todas.enMarcha);
+    const cosas = MODELSPACE ? "zonas" : "bloques";
+    if (!MODELSPACE && ui && (hojas.length ? hojas : [{ colocaciones: ui.colocaciones() }])
+      .some((h) => h.colocaciones.some(deDxfViejo))) caja.appendChild(filaDxfViejo());
     if (variasHojas) {
       const todas = nodo("button", { type: "button", id: "btn-exportar-todas" },
         "Exportar todas las hojas (" + borradoresProyecto + ")");
@@ -600,7 +645,7 @@
       caja.appendChild(todas);
       if (zonasProyecto) {
         const re = nodo("button", { type: "button", id: "btn-reexportar-todas" },
-          "Volver a exportar zonas de todas las hojas (" + zonasProyecto + ")");
+          "Volver a exportar " + cosas + " de todas las hojas (" + zonasProyecto + ")");
         re.disabled = enCurso || x.pidiendo;
         re.title = "Exporta otra vez TODAS las zonas de TODAS las hojas (para cuando cambió el DXF), cada una en su " +
           "lugar de hoy. Primero «Volver a cargar» el DXF.";
@@ -610,7 +655,7 @@
     }
     if (x.todas) caja.appendChild(cajaTodas());
     const boton = nodo("button", { type: "button", id: "btn-exportar" },
-      (zonas ? "Exportar bloques y zonas del plano (" : "Exportar bloques del plano (") + bloques + ")");
+      (zonas && MODELSPACE ? "Exportar bloques y zonas del plano (" : "Exportar bloques del plano (") + bloques + ")");
     boton.disabled = !bloques || enCurso || x.pidiendo;
     boton.title = "Un paquete (PDF + manifiesto) por bloque y por zona, a su escala, en la carpeta de paquetes " +
       "del DXF; cada uno queda como detalle en el lugar de su borrador";
@@ -618,7 +663,7 @@
     caja.appendChild(boton);
     if (todasLasZonas) {
       const otra = nodo("button", { type: "button", id: "btn-reexportar-zonas" },
-        "Volver a exportar zonas (" + todasLasZonas + ")");
+        "Volver a exportar " + cosas + " (" + todasLasZonas + ")");
       otra.disabled = enCurso || x.pidiendo;
       otra.title = "Exporta otra vez TODAS las zonas del plano (para cuando cambió el DXF), cada una con su " +
         "nombre, capas y escala, en el lugar donde está hoy en la hoja. Primero «Volver a cargar» el DXF.";
@@ -714,7 +759,10 @@
     if (!ui || (x.todas && x.todas.enMarcha)) return;
     const catalogo = vista.estado && vista.estado.dxf;
     const hojas = ui.hojasParaExportar();
-    const { cola, omitidos } = window.EditorZonas.colaDeHojas(hojas, catalogo, ui.zona(), vista.estilo || null, soloZonas);
+    if (PB()) await PB().abrirTodos([].concat(...hojas.map((h) => h.colocaciones)));
+    if (x.todas && x.todas.enMarcha) return;
+    const { cola, omitidos } = window.EditorZonas.colaDeHojas(hojas, catalogo, ui.zona(), vista.estilo || null, soloZonas,
+      catalogoDe);
     const t = x.todas = { enMarcha: true, soloZonas: !!soloZonas, total: cola.length, hecho: 0, hojas: hojas.length,
       inicio: Date.now(), exportados: 0, fallas: [], omitidos, actual: null, tarea: null, cancelando: false,
       cancelado: false, pendientes: 0 };
@@ -774,11 +822,16 @@
   async function exportar(soloZonas) {
     const ui = UI();
     if (!ui) return;
+    if (x.pidiendo) return;
+    x.pidiendo = true; // mientras se abren los DXF de los bloques
+    pintar();
+    if (PB()) await PB().abrirTodos(ui.colocaciones());
+    x.pidiendo = false;
     const catalogo = vista.estado && vista.estado.dxf;
     const { pedidos, omitidos } = soloZonas ? { pedidos: [], omitidos: [] }
       : B.pedidosExportar(ui.colocaciones(), catalogo, ui.zona());
     const zonas = window.EditorZonas
-      ? window.EditorZonas.pedidosZonas(ui.colocaciones(), catalogo, ui.zona(), vista.estilo || null, !!soloZonas)
+      ? window.EditorZonas.pedidosZonas(ui.colocaciones(), catalogo, ui.zona(), vista.estilo || null, !!soloZonas, catalogoDe)
       : { pedidos: [], omitidos: [] };
     x.omitidos = omitidos.concat(zonas.omitidos);
     x.trabajos = x.trabajos.filter(enMarcha); // los terminados de antes ya no hacen falta
@@ -794,7 +847,8 @@
       if (pedidos.length) r = await cliente.exportar(pedidos, vista.estilo || undefined);
       // Una tarea por zona, con el centro del borrador: el detalle queda donde estaba.
       for (const p of zonas.pedidos) {
-        const t = { foto: (await cliente.exportarZona(p.cuerpo)).tarea, ids: [p.id], escala: p.cuerpo.escala };
+        const t = { foto: (await cliente.exportarZona(p.cuerpo)).tarea, ids: [p.id], escala: p.cuerpo.escala,
+          deBloque: !!p.cuerpo.sha256 };
         nuevos.push(t);
       }
     } catch (err) {
@@ -836,7 +890,7 @@
       for (const id of t.ids) UI().aplicarExportado(id, t.foto.resultado);
     }
     const codigo = t.foto.error && t.foto.error.codigo;
-    if (codigo === "DXF_CHANGED" || codigo === "NO_SESSION") {
+    if (!t.deBloque && (codigo === "DXF_CHANGED" || codigo === "NO_SESSION")) {
       vista.recargar = codigo === "DXF_CHANGED"
         ? "El DXF cambió en el disco: vuelva a cargarlo y exporte de nuevo."
         : "El trabajador ya no tiene este DXF cargado: vuelva a cargarlo.";

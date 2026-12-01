@@ -32,6 +32,11 @@ Estilo de impresión (estilos_impresion.py): `estilos()` da la lista de tablas .
 exportación `estilo: {"ctb": <nombre de la lista> | null, "transparencia": bool}` (sin él, los
 de componedor.json); la ruta de la tabla la pone el servidor.
 
+«Agregar bloque» (bloque_archivo.py): cada DXF de `carpeta_bloques` es un dibujo completo. Se
+abre en un turno (`load`, vista de todo el dibujo y `texts`) y desde ahí es una zona de su
+tamaño: las vistas previas y la exportación de zona llevan su `sha256`. El trabajador tiene un
+solo DXF a la vez: cada pedido, en su turno, carga el que le toca si hay otro (`_turno`).
+
 Datos: aquí no pasa nada de `firmas/` (el editor ya trae solo los nombres) y la única ruta que
 se carga es la que eligió el cuadro; el editor nunca manda rutas.
 """
@@ -46,6 +51,16 @@ from pathlib import Path
 from typing import ClassVar
 
 from componedor import estilos_impresion as impresion
+from componedor.bloque_archivo import (
+    MAX_AMPLIACIONES,
+    BibliotecaBloques,
+    BloqueInvalido,
+    avisos_de_caja,
+    caja_con_tinta,
+    vista_ampliada,
+    zona_completa,
+    zona_que_cabe,
+)
 from componedor.bloques_dxf import catalogo_dxf, pagina_mm
 from componedor.canal_trabajador import (
     EN_COLA,
@@ -84,7 +99,7 @@ from componedor.inventario import ESCALA_MAXIMA
 from componedor.localizacion_editor import LocalizacionEditor
 from componedor.mensajes_trabajador import para_el_usuario
 from componedor.ortofoto_editor import OrtofotoEditor
-from componedor.preparacion_previa import PreparacionPrevia, pedido_preparar
+from componedor.preparacion_previa import PREPARANDO, PreparacionPrevia, pedido_preparar
 from componedor.previa_dxf import (
     CARPETA_PREVIAS,
     leer_previa,
@@ -100,6 +115,7 @@ from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 from componedor.textos_zona import leer_textos, pedido_textos
 from componedor.trabajador import (
     ARCHIVO_REGISTRO,
+    ErrorTrabajador,
     Trabajador,
     TrabajadorNoDisponible,
     admite_textos,
@@ -107,6 +123,7 @@ from componedor.trabajador import (
     resolver_comando,
 )
 
+ESPERA_PREPARADA_S = 60.0  # por la vista preparada de un bloque (son archivos pequeños)
 SIN_SECCION = ("componedor.json no tiene la sección «exportador»: el editor funciona, pero sin "
                "«Cargar DXF».")
 
@@ -136,7 +153,8 @@ class AplicacionEditor:
                  elegir_ortofoto: Callable[[Path | None], Path | None] | None = None,
                  intervalo_cuadricula_m: float = 50.0,
                  elegir_localizacion: Callable[[Path | None], Path | None] | None = None,
-                 margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM):
+                 margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM,
+                 carpeta_bloques: Path | None = None, modelspace: bool = True):
         self.ruta_html = Path(ruta_html)
         # El borde que se deja en la hoja alrededor del dibujo de cada detalle (el paquete trae
         # el de la exportación, más ancho, y componer recorta): con él se mide si «cabe».
@@ -179,6 +197,13 @@ class AplicacionEditor:
         self.carpeta_inicial: Path | None = None
         self.ultimo_latido = time.monotonic()
         self._dialogo = threading.Lock()
+        # «Agregar bloque»: un DXF por bloque. El trabajador tiene UN DXF a la vez: cada pedido
+        # carga en su turno el que le toca (`_asegurar_sesion`).
+        self.biblioteca = BibliotecaBloques(carpeta_bloques) if carpeta_bloques else None
+        self.modelspace = modelspace
+        self._bloques: dict[str, dict] = {}  # sha256 → su registro (`_al_abrir_bloque`)
+        # Lo que tiene cargado el trabajador: (generación, sha256, sesión, prepare_preview).
+        self._en_trabajador: tuple[int, str, str, dict | None] | None = None
 
     # --- exportador ----------------------------------------------------------------------------
 
@@ -212,6 +237,9 @@ class AplicacionEditor:
         return {"servidor": True,
                 "exportador": {"disponible": motivo is None, "mensaje": motivo,
                                "trabajador": trabajador},
+                "bloques": {"disponible": self.biblioteca is not None and motivo is None,
+                            "carpeta": str(self.biblioteca.carpeta) if self.biblioteca else None},
+                "modelspace": self.modelspace,
                 "dxf": dxf, "tarea": tarea.foto() if tarea else None,
                 "ortofoto": self.ortofoto.estado(), "localizacion": self.localizacion.estado()}
 
@@ -291,12 +319,13 @@ class AplicacionEditor:
              "include_layers": False,
              "anonymous_min_entities": self.config.anonimos_min_entidades,
              **({"prepare_preview": preparar} if preparar is not None else {})},
-            procesar=lambda data, t: self._al_cargar(data, t, ruta, firma))
+            procesar=lambda data, t: self._al_cargar(data, t, ruta, firma, preparar),
+            preparar=self._olvidar_sesion)
         self._tarea_carga = tarea.id
         return tarea.foto()
 
     def _al_cargar(self, data: dict, tarea: Tarea, ruta: Path,
-                   firma: tuple[int, int] | None = None) -> dict:
+                   firma: tuple[int, int] | None = None, preparar: dict | None = None) -> dict:
         catalogo = catalogo_dxf(data, self.zona,  # RespuestaInvalida es ValueError
                                 anonimos_min=self.config.anonimos_min_entidades,
                                 margen_hoja_mm=self.margen_hoja_mm)
@@ -304,7 +333,199 @@ class AplicacionEditor:
         self.dxf, self._generacion_dxf = catalogo, tarea.generacion
         self.preparacion.al_cargar(catalogo.get("sesion"), data.get("preview_preparation"))
         self._firma_dxf = firma
+        self._en_trabajador = (tarea.generacion, catalogo["dxf"]["sha256"], catalogo["sesion"],
+                               preparar)
         return catalogo
+
+    # --- un DXF a la vez en el trabajador: por turnos -----------------------------------------
+
+    def _olvidar_sesion(self, _pedir, tarea: Tarea) -> dict:
+        """Antes de un `load`: el trabajador suelta lo que tenía aunque la carga falle."""
+        self._en_trabajador = None
+        return tarea.datos
+
+    def _cargar_en_turno(self, ruta: Path, preparar: dict | None, pedir) -> dict:
+        self._en_trabajador = None
+        data = pedir("load", {
+            "dxf": str(ruta), "units": None, "margin_mm": self.config.margen_mm,
+            "include_layers": False,
+            "anonymous_min_entities": self.config.anonimos_min_entidades,
+            "prepare_preview": preparar if preparar is not None else False})
+        dxf = data.get("dxf") if isinstance(data.get("dxf"), dict) else {}
+        if not (isinstance(data.get("session"), str) and isinstance(dxf.get("sha256"), str)):
+            raise ValueError("la respuesta de «load» no trae «session» y «dxf.sha256»")
+        self._en_trabajador = (self.canal.generacion, dxf["sha256"], data["session"], preparar)
+        self.preparacion.al_cargar(data["session"], data.get("preview_preparation"))
+        return data
+
+    def _asegurar_sesion(self, sha256: str, ruta: Path, firma, pedir,
+                         preparar: dict | None = None) -> str:
+        """La sesión del DXF en el trabajador; si tiene otro cargado, carga este en el turno.
+        `preparar`: hace falta su vista previa preparada con ese estilo (None: da igual)."""
+        viva = self._en_trabajador
+        if (viva is not None and viva[0] == self.canal.generacion and viva[1] == sha256
+                and (preparar is None or viva[3] == preparar)):
+            return viva[2]
+        if firma_archivo(ruta) == firma:
+            self._cargar_en_turno(ruta, preparar, pedir)
+            if self._en_trabajador[1] == sha256:
+                return self._en_trabajador[2]
+        raise FalloDeTarea("DXF_CHANGED", f"«{ruta.name}» cambió en el disco desde que se abrió.",
+                           "Vuelva a abrirlo.")
+
+    def _esperar_preparada(self, sesion: str, tarea: Tarea) -> None:
+        """Espera la vista previa preparada (trae el texto real). Si falla o tarda demasiado, la
+        vista sale igual, con los textos como cajas."""
+        limite = time.monotonic() + ESPERA_PREPARADA_S
+        while time.monotonic() < limite and self.canal.generacion == tarea.generacion:
+            e = self.preparacion.estado(sesion)
+            if e is None or e["estado"] != PREPARANDO:
+                return
+            if tarea.cancelando:
+                raise ErrorTrabajador("CANCELLED", "Cancelado.")
+            time.sleep(0.05)
+
+    def _turno(self, reg: dict, datos: dict, preparar: dict | None = None):
+        """El `preparar` de un pedido de ese DXF: asegura su sesión y la pone en los datos."""
+        def al_turno(pedir, tarea: Tarea) -> dict:
+            sha = reg["dxf"]["sha256"]
+            sesion = self._asegurar_sesion(sha, reg["ruta"], reg["firma"], pedir, preparar)
+            if preparar is not None:
+                self._esperar_preparada(sesion, tarea)
+            if self.dxf is not None and self.dxf["dxf"]["sha256"] == sha:
+                self.dxf = {**self.dxf, "sesion": sesion}
+            return {**datos, "session": sesion}
+        return al_turno
+
+    def _registro_viejo(self, dxf: dict) -> dict:
+        """El registro del DXF de «Cargar DXF» (como el de un bloque), con lo de este momento."""
+        return {**dxf, "ruta": self._ruta_dxf, "firma": self._firma_dxf}
+
+    # --- «Agregar bloque»: un DXF por bloque ----------------------------------------------------
+
+    def elegir_bloque(self, estilo=None) -> dict:
+        """Abre el cuadro en la carpeta de bloques y encola abrir el elegido.
+        {"elegido", "tarea"}. Solo archivos de la carpeta o de sus subcarpetas."""
+        biblioteca = self._exigir_biblioteca()
+        preparar = self._preparar(estilo)
+        if not self._dialogo.acquire(blocking=False):
+            raise ErrorAplicacion(409, "Ya hay un cuadro abierto para elegir el DXF.")
+        try:
+            biblioteca.carpeta.mkdir(parents=True, exist_ok=True)
+            ruta = self._elegir(biblioteca.carpeta)
+            if ruta is not None:
+                ruta = biblioteca.validar(ruta)
+        except (DxfInvalido, BloqueInvalido) as e:
+            raise ErrorAplicacion(400, str(e)) from None
+        finally:
+            self._dialogo.release()
+        if ruta is None:
+            return {"elegido": None, "tarea": None}
+        return {"elegido": ruta.name, "tarea": self._abrir_bloque(ruta, preparar)}
+
+    def abrir_bloque(self, sha256, estilo=None) -> dict:
+        """Abre un bloque de un plano guardado, por su SHA-256. {"tarea"}; 404 si ningún archivo
+        de la carpeta lo tiene."""
+        biblioteca = self._exigir_biblioteca()
+        if not isinstance(sha256, str) or not sha256:
+            raise ErrorAplicacion(400, "Falta «sha256».")
+        preparar = self._preparar(estilo)
+        ruta = biblioteca.buscar(sha256)
+        if ruta is None:
+            raise ErrorAplicacion(404, "El DXF de este bloque ya no está en la carpeta de bloques, "
+                                       "o cambió desde que se agregó: quítelo y agréguelo otra vez.")
+        return {"tarea": self._abrir_bloque(ruta, preparar)}
+
+    def _exigir_biblioteca(self) -> BibliotecaBloques:
+        motivo = self.motivo_sin_exportador()
+        if motivo is None and self.biblioteca is None:
+            motivo = "componedor.json no dice dónde están los bloques (carpeta_bloques)."
+        if motivo is not None:
+            raise ErrorAplicacion(409, motivo)
+        return self.biblioteca
+
+    def _abrir_bloque(self, ruta: Path, preparar: dict | None) -> dict:
+        """Encola, en un solo turno: `load`, la vista de todo el dibujo (su caja) y `texts` (la
+        escala escrita). Foto de la tarea."""
+        canal, hallado = self._asegurar_canal(), {}
+
+        def al_turno(pedir, tarea: Tarea) -> dict:
+            firma = firma_archivo(ruta)
+            data = self._cargar_en_turno(ruta, preparar, pedir)
+            catalogo = catalogo_dxf(data, self.zona, margen_hoja_mm=self.margen_hoja_mm)
+            if not admite_textos(canal.listo):
+                raise FalloDeTarea("PROTOCOLO", "El Exportador Vectorial instalado es muy viejo "
+                                   "para «Agregar bloque» (hace falta el protocolo 1.3).",
+                                   "Actualícelo.")
+            unidades = catalogo["unidades"]
+            if not (unidades["verificadas"] and unidades["mm_por_unidad"]):
+                raise FalloDeTarea("SIN_UNIDADES", f"«{ruta.name}» no tiene unidades: no se sabe "
+                                   f"su tamaño en la hoja.", "Póngalas en AutoCAD (UNITS: metros) "
+                                   "y guárdelo de nuevo.")
+            self._esperar_preparada(catalogo["sesion"], tarea)
+            respuesta = pedir("preview", {**pedido_previa_zona(catalogo["sesion"]),
+                                          **(preparar or {})})
+            if respuesta.get("bounds") is None:
+                raise FalloDeTarea("VACIO", f"«{ruta.name}» no tiene nada visible en el Model "
+                                   f"Space.", "Revíselo en AutoCAD (capas apagadas o congeladas).")
+            previa = leer_previa_zona(respuesta, self.carpeta_previas)
+            caja = [*previa["caja_cad"]["min"], *previa["caja_cad"]["max"]]
+            caja = self._caja_dibujada(catalogo["sesion"], caja, preparar, pedir)
+            try:
+                zona = zona_completa(caja)
+            except BloqueInvalido as e:
+                raise FalloDeTarea("VACIO", f"«{ruta.name}»: {e}") from None
+            hallado.update(catalogo=catalogo, firma=firma, zona=zona, caja=caja,
+                           avisos=avisos_de_caja(caja, previa["grupos"], previa["filas_capas"],
+                                                 previa["entidades"]["sin_caja"]))
+            return pedido_textos(catalogo["sesion"], zona)
+
+        return canal.encolar("bloque", "texts", {}, preparar=al_turno,
+                             procesar=lambda data, t: self._al_abrir_bloque(data, ruta, hallado)
+                             ).foto()
+
+    def _caja_dibujada(self, sesion: str, caja: list[float], preparar: dict | None, pedir
+                       ) -> list[float]:
+        """La caja del bloque hasta donde llega la tinta de verdad (los textos largos se salen
+        de su caja estimada). Ver bloque_archivo.caja_con_tinta."""
+        for _ in range(MAX_AMPLIACIONES):
+            previa = leer_previa_zona(
+                pedir("preview", {**pedido_previa_zona(sesion, vista=vista_ampliada(caja)),
+                                  **(preparar or {})}), self.carpeta_previas)
+            caja, toca = caja_con_tinta(previa["png"], previa["cad_a_px"], caja)
+            if not toca:
+                break
+        return caja
+
+    def _al_abrir_bloque(self, data: dict, ruta: Path, hallado: dict) -> dict:
+        """Guarda el registro del bloque. {catalogo, nombre, zona, tamano_m, textos, avisos}."""
+        catalogo = hallado["catalogo"]
+        # Lo mismo que da «Cargar DXF», sin la lista de bloques internos: aquí no se usan.
+        ligero = {k: catalogo[k] for k in ("sesion", "unidades", "margen_mm", "escalas", "avisos")}
+        ligero["dxf"] = {**catalogo["dxf"], "archivo_plano": self.archivo_para_plano(ruta)}
+        ligero["sesion_activa"] = True
+        self._bloques[ligero["dxf"]["sha256"]] = {
+            **ligero, "ruta": ruta, "firma": hallado["firma"],
+            "carpeta": self.biblioteca.nombre_carpeta(ruta)}
+        c, mm, textos = hallado["caja"], ligero["unidades"]["mm_por_unidad"], leer_textos(data)
+        # La escala del dibujo (la única, o la que más se repite): a esa debe caber si se puede.
+        escalas = [e for e in textos["candidatos"] if e["n"] > 1]
+        n = max(escalas, key=lambda e: e["veces"])["n"] if escalas else None
+        x0, y0, x1, y1 = zona = hallado["zona"] if n is None else zona_que_cabe(
+            c, lambda z: exceso_de_tamano(pagina_de_zona(z, mm, n, self.margen_hoja_mm),
+                                          self.zona) == (0.0, 0.0))
+        k = mm / 1000
+        return {"catalogo": ligero, "nombre": ruta.stem, "zona": zona,
+                "tamano_m": [(x1 - x0) * k, (y1 - y0) * k],
+                # Sin la holgura: lo que mide el dibujo (para mostrarlo).
+                "dibujo_m": [(c[2] - c[0]) * k, (c[3] - c[1]) * k], "textos": textos,
+                "avisos": hallado["avisos"]}
+
+    def _registro_bloque(self, sha256) -> dict:
+        reg = self._bloques.get(sha256) if isinstance(sha256, str) else None
+        if reg is None:
+            raise ErrorAplicacion(404, "Ese bloque no está abierto en este servidor.")
+        return reg
 
     def archivo_para_plano(self, ruta: Path) -> str:
         """Ruta del DXF para el plano.json: relativa a la carpeta del editor (los planos van
@@ -389,7 +610,10 @@ class AplicacionEditor:
             tarea = self.canal.encolar(
                 "previa", "preview", {**pedido_previa(dxf["sesion"], bloque["handle"]),
                                       **impresion.opciones(tabla, transparencia)},
-                procesar=lambda data, t: self._al_previar(data, t, ref))
+                procesar=lambda data, t: self._al_previar(data, t, ref),
+                preparar=self._turno(self._registro_viejo(dxf),
+                                     {**pedido_previa(dxf["sesion"], bloque["handle"]),
+                                      **impresion.opciones(tabla, transparencia)}))
             self._previa_por_ref[clave] = tarea.id
         return {"tarea": tarea.foto()}
 
@@ -404,14 +628,15 @@ class AplicacionEditor:
         return dxf
 
     def pedir_previa_zona(self, zona=None, vista=None, capas=None, excluir=None,
-                          escala=None, estilo=None) -> dict:
-        """Encola `preview` de una zona del Model Space (§4.1). {"tarea": foto}.
+                          escala=None, estilo=None, sha256=None) -> dict:
+        """Encola `preview` de una zona del Model Space (§4.1). {"tarea": foto}. `sha256`: de un
+        bloque abierto con «Agregar bloque»; sin él, del DXF de «Cargar DXF».
 
         Sin `zona` ni `vista`: todo el Model Space, con sus grupos. Dos pedidos iguales
         mientras el primero está en cola o en curso son una sola tarea."""
         tabla, transparencia = self._estilo(estilo)
-        dxf = self._dxf_activo()
-        if not admite_zonas(self.canal.listo):
+        dxf = self._dxf_activo() if sha256 is None else self._registro_bloque(sha256)
+        if sha256 is None and not admite_zonas(self.canal.listo):
             version = (self.canal.listo or {}).get("protocol_version")
             raise ErrorAplicacion(409, f"El Exportador Vectorial instalado habla el protocolo "
                                        f"{version} y no sabe de zonas del Model Space (hace "
@@ -421,13 +646,17 @@ class AplicacionEditor:
         except PedidoZonaInvalido as e:
             raise ErrorAplicacion(400, str(e)) from None
         datos.update(impresion.opciones(tabla, transparencia))
-        clave = (dxf["sesion"], "zona", json.dumps(datos, sort_keys=True))
+        # Un bloque espera su vista preparada (trae el texto real); el DXF grande, no.
+        turno = (self._turno(self._registro_viejo(dxf), datos) if sha256 is None
+                 else self._turno(dxf, datos, pedido_preparar(tabla.ruta if tabla else None,
+                                                              transparencia)))
+        clave = (sha256 or dxf["sesion"], "zona", json.dumps(datos, sort_keys=True))
         with self._candado:
             previa = self.canal.tarea(self._previa_por_ref.get(clave, ""))
             if previa is not None and previa.estado in (EN_COLA, EN_CURSO):
                 return {"tarea": previa.foto()}
             tarea = self.canal.encolar("previa_zona", "preview", datos,
-                                       procesar=self._al_previar_zona)
+                                       procesar=self._al_previar_zona, preparar=turno)
             self._previa_por_ref[clave] = tarea.id
         return {"tarea": tarea.foto()}
 
@@ -445,7 +674,8 @@ class AplicacionEditor:
         except PedidoZonaInvalido as e:
             raise ErrorAplicacion(400, str(e)) from None
         tarea = self.canal.encolar("textos_zona", "texts", datos,
-                                   procesar=lambda data, t: leer_textos(data))
+                                   procesar=lambda data, t: leer_textos(data),
+                                   preparar=self._turno(self._registro_viejo(dxf), datos))
         return {"tarea": tarea.foto()}
 
     def _al_previar_zona(self, data: dict, tarea: Tarea) -> dict:
@@ -502,6 +732,15 @@ class AplicacionEditor:
             raise ErrorAplicacion(409, "El DXF cambió en el disco desde que se cargó: vuelva a "
                                        "cargarlo («Volver a cargar») y exporte de nuevo.")
         return dxf
+
+    def _bloque_para_exportar(self, sha256) -> dict:
+        if self.config is None or self.config.paquetes is None:
+            raise ErrorAplicacion(409, SIN_SECCION)
+        reg = self._registro_bloque(sha256)
+        if firma_archivo(reg["ruta"]) != reg["firma"]:
+            raise ErrorAplicacion(400, f"«{reg['dxf']['nombre']}» cambió en el disco desde que se "
+                                       f"agregó: quítelo de la hoja y agréguelo otra vez.")
+        return reg
 
     def _leer_bloque(self, b, dxf: dict) -> dict:
         if not isinstance(b, dict):
@@ -563,13 +802,15 @@ class AplicacionEditor:
                 return self._asegurar_canal().terminada_sin_trabajador("exportar", resultado).foto()
             # El viejo (si hay) no se toca todavía: el nuevo se publica aparte.
             preparacion = carpeta_de_preparacion(carpeta, str(next(self._n_preparacion)))
+            datos = {"session": dxf["sesion"], "output_dir": str(preparacion.resolve()),
+                     "jobs": [trabajo],
+                     "options": {**self.OPCIONES_EXPORT,
+                                 **impresion.opciones(tabla, transparencia)}}
             tarea = self._asegurar_canal().encolar(
-                "exportar", "export",
-                {"session": dxf["sesion"], "output_dir": str(preparacion.resolve()),
-                 "jobs": [trabajo],
-                 "options": {**self.OPCIONES_EXPORT, **impresion.opciones(tabla, transparencia)}},
+                "exportar", "export", datos,
                 procesar=lambda data, t: self._al_exportar(data, t, p, pedido, carpeta,
-                                                           preparacion, paquete))
+                                                           preparacion, paquete),
+                preparar=self._turno(dxf if "ruta" in dxf else self._registro_viejo(dxf), datos))
             self._exportacion[clave] = tarea.id
             self._preparaciones[tarea.id] = preparacion
         return tarea.foto()
@@ -638,14 +879,16 @@ class AplicacionEditor:
     # --- exportar una zona del Model Space (Fase 10c) -------------------------------------------
 
     def exportar_zona(self, zona=None, capas=None, excluir=None, escala=None, nombre=None,
-                      centro_mm=None, estilo=None) -> dict:
-        """Un pedido `export` con un trabajo de zona (§5.4). {"tarea": foto}.
+                      centro_mm=None, estilo=None, sha256=None) -> dict:
+        """Un pedido `export` con un trabajo de zona (§5.4). {"tarea": foto}. `sha256`: de un
+        bloque abierto con «Agregar bloque»; sin él, del DXF de «Cargar DXF».
 
         `nombre` vacío: el primer `Zona_NN` libre en la carpeta del DXF (el resultado lo
         devuelve con `nombre_generado: true`, para guardarlo con la zona). `centro_mm`: dónde
         queda el centro de la zona en la hoja (por defecto, el centro del área de dibujo)."""
-        dxf = self._dxf_para_exportar()
-        if not admite_zonas(self.canal.listo):
+        dxf = (self._dxf_para_exportar() if sha256 is None
+               else self._bloque_para_exportar(sha256))
+        if sha256 is None and not admite_zonas(self.canal.listo):
             version = (self.canal.listo or {}).get("protocol_version")
             raise ErrorAplicacion(409, f"El Exportador Vectorial instalado habla el protocolo "
                                        f"{version} y no sabe exportar zonas del Model Space "
@@ -676,7 +919,9 @@ class AplicacionEditor:
         tabla, transparencia = self._estilo(estilo)
         sha_ctb = tabla.sha256 if tabla else None
         marca = impresion.marca(sha_ctb, transparencia)
-        carpeta = carpeta_del_dxf(self.config.paquetes, dxf["dxf"]["nombre"])
+        # Un bloque, con su subcarpeta en el nombre (ver BibliotecaBloques.nombre_carpeta).
+        carpeta = carpeta_del_dxf(self.config.paquetes, dxf["carpeta"] + ".dxf"
+                                  if "carpeta" in dxf else dxf["dxf"]["nombre"])
         carpeta.mkdir(parents=True, exist_ok=True)
         with self._candado:  # elegir el nombre libre y reservarlo, sin que otro pedido se cruce
             generado = base is None
@@ -751,8 +996,9 @@ class AplicacionEditor:
         for id_tarea, preparacion in list(self._preparaciones.items()):
             t = self.canal.tarea(id_tarea) if self.canal else None
             if todas or t is None or t.estado in FINALES:
-                limpiar_preparacion(preparacion, self.config.paquetes, self.config.para_borrar)
-                self._preparaciones.pop(id_tarea, None)
+                # El editor pregunta por varias tareas a la vez: cada carpeta la limpia uno solo.
+                if self._preparaciones.pop(id_tarea, None) is not None:
+                    limpiar_preparacion(preparacion, self.config.paquetes, self.config.para_borrar)
 
     def cancelar(self, id_tarea: str) -> dict:
         if self.canal is None or self.canal.tarea(id_tarea) is None:

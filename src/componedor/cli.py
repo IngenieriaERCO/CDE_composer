@@ -771,7 +771,9 @@ def preparar_servidor(args) -> ServidorEditor:
     app = AplicacionEditor(ruta_html, formato.zonas[ZONA_EDITABLE], exportador,
                            intervalo_cuadricula_m=leer_config_ortofoto(
                                args.config).cuadricula_intervalo_m,
-                           margen_hoja_mm=config.margen_detalle_mm)
+                           margen_hoja_mm=config.margen_detalle_mm,
+                           carpeta_bloques=config.carpeta_bloques,
+                           modelspace=config.modelspace)
     registro = exportador.trabajo / "servidor.log" if exportador else None
     return ServidorEditor(app, args.puerto, registro=registro)
 
@@ -1078,7 +1080,9 @@ def main(argv: list[str] | None = None) -> int:
                                        carpeta_firmas=opciones.firmas,
                                        ruta_proyecto=opciones.proyecto,
                                        carpeta_simbolos=opciones.simbolos,
-                                       margen_detalle_mm=opciones.margen_detalle_mm)
+                                       margen_detalle_mm=opciones.margen_detalle_mm,
+                                       carpeta_bloques=opciones.carpeta_bloques,
+                                       modelspace=opciones.modelspace)
             carpeta = ruta_html.parent.resolve()
             print(f"Editor generado: {ruta_html.resolve()} "
                   f"({ruta_html.stat().st_size / 1024:.0f} KB)")

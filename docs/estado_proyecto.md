@@ -3537,6 +3537,37 @@ que se junta al insertarla compone (con el código de antes fallaba con «4 traz
 PLANO-PILOTO-FINAL.json (en `data/verificacion/piloto/`; no se tocó `editor/`): PDF de 10 páginas
 en 204 s.
 
+### Un DXF por bloque: «Agregar bloque» y Model Space apagado (2026-11-30)
+
+Cambio de rumbo (con Alan): la app no carga el Model Space completo. Se quita hacia adelante, sin
+volver en git; respaldo: tag `respaldo-antes-carpetas-2026-11-30` en 1cd1117.
+
+**Qué se hizo**
+- `bloque_archivo.py`: la carpeta de bloques (solo lo de adentro; se busca por SHA-256) y la caja
+  completa: la del trabajador, ampliada hasta la tinta de la vista previa (los textos largos se
+  salen de su caja estimada), más 5 % de holgura por borde
+  (3, 1 o 0,3 % si con más no cabe a la escala de su dibujo). Carpeta de paquetes y nombres cortos (en Windows
+  la ruta no puede pasar de 260 letras).
+- `canal_trabajador`: `preparar`, pedidos previos en el mismo turno. `aplicacion_editor`:
+  `elegir_bloque`, `abrir_bloque` y los turnos (el trabajador tiene un DXF a la vez; también para
+  el DXF de «Cargar DXF»). `/api/bloque/elegir` y `/api/bloque/abrir`.
+- `editor_bloque_archivo.js` (escala y avisos) y `editor_panel_bloques.js` (el cuadro).
+- componedor.json: `carpeta_bloques` y `modelspace` (false: sin «Cargar DXF», «Zonas del modelo»
+  ni la lista de bloques; el código se queda). plano.json no cambia.
+- Corregido: dos consultas a la vez limpiaban la misma carpeta de preparación («WinError 2»).
+
+**Verificación** con el exportador real y los 70 DXF de data/input/bloques
+(`data/verificacion/verificar_bloques_archivo.py`): con los DXF v5 se
+ven los 70 y se exportan los 70, sin nada cortado. (Antes, 6 fallaban por defectos del DXF que
+corrigió el usuario: material de capa a #887 y MTEXT interno lejano del atributo ELEVACION.) En
+Edge (`verificar_bloque_archivo.mjs`): todo OK, con 033, 060 y 001 compuestos en un PDF.
+
+**Pruebas**: **1612 pasan** y 1 se salta (antes 1580): `test_bloque_archivo` y
+`test_editor_bloque_archivo_js`. A veces falla una prueba HTTP por «ConnectionAbortedError»
+(`test_servidor`, `test_localizacion_editor`); repetida, pasa.
+
+**Pendientes**: que un bloque se actualice solo si cambia su DXF; escalas no enteras.
+
 ### Pendiente en la Fase 4 (al 2026-11-11)
 
 - **4.4 — en pausa, se va a redefinir.** El alcance anterior (tablas de cantidades de

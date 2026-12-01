@@ -437,3 +437,22 @@ main { flex: 1; display: flex; min-height: 0; }
 .pestana-mas { border: 1px dashed #94a3b8; border-radius: 6px; padding: 2px 10px; background: transparent; cursor: pointer; }
 .pestanas-acciones { margin-left: auto; display: flex; gap: 4px; }
 .pestanas-acciones button { font-size: 0.85em; padding: 2px 8px; }
+/* «Agregar bloque»: el cuadro para ver el DXF completo y elegir la escala. */
+.dialogo-bloque { width: min(860px, 94vw); max-height: 94vh; overflow-y: auto; border: 1px solid var(--borde);
+  border-radius: 6px; padding: 12px 16px; color: var(--texto); }
+.dialogo-bloque::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-bloque h3 { margin: 0 0 8px; font-size: 15px; }
+.dialogo-bloque progress { width: 100%; }
+.dialogo-bloque .vista-bloque { display: flex; align-items: center; justify-content: center; min-height: 160px;
+  background: #fff; border: 1px solid var(--borde); color: var(--suave); font-size: 12px; }
+.dialogo-bloque .vista-bloque img { max-width: 100%; max-height: 48vh; }
+.dialogo-bloque .mensaje-escala { margin: 10px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
+  background: #fffbeb; }
+.dialogo-bloque .mensaje-escala.una, .dialogo-bloque .mensaje-escala.real { border-color: #16a34a; background: #f0fdf4; }
+.dialogo-bloque .fila-escala, .dialogo-bloque .opciones-escala, .dialogo-bloque .botones { display: flex; gap: 8px;
+  align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.dialogo-bloque .fila-escala input { width: 110px; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; }
+.dialogo-bloque .opciones-escala .elegida { outline: 2px solid #2563eb; }
+.dialogo-bloque .medida { font-size: 12px; color: var(--suave); }
+.dialogo-bloque .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
+.dialogo-bloque .medida.aviso-escala { color: #92400e; }

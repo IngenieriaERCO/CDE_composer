@@ -3,6 +3,8 @@
   "formato": "formatos/A1_ERCO.json",
   "carpeta_simbolos": "simbolos",
   "margen_detalle_mm": 1,
+  "carpeta_bloques": "data/input/bloques",
+  "modelspace": false,
   "editor": {
     "paquetes": "data/input",
     "salida": "editor",

@@ -24,7 +24,7 @@ from pathlib import Path
 TRANSITORIOS = {"MemoryError", "OSError", "PermissionError", "TimeoutError", "InterruptedError",
                 "BlockingIOError", "ConnectionError", "BrokenPipeError"}
 QUE = {"cargar_dxf": "leer el DXF", "previa": "dibujar la vista previa",
-       "exportar": "exportar el bloque"}
+       "exportar": "exportar el bloque", "bloque": "abrir el bloque"}
 AVISAR = ("Es un fallo del exportador con este dibujo: repetir no sirve. Copie el detalle "
           "(«Ver detalle») y el registro, y avise a quien mantiene el Exportador Vectorial.")
 
