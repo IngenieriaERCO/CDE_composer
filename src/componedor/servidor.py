@@ -50,10 +50,11 @@ RUTA_CANCELAR = re.compile(r"^/api/tareas/(t-\d+)/cancelar$")
 RUTA_PNG = re.compile(r"^/api/previas/(t-\d+)$")
 RUTA_PNG_ORTOFOTO = re.compile(r"^/api/ortofoto/previas/(o-\d+)$")
 RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
-              "/api/localizacion/imagen", "/api/estilos", "/api/planos", "/api/autoguardados")
+              "/api/localizacion/imagen", "/api/estilos", "/api/planos", "/api/autoguardados",
+              "/api/personas")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona", "/api/zonas/nombre", "/api/textos/zona",
-              "/api/bloque/elegir", "/api/bloque/abrir",
+              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir", "/api/localizacion/quitar",
@@ -247,6 +248,10 @@ def _manejador(servidor: ServidorEditor):
                     cuerpo.get("zona"), cuerpo.get("capas"), cuerpo.get("excluir"),
                     cuerpo.get("escala"), cuerpo.get("nombre"), cuerpo.get("centro_mm"),
                     cuerpo.get("estilo"), cuerpo.get("sha256"))
+            if metodo == "GET" and ruta == "/api/personas":
+                return app.personas()
+            if ruta == "/api/personas/matricula":
+                return app.matricula(cuerpo.get("nombre"))
             if ruta == "/api/bloque/elegir":
                 return app.elegir_bloque(cuerpo.get("estilo"))
             if ruta == "/api/bloque/abrir":

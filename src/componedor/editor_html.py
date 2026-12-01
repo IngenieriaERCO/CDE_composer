@@ -40,6 +40,8 @@ MARCADORES = {
     "/*@@JS_BLOQUE_ARCHIVO@@*/": "editor_bloque_archivo.js",  # «Agregar bloque»: lógica
     "/*@@JS_ORTOFOTO@@*/": "editor_ortofoto.js",  # antes de la lógica: la usa (plano versión 4)
     "/*@@JS_LOCALIZACION@@*/": "editor_localizacion.js",  # imagen de localización (rótulo)
+    "/*@@JS_AMBITO@@*/": "editor_ambito.js",  # antes de hojas: la usa (Fase 14)
+    "/*@@JS_PERSONAS@@*/": "editor_personas.js",
     "/*@@JS_HOJAS@@*/": "editor_hojas.js",  # antes de la lógica: la usa (plano versión 7)
     "/*@@JS_LOGICA@@*/": "editor_logica.js",
     "/*@@JS_ROTULO@@*/": "editor_rotulo.js",
@@ -65,6 +67,8 @@ MARCADORES = {
     "/*@@JS_PANEL_BLOQUES@@*/": "editor_panel_bloques.js",  # el cuadro de «Agregar bloque»
     "/*@@JS_PANEL_ORTOFOTO@@*/": "editor_panel_ortofoto.js",
     "/*@@JS_PANEL_LOCALIZACION@@*/": "editor_panel_localizacion.js",
+    "/*@@JS_PANEL_PERSONAS@@*/": "editor_panel_personas.js",  # Fase 14
+    "/*@@JS_PANEL_COPIAR_ROTULO@@*/": "editor_panel_copiar_rotulo.js",
     "/*@@JS_PANEL_HOJAS@@*/": "editor_panel_hojas.js",  # proyectos con índice en pestañas
     "/*@@JS_AUTOGUARDADO@@*/": "editor_autoguardado.js",  # copia automática (8d)
 }
@@ -77,7 +81,6 @@ CARPETAS_SUBPRODUCTOS = (CARPETA_MINIATURAS, CARPETA_SIMBOLOS)
 def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                    carpeta_salida: Path | str, sobrescribir: bool = False,
                    carpeta_notas: Path | str | None = None,
-                   carpeta_firmas: Path | str | None = None,
                    ruta_proyecto: Path | str | None = None,
                    carpeta_simbolos: Path | str | None = None,
                    margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM,
@@ -88,13 +91,13 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
     `sobrescribir`, y en ese caso reemplaza solo lo que genera y quita los subproductos que
     dejaban versiones anteriores (SUBPRODUCTOS y los PNG de CARPETAS_SUBPRODUCTOS, por su nombre
     exacto; un plano.json u otro archivo del usuario nunca se toca). `carpeta_notas`: notas
-    típicas para el catálogo del rótulo (se incrustan). `carpeta_firmas`: solo los NOMBRES de
-    las personas (las imágenes nunca). `ruta_proyecto`: proyecto.json para prellenar (4.3b).
+    típicas para el catálogo del rótulo (se incrustan). Nada de
+    firmas/ va aquí (los nombres los da el servidor). `ruta_proyecto`: proyecto.json para prellenar (4.3b).
     """
     carpeta_salida = Path(carpeta_salida)
     with tempfile.TemporaryDirectory(prefix="componedor_editor_") as temporal:
         datos = preparar_editor(carpeta_paquetes, ruta_formato, carpeta_salida, sobrescribir,
-                                carpeta_notas=carpeta_notas, carpeta_firmas=carpeta_firmas,
+                                carpeta_notas=carpeta_notas,
                                 ruta_proyecto=ruta_proyecto, carpeta_archivos=temporal,
                                 carpeta_simbolos=carpeta_simbolos,
                                 margen_detalle_mm=margen_detalle_mm)

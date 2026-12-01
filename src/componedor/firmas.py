@@ -9,7 +9,7 @@ Componedor, fuera de git):
     variante);
   - {"imagen": "<persona>/<archivo>"} (sin .png) elige una variante concreta.
 El nombre de la persona y el del archivo admiten letras (con tildes y ñ), números, espacio,
-«_» y «-» (p. ej. «Luis Ángel Núñez»); se rechazan «..», rutas absolutas y cualquier separador
+«_» y «-» (p. ej. «Líber Álamo Peñón»); se rechazan «..», rutas absolutas y cualquier separador
 que no sea el único «/» entre persona y archivo. En Windows la búsqueda no distingue
 mayúsculas; las tildes se comparan normalizadas (Unicode NFC).
 
@@ -210,12 +210,13 @@ def _buscar_firma(persona: str, variante: str | None, carpetas: tuple[Path, ...]
     return None
 
 
-def personas_firmas(carpeta: Path | str) -> tuple[list[str], list[str]]:
-    """(nombres de las carpetas de personas, avisos) para la lista del editor (subfase 4.3b).
+def personas_firmas(carpeta: Path | str) -> tuple[list[dict], list[str]]:
+    """([{nombre, firma}], avisos) de las carpetas de personas, para las listas del editor.
 
     Solo se leen NOMBRES: de las subcarpetas y de sus archivos, para saber si tienen algún PNG.
     Ninguna imagen se abre ni se copia. Se omiten, con aviso, las carpetas con un nombre que
-    `componer` no aceptaría y las que no tienen ningún PNG. Orden alfabético."""
+    `componer` no aceptaría. `firma`: tiene algún PNG (si no, no se ofrece como firma). Orden
+    alfabético."""
     carpeta = Path(carpeta)
     if not carpeta.is_dir():
         return [], [f"firmas: no se encontró la carpeta '{carpeta}'"]
@@ -225,10 +226,9 @@ def personas_firmas(carpeta: Path | str) -> tuple[list[str], list[str]]:
         if not NOMBRE_VALIDO.match(nombre):
             avisos.append(f"firmas: se omitió la carpeta '{d.name}' (el nombre solo admite letras, "
                           f"números, espacio, «_» y «-»)")
-        elif not any(a.is_file() and a.suffix.lower() == ".png" for a in d.iterdir()):
-            avisos.append(f"firmas: se omitió la carpeta '{d.name}' (no tiene ningún PNG)")
         else:
-            personas.append(nombre)
+            firma = any(a.is_file() and a.suffix.lower() == ".png" for a in d.iterdir())
+            personas.append({"nombre": nombre, "firma": firma})
     if not personas and not avisos:
         avisos.append(f"firmas: la carpeta '{carpeta}' no tiene carpetas de personas")
     return personas, avisos

@@ -1,5 +1,4 @@
-"""`editor --firmas` y `editor --proyecto` (subfase 4.3b): de la carpeta de firmas solo llegan
-los NOMBRES de las personas (nunca una imagen) y proyecto.json se valida y se incrusta. Firmas
+"""Las personas de firmas/ (nada de ellas va en editor.html) y `editor --proyecto` (4.3b): proyecto.json se valida y se incrusta. Firmas
 sintéticas generadas en tmp."""
 
 import base64
@@ -25,18 +24,18 @@ def _png(ruta, color=(10, 20, 120, 255)):
 
 def test_personas_solo_nombres_validos_y_con_png(tmp_path):
     firmas = tmp_path / "firmas"
-    _png(firmas / "Luis Ángel Núñez" / "firma.png")
+    _png(firmas / "Líber Álamo Peñón" / "firma.png")
     _png(firmas / "María Ocaña" / "azul.png")  # sin firma.png, pero con un PNG: vale
     (firmas / "Sin Imagen").mkdir()
     (firmas / "Sin Imagen" / "leame.txt").write_text("x", encoding="utf-8")
     _png(firmas / "mal.nombre" / "firma.png")
     (firmas / "suelto.png").write_bytes(b"no es carpeta")
     personas, avisos = personas_firmas(firmas)
-    assert personas == ["Luis Ángel Núñez", "María Ocaña"]
+    assert [(p["nombre"], p["firma"]) for p in personas] == [
+        ("Líber Álamo Peñón", True), ("María Ocaña", True), ("Sin Imagen", False)]
     assert avisos == [
         "firmas: se omitió la carpeta 'mal.nombre' (el nombre solo admite letras, números, "
-        "espacio, «_» y «-»)",
-        "firmas: se omitió la carpeta 'Sin Imagen' (no tiene ningún PNG)"]
+        "espacio, «_» y «-»)"]
 
 
 def test_personas_carpeta_inexistente_o_vacia(tmp_path):
@@ -54,29 +53,20 @@ def entorno(tmp_path):
 
 
 @requiere_arial
-def test_editor_firmas_incrusta_solo_los_nombres(entorno, capsys):
+def test_en_editor_html_no_va_nada_de_las_personas(entorno):
+    """Con la carpeta de firmas configurada: ni nombres, ni matrículas, ni imágenes (Fase 14)."""
     tmp_path, formato = entorno
-    imagenes = [_png(tmp_path / "firmas" / "Persona Uno" / "firma.png"),
-                _png(tmp_path / "firmas" / "Persona Dos" / "firma.png", (200, 0, 0, 255)),
-                _png(tmp_path / "firmas" / "Persona Dos" / "roja.png", (250, 0, 0, 255))]
-    assert main(["editor", str(tmp_path / "input"), "--formato", str(formato), "--salida",
-                 str(tmp_path / "editor"), "--firmas", str(tmp_path / "firmas")]) == 0
-    out = capsys.readouterr().out
-    assert "Personas con firma (solo el nombre): 2: Persona Dos, Persona Uno." in out
+    imagen = _png(tmp_path / "firmas" / "Persona Uno" / "firma.png")
+    (tmp_path / "firmas" / "Persona Uno" / "matricula.txt").write_text("99999-123 XYZ", encoding="utf-8")
+    config = tmp_path / "c.json"
+    config.write_text(json.dumps({"version": 1, "formato": formato.name, "editor": {
+        "paquetes": "input", "salida": "editor", "firmas": "firmas"}}), encoding="utf-8")
+    assert main(["editor", "--config", str(config), "--sobrescribir"]) == 0
     html = (tmp_path / "editor" / "editor.html").read_text(encoding="utf-8")
-    datos = datos_incrustados(html)
-    assert datos["rotulo"]["personas_firmas"] == ["Persona Dos", "Persona Uno"]
-    # Ninguna imagen de firma (ni en base64 ni en sus nombres de archivo) ni la carpeta.
-    for contenido in imagenes:
-        assert base64.b64encode(contenido).decode("ascii") not in html
-    # (El código del diálogo «Cargar firma…» nombra «firma.png», el archivo que guarda; lo que no
-    # puede aparecer es ningún archivo de una persona.)
-    assert "Persona Uno/firma.png" not in html and "Persona Dos/firma.png" not in html
-    assert "roja.png" not in html and "roja" not in json.dumps(datos)
+    assert "personas_firmas" not in datos_incrustados(html)["rotulo"]
+    assert "Persona Uno" not in html and "99999-123" not in html
+    assert base64.b64encode(imagen).decode("ascii") not in html
     assert str(tmp_path / "firmas") not in html and "carpeta_firmas" not in html
-    assert not list((tmp_path / "editor").rglob("*firma*"))  # tampoco se copió nada al lado
-    # Los datos (los mismos que preparar-editor escribe en editor_datos.json) no nombran la firma.
-    assert "firma.png" not in json.dumps(datos)
     assert [p.name for p in (tmp_path / "editor").iterdir()] == ["editor.html"]
 
 
@@ -84,7 +74,7 @@ def test_editor_firmas_incrusta_solo_los_nombres(entorno, capsys):
 def test_editor_sin_firmas_ni_proyecto_son_null(entorno):
     tmp_path, formato = entorno
     datos, _ = construir_datos_editor(tmp_path / "input", formato, tmp_path / "editor")
-    assert datos["rotulo"]["personas_firmas"] is None and datos["rotulo"]["proyecto"] is None
+    assert datos["rotulo"]["proyecto"] is None
 
 
 @requiere_arial

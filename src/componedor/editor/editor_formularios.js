@@ -518,7 +518,7 @@
 
   // ---------------------------------------------------------------------------------------
   // Firmas: {"<fila>": {"nombre", "matricula", "firma", "fecha"}}; la firma es texto o
-  // {"imagen": "<persona>"} (de la lista de --firmas).
+  // {"imagen": "<persona>"} (de la lista de firmas/).
   // ---------------------------------------------------------------------------------------
 
   function esFirmaImagen(v) {

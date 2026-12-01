@@ -119,14 +119,13 @@ Generar el editor con todo lo del rótulo:
 
 ```
 python -m componedor.cli editor data/input --formato formatos/A1_ERCO.json --salida editor ^
-    --notas notas --firmas firmas --proyecto proyecto.json
+    --notas notas --proyecto proyecto.json
 ```
 
 - `--notas`: catálogo de notas típicas (subcarpetas = grupos).
-- `--firmas <carpeta>`: la carpeta de firmas (una subcarpeta por persona). El editor solo
-  recibe los **nombres** de las personas, para elegirlos en una lista; **las imágenes nunca se
-  incrustan** en editor.html. Se omiten, con aviso, las carpetas sin PNG o con un nombre que
-  `componer` no aceptaría.
+- Las personas de `firmas/` no van en editor.html: con `Abrir editor.bat` las da el servidor. Se
+  omiten, con aviso, las carpetas con un nombre que `componer` no aceptaría; una sin PNG no se
+  ofrece como firma.
 - `--proyecto <proyecto.json>`: datos que se repiten en todos los planos del proyecto
   (nombres y matrículas de las firmas, prefijo del No. PLANO). Esquema en
   [formato_proyecto.md](formato_proyecto.md). **Solo prellena un plano NUEVO**; al guardar,
@@ -168,7 +167,7 @@ cada panel funcionan igual que antes.
   C, sin repetir), Fecha, Descripción, Dibujó, Diseñó, Revisó y Aprobó; botones **Quitar** y
   **Agregar revisión** (toma la primera letra libre; cámbiela en la lista).
 - **Firmas**: DIBUJÓ, DISEÑÓ, REVISÓ y APROBÓ con Nombre, Matrícula, Firma y Fecha. La firma es
-  **Texto** (p. ej. iniciales) o **Persona**: un nombre de la lista de `--firmas` o **«Persona
+  **Texto** (p. ej. iniciales) o **Persona**: un nombre de la lista de `firmas/` o **«Persona
   nueva…»** (se escribe el nombre de su carpeta: letras con tilde y ñ, números, espacio, «_» y
   «-»); en el plano queda `{"imagen": "<persona>"}` y `componer` busca su PNG (y lo valida).
 - **Cargar firma…** (subfase 4.3b2), en cada fila de firmas: prepara el `firma.png` de una
@@ -359,6 +358,19 @@ cambiado). En el plano.json es una zona del tamaño del dibujo: no hay versión 
 Con `"modelspace": false` (componedor.json) no se muestran «Cargar DXF», «Zonas del modelo» ni la
 lista de bloques del DXF; con `true` vuelven. Un plano viejo con zonas se abre igual, y para
 exportarlas ofrece «Cargar ese DXF…» en «Exportar».
+
+## 2e-ter. Nombre y matrícula, título y copiar el rótulo entre hojas
+
+- **Nombre y matrícula** (con `Abrir editor.bat`): al hacer clic en «Nombre» se abre la lista de
+  las carpetas de `firmas/`; al escribir se filtra. Al elegir, la matrícula se lee de
+  `firmas/<persona>/matricula.txt` (una línea, UTF-8). Sin ese archivo, la de otra persona se
+  quita, salvo que la haya escrito a mano en esa sesión o la fila no tuviera nombre. La firma no
+  se toca. Nada de esto va en editor.html.
+- **Título**: «Título del plano» (renglón 1, de la hoja) y «Proyecto» (los demás).
+- **Nueva hoja** nace con lo del proyecto (firmas, revisiones, notas, localización, coordenadas y
+  proyecto). **Copiar el rótulo a todas las hojas…** muestra antes qué cambia y qué se perdería; no
+  toca el título del plano, las convenciones ni los números. Las firmas en imagen piden su propia
+  confirmación.
 
 ## 2f. Cargar DXF (con servidor local)
 

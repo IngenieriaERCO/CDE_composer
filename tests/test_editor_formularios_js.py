@@ -326,7 +326,6 @@ def test_editar_campos_solo_cambia_lo_tocado(entorno):
 def test_ida_y_vuelta_sin_tocar_sigue_identica(entorno):
     """La de la 4.3a, con los datos que ahora traen rangos de la fuente y personas."""
     datos = copy.deepcopy(entorno["datos"])
-    datos["rotulo"]["personas_firmas"] = ["Ficticia Núñez"]
     r = js(IDA_Y_VUELTA, {"planos": PLANOS, "datos": datos})
     for nombre, plano in PLANOS.items():
         assert r[nombre]["guardado"] == plano, nombre

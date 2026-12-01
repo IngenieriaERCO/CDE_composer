@@ -1,5 +1,5 @@
 """Varias hojas en el editor (plano versión 7), en Node: la hoja nueva copia el rótulo sin título
-ni automáticos, con notas, convenciones y revisiones «por revisar»; el editor lee y escribe la
+ni automáticos, con las convenciones «por revisar»; el editor lee y escribe la
 versión 7 y Python la lee igual; los planos viejos abren como antes."""
 
 import json
@@ -38,9 +38,9 @@ def test_hoja_nueva():
     # Sin título ni automáticos; firmas, coordenadas, notas y revisiones copiadas.
     assert plano["rotulo"] == {"notas": {"adicionales": ["NOTA 1"]}, "revisiones": ROTULO["revisiones"],
                                "firmas": {"dibujo": {"nombre": "LUIS"}}, "este": "4.700.000"}
-    # Por revisar: solo los que tenían algo (sin convenciones).
-    assert r["revisar"] == ["notas", "revisiones"]
-    assert plano["copiado_de"] == {"hoja": "Plano.json", "revisar": ["notas", "revisiones"]}
+    # Fase 14: notas y revisiones son del proyecto (no quedan por revisar); sin convenciones, nada.
+    assert r["revisar"] == []
+    assert plano["copiado_de"] == {"hoja": "Plano.json", "revisar": []}
 
 
 def test_nombres_y_automaticos():

@@ -36,7 +36,6 @@ from componedor.datos_rotulo_editor import (
     tabla_anchos,
 )
 from componedor.estilos_impresion import leer_estilo_del_manifiesto
-from componedor.firmas import personas_firmas
 from componedor.formato import Formato, cargar_formato
 from componedor.fuente import FuenteInvalida, cargar_fuente
 from componedor.inventario import ACEPTADO, EntradaInventario, construir_inventario
@@ -61,15 +60,13 @@ MAX_PX_ROSA = 600
 
 def construir_datos_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                            carpeta_salida: Path | str, carpeta_notas: Path | str | None = None,
-                           carpeta_firmas: Path | str | None = None,
                            ruta_proyecto: Path | str | None = None,
                            margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM,
                            ) -> tuple[dict, list[EntradaInventario]]:
     """Estructura de editor_datos.json (sin los tamaños en píxeles de las imágenes, que se
     agregan al generarlas) y las entradas del inventario. Las rutas van relativas a
     `carpeta_salida`, que es donde el editor guardará el plano.json. `carpeta_notas`: las
-    notas típicas para el catálogo del rótulo (subfase 4.3a). `carpeta_firmas`: de ella solo
-    se toman los NOMBRES de las personas; `ruta_proyecto`: proyecto.json para prellenar un
+    notas típicas para el catálogo del rótulo (subfase 4.3a). `ruta_proyecto`: proyecto.json para prellenar un
     plano nuevo (4.3b; si no es válido, `ProyectoInvalido`). `margen_detalle_mm`: el borde
     que queda en la hoja alrededor del dibujo de cada detalle (recorte_detalle.py): con él se
     dice si «cabe»."""
@@ -137,21 +134,16 @@ def construir_datos_editor(carpeta_paquetes: Path | str, ruta_formato: Path | st
         "margen_detalle_mm": margen_detalle_mm,
         # Subfase 4.3a (aditivo): definición del rótulo, tabla de anchos de la fuente, catálogo
         # de notas y símbolos (los PNG se agregan en preparar_editor). Nunca firmas.
-        "rotulo": _datos_rotulo(formato, carpeta_notas, carpeta_firmas, proyecto, carpeta_salida),
+        "rotulo": _datos_rotulo(formato, carpeta_notas, proyecto, carpeta_salida),
     }
     return datos, entradas
 
 
-def _datos_rotulo(formato: Formato, carpeta_notas, carpeta_firmas=None,
+def _datos_rotulo(formato: Formato, carpeta_notas,
                   proyecto: dict | None = None, carpeta_salida=None) -> dict | None:
     if formato.rotulo is None:
         return None
     avisos = []
-    # Subfase 4.3b (aditivo): nombres de personas (nunca imágenes) y proyecto.json.
-    personas = None
-    if carpeta_firmas is not None:
-        personas, avisos_firmas = personas_firmas(carpeta_firmas)
-        avisos += avisos_firmas
     try:
         fuente = tabla_anchos(cargar_fuente(formato.rotulo.fuente))
     except FuenteInvalida as e:
@@ -166,7 +158,7 @@ def _datos_rotulo(formato: Formato, carpeta_notas, carpeta_firmas=None,
         rutas_desde_el_plano(notas, carpeta_notas, carpeta_salida)
     return {"definicion": definicion_editor(formato.rotulo), "fuente": fuente,
             "notas": notas, "simbolos": [], "avisos": avisos,
-            "personas_firmas": personas, "proyecto": proyecto}
+            "proyecto": proyecto}
 
 
 def _datos_rosa(formato: Formato) -> dict | None:
@@ -182,7 +174,6 @@ def preparar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                     max_px_hoja: int = MAX_PX_HOJA,
                     max_px_miniatura: int = MAX_PX_MINIATURA,
                     carpeta_notas: Path | str | None = None,
-                    carpeta_firmas: Path | str | None = None,
                     ruta_proyecto: Path | str | None = None,
                     carpeta_archivos: Path | str | None = None,
                     carpeta_simbolos: Path | str | None = None,
@@ -207,7 +198,7 @@ def preparar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
             f"reemplazar los datos del editor.")
 
     datos, entradas = construir_datos_editor(carpeta_paquetes, ruta_formato, carpeta_salida,
-                                             carpeta_notas, carpeta_firmas, ruta_proyecto,
+                                             carpeta_notas, ruta_proyecto,
                                              margen_detalle_mm)
     formato = cargar_formato(ruta_formato)
     if datos["rotulo"] is not None:

@@ -36,7 +36,7 @@ from componedor.rotulo_formato import (
 
 AMBOS = AVISO_CAMPOS_RETIRADOS.format(campos="rotulo.disenador, rotulo.revisor")
 ZONA_ROTULO = (672.4, 12.7, 828.3, 581.3)
-VIEJO = {"titulo": "PLANTA GENERAL", "disenador": "Luis Angel", "revisor": "Alan Ruiz "}
+VIEJO = {"titulo": "PLANTA GENERAL", "disenador": "Beto Inventado", "revisor": "Ana Inventada "}
 
 
 @pytest.fixture(scope="module")
@@ -105,7 +105,7 @@ def test_componer_un_plano_viejo(entorno):
     assert "disenador" not in r.rotulo and "revisor" not in r.rotulo
     with pymupdf.open(entorno / "viejo.pdf") as doc:
         texto = doc[0].get_text()
-    assert "PLANTA GENERAL" in texto and "Luis Angel" not in texto and "Alan Ruiz" not in texto
+    assert "PLANTA GENERAL" in texto and "Beto Inventado" not in texto and "Ana Inventada" not in texto
 
 
 # --- proyecto.json y datos del editor -----------------------------------------------------------

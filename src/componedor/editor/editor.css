@@ -97,7 +97,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .form-rotulo .tarjeta-tabla .cabeza > button { margin-bottom: 2px; }
 .form-rotulo .dos-columnas { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
 .form-rotulo .dos-columnas .campo { margin: 3px 0; min-width: 0; }
-.form-rotulo .dos-columnas.firmas { grid-template-columns: minmax(0, 1fr) 118px; }
+.form-rotulo .dos-columnas.firmas { grid-template-columns: minmax(0, 1fr) 158px; }
 .form-rotulo textarea.crece { resize: none; overflow-y: hidden; }
 
 /* Panel «Notas» (4.3c). */
@@ -459,3 +459,21 @@ main { flex: 1; display: flex; min-height: 0; }
 /* Ortofoto: lo del proyecto y lo de cada hoja (Fase 13). */
 .subtitulo-ortofoto { font-weight: 600; margin: 8px 0 2px; }
 .ortofoto-hoja { border-left: 3px solid #2563eb; padding-left: 8px; margin: 8px 0; }
+/* Personas del rótulo y «Copiar el rótulo a todas las hojas» (Fase 14). */
+.form-rotulo .nombre-persona { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.form-rotulo .nombre-persona input { width: 100%; box-sizing: border-box; }
+.form-rotulo .con-lista { position: relative; }
+.form-rotulo .lista-personas { position: absolute; z-index: 5; top: 100%; left: 0; min-width: 100%; width: max-content;
+  max-width: 260px; max-height: 190px; overflow-y: auto; margin: 2px 0 0; padding: 2px 0; list-style: none; background: #fff;
+  border: 1px solid var(--borde); border-radius: 4px; box-shadow: 0 4px 12px rgba(17, 24, 39, 0.18); }
+.form-rotulo .lista-personas li { padding: 4px 8px; cursor: pointer; }
+.form-rotulo .lista-personas li:hover, .form-rotulo .lista-personas li.marcada { background: #dbeafe; }
+.dialogo-rotulo { width: min(820px, 94vw); max-height: 92vh; overflow-y: auto; border: 1px solid var(--borde);
+  border-radius: 6px; padding: 12px 16px; color: var(--texto); }
+.dialogo-rotulo::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-rotulo h3 { margin: 0 0 8px; font-size: 15px; }
+.dialogo-rotulo .medida { font-size: 12px; color: var(--suave); }
+.dialogo-rotulo .aviso-matricula { color: #92400e; font-size: 12px; }
+.dialogo-rotulo .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.dialogo-rotulo .aviso-firmas { display: block; margin: 8px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
+  background: #fffbeb; }

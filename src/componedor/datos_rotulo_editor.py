@@ -13,8 +13,8 @@
   escribir, y la proporción de las mayúsculas: con eso el JavaScript mide igual que Python.
 - `definicion_editor(definicion)`: las celdas del rótulo (mm de papel) en JSON.
 
-Las FIRMAS en imagen nunca se incrustan: de `editor --firmas` solo llegan los NOMBRES de las
-carpetas de personas (`firmas.personas_firmas`, subfase 4.3b), para elegir en una lista.
+Nada de firmas/ se incrusta (ni imágenes, ni nombres, ni matrículas): los nombres los da el servidor
+del editor en el momento (`firmas.personas_firmas`, Fase 14).
 """
 
 import os
@@ -172,6 +172,9 @@ def definicion_editor(definicion: DefinicionRotulo) -> dict:
     return {"version": definicion.version, "relleno_mm": definicion.relleno_mm,
             "interlineado": definicion.interlineado, "formato_fecha": definicion.formato_fecha,
             "campos": campos,
+            # Fase 14: qué es de cada hoja (lo demás, del proyecto) y el título partido.
+            "de_cada_hoja": list(definicion.de_cada_hoja) if definicion.de_cada_hoja is not None else None,
+            "titulo_partido": definicion.titulo_partido,
             # Campos que el rótulo ya no tiene: el editor los ignora con el MISMO aviso que componer.
             "campos_retirados": list(definicion.campos_retirados),
             "aviso_campos_retirados": AVISO_CAMPOS_RETIRADOS}

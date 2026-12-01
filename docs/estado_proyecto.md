@@ -935,7 +935,7 @@ resumen.
   firma.png`; sin `firma.png` y con un solo PNG, ese; con varios, error que pide nombrar uno
   `firma.png` o usar `{"imagen": "<persona>/<archivo>"}` (variante, sin `.png`). Reemplaza la
   estructura plana de la 4.2d (`<carpeta>/<id>.png`), que deja de usarse.
-- **Nombres**: letras con tildes y ñ, números, espacio, `_` y `-` («Luis Ángel Núñez»), sin
+- **Nombres**: letras con tildes y ñ, números, espacio, `_` y `-` («Ñandú Inventado»), sin
   espacios en los extremos; se rechazan `..`, rutas absolutas, `\`, `:`, puntos y cualquier
   separador distinto del único `/`. En Windows la búsqueda no distingue mayúsculas; las
   tildes se comparan normalizadas (Unicode NFC).
@@ -1512,7 +1512,7 @@ lo demás se borró (se regenera con los comandos). Los scripts `.mjs` conservan
 **Qué se hizo**
 - Se averiguó cómo estaba hecha la franja: los títulos «DISEÑADOR | REVISOR» y la línea vertical
   venían **dentro de la plantilla v2** (trazos SHX + 2 anotaciones invisibles, en una fila de
-  Y 99,4–106,2 mm, encima del logo); los nombres («Luis Angel», «Alan Ruiz» en GUAMO) eran los
+  Y 99,4–106,2 mm, encima del logo); los nombres («Beto Inventado», «Ana Inventada» en GUAMO) eran los
   campos `disenador` y `revisor` del rótulo, escritos por código a los lados del logo.
 - **Plantilla v3** (`plantilla_v3.py`, comando `crear-plantilla-v3`, documentado en el README):
   desde la v2, **sin modificarla** (MD5 `d905e79296e4216cd003e4ee1e7487e6` antes y después),
@@ -1535,8 +1535,8 @@ lo demás se borró (se regenera con los comandos). Los scripts `.mjs` conservan
   centrado igual que el PDF (centro visible 750,39 mm en los dos).
 
 **Verificación**: `resultados/planoguamo_prueba.pdf` desde `editor/planoguamo_prueba.json` con
-`Componer.bat`: sin errores, 1 aviso (campos retirados), sin «Alan Ruiz» ni «Luis Angel» en la
-franja (sigue «Luis Angel Nuñez» en la fila DIBUJÓ, como debe) y logo centrado (750,39 mm).
+`Componer.bat`: sin errores, 1 aviso (campos retirados), sin «Ana Inventada» ni «Beto Inventado» en la
+franja (sigue «Beto Inventado» en la fila DIBUJÓ, como debe) y logo centrado (750,39 mm).
 El PDF anterior quedó en `_para_borrar/resultados_antes_v3/`.
 
 **Pruebas**: **867**, todas pasan (18 nuevas: `test_plantilla_v3.py` con una plantilla
@@ -3587,6 +3587,30 @@ cuadrícula (sí/no e intervalo, cualquier número > 0). Sin abscisado ni cuadr�
 usuario: lo que se lee y lo que se guarda es idéntico antes y después.
 
 **Pruebas**: `test_cuadricula_por_hoja` (42). Suite: **1654 pasan** y 1 se salta (antes 1612).
+
+### Personas del rótulo y campos del proyecto — Fase 14 (2026-12-01)
+
+**Qué se hizo**
+- Nombre: desplegable con las carpetas de `firmas/`, que se filtra al escribir
+  (`editor_panel_personas.js`). Al elegir se lee `firmas/<persona>/matricula.txt` (`matriculas.py`);
+  el editor manda el nombre, nunca una ruta. Elegir no pone la firma.
+- Al cambiar de persona, la matrícula de la anterior se vacía, salvo si se escribió a mano en la
+  sesión o la fila no tenía nombre (`editor_personas.js`). Segundo renglón de REVISÓ, texto libre.
+- Nada de personas en editor.html: se quitó `--firmas` de `editor` y `preparar-editor`; los dos
+  desplegables piden la lista al servidor.
+- Se descartó un primer diseño (lista `personas.json`, cuadro «Personas…», «Tomar de mis planos»).
+- «Copiar el rótulo a todas las hojas…» (`editor_panel_copiar_rotulo.js`).
+- Campos del proyecto y de cada hoja: `editor_ambito.js`, clasificados en
+  `formatos/A1_ERCO.json` (`de_cada_hoja`, `titulo_partido`). El título se parte: renglón 1, de la
+  hoja; los demás, del proyecto. Si ocupa dos renglones se deja como está y se avisa.
+- Nueva hoja nace con lo del proyecto; Duplicar ya no repite el No. PLANO escrito a mano.
+- plano.json no cambia.
+
+**Verificación** en Edge (`verificar_personas.mjs`, con copias de los planos): todo OK; 35 de 35
+planos conservan su rótulo idéntico al abrir y guardar. PLANO-PILOTO-FINAL y planoprueba2 componen
+igual que antes.
+
+**Pruebas**: **1712 pasan** y 1 se salta (antes 1654): `test_personas`, `test_editor_ambito_js`.
 
 ### Pendiente en la Fase 4 (al 2026-11-11)
 

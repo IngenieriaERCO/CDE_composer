@@ -174,7 +174,7 @@ def opciones_editor(args) -> tuple[ConfigEditor | None, str | None]:
     """Rutas del subcomando `editor`: del archivo --config o de la línea de comandos, nunca
     mezcladas. Devuelve (opciones, None) o (None, mensaje de error de uso)."""
     a_mano = {"carpeta": args.carpeta, "--formato": args.formato, "--salida": args.salida,
-              "--notas": args.notas, "--firmas": args.firmas, "--proyecto": args.proyecto}
+              "--notas": args.notas, "--proyecto": args.proyecto}
     if args.config is not None:
         repetidas = [nombre for nombre, valor in a_mano.items() if valor is not None]
         if repetidas:
@@ -184,8 +184,8 @@ def opciones_editor(args) -> tuple[ConfigEditor | None, str | None]:
     faltan = [n for n in ("carpeta", "--formato", "--salida") if a_mano[n] is None]
     if faltan:
         return None, (f"falta {', '.join(faltan)} (o use --config componedor.json).")
-    return ConfigEditor(args.carpeta, args.formato, args.salida, args.notas, args.firmas,
-                        args.proyecto), None
+    return ConfigEditor(args.carpeta, args.formato, args.salida, args.notas,
+                        proyecto=args.proyecto), None
 
 
 CODIGO_AVISOS = 3  # componer --codigo-avisos: PDF generado, con advertencias
@@ -703,10 +703,6 @@ def texto_rotulo_editor(datos: dict) -> list[str]:
             lineas.append(f"  - {aviso}")
     lineas.append(f"Símbolos de convenciones: {len(rotulo['simbolos'])} (PNG a 20 px/mm, solo para "
                   f"mostrar). Firmas en imagen: no se incrustan.")
-    personas = rotulo.get("personas_firmas")
-    if personas is not None:
-        lineas.append(f"Personas con firma (solo el nombre): {len(personas)}"
-                      + (": " + ", ".join(personas) if personas else "") + ".")
     proyecto = rotulo.get("proyecto")
     if proyecto is not None:
         prellena = [c for c in ("disenador", "revisor", "prefijo_no_plano") if c in proyecto]
@@ -773,7 +769,7 @@ def preparar_servidor(args) -> ServidorEditor:
                                args.config).cuadricula_intervalo_m,
                            margen_hoja_mm=config.margen_detalle_mm,
                            carpeta_bloques=config.carpeta_bloques,
-                           modelspace=config.modelspace)
+                           modelspace=config.modelspace, firmas=config.firmas)
     registro = exportador.trabajo / "servidor.log" if exportador else None
     return ServidorEditor(app, args.puerto, registro=registro)
 
@@ -900,9 +896,6 @@ def main(argv: list[str] | None = None) -> int:
     p_html.add_argument("--notas", type=Path,
                         help="Carpeta con las notas típicas (.txt, una nota por línea; cada "
                              "subcarpeta es un grupo del catálogo).")
-    p_html.add_argument("--firmas", type=Path,
-                        help="Carpeta de firmas (una subcarpeta por persona): el editor lista "
-                             "los NOMBRES; las imágenes nunca se incrustan.")
     p_html.add_argument("--proyecto", type=Path,
                         help="proyecto.json con los datos que se repiten (diseñador, revisor, "
                              "firmas, prefijo del No. PLANO) para prellenar un plano nuevo.")
@@ -932,8 +925,6 @@ def main(argv: list[str] | None = None) -> int:
                       help="Carpeta donde escribir editor_datos.json, plantilla.png y miniaturas/.")
     p_ed.add_argument("--notas", type=Path,
                       help="Carpeta con las notas típicas (.txt; cada subcarpeta es un grupo).")
-    p_ed.add_argument("--firmas", type=Path,
-                      help="Carpeta de firmas: solo se toman los nombres de las personas.")
     p_ed.add_argument("--proyecto", type=Path, help="proyecto.json para prellenar un plano nuevo.")
     p_ed.add_argument("--sobrescribir", action="store_true",
                       help="Reemplaza los datos del editor si la carpeta ya tiene contenido.")
@@ -1077,7 +1068,6 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Configuración: {args.config.resolve()}")
             ruta_html = generar_editor(opciones.paquetes, opciones.formato, opciones.salida,
                                        args.sobrescribir, carpeta_notas=opciones.notas,
-                                       carpeta_firmas=opciones.firmas,
                                        ruta_proyecto=opciones.proyecto,
                                        carpeta_simbolos=opciones.simbolos,
                                        margen_detalle_mm=opciones.margen_detalle_mm,
@@ -1097,7 +1087,7 @@ def main(argv: list[str] | None = None) -> int:
             return correr_servidor(args)
         elif args.subcomando == "preparar-editor":
             datos = preparar_editor(args.carpeta, args.formato, args.salida, args.sobrescribir,
-                                    carpeta_notas=args.notas, carpeta_firmas=args.firmas,
+                                    carpeta_notas=args.notas,
                                     ruta_proyecto=args.proyecto)
             print(texto_preparar_editor(datos, args.salida))
         elif args.subcomando == "crear-plantilla-v3":

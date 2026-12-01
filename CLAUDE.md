@@ -120,7 +120,7 @@ Componedor/   (carpeta raíz, en Documents)
   simbolos/              # indice.json v2 [git]; biblioteca/<id>.pdf (de ERCO)                [no]
   plantillas/            # PDF del rótulo de ERCO                                             [no]
   docs/                  # guías, contrato del paquete y estado_proyecto.md                   [git]
-  firmas/<persona>/      # firma.png por persona (datos personales)                           [no]
+  firmas/<persona>/      # firma.png y matricula.txt por persona (datos personales)           [no]
   notas/<grupo>/*.txt    # catálogo de notas típicas (vuelve a git si Alan lo decide)         [no]
   planos/                # plano.json del usuario                                             [no]
   editor/                # SOLO editor.html (todo incrustado; se regenera) + planos guardados [no]
@@ -147,7 +147,8 @@ Reglas de esta estructura:
   `git status` (también los ignorados) que no entre nada de `data/`, `firmas/`, `notas/`,
   `planos/`, `editor/`, `resultados/` ni `_para_borrar/`.
 - **Firmas**: las imágenes de `firmas/` **nunca** se incrustan en `editor.html` ni se copian
-  al plano.json. El editor solo recibe los NOMBRES de las personas, y el plano.json solo guarda
+  al plano.json. En `editor.html` no va ningún dato de personas: los nombres y la matrícula
+  (`matricula.txt`) los da el servidor local al usarlos. El plano.json solo guarda
   `{"imagen": "<persona>"}`. La imagen la lee `componer` desde `firmas/` y solo va al PDF.
   `formatos/A1_ERCO.json` busca firmas únicamente en `../firmas`.
 - **Borrar**: lo que se elimine pasa primero por `_para_borrar/`, y solo se borra de verdad

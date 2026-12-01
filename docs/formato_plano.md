@@ -57,7 +57,7 @@ Archivo `planos/mi_plano.json`:
     ],
     "titulo": "VÍA DE ACCESO PRINCIPAL MA: PLANTA GENERAL, PERFIL LONGITUDINAL Y SECCIONES TÍPICAS",
     "firmas": {
-      "dibujo": {"nombre": "LUIS Á. NÚÑEZ P.", "matricula": "PRACTICANTE", "fecha": "2026-11-06"},
+      "dibujo": {"nombre": "LÍBER Á. PEÑÓN P.", "matricula": "PRACTICANTE", "fecha": "2026-11-06"},
       "reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321"}
     },
     "hoja": 1,
@@ -215,7 +215,7 @@ esperados y, si es JPG, que siga siendo el JPEG original.
 
 ```json
 "firmas": {
-  "dibujo": {"nombre": "LUIS Á. NÚÑEZ P.", "firma": {"imagen": "Luis Ángel Núñez"}},
+  "dibujo": {"nombre": "LÍBER Á. PEÑÓN P.", "firma": {"imagen": "Líber Álamo Peñón"}},
   "reviso": {"nombre": "ANDRÉS GÓMEZ", "firma": {"imagen": "Andrés Gómez/azul"}},
   "diseno": {"nombre": "MARÍA JOSÉ OCAÑA", "firma": "MJO"}
 }
@@ -227,7 +227,7 @@ esperados y, si es JPG, que siga siendo el JPEG original.
 
   ```text
   firmas/
-    Luis Ángel Núñez/
+    Líber Álamo Peñón/
       firma.png
     Andrés Gómez/
       firma.png
@@ -238,11 +238,11 @@ esperados y, si es JPG, que siga siendo el JPEG original.
     tiene **un solo** PNG, usa ese; si tiene **varios**, error: nombre uno `firma.png` o use
     `{"imagen": "<persona>/<archivo>"}`.
   - `{"imagen": "<persona>/<archivo>"}` (sin `.png`) elige una **variante** concreta.
-  - **Nombres**: letras (con tildes y ñ), números, espacio, `_` y `-` (p. ej. «Luis Ángel
-    Núñez»), sin espacios al principio ni al final. Se rechazan `..`, rutas absolutas, `\`,
+  - **Nombres**: letras (con tildes y ñ), números, espacio, `_` y `-` (p. ej. «Líber Álamo
+    Peñón»), sin espacios al principio ni al final. Se rechazan `..`, rutas absolutas, `\`,
     `:`, puntos y cualquier separador que no sea el **único** `/` entre persona y archivo.
-  - En Windows la búsqueda **no distingue mayúsculas** («luis ángel NÚÑEZ» encuentra «Luis
-    Ángel Núñez»); las tildes se comparan normalizadas.
+  - En Windows la búsqueda **no distingue mayúsculas** («líber álamo PEÑÓN» encuentra «Líber
+    Álamo Peñón»); las tildes se comparan normalizadas.
   - Si la misma persona tiene carpeta en dos de las carpetas de firmas, error.
 - Solo la columna **FIRMA** la acepta (`"acepta_imagen": true` en el formato); en cualquier
   otra celda es error. El plano.json sigue en versión 2.

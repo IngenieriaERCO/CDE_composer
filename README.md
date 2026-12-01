@@ -327,7 +327,7 @@ python -m componedor.cli componer editor/plano.json --config componedor.json --s
 ```
 
 Sin `componedor.json`, las rutas se dan a mano (no se mezclan con `--config`):
-`editor data/input --formato formatos/A1_ERCO.json --salida editor --notas notas --firmas firmas
+`editor data/input --formato formatos/A1_ERCO.json --salida editor --notas notas
 --proyecto proyecto.json`.
 
 `editor.html` es un solo archivo (sin servidor, sin internet, sin librerías externas). Muestra
@@ -337,7 +337,7 @@ fondo blanco) las miniaturas son transparentes y se ve lo mismo que saldrá en e
 arrastra como un detalle, se oculta con una casilla y se devuelve a su sitio con «Restaurar
 posición». El panel **Rótulo** tiene formularios para los campos del rótulo (título, No. PLANO,
 HOJA/DE, coordenadas…), las **revisiones** y las **firmas** (texto o una
-persona de la lista de `--firmas` o nueva; «Cargar firma…» recorta y limpia una imagen de la
+persona de la lista de `firmas/` o nueva; «Cargar firma…» recorta y limpia una imagen de la
 firma solo en el navegador y la guarda como `firmas/<persona>/firma.png`, sin incrustarla
 nunca), con calendario para las fechas (`dd/mm/aa`), ESCALA y REV.
 calculadas y validación en vivo con los mismos textos que `componer`. Cada texto del rótulo
@@ -353,8 +353,8 @@ Abrir y guardar un plano sin tocar nada deja el plano.json idéntico; al editar,
 editado. El panel **Convenciones** muestra los símbolos del índice como miniaturas con
 casillas, y la lista del plano con la casilla de la leyenda de cada uno (columna y fila, en
 vivo), subir/bajar/quitar y descripción editable (tope de 24), y los botones **+ Línea** y
-**+ Relleno** para muestras con su color, grosor, trazo u opacidad. De las firmas solo llegan los
-**nombres** de las personas: las imágenes nunca se incrustan.
+**+ Relleno** para muestras con su color, grosor, trazo u opacidad. Nada de `firmas/` se
+incrusta: los nombres y la matrícula (`firmas/<persona>/matricula.txt`) los da el servidor local.
 Con la casilla **Vista previa del rótulo**, el lienzo dibuja en su sitio los textos del rótulo,
 las notas numeradas, los símbolos de convenciones, las etiquetas «ESC: 1:N» y la caja de cada
 firma en imagen, con las mismas posiciones y alturas que `componer`. Un campo que no cabe no se

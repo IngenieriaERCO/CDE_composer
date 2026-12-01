@@ -838,6 +838,13 @@
     if (!estado.colocaciones.length) {
       lista.push({ nivel: "aviso", ids: [], texto: "La hoja no tiene detalles: al componer sale solo el rótulo." });
     }
+    const partido = DEFINICION_ROTULO && DEFINICION_ROTULO.titulo_partido;
+    if (partido) {
+      const t = window.EditorAmbito.partirTitulo(R.valor(estado.rotulo, partido));
+      if (t.proyecto.trim() && !t.titulo.trim()) {
+        lista.push({ nivel: "aviso", ids: [], texto: "Rótulo: falta el título del plano (su renglón sale vacío)." });
+      }
+    }
     for (const campo of (estado.copiado && estado.copiado.revisar) || []) {
       lista.push({ nivel: "aviso", ids: [], texto: "Rótulo · " + campo + ": copiado de la hoja «" +
         estado.copiado.hoja + "», revíselo (el aviso se quita al cambiarlo)." });
@@ -1198,7 +1205,17 @@
     escalas: () => estado.colocaciones.map(escalaDe),
     automatico: (campo) => estado.automaticos[campo],
     alCambiar: marcarCambios,
+    varias: () => estado.hojas.length > 1,
+    otrosProyectos: () => proyectosDeOtras(estado.activa),
   });
+
+  /** El proyecto (renglones 2 y 3 del título) de las otras hojas. */
+  function proyectosDeOtras(i) {
+    const campo = DEFINICION_ROTULO && DEFINICION_ROTULO.titulo_partido;
+    if (!campo) return [];
+    return estado.hojas.filter((h, k) => k !== i)
+      .map((h) => window.EditorAmbito.partirTitulo(R.valor(h.rotulo, campo)).proyecto).filter((p) => p.trim());
+  }
 
   /** Panel «Notas» (4.3c): catálogo con casillas y notas del plano (editor_panel_notas.js). */
   const panelNotas = window.EditorPanelNotas.crear({
@@ -1834,7 +1851,7 @@
     guardarActiva();
     const fuente = estado.hojas[estado.activa];
     const { plano, revisar } = window.EditorHojas.planoNuevaHoja({ formato: "", rotulo: R.serializar(fuente.rotulo) || {} },
-      fuente.nombre, DEFINICION_ROTULO);
+      fuente.nombre, DEFINICION_ROTULO, proyectosDeOtras(estado.activa));
     const rotulo = R.crearModelo(plano.rotulo, DEFINICION_ROTULO);
     const hoja = { nombre: P8.nombreHojaNueva(nombresHojas()), avisos: 0, colocaciones: [], seleccion: null,
       rosa: fuente.rosa ? JSON.parse(JSON.stringify(fuente.rosa)) : null, rosaSeleccionada: false, rotulo, original: null,
@@ -1845,7 +1862,7 @@
     cargarActiva();
     estado.cambios = true;
     repintarHoja();
-    mensaje("Hoja nueva «" + hoja.nombre + "»: el rótulo se copió sin el título" +
+    mensaje("Hoja nueva «" + hoja.nombre + "»: se copió lo del proyecto; falta el título del plano" +
       (revisar.length ? "; revise " + revisar.join(", ") + " (están en Advertencias)." : "."), "ok");
   }
 
@@ -1888,7 +1905,9 @@
     for (let n = 2; otros.has(nombre.toLowerCase()); n++) nombre = fuente.nombre + " (copia " + n + ")";
     const hoja = { nombre, avisos: 0, colocaciones, seleccion: null,
       rosa: fuente.rosa ? JSON.parse(JSON.stringify(fuente.rosa)) : null, rosaSeleccionada: false,
-      rotulo: R.crearModelo(R.serializar(fuente.rotulo) || null, DEFINICION_ROTULO), original: null, copiado: null,
+      // Todo el rótulo menos los automáticos: el número de plano no se repite.
+      rotulo: R.crearModelo(window.EditorAmbito.rotuloDuplicado(R.serializar(fuente.rotulo), DEFINICION_ROTULO),
+        DEFINICION_ROTULO), original: null, copiado: null,
       cuadricula: copiaCuadricula(fuente) };
     estado.hojas.splice(estado.activa + 1, 0, hoja);
     estado.activa += 1;
@@ -2138,7 +2157,28 @@
     actualizar();
   }
 
-  window.EditorUI = { agregarBloque, catalogoCambiado, refrescar: () => actualizar(),
+  /** «Copiar el rótulo a todas las hojas»: cambiosDe({nombre, rotulo}) → [[campo, valor]] de cada
+   *  otra hoja. Devuelve cuántas cambiaron. */
+  function copiarRotulo(cambiosDe) {
+    guardarActiva();
+    let n = 0;
+    for (const [i, h] of estado.hojas.entries()) {
+      if (i === estado.activa) continue;
+      const cambios = cambiosDe({ nombre: h.nombre, rotulo: R.serializar(h.rotulo) || {} });
+      for (const [campo, v] of cambios) R.cambiar(h.rotulo, campo, v);
+      if (cambios.length) n++;
+    }
+    if (n) marcarCambios();
+    repintarHoja();
+    return n;
+  }
+
+  window.EditorUI = { agregarBloque,
+    repintarRotulo: () => panelRotulo.pintar(), copiarRotulo,
+    hojasRotulo: () => {
+      guardarActiva();
+      return estado.hojas.map((h, i) => ({ nombre: h.nombre, activa: i === estado.activa, rotulo: R.serializar(h.rotulo) || {} }));
+    }, catalogoCambiado, refrescar: () => actualizar(),
     // Varias hojas (editor_panel_hojas.js): el plano como texto y objeto, abrir otro con su
     // nombre, si hay cambios, el rótulo y los valores automáticos (hoja, de, número de plano).
     textoPlano, abrirTexto: abrir, archivo: () => estado.archivo, hayCambios: () => !!estado.cambios,

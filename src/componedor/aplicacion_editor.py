@@ -96,7 +96,9 @@ from componedor.exportar_zona import (
 from componedor.formato import RectMM
 from componedor.importador import importar_paquete
 from componedor.inventario import ESCALA_MAXIMA
+from componedor.firmas import personas_firmas
 from componedor.localizacion_editor import LocalizacionEditor
+from componedor.matriculas import leer_matricula
 from componedor.mensajes_trabajador import para_el_usuario
 from componedor.ortofoto_editor import OrtofotoEditor
 from componedor.ortofotos_recordadas import ARCHIVO_RECORDADAS
@@ -155,7 +157,8 @@ class AplicacionEditor:
                  intervalo_cuadricula_m: float = 50.0,
                  elegir_localizacion: Callable[[Path | None], Path | None] | None = None,
                  margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM,
-                 carpeta_bloques: Path | None = None, modelspace: bool = True):
+                 carpeta_bloques: Path | None = None, modelspace: bool = True,
+                 firmas: Path | None = None):
         self.ruta_html = Path(ruta_html)
         # El borde que se deja en la hoja alrededor del dibujo de cada detalle (el paquete trae
         # el de la exportación, más ancho, y componer recorta): con él se mide si «cabe».
@@ -205,6 +208,7 @@ class AplicacionEditor:
         # carga en su turno el que le toca (`_asegurar_sesion`).
         self.biblioteca = BibliotecaBloques(carpeta_bloques) if carpeta_bloques else None
         self.modelspace = modelspace
+        self.firmas = Path(firmas) if firmas else None  # una carpeta por persona (Fase 14)
         self._bloques: dict[str, dict] = {}  # sha256 → su registro (`_al_abrir_bloque`)
         # Lo que tiene cargado el trabajador: (generación, sha256, sesión, prepare_preview).
         self._en_trabajador: tuple[int, str, str, dict | None] | None = None
@@ -982,6 +986,26 @@ class AplicacionEditor:
         """Los paquetes exportados en esta sesión del servidor (entradas de catálogo), para el
         editor que se recarga: así los reconoce al abrir un plano sin regenerar editor.html."""
         return {"detalles": list(self._exportados.values())}
+
+    # --- personas del rótulo (Fase 14) ----------------------------------------------------------
+
+    def personas(self) -> dict:
+        """{"personas": [{"nombre", "firma"}], "avisos"}: las carpetas de firmas/, al momento."""
+        if self.firmas is None:
+            return {"personas": [], "avisos": ["componedor.json no dice dónde está la carpeta de "
+                                               "firmas (editor.firmas)."]}
+        try:
+            personas, avisos = personas_firmas(self.firmas)
+        except OSError as e:
+            raise ErrorAplicacion(409, f"No se puede leer la carpeta de firmas: {e}") from None
+        return {"personas": personas, "avisos": avisos}
+
+    def matricula(self, nombre) -> dict:
+        """{"matricula", "problema"} de firmas/<nombre>/matricula.txt (sin archivo, los dos null)."""
+        if self.firmas is None:
+            raise ErrorAplicacion(409, "componedor.json no dice dónde está la carpeta de firmas.")
+        matricula, problema = leer_matricula(self.firmas, nombre)
+        return {"matricula": matricula, "problema": problema}
 
     def detener(self) -> dict:
         """«Detener a la fuerza»: cierra el trabajador sin esperar la cancelación."""

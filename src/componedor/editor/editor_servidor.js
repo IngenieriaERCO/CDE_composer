@@ -81,6 +81,9 @@
       // Etapa 3: un pedido «export» por bloque; «Detener a la fuerza»; lo ya exportado.
       exportar: (bloques, estilo) => pedir("POST", "/api/exportar", estilo ? { bloques, estilo } : { bloques }),
       detener: () => pedir("POST", "/api/trabajador/detener"),
+      // Personas de firmas/ (Fase 14): nombres y matrícula; nunca van en editor.html.
+      personas: () => pedir("GET", "/api/personas"),
+      matriculaDe: (nombre) => pedir("POST", "/api/personas/matricula", { nombre }),
       // «Agregar bloque»: lo elige el cuadro nativo; al abrir un plano, por su SHA-256.
       elegirBloque: (estilo) => pedir("POST", "/api/bloque/elegir", estilo ? { estilo } : {}),
       abrirBloque: (sha256, estilo) => pedir("POST", "/api/bloque/abrir", estilo ? { sha256, estilo } : { sha256 }),

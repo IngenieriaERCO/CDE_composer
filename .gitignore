@@ -6,7 +6,7 @@ plantillas/*.pdf
 simbolos/*.pdf
 # Versión 2: un PDF por símbolo (subfase 9b).
 /simbolos/biblioteca/
-# Firmas en imagen (una carpeta por persona): datos personales, nunca al repositorio.
+# Firmas y matrículas (una carpeta por persona): datos personales, nunca al repositorio.
 firmas/
 __pycache__/
 *.egg-info/
