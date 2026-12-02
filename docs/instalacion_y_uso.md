@@ -96,16 +96,22 @@ Sus dependencias son PyMuPDF y rasterio (y pytest para las pruebas). rasterio le
 GeoTIFF; trae GDAL y numpy ya compilados (unos 44 MB de descarga y 150 MB instalado), así que no
 hay que instalar GDAL aparte.
 
-**Archivos de ERCO que NO están en git** (son confidenciales o datos personales). Hay que
-copiarlos a mano, con estos nombres exactos, desde donde los tenga el equipo:
+**Archivos de ERCO que NO están en git** (son confidenciales o datos personales). Las carpetas sí
+vienen, cada una con un `README.md` que dice qué va ahí. La plantilla del rótulo
+(`plantillas\rotulo_A1_ERCO_v3.pdf`) sí viene en git. Copie los demás con estos nombres exactos:
 
 | Copiar a | Qué es | Sin él |
 |---|---|---|
-| `plantillas\rotulo_A1_ERCO_v3.pdf` | El rótulo A1 de ERCO (plantilla del plano) | `componer` y el editor no tienen rótulo |
 | `simbolos\biblioteca\*.pdf` | La biblioteca de símbolos de convenciones, un PDF por símbolo (`simbolos\indice.json` sí está en git). Si le pasan la versión vieja, `simbolos\convenciones_erco.pdf`, cópiela ahí y corra `python -m componedor.cli migrar-simbolos --config componedor.json` | No se pueden poner símbolos en las convenciones (líneas y rellenos sí) |
 | `firmas\<persona>\firma.png` | Una carpeta por persona con su firma. El nombre de la carpeta es el que sale en el rótulo | Las firmas no salen en imagen |
 | `firmas\<persona>\matricula.txt` | La matrícula de esa persona, en una sola línea (UTF-8) | La matrícula se escribe a mano |
 | `notas\…\*.txt` | El catálogo de notas típicas | El editor no ofrece notas típicas |
+
+**Revisar qué falta** (solo lee; `Abrir editor.bat` lo hace solo antes de abrir):
+
+```powershell
+.\.venv\Scripts\python.exe -m componedor.cli revisar-instalacion --config componedor.json
+```
 
 **Comprobar** que todo está bien instalado (tarda unos minutos):
 
@@ -118,38 +124,41 @@ usan Node, el exportador real o los archivos de ERCO que falten).
 
 ## 5. Conectar el Componedor con el Exportador
 
-El editor lanza el trabajador con el comando de `componedor.json`, sección `exportador`:
+El Componedor lanza el exportador con `exportador.comando` y busca las tablas CTB en
+`exportador.carpeta_ctb`. En `componedor.json` (el de todos) vienen genéricos: `cde-exporter` (en el
+PATH) y `../CDE_Extractor/data/input/ctb` (el exportador clonado al lado, punto 2). Si en este PC
+está en otro lado (por ejemplo, se instaló antes y en otra carpeta), se dice en
+**`componedor.local.json`**: un archivo de ESTE PC, al lado de `componedor.json`, que **no va a git**
+y se mezcla encima.
 
-```json
-"exportador": {"comando": "cde-exporter", "trabajo": "data/cache_exportador", "margen_mm": 5}
-```
+1. **Revise** (o abra el editor: `Abrir editor.bat` lo revisa primero):
 
-Con `"cde-exporter"`, Windows lo busca en el PATH, y el que se instaló en el punto 3 está en
-`C:\ERCO\CDE_Extractor\.venv\Scripts`, que **no** está en el PATH. Hay dos formas; use una:
+   ```powershell
+   .\.venv\Scripts\python.exe -m componedor.cli revisar-instalacion --config componedor.json
+   ```
 
-- **A (recomendada): la ruta completa en `componedor.json`.** Cambie la línea por:
+   Si la línea `Exportador` dice OK, ya está. Si dice AVISO, trae estos mismos pasos y, si encontró
+   el exportador en una carpeta vecina, la línea exacta para copiar.
+2. **Busque `cde-exporter.exe`**: está en la carpeta del exportador, en `.venv\Scripts\` (por
+   ejemplo `C:\ERCO\CDE_Extractor\.venv\Scripts\cde-exporter.exe`). Si no está, instálelo (punto 3).
+3. **Cree `componedor.local.json`** en la carpeta del Componedor (al lado de `componedor.json`), con
+   la ruta del exportador y la de sus CTB (`<carpeta del exportador>\data\input\ctb`). Escriba las
+   rutas con `/` (en JSON, `\` se escribe `\\`):
 
-  ```json
-  "exportador": {"comando": "C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe",
-                 "trabajo": "data/cache_exportador", "margen_mm": 5}
-  ```
+   ```json
+   {"exportador": {"comando": "C:/ERCO/Exportador Vectorial/.venv/Scripts/cde-exporter.exe",
+                   "carpeta_ctb": "C:/ERCO/Exportador Vectorial/data/input/ctb"}}
+   ```
 
-  (en JSON cada `\` se escribe `\\`). Es un ajuste de ESTE PC: no lo suba a git.
+   No cambie `componedor.json`: es el de todos.
+4. **Vuelva a revisar** (punto 1): `Exportador` y `Estilos de impresión` deben decir OK.
 
-- **B: agregar esa carpeta al PATH** de Windows (Configuración → Sistema → Acerca de →
-  Configuración avanzada del sistema → Variables de entorno → `Path` → Nuevo →
-  `C:\ERCO\CDE_Extractor\.venv\Scripts`). Cierre y vuelva a abrir las ventanas de PowerShell.
+Otra forma, sin `componedor.local.json`: agregar `<carpeta del exportador>\.venv\Scripts` al PATH de
+Windows (Configuración → Sistema → Acerca de → Configuración avanzada del sistema → Variables de
+entorno → `Path` → Nuevo) y cerrar y abrir las ventanas. Las CTB igual van en `componedor.local.json`
+si el exportador no está en `..\CDE_Extractor`.
 
-Comprobar (desde `C:\ERCO\CDE_composer`):
-
-```powershell
-.\.venv\Scripts\python.exe -c "from componedor.configuracion import leer_config_exportador as l; from componedor.trabajador import resolver_comando as r; print(r(l('componedor.json').comando))"
-```
-
-Debe mostrar la ruta del `cde-exporter.exe` (entre corchetes, por ejemplo
-`['C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe']`). Si dice «No se encontró el
-comando…», revise el
-punto anterior.
+Sin exportador el editor abre igual: solo faltan «Agregar bloque» y «Exportar».
 
 ## 6. Usar el editor
 
@@ -175,30 +184,24 @@ listas de personas de `firmas\`.
 
 Guías detalladas: `docs\editor.md`, `docs\servidor_editor.md`, `docs\formato_plano.md`.
 
-## 7. Carpetas que se crean solas
+## 7. Carpetas
 
-Ninguna va a git (están en `.gitignore`):
-
-| Carpeta | Qué tiene |
-|---|---|
-| `editor\` | `editor.html` (se regenera cada vez con `Abrir editor.bat`) y los planos que guarde ahí |
-| `resultados\` | Los PDF que deja `Componer.bat` |
-| `data\cache_exportador\` | La carpeta del trabajador: vistas previas (`previews\`) y los registros `trabajador.log`, `componedor.log` y `servidor.log` |
-| `data\input\dxf\<DXF>\` | Los paquetes que publica «Exportar» (uno por bloque y escala) |
-| `_para_borrar\paquetes_<fecha>\` | Los paquetes viejos que «Exportar» reemplazó: se **mueven** aquí, nunca se borran. Revíselos y bórrelos a mano cuando quiera |
-| `planos\` | Donde conviene guardar los `plano.json` (se crea a mano) |
-
-Los DXF pueden estar en cualquier carpeta; no se copian.
+Todas vienen en git con su `README.md` (qué va ahí), pero sin contenido: lo que se pone en ellas es
+de ERCO o personal y nunca va a git. Las que llena el programa: `editor\` (`editor.html` y los planos
+que guarde ahí), `resultados\` (los PDF), `data\cache_exportador\` (el trabajador y sus registros),
+`data\input\dxf\<DXF>\` (lo que publica «Exportar») y `_para_borrar\` (lo que se reemplaza: se
+**mueve** ahí, nunca se borra). Los DXF pueden estar en cualquier carpeta; no se copian.
 
 ## 8. Si algo falla
 
 | Lo que se ve | Qué hacer |
 |---|---|
 | «El cde-exporter instalado no tiene la orden «worker»» | El exportador está viejo o no está en `dev`: en `CDE_Extractor`, `git checkout dev`, `git pull` y `pip install -e ".[dev]"` (punto 3). |
-| «No se encontró el comando «cde-exporter»…» | El Componedor no encuentra el exportador: punto 5 (ruta completa o PATH). |
+| «No se encontró el comando «cde-exporter»…» | El Componedor no encuentra el exportador: punto 5 (`componedor.local.json`). |
 | «El trabajador del exportador no respondió en 60 s» | La primera vez después de instalar o actualizar puede tardar. Repita; si sigue, mire `data\cache_exportador\trabajador.log`. |
 | «Cargar DXF» aparece desactivado | El editor se abrió sin servidor (doble clic en `editor.html`, o se cerró la ventana negra). Ábralo con `Abrir editor.bat`. |
 | Un error con «Ver detalle» | El mensaje dice qué pasó; «Ver detalle» trae el texto técnico y la ruta del registro (`data\cache_exportador\trabajador.log`): cópielos para quien mantiene el Exportador. |
-| `Abrir editor.bat` dice «No se pudo generar el editor» | Lea el mensaje: casi siempre falta un archivo de ERCO del punto 4 (por ejemplo la plantilla del rótulo). |
+| `Abrir editor.bat` dice «Falta algo para abrir el editor» | La lista de arriba dice qué (líneas FALTA) y dónde ponerlo: casi siempre un archivo de ERCO del punto 4, como la plantilla del rótulo. |
+| `Abrir editor.bat` dice «No se pudo generar el editor» | Lea el mensaje; si no es claro, corra `revisar-instalacion` (punto 4). |
 | `pip install` falla con «Microsoft Visual C++ … required» | Instale Python 3.12 de 64 bits desde python.org (las dependencias traen versiones ya compiladas para esa versión). |
 | Windows pregunta por el firewall al abrir el editor | Puede cancelar: el servidor solo escucha en 127.0.0.1 (este PC) y no necesita la red. |

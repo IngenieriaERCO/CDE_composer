@@ -113,7 +113,7 @@ def test_las_firmas_estan_fuera_de_git():
     raiz = RUTA_A1.parent.parent
     datos = json.loads((raiz / "componedor.json").read_text(encoding="utf-8"))
     assert datos["editor"]["firmas"] == "firmas" and "personas" not in datos
-    assert "firmas/" in (raiz / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "/firmas/*" in (raiz / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
 def test_la_clave_personas_ya_no_existe(tmp_path):

@@ -64,6 +64,11 @@ Esquema (versión 1):
       }
     }
 
+Ajustes de UN equipo: `componedor.local.json`, al lado (fuera de git). Tiene la misma forma, solo
+con lo que cambia en este equipo (p. ej. {"exportador": {"carpeta_ctb": "../Exportador
+Vectorial/data/input/ctb"}}), y se mezcla encima de componedor.json clave por clave. Sus rutas
+relativas también se toman desde esa carpeta.
+
 Cada comando lee solo su sección (`leer_config_editor`, `leer_config_componer`,
 `leer_config_exportador`, `leer_config_ortofoto`) y el formato.
 Las rutas relativas se toman desde la carpeta donde está el archivo de configuración (no desde
@@ -327,7 +332,36 @@ def _leer_seccion(ruta: Path | str, nombre: str, verificar_rutas: bool) -> dict:
     return rutas
 
 
+def ruta_local(ruta: Path | str) -> Path:
+    """componedor.json → componedor.local.json (los ajustes de este equipo)."""
+    ruta = Path(ruta)
+    return ruta.with_name(f"{ruta.stem}.local{ruta.suffix}")
+
+
+def _mezclar(base: dict, encima: dict) -> dict:
+    """`encima` sobre `base`, clave por clave (los objetos se mezclan; lo demás se reemplaza)."""
+    salida = dict(base)
+    for clave, valor in encima.items():
+        if isinstance(valor, dict) and isinstance(salida.get(clave), dict):
+            salida[clave] = _mezclar(salida[clave], valor)
+        else:
+            salida[clave] = valor
+    return salida
+
+
 def _leer_json(ruta: Path) -> dict:
+    datos = _leer_un_json(ruta)
+    local = ruta_local(ruta)
+    if local.is_file():
+        encima = _leer_un_json(local, exigir_version=False)
+        if "version" in encima and encima["version"] != VERSION:
+            raise ConfigInvalida(f"'{local}': version debe ser {VERSION} o no estar "
+                                 f"(se encontró {encima['version']!r}).")
+        datos = _mezclar(datos, encima)
+    return datos
+
+
+def _leer_un_json(ruta: Path, exigir_version: bool = True) -> dict:
     if not ruta.is_file():
         raise ConfigInvalida(f"No se encontró el archivo de configuración '{ruta}'.")
     try:
@@ -337,7 +371,7 @@ def _leer_json(ruta: Path) -> dict:
                              f"{e.colno}): {e.msg}.") from None
     if not isinstance(datos, dict):
         raise ConfigInvalida(f"'{ruta}': se esperaba un objeto JSON {{...}}.")
-    if datos.get("version") != VERSION:
+    if exigir_version and datos.get("version") != VERSION:
         raise ConfigInvalida(f"'{ruta}': version debe ser {VERSION} "
                              f"(se encontró {datos.get('version')!r}).")
     return datos

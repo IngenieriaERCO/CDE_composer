@@ -31,7 +31,25 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | 12 | «Agregar bloque» | f60df41 |
 | 13 | Cuadrícula por hoja y ortofoto recordada | 7bdca4c |
 | 14 | Nombre y matrícula, título partido, copiar el rótulo | 492cbe5 |
-| Limpieza | Lo de abajo | este commit |
+| Limpieza | Lo de abajo | 2a94ef2 |
+| Carpetas | README por carpeta, `componedor.local.json`, `revisar-instalacion` | este commit |
+
+## Carpetas para un equipo nuevo (2026-12-01)
+
+- Cada carpeta de datos va en git **solo con su `README.md`** (qué va ahí y en qué formato); su contenido
+  sigue fuera (`.gitignore`: `/carpeta/*` y `!/carpeta/README.md`). `data/pruebas/` y
+  `data/verificacion/`, fuera enteras.
+- `componedor.local.json` (fuera de git): los ajustes de un equipo, mezclados encima de
+  `componedor.json`. `componedor.json` trae `carpeta_ctb` genérica (`../CDE_Extractor/...`).
+- `revisar-instalacion` (`instalacion.py`, solo lee): OK / AVISO / FALTA en español. `Abrir editor.bat`
+  lo corre primero y se detiene si falta algo que impide abrir el editor.
+- El editor no cuenta el `README.md` de su carpeta como contenido.
+- La plantilla del rótulo `plantillas/rotulo_A1_ERCO_v3.pdf` entra en git (decisión 2026-12-01).
+- Sin exportador, `revisar-instalacion` dice cómo conectarlo paso a paso (y la línea para
+  `componedor.local.json` si lo encuentra en una carpeta vecina).
+
+**Pruebas**: **1736 pasan** y 1 se salta (`test_instalacion`, 30). Un clon simulado (solo lo que va a git)
+abre el editor con la plantilla y, sin exportador, avisa con los pasos para conectarlo.
 
 ## Limpieza (2026-12-01)
 

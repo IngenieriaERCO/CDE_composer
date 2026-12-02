@@ -52,6 +52,9 @@ from componedor.formato import Formato, RectMM, cargar_formato
 from componedor.hoja import ORIENTACIONES, crear_hoja
 from componedor.importador import importar_paquete
 from componedor.informe import resultado_final
+from componedor.instalacion import hay_faltas
+from componedor.instalacion import revisar as revisar_instalacion
+from componedor.instalacion import texto as texto_instalacion
 from componedor.inventario import RECHAZADO, EntradaInventario, construir_inventario
 from componedor.manifiesto import Manifiesto, leer_manifiesto
 from componedor.paquete import (
@@ -901,6 +904,12 @@ def main(argv: list[str] | None = None) -> int:
     p_html.add_argument("--sobrescribir", action="store_true",
                         help="Reemplaza lo que genera el editor si la carpeta ya tiene contenido.")
 
+    p_rev = sub.add_parser("revisar-instalacion",
+                           help="Dice qué le falta a este equipo para abrir el editor y componer "
+                                "(solo lee; lo usa Abrir editor.bat).")
+    p_rev.add_argument("--config", type=Path, default=Path("componedor.json"),
+                       help="componedor.json (por defecto, el de la carpeta actual).")
+
     p_srv = sub.add_parser("servidor",
                            help="Abre el editor con un servidor local (solo 127.0.0.1) para "
                                 "«Cargar DXF» con el trabajador del exportador.")
@@ -1082,6 +1091,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Guarde el plano.json en la MISMA carpeta que editor.html: {carpeta}")
             print(f"Luego: python -m componedor.cli componer \"{carpeta / 'plano.json'}\" "
                   f"--salida \"{carpeta / 'plano.pdf'}\"")
+        elif args.subcomando == "revisar-instalacion":
+            lineas = revisar_instalacion(args.config)
+            print(texto_instalacion(lineas, args.config))
+            return 1 if hay_faltas(lineas) else 0
         elif args.subcomando == "servidor":
             return correr_servidor(args)
         elif args.subcomando == "preparar-editor":

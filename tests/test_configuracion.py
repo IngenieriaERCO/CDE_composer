@@ -137,8 +137,12 @@ def test_sin_verificar_rutas(tmp_path):
     assert leer_config_editor(ruta, verificar_rutas=False).paquetes == tmp_path / "x"
 
 
-def test_componedor_json_del_repositorio():
-    """El componedor.json de la raíz: rutas de la estructura acordada y el formato existe."""
+def test_componedor_json_del_repositorio(monkeypatch, tmp_path):
+    """El componedor.json de la raíz (sin los ajustes de este equipo): rutas de la estructura
+    acordada y el formato existe."""
+    import componedor.configuracion as configuracion
+
+    monkeypatch.setattr(configuracion, "ruta_local", lambda ruta: tmp_path / "no_hay.json")
     c = leer_config_editor(RAIZ / "componedor.json", verificar_rutas=False)
     assert c.paquetes == RAIZ / "data" / "input"
     assert c.formato == RAIZ / "formatos" / "A1_ERCO.json" and c.formato.is_file()
@@ -149,7 +153,7 @@ def test_componedor_json_del_repositorio():
     x = leer_config_exportador(RAIZ / "componedor.json")
     assert x == ConfigExportador(("cde-exporter",), RAIZ / "data" / "cache_exportador", 5.0,
                                  None, RAIZ / "data" / "input" / "dxf", RAIZ / "_para_borrar",
-                                 100, RAIZ / "../Exportador Vectorial/data/input/ctb",
+                                 100, RAIZ / "../CDE_Extractor/data/input/ctb",
                                  "CTB_ERCO_derivada_PRGD.ctb", False)
 
 

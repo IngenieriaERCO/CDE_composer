@@ -1,22 +1,37 @@
 .venv/
-data/
-# Rótulo de ERCO: se decide después si se versiona.
-plantillas/*.pdf
-# Biblioteca de símbolos de convenciones: sale de un plano de ERCO (el indice.json SÍ se versiona).
-simbolos/*.pdf
-# Versión 2: un PDF por símbolo (subfase 9b).
-/simbolos/biblioteca/
-# Firmas y matrículas (una carpeta por persona): datos personales, nunca al repositorio.
-firmas/
 __pycache__/
 *.egg-info/
 .pytest_cache/
-# Notas típicas: fuera de git hasta que Alan decida (pregunta 5 de estado_proyecto.md).
-/notas/
-# Planos del usuario (plano.json y PDF) y editor generado: datos de ERCO, no se versionan.
-/planos/
-/editor/
-# Archivos en espera de borrado definitivo.
-/_para_borrar/
-# PDF que deja Componer.bat (planos de ERCO): no se versionan.
-/resultados/
+.ruff_cache/
+
+# Ajustes de ESTE equipo (rutas del exportador, de las CTB…): se mezclan encima de componedor.json.
+/componedor.local.json
+
+# Carpetas de datos: en git va solo la carpeta con su README.md, nunca su contenido (datos de ERCO,
+# planos y datos personales). Para agregar una: las dos líneas, y su README.md.
+# La plantilla del rótulo que usa formatos/A1_ERCO.json SÍ va (decisión 2026-12-01); las viejas no.
+/plantillas/*
+!/plantillas/README.md
+!/plantillas/rotulo_A1_ERCO_v3.pdf
+# simbolos/indice.json sí va; la biblioteca (un PDF por símbolo, de un plano de ERCO) no.
+/simbolos/*.pdf
+/simbolos/biblioteca/*
+!/simbolos/biblioteca/README.md
+/firmas/*
+!/firmas/README.md
+/notas/*
+!/notas/README.md
+/planos/*
+!/planos/README.md
+/editor/*
+!/editor/README.md
+/resultados/*
+!/resultados/README.md
+/_para_borrar/*
+!/_para_borrar/README.md
+# data/: las subcarpetas y sus README; ningún archivo. Pruebas y verificaciones, fuera enteras.
+/data/**
+!/data/**/
+!/data/**/README.md
+/data/pruebas/
+/data/verificacion/

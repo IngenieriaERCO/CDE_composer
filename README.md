@@ -37,23 +37,42 @@ editor nunca borra los `plano.json` que usted guardó.
 
 ## Carpetas de trabajo
 
-| Carpeta | Qué guarda | ¿Va a git? |
-|---|---|---|
-| `planos/` | sus `plano.json` (y, si llevan ortofoto, su copia reducida `<plano>_ortofoto/`; si llevan imagen de localización, su copia `<plano>_localizacion.png` o `.jpg`; las dos las deja `componer`) | no (datos de ERCO) |
-| `editor/` | `editor.html`, el único archivo que genera el editor (todo va incrustado dentro); y los planos que usted guarde ahí, con su `<plano>_ortofoto/` | no (se regenera) |
-| `resultados/` | los PDF que deja `Componer.bat` | no |
-| `firmas/<persona>/` | `firma.png` y `matricula.txt`, una carpeta por persona | no (datos personales) |
-| `notas/<grupo>/*.txt` | el catálogo de notas típicas (cada subcarpeta es un grupo) | no, hasta que se decida |
-| `data/input` | paquetes del Exportador Vectorial (PDF + manifiesto) | no |
-| `data/pruebas` | paquetes y planos de prueba que se conservan (una prueba lee `planos/ejemplo_rotulo_v2.json`) | no |
-| `data/verificacion` | scripts y capturas de las verificaciones del editor en Edge | no |
-| `data/cache_exportador` | carpeta del trabajador del exportador («Cargar DXF») y los registros `trabajador.log`, `componedor.log` y `servidor.log` | no |
+Cada carpeta viene en git **con su `README.md`** (qué poner ahí y en qué formato), pero **sin su
+contenido**: eso es de ERCO o personal, y se pone en cada equipo.
 
-- `data/input`: los paquetes del Exportador Vectorial (PDF + manifiesto) que el editor ofrece
-  para armar el plano. Hoy son de prueba; en un proyecto real se cambia la ruta en
-  `componedor.json` (`editor.paquetes`).
-- `resultados/`: ahí deja `Componer.bat` el PDF de cada plano (`resultados\<nombre del plano>.pdf`).
-- `data/output` ya no se usa para los planos: lo reemplaza `resultados/`.
+| Carpeta | Qué guarda | Si falta |
+|---|---|---|
+| `formatos/` | `A1_ERCO.json` (en git) | el editor no abre |
+| `plantillas/` | `rotulo_A1_ERCO_v3.pdf`, el rótulo de ERCO (en git) | el editor no abre |
+| `simbolos/` | `indice.json` (en git); `biblioteca/<id>.pdf`, un PDF por símbolo | sin esos símbolos |
+| `firmas/<persona>/` | `matricula.txt` y, si hay, `firma.png` | — |
+| `notas/<grupo>/*.txt` | el catálogo de notas típicas | — |
+| `data/input/` | paquetes del exportador; `dxf/` (los de «Exportar»), `bloques/` (un DXF por bloque), `ortofotos/`, `localizacion/` | — |
+| `data/cache_exportador/` | la carpeta del trabajador y sus registros | se crea sola |
+| `editor/` | `editor.html` (se regenera) y los planos que guarde ahí | se crea sola |
+| `planos/` | sus `plano.json` | — |
+| `resultados/` | los PDF de `Componer.bat` | se crea sola |
+| `_para_borrar/` | lo reemplazado, hasta que usted lo borre | se crea sola |
+
+`data/pruebas/` y `data/verificacion/` son del desarrollo y no van a git.
+
+**`revisar-instalacion`** dice qué falta en este equipo (solo lee; `Abrir editor.bat` lo corre
+primero y, si falta algo que impide abrir el editor, lo dice y se detiene):
+
+```powershell
+python -m componedor.cli revisar-instalacion --config componedor.json
+```
+
+La plantilla del rótulo (`plantillas/rotulo_A1_ERCO_v3.pdf`) sí va en git.
+
+**Ajustes de este equipo**: `componedor.local.json`, al lado de `componedor.json` y fuera de git.
+Lleva solo lo que cambia aquí y se mezcla encima, clave por clave. Por ejemplo, si el exportador
+no está en `..\CDE_Extractor`:
+
+```json
+{"exportador": {"carpeta_ctb": "../Exportador Vectorial/data/input/ctb",
+                "comando": "C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe"}}
+```
 
 ## Configuración (`componedor.json`)
 
@@ -128,6 +147,7 @@ papel (origen en la esquina inferior izquierda de la hoja, Y hacia arriba).
 | `verificar-paquete` | Muestra todas las comprobaciones de integridad y coherencia de un paquete y «RESULTADO: PASA / FALLA». |
 | `inventario` | Lista los detalles de una carpeta: aceptados o rechazados (con motivos), tamaños, si caben en la zona y escala sugerida. |
 | `componer` | Compone un plano con varios detalles a partir de un `plano.json` (o, con el índice `<proyecto>.hojas.json`, todas las hojas en un PDF): detalles, textos del rótulo, etiquetas «ESC: 1:N» y rosa de los vientos (ver [docs/formato_plano.md](docs/formato_plano.md)). Con `--config componedor.json`, usa ese formato y deja el PDF en `resultados/`; con `--codigo-avisos`, termina con código 3 si hubo advertencias. |
+| `revisar-instalacion` | Dice qué le falta a este equipo para abrir el editor y componer (solo lee). Lo usa `Abrir editor.bat`. |
 | `editor` | Genera `editor.html`, un editor visual de planos de un solo archivo (arrastrar detalles y la rosa, y guardar el plano.json). Con `--config componedor.json` toma todas las rutas del archivo. Ver [docs/editor.md](docs/editor.md). |
 | `servidor` | Abre ese `editor.html` desde un servidor local (solo `127.0.0.1`, con token) que habilita «Cargar DXF» con el trabajador del exportador (`cde-exporter worker`). Solo `--config componedor.json`; `--no-abrir`, `--puerto`, `--inactividad-min`. Lo usa `Abrir editor.bat`. Ver [docs/servidor_editor.md](docs/servidor_editor.md). |
 | `preparar-editor` | Deja por separado los datos e imágenes que el editor lleva incrustados (`editor_datos.json`, `plantilla.png`, `plantilla.svg`, `rosa.png`, miniaturas y símbolos), para revisarlos (ver [docs/formato_editor_datos.md](docs/formato_editor_datos.md)). |

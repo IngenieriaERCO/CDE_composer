@@ -192,7 +192,9 @@ def preparar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
     archivos = Path(carpeta_archivos) if carpeta_archivos is not None else carpeta_salida
     if carpeta_salida.exists() and not carpeta_salida.is_dir():
         raise FileExistsError(f"'{carpeta_salida}' existe y no es una carpeta.")
-    if carpeta_salida.is_dir() and any(carpeta_salida.iterdir()) and not sobrescribir:
+    # El README.md que trae la carpeta en git no cuenta como contenido.
+    if (carpeta_salida.is_dir() and any(p.name != "README.md" for p in carpeta_salida.iterdir())
+            and not sobrescribir):
         raise FileExistsError(
             f"La carpeta '{carpeta_salida}' ya tiene contenido. Use --sobrescribir para "
             f"reemplazar los datos del editor.")

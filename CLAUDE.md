@@ -112,30 +112,32 @@ cantidades y escala de colores de cortes y rellenos, Microsoft Graph/SharePoint.
 
 ```
 Componedor/   (carpeta raíz, en Documents)
-  componedor.json        # configuración única: formato y secciones editor, componer, exportador [git]
-  Abrir editor.bat       # doble clic: genera editor/ y lo abre con el servidor local (CRLF) [git]
-  Componer.bat           # arrastrar un plano.json: PDF en resultados\<plano>.pdf (CRLF)     [git]
-  src/componedor/        # paquete (src/componedor/editor/: HTML, CSS y JS del editor)        [git]
-  tests/                 # pruebas pytest                                                     [git]
-  formatos/              # definiciones de hoja (A1_ERCO.json)                                [git]
-  simbolos/              # indice.json v2 [git]; biblioteca/<id>.pdf (de ERCO)                [no]
-  plantillas/            # PDF del rótulo de ERCO                                             [no]
-  docs/                  # guías, contrato del paquete y estado_proyecto.md                   [git]
-  firmas/<persona>/      # firma.png y matricula.txt por persona (datos personales)           [no]
-  notas/<grupo>/*.txt    # catálogo de notas típicas (vuelve a git si Alan lo decide)         [no]
-  planos/                # plano.json del usuario                                             [no]
-  editor/                # SOLO editor.html (todo incrustado; se regenera) + planos guardados [no]
-  resultados/            # PDF que deja Componer.bat / componer --config                      [no]
-  data/input/            # paquetes del exportador (hoy de prueba; ruta en componedor.json)   [no]
-  data/input/dxf/<dxf>/  # los que publica «Exportar» del editor (el editor mira subcarpetas)  [no]
+  componedor.json        # configuración única (rutas genéricas)                                    [git]
+  componedor.local.json  # ajustes de ESTE equipo, encima de componedor.json (aquí: carpeta_ctb)    [no]
+  Abrir editor.bat       # doble clic: revisar-instalacion, genera editor/ y lo abre con el servidor [git]
+  Componer.bat           # arrastrar un plano.json: PDF en resultados\<plano>.pdf (CRLF)             [git]
+  src/componedor/        # paquete (src/componedor/editor/: HTML, CSS y JS del editor)                [git]
+  tests/                 # pruebas pytest                                                             [git]
+  formatos/              # definiciones de hoja (A1_ERCO.json)                                        [git]
+  simbolos/              # indice.json v2 [git]; biblioteca/<id>.pdf (de ERCO)                        [README]
+  plantillas/            # rotulo_A1_ERCO_v3.pdf (el que usa el formato) [git]; las viejas            [no]
+  docs/                  # guías, contrato, estado_proyecto.md e historial_proyecto.md                [git]
+  firmas/<persona>/      # firma.png y matricula.txt por persona (datos personales)                   [README]
+  notas/<grupo>/*.txt    # catálogo de notas típicas                                                  [README]
+  planos/                # plano.json del usuario                                                     [README]
+  editor/                # editor.html (se regenera) + planos guardados                               [README]
+  resultados/            # PDF que deja Componer.bat / componer --config                              [README]
+  data/input/            # paquetes del exportador; dxf/, bloques/, ortofotos/, localizacion/         [README]
+  data/cache_exportador/ # trabajador del exportador y sus registros                                  [README]
   data/pruebas/          # paquetes y planos de prueba (una prueba lee planos/ejemplo_rotulo_v2.json) [no]
-  data/verificacion/     # scripts .mjs y capturas de las verificaciones en Edge              [no]
-  data/cache_exportador/ # trabajador del exportador («Cargar DXF») y sus registros          [no]
-  _para_borrar/          # lo que se va a eliminar espera aquí la confirmación del usuario    [no]
-  CLAUDE.md  README.md  pyproject.toml  .gitignore  .gitattributes                            [git]
+  data/verificacion/     # scripts .mjs y capturas de las verificaciones en Edge                      [no]
+  _para_borrar/          # lo que se va a eliminar espera aquí la confirmación del usuario            [README]
+  CLAUDE.md  README.md  pyproject.toml  .gitignore  .gitattributes                                    [git]
 ```
 
-- `[no]` = en `.gitignore`. Las carpetas de la raíz van con «/» al inicio (`/editor/`, no
+- `[README]` = en git va SOLO su `README.md`; el contenido está en `.gitignore` (`/carpeta/*` y
+  `!/carpeta/README.md`). Una carpeta nueva de datos: las dos líneas y su README.
+- `[no]` = en `.gitignore`, entera. Las carpetas de la raíz van con «/» al inicio (`/editor/`, no
   `editor/`), para no ignorar `src/componedor/editor/`.
 - `data/output/` ya no existe: los PDF van a `resultados/`.
 - Los `.bat` van con CRLF (`*.bat text eol=crlf` en `.gitattributes`); el resto, LF.
@@ -145,8 +147,9 @@ Componedor/   (carpeta raíz, en Documents)
 Reglas de esta estructura:
 
 - **Commits**: ninguno hasta que el usuario lo diga. Antes de cada commit, revisar con
-  `git status` (también los ignorados) que no entre nada de `data/`, `firmas/`, `notas/`,
-  `planos/`, `editor/`, `resultados/` ni `_para_borrar/`.
+  `git status` (también los ignorados) que de `data/`, `firmas/`, `notas/`, `planos/`, `editor/`,
+  `resultados/`, `plantillas/`, `simbolos/biblioteca/` y `_para_borrar/` solo entre su `README.md`, y
+  que no entre `componedor.local.json`.
 - **Firmas**: las imágenes de `firmas/` **nunca** se incrustan en `editor.html` ni se copian
   al plano.json. En `editor.html` no va ningún dato de personas: los nombres y la matrícula
   (`matricula.txt`) los da el servidor local al usarlos. El plano.json solo guarda
