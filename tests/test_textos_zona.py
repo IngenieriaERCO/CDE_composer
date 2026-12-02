@@ -1,26 +1,12 @@
 """La escala del dibujo de una zona: la orden `texts` del trabajador (protocolo 1.3, §4.3)."""
 
-import time
-
 import pytest
-from conftest import comando_falso, dxf_falso
-from test_aplicacion_editor import armar, cargado, esperar_tarea  # noqa: F401 (armar: fixture)
 
-from componedor.aplicacion_editor import ErrorAplicacion
 from componedor.previa_zona import PedidoZonaInvalido
 from componedor.textos_zona import RespuestaTextosInvalida, leer_textos, pedido_textos
 from componedor.trabajador import admite_textos
 
 ZONA = [0.0, 0.0, 10.0, 10.0]
-TEXTOS = [
-    {"text": "SECCIÓN-PEDESTAL 0.40 X 0.40\nESC-1:10", "x": 2.0, "y": 1.0, "layer": "TEXTOS", "scales": ["1:10"]},
-    {"text": "VISTA EN PLANTA\nEsc: 1:20", "x": 30.0, "y": 5.0, "layer": "TEXTOS", "scales": ["1:20"]},
-    {"text": "PERFIL ESC. H 1:1000 V 1:100", "x": 60.0, "y": 5.0, "layer": "PERFIL", "scales": ["1:1000"], "axis": "H"},
-    {"text": "PERFIL ESC. H 1:1000 V 1:100", "x": 60.0, "y": 5.0, "layer": "PERFIL", "scales": ["1:100"], "axis": "V"},
-    {"text": "Cota 1:2 (pendiente)", "x": 3.0, "y": 3.0, "layer": "0", "scales": []},
-]
-MODELO = {"bounds": [0.0, 0.0, 100.0, 20.0], "capas": [{"name": "0"}, {"name": "TEXTOS"}, {"name": "PERFIL"}],
-          "textos": TEXTOS}
 
 
 # --- pedido y respuesta, sin trabajador ---------------------------------------------------
@@ -71,55 +57,3 @@ def test_respuesta_que_no_vale(datos, texto):
 @pytest.mark.parametrize("version, si", [("1.3", True), ("1.4", True), ("1.2", False), ("1.0", False), (None, False)])
 def test_admite_textos(version, si):
     assert admite_textos({"protocol_version": version} if version else None) is si
-
-
-# --- con el trabajador falso --------------------------------------------------------------
-
-def _textos(app, **kw):
-    foto = esperar_tarea(app, app.pedir_textos_zona(**kw)["tarea"]["id"])
-    assert foto["estado"] == "terminada", foto["error"]
-    return foto["resultado"]
-
-
-def test_una_escala_la_propone(armar, tmp_path):  # noqa: F811
-    app, _ = cargado(armar, tmp_path, modelo=MODELO)
-    r = _textos(app, zona=ZONA)
-    assert r["propuesta"] == 10.0
-    assert r["candidatos"][0]["fuentes"][0]["texto"] == "SECCIÓN-PEDESTAL 0.40 X 0.40\nESC-1:10"
-    assert app.canal.tarea(app.pedir_textos_zona(zona=ZONA)["tarea"]["id"]).datos["max_texts"] == 200
-
-
-def test_varias_y_ejes_no_proponen(armar, tmp_path):  # noqa: F811
-    app, _ = cargado(armar, tmp_path, modelo=MODELO)
-    varias = _textos(app, zona=[0, 0, 40, 10])
-    assert varias["propuesta"] is None and sorted(c["n"] for c in varias["candidatos"]) == [10.0, 20.0]
-    ejes = _textos(app, zona=[50, 0, 70, 10])
-    assert ejes["propuesta"] is None and {c["eje"] for c in ejes["candidatos"]} == {"H", "V"}
-
-
-def test_con_la_capa_excluida_no_la_encuentra(armar, tmp_path):  # noqa: F811
-    """El filtro de capas es el de la exportación: si la capa del texto se excluye, la escala no
-    sale (el editor pide también sin filtro para avisar «hay ESC 1:10 en una capa excluida»)."""
-    app, _ = cargado(armar, tmp_path, modelo=MODELO)
-    assert _textos(app, zona=ZONA, excluir=["textos"])["candidatos"] == []
-    assert _textos(app, zona=ZONA, capas=["0"])["candidatos"] == []
-    assert _textos(app, zona=ZONA)["propuesta"] == 10.0
-
-
-def test_pedidos_que_no_se_pueden_hacer(armar, tmp_path):  # noqa: F811
-    with pytest.raises(ErrorAplicacion, match="Todavía no se cargó"):
-        armar().pedir_textos_zona(zona=ZONA)
-    app, _ = cargado(armar, tmp_path, modelo=MODELO)
-    with pytest.raises(ErrorAplicacion) as e:
-        app.pedir_textos_zona(zona=[1, 2])
-    assert e.value.estado_http == 400
-
-
-def test_exportador_1_2_no_lee_la_escala(armar, tmp_path):  # noqa: F811
-    ruta = dxf_falso(tmp_path / "obra.dxf", blocks=[{"name": "B1", "handle": "1A"}], modelo=MODELO)
-    app = armar(elegido=ruta, comando=comando_falso("--protocolo", "1.2"))
-    assert esperar_tarea(app, app.elegir_y_cargar()["tarea"]["id"])["estado"] == "terminada"
-    time.sleep(0.1)
-    with pytest.raises(ErrorAplicacion, match="no lee la escala escrita en el dibujo") as e:
-        app.pedir_textos_zona(zona=ZONA)
-    assert e.value.estado_http == 409

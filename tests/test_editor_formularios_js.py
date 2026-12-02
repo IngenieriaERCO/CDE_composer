@@ -118,7 +118,7 @@ def test_los_mismos_problemas_que_python(entorno):
 @pytest.mark.parametrize("valores", [
     {"titulo": "PLANTA GENERAL", "hoja": 1, "de": "3", "revisor": ["A", "B"]},
     {"revisiones": [{"ver": 0, "fecha": "06/11/26"}, {"ver": "C"}]},
-    {"firmas": {"reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR)"], "firma": "AG"}}},
+    {"firmas": {"reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR)"], "firma": "AG"}}},
     {"titulo": "VÍA SUÁREZ – LA GLORIA “TRAMO 1” … €"},
 ])
 def test_valores_validos_sin_problemas_en_los_dos(entorno, valores):
@@ -190,13 +190,11 @@ def test_fechas_en_el_formato_del_rotulo():
           malas: [F.fechaIso("31/02/26", "dd/mm/aa"), F.fechaIso("9/11/26", "dd/mm/aa"),
                   F.fechaIso("09-11-26", "dd/mm/aa"), F.fechaIso("", "dd/mm/aa"),
                   F.formatearFecha("2026-11-09", "dd/mm"), F.formatearFecha("", "dd/mm/aa")],
-          hoy: F.hoyIso(new Date(2026, 0, 5)),
         };
     """)
     assert r["escritas"] == ["09/11/26", "2026-11-09", "11.09.2026", "26/11/09"]
     assert r["leidas"] == ["2026-03-07"] * 4
     assert r["malas"] == [""] * 6
-    assert r["hoy"] == "2026-01-05"
 
 
 # --- valores del formulario -------------------------------------------------------------------
@@ -288,7 +286,7 @@ EDITAR = """
     R.cambiar(m, "revisiones", F.revisionesParaGuardar(rev));
     // Firmas: REVISÓ sigue siendo lista de líneas; APROBÓ pasa de texto a persona.
     let f = F.cambiarCeldaFirma(v("firmas"), "reviso", "nombre",
-                                F.valorDeTexto("ANDRÉS GÓMEZ\\n(DIRECTOR)", v("firmas").reviso.nombre));
+                                F.valorDeTexto("BRUNO FÁBULA\\n(DIRECTOR)", v("firmas").reviso.nombre));
     f = F.cambiarCeldaFirma(f, "aprobo", "firma", {imagen: "Persona Uno"});
     R.cambiar(m, "firmas", f);
     const texto = L.serializarPlano(r.colocaciones, entrada.datos,
@@ -310,7 +308,7 @@ def test_editar_campos_solo_cambia_lo_tocado(entorno):
     del rot["norte"]
     rot["revisiones"][2]["descripcion"] = "AJUSTE FINAL"
     rot["revisiones"].append({"ver": "C", "fecha": "09/11/26"})
-    rot["firmas"]["reviso"]["nombre"] = ["ANDRÉS GÓMEZ", "(DIRECTOR)"]  # sigue siendo lista
+    rot["firmas"]["reviso"]["nombre"] = ["BRUNO FÁBULA", "(DIRECTOR)"]  # sigue siendo lista
     rot["firmas"]["aprobo"]["firma"] = {"imagen": "Persona Uno"}
     assert r["guardado"] == esperado
     assert list(r["guardado"]["rotulo"]) == [k for k in plano["rotulo"] if k != "norte"]
@@ -336,7 +334,7 @@ def test_ida_y_vuelta_sin_tocar_sigue_identica(entorno):
 PROYECTO = {"version": 1, "nombre": "FICTICIO", "disenador": "DISEÑO S.A.S.",
             "revisor": ["INTERVENTORÍA", "ÑANDÚ"], "prefijo_no_plano": "ERCO-PSF-CIV-PL-",
             "firmas": {"dibujo": {"nombre": "LANP", "matricula": "PRACTICANTE"},
-                       "reviso": {"nombre": ["A. GÓMEZ", "(DIRECTOR)"]}}}
+                       "reviso": {"nombre": ["B. FÁBULA", "(DIRECTOR)"]}}}
 
 
 def test_proyecto_prellena_un_plano_nuevo_y_queda_copiado(entorno):

@@ -197,16 +197,6 @@
     ];
   }
 
-  /** Igual que colocar.motivo_fuera_de_zona en lo esencial: ¿la página queda dentro? */
-  function dentroDeZona(rect, zona) {
-    return (
-      zona[0] - rect[0] <= EPS_MM &&
-      zona[1] - rect[1] <= EPS_MM &&
-      rect[2] - zona[2] <= EPS_MM &&
-      rect[3] - zona[3] <= EPS_MM
-    );
-  }
-
   // ---------------------------------------------------------------------------------------
   // Rosa de los vientos (subfase 4.1): se puede mover u ocultar. Mismas reglas que rosa.py.
   // ---------------------------------------------------------------------------------------
@@ -802,7 +792,6 @@
     clampAZona,
     ajustarAPaso,
     redondearDentro,
-    dentroDeZona,
     interseccion,
     textoAdvertencia,
     claveTraslapeDetalles,

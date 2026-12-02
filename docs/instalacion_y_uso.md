@@ -5,7 +5,7 @@ Guía para dejar funcionando, en un PC con Windows, los dos programas:
 - **Exportador Vectorial** (repositorio `CDE_Extractor`): lee el DXF y exporta cada bloque como
   paquete (PDF vectorial + TXT + manifiesto). Su orden `cde-exporter worker` es la que usa el
   editor.
-- **Componedor** (repositorio `CDE_Composer`): el editor de planos (en el navegador) y `componer`,
+- **Componedor** (repositorio `CDE_composer`): el editor de planos (en el navegador) y `componer`,
   que arma el plano A1 en PDF con el rótulo de ERCO.
 
 Se trabaja siempre en la rama **`dev`** de cada repositorio (`main` está protegido). Tiempo
@@ -32,9 +32,9 @@ OneDrive para que los DXF grandes no se sincronicen):
 mkdir C:\ERCO
 cd C:\ERCO
 git clone https://github.com/IngenieriaERCO/CDE_Extractor.git
-git clone https://github.com/IngenieriaERCO/CDE_Composer.git
+git clone https://github.com/IngenieriaERCO/CDE_composer.git
 cd C:\ERCO\CDE_Extractor; git checkout dev; git branch --show-current   # debe decir: dev
-cd C:\ERCO\CDE_Composer;  git checkout dev; git branch --show-current   # debe decir: dev
+cd C:\ERCO\CDE_composer;  git checkout dev; git branch --show-current   # debe decir: dev
 ```
 
 Queda así:
@@ -42,7 +42,7 @@ Queda así:
 ```
 C:\ERCO\
   CDE_Extractor\     ← el Exportador Vectorial
-  CDE_Composer\      ← el Componedor
+  CDE_composer\      ← el Componedor
 ```
 
 Para traer cambios más adelante: `git pull` en cada carpeta, siempre en `dev`. No hacer
@@ -83,10 +83,10 @@ Debe mostrar `usage: cde-exporter worker [-h] [--work-dir WORK_DIR] [--preview-c
 Si dice `invalid choice: 'worker'`, la copia no está en `dev` o está vieja: `git checkout dev`,
 `git pull` y repetir el `pip install -e ".[dev]"`.
 
-## 4. Instalar el Componedor (`CDE_Composer`)
+## 4. Instalar el Componedor (`CDE_composer`)
 
 ```powershell
-cd C:\ERCO\CDE_Composer
+cd C:\ERCO\CDE_composer
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
@@ -103,7 +103,8 @@ copiarlos a mano, con estos nombres exactos, desde donde los tenga el equipo:
 |---|---|---|
 | `plantillas\rotulo_A1_ERCO_v3.pdf` | El rótulo A1 de ERCO (plantilla del plano) | `componer` y el editor no tienen rótulo |
 | `simbolos\biblioteca\*.pdf` | La biblioteca de símbolos de convenciones, un PDF por símbolo (`simbolos\indice.json` sí está en git). Si le pasan la versión vieja, `simbolos\convenciones_erco.pdf`, cópiela ahí y corra `python -m componedor.cli migrar-simbolos --config componedor.json` | No se pueden poner símbolos en las convenciones (líneas y rellenos sí) |
-| `firmas\<persona>\firma.png` | Una carpeta por persona con su firma | Las firmas no salen en imagen |
+| `firmas\<persona>\firma.png` | Una carpeta por persona con su firma. El nombre de la carpeta es el que sale en el rótulo | Las firmas no salen en imagen |
+| `firmas\<persona>\matricula.txt` | La matrícula de esa persona, en una sola línea (UTF-8) | La matrícula se escribe a mano |
 | `notas\…\*.txt` | El catálogo de notas típicas | El editor no ofrece notas típicas |
 
 **Comprobar** que todo está bien instalado (tarda unos minutos):
@@ -139,7 +140,7 @@ Con `"cde-exporter"`, Windows lo busca en el PATH, y el que se instaló en el pu
   Configuración avanzada del sistema → Variables de entorno → `Path` → Nuevo →
   `C:\ERCO\CDE_Extractor\.venv\Scripts`). Cierre y vuelva a abrir las ventanas de PowerShell.
 
-Comprobar (desde `C:\ERCO\CDE_Composer`):
+Comprobar (desde `C:\ERCO\CDE_composer`):
 
 ```powershell
 .\.venv\Scripts\python.exe -c "from componedor.configuracion import leer_config_exportador as l; from componedor.trabajador import resolver_comando as r; print(r(l('componedor.json').comando))"
@@ -152,13 +153,13 @@ punto anterior.
 
 ## 6. Usar el editor
 
-1. **Doble clic en `Abrir editor.bat`** (en `C:\ERCO\CDE_Composer`). Genera el editor y abre Edge
+1. **Doble clic en `Abrir editor.bat`** (en `C:\ERCO\CDE_composer`). Genera el editor y abre Edge
    en `http://127.0.0.1:<puerto>/?t=…`. **Deje abierta la ventana negra**: es el servidor local;
    al cerrarla se apagan el servidor y el trabajador. Solo atiende a este PC (127.0.0.1).
-2. **Cargar DXF**: abre el cuadro de Windows para elegir el dibujo. La primera vez el trabajador
-   tarda en arrancar (hasta un minuto después de instalar o actualizar el exportador; luego unos
-   10 s). Aparece la carpeta del DXF con sus bloques, su tamaño real y la escala sugerida.
-3. **Agregar al plano** pone el bloque como caja exacta con su vista previa. La escala se cambia
+2. **Agregar bloque**: abre el cuadro de Windows para elegir un DXF de `data\input\bloques` (un DXF por
+   bloque). La primera vez el trabajador tarda en arrancar (hasta un minuto después de instalar o
+   actualizar el exportador; luego unos 10 s). Muestra el dibujo completo y la escala que trae escrita.
+3. **Poner en la hoja** lo deja como caja exacta con su vista previa. La escala se cambia
    con el selector, escribiéndola («1:3500»), con las teclas + y −, con el tirador de la esquina
    o con «Ajustar a la hoja».
 4. **Exportar bloques del plano** crea los paquetes (uno por bloque, con barra de avance,
@@ -169,7 +170,8 @@ punto anterior.
    `resultados\<nombre del plano>.pdf` y se abre solo.
 
 Sin el exportador (o abriendo `editor\editor.html` con doble clic) el editor funciona igual
-para colocar paquetes que ya existen; solo falta «Cargar DXF».
+para colocar paquetes que ya existen; solo faltan «Agregar bloque», la ortofoto y las
+listas de personas de `firmas\`.
 
 Guías detalladas: `docs\editor.md`, `docs\servidor_editor.md`, `docs\formato_plano.md`.
 

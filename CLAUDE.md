@@ -34,12 +34,12 @@ lee sus paquetes de salida (PDF + manifiesto JSON).
    `Fase N: ...`. No hacer push sin que el usuario lo pida.
 7. No subir archivos de `data/` ni planos de ERCO al repositorio (confidenciales).
 8. Mantener el `README.md` y `pyproject.toml` al día con lo que realmente existe.
-9. Mantener `docs/estado_proyecto.md` actualizado al cerrar cada subfase
-   (qué se hizo, pruebas, pendientes).
+9. Mantener `docs/estado_proyecto.md` actualizado al cerrar cada subfase (estado de hoy, pruebas,
+   pendientes); el detalle de lo hecho va en `docs/historial_proyecto.md`.
 
 ## Git (desde el 2026-11-18)
 
-Repositorios: el Componedor es `CDE_Composer` (GitHub `IngenieriaERCO/CDE_Composer`); el
+Repositorios: el Componedor es `CDE_composer` (GitHub `IngenieriaERCO/CDE_composer`); el
 exportador sigue en el suyo, renombrado `CDE_Extractor`. En los dos `main` está protegido.
 
 - **Trabajar en la rama `dev`.** Nunca en `main`.
@@ -53,6 +53,7 @@ exportador sigue en el suyo, renombrado `CDE_Extractor`. En los dos `main` está
 - Python 3.12, entorno `.venv`.
 - **PyMuPDF** (`import pymupdf`) para crear páginas, dibujar y colocar PDFs como
   vector (`Page.show_pdf_page`).
+- **rasterio** (trae GDAL y numpy) para leer las ortofotos GeoTIFF por ventanas y reproyectarlas.
 - **pytest** para pruebas.
 - No agregar otras dependencias sin justificarlo y preguntar.
 
@@ -94,18 +95,18 @@ CTB_ERCO_V2.ctb. Coordenadas en mm, origen inferior izquierdo de la hoja horizon
 
 Separaciones: el área de dibujo queda a 10 mm del marco y a 10 mm de la columna del rótulo.
 
-## Fases vigentes
+## Fases
 
-**Fase 1 — Núcleo de composición PDF**: hoja A1 vacía (horizontal y vertical), marco
-y márgenes, colocar un PDF vectorial en una región conocida, transformaciones
-CAD (m) → papel (mm) → PDF (pt), validación con geometría de referencia.
+Hechas: 1 (núcleo PDF), 2 (ingesta), 3 (`componer` y editor), 4 (rótulo, servidor y «Exportar»), 5
+(ortofoto y cuadrícula), 6 (localización), 7 (estilo de impresión CTB), 8 (formulario y proyecto v8),
+9 (convenciones), 10 (zonas; su cuadro se retiró), 12 («Agregar bloque»), 13 (cuadrícula por hoja) y 14
+(nombre y matrícula, copiar el rótulo). El estado y los pendientes están en `docs/estado_proyecto.md`.
 
-**Fase 2 — Ingesta y validación del extractor**: localizar PDF + manifiesto JSON,
-verificar integridad (hash) y coherencia, leer escala, dimensiones y matriz
-CAD → página, rechazar entradas inválidas con mensajes claros, inventario de detalles.
+El flujo de hoy es **«Agregar bloque»**: un DXF por bloque. `"modelspace": false` apaga «Cargar DXF»
+en la barra; se conserva para exportar planos del flujo viejo.
 
-Fuera de alcance por ahora: otros tamaños de hoja, cuadrícula de coordenadas,
-localización automática (QGIS), estilos de impresión CTB, Microsoft Graph/SharePoint.
+Fuera de alcance por ahora: otros tamaños de hoja, localización automática (QGIS), tablas de
+cantidades y escala de colores de cortes y rellenos, Microsoft Graph/SharePoint.
 
 ## Estructura del repositorio
 

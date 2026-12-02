@@ -302,10 +302,10 @@ def test_texto_de_la_preparacion():
     assert nada is None and detenida is None
     assert prep["clase"] == "preparando" and prep["porcentaje"] == 61.4
     assert prep["texto"].startswith("Preparando la vista previa del Model Space… 61 % · lleva 32 s.")
-    assert "el zoom de «Zonas del modelo» irá rápido" in prep["texto"]
+    assert "cuando esté lista, saldrán rápido" in prep["texto"]
     assert sin_por["porcentaje"] is None and "· lleva 1 min 15 s" in sin_por["texto"]
     assert lista == {"clase": "lista", "porcentaje": 100, "texto": "Vista previa lista (se preparó "
-                     "en 49 s): el zoom de «Zonas del modelo» ya va rápido."}
+                     "en 49 s): las vistas previas ya salen rápido."}
     assert falla["clase"] == "fallida"
     assert falla["texto"] == ("No se pudo preparar la vista previa: MemoryError. Todo sigue "
                               "funcionando; las vistas lejanas tardan más.")

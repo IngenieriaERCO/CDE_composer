@@ -113,7 +113,6 @@
     POR_DEFECTO,
     GROSOR_MIN_MM,
     GROSOR_MAX_MM,
-    GUION_MM,
     esMuestra,
     tipoDe,
     leerMuestra,

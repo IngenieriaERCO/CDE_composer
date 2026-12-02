@@ -355,8 +355,8 @@ se elige otro lugar, avisa.
 Si el DXF cambia en el disco, hay que quitar el bloque y agregarlo otra vez (el tamaño puede haber
 cambiado). En el plano.json es una zona del tamaño del dibujo: no hay versión nueva.
 
-Con `"modelspace": false` (componedor.json) no se muestran «Cargar DXF», «Zonas del modelo» ni la
-lista de bloques del DXF; con `true` vuelven. Un plano viejo con zonas se abre igual, y para
+Con `"modelspace": false` (componedor.json) no se muestran «Cargar DXF» ni la lista de bloques
+del DXF; con `true` vuelven. Es como se trabaja hoy. Un plano viejo con zonas se abre igual, y para
 exportarlas ofrece «Cargar ese DXF…» en «Exportar».
 
 ## 2e-ter. Nombre y matrícula, título y copiar el rótulo entre hojas
@@ -373,6 +373,9 @@ exportarlas ofrece «Cargar ese DXF…» en «Exportar».
   confirmación.
 
 ## 2f. Cargar DXF (con servidor local)
+
+> Hoy se trabaja con «Agregar bloque» (2e-bis). Esto solo se ve con `"modelspace": true`; con `false`,
+> «Cargar ese DXF…» sale en «Exportar» cuando el plano tiene zonas o bloques de un DXF del flujo viejo.
 
 Solo con `Abrir editor.bat` (o `componedor servidor`). **Cargar DXF**, en la barra de arriba,
 abre el cuadro de Windows para elegir el dibujo. El trabajador del Exportador Vectorial lo lee
@@ -870,8 +873,8 @@ arriba, una **pestaña por hoja** (con cuántas advertencias tiene) y «+»:
 - Las miniaturas son imágenes de baja resolución, solo para ubicar; la exactitud la da
   `componer` (verifica cada dibujo a ±0,1 mm).
 - Un detalle que no cabe en el área de dibujo no se puede colocar (reexpórtelo a otra escala).
-- La vista previa no muestra la **imagen de las firmas** (solo su caja) ni la tabla de
-  cantidades, la escala de colores o la localización (subfase 4.4).
+- La vista previa no muestra la **imagen de las firmas** (solo su caja). La tabla de cantidades y la
+  escala de colores no existen todavía (subfase 4.4, en pausa).
 - Las posiciones de los detalles que usa la vista previa son las del editor, antes de
   redondearlas a 0,01 mm al guardar: una etiqueta «ESC» puede quedar hasta 0,005 mm corrida
   respecto del PDF.

@@ -30,9 +30,6 @@
  * rápida con la vista preparada del exportador 1.2) y «Exportar bloques y zonas» las exporta con
  * el centro del borrador (/api/exportar/zona): cada una pasa a ser el detalle real en su sitio.
  *
- * «Zonas del modelo…» (Fase 10d): botón de la carpeta que abre el diálogo de
- * editor_panel_zonas.js (window.EditorPanelZonas). La carga del DXF muestra cuánto lleva.
- *
  * Bloques anónimos (*U que ofrece el trabajador): subsección «Anónimos (opcionales) (N)»,
  * cerrada por defecto, con un filtro por texto y las mismas tarjetas (nombre = etiqueta, capa +
  * handle). Cada tarjeta tiene «Ver vista previa»: la misma vista previa del bloque (la que
@@ -65,8 +62,8 @@
   const PB = () => window.EditorPanelBloques || null;
   const catalogoDe = (dxf) => (PB() ? PB().catalogo(dxf) : null);
   const DATOS = JSON.parse(document.getElementById("datos-editor").textContent);
-  // "modelspace": false (componedor.json): sin «Cargar DXF» en la barra, ni «Zonas del modelo», ni
-  // la lista de bloques. El DXF de un plano viejo se carga desde «Exportar».
+  // "modelspace": false (componedor.json): sin «Cargar DXF» en la barra ni la
+  // lista de bloques. El DXF de un plano viejo se carga desde «Exportar».
   const MODELSPACE = DATOS.modelspace !== false;
   boton.hidden = !MODELSPACE;
 
@@ -226,14 +223,6 @@
       }
       linea.appendChild(nodo("span", {}, prep.texto));
       c.appendChild(linea);
-    }
-    if (MODELSPACE && window.EditorPanelZonas) {
-      const zonas = nodo("button", { type: "button", id: "btn-zonas-modelo" }, "Zonas del modelo…");
-      zonas.disabled = !catalogo.sesion_activa || !!vista.recargar;
-      zonas.title = zonas.disabled ? "Vuelva a cargar el DXF para usar las zonas del modelo."
-        : "Ver el Model Space, dibujar una zona y exportarla como un detalle más";
-      zonas.addEventListener("click", () => window.EditorPanelZonas.abrir());
-      c.appendChild(zonas);
     }
     if (!catalogo.sesion_activa || vista.recargar) {
       const aviso = nodo("div", { class: "aviso-dxf" }, vista.recargar ||
@@ -605,7 +594,7 @@
     return !!dxf && !(PB() && PB().es(dxf));
   };
 
-  /** "modelspace": false: cargar el DXF de un plano hecho con «Zonas del modelo», para exportarlo. */
+  /** "modelspace": false: cargar el DXF de un plano con zonas del flujo viejo, para exportarlo. */
   function filaDxfViejo() {
     const fila = nodo("div", { class: "dato" }, "Este plano tiene zonas o bloques de un DXF del flujo anterior. Solo " +
       "hace falta cargarlo para exportarlos. ");

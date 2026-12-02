@@ -81,20 +81,20 @@ ROTULO_EJEMPLO = {  # misma estructura que data/pruebas/planos/ejemplo_rotulo_v2
             {"texto": "LOS MATERIALES CUMPLIRÁN:", "vinetas": ["NORMA A.", "NORMA B."]}]},
     "revisiones": [
         {"ver": "0", "fecha": "06/11/26", "descripcion": "EMISIÓN PARA CONSTRUCCIÓN",
-         "dibujo": "LANP", "diseno": "LANP", "reviso": "A. GÓMEZ", "aprobo": "JP"},
+         "dibujo": "LANP", "diseno": "LANP", "reviso": "B. FÁBULA", "aprobo": "JP"},
         {"ver": "A", "fecha": "20/10/26", "descripcion": "EMISIÓN PARA REVISIÓN INTERNA"},
         {"ver": "B", "fecha": "28/10/26", "descripcion": "AJUSTE DE COTAS Y ABSCISADO"}],
     "disenador": "INGENIERÍA DE DISEÑO S.A.S.",
     "revisor": "INTERVENTORÍA ÑANDÚ LTDA.",
     "titulo": "PARQUE SOLAR FOTOVOLTAICO — VÍA DE ACCESO PRINCIPAL MA: PLANTA GENERAL",
     "firmas": {
-        "dibujo": {"nombre": "LUIS Á. NÚÑEZ P.", "matricula": "PRACTICANTE",
+        "dibujo": {"nombre": "LÍBER Á. PEÑÓN P.", "matricula": "PRACTICANTE",
                    "firma": {"imagen": "Ficticia Núñez"}, "fecha": "06/11/26"},
-        "diseno": {"nombre": "MARÍA JOSÉ OCAÑA", "matricula": "25202-123456",
+        "diseno": {"nombre": "LIVIA INÉS PEÑAZ", "matricula": "25202-123456",
                    "firma": {"imagen": "Ficticia Ocaña/azul"}, "fecha": "06/11/26"},
-        "reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321",
+        "reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321",
                    "firma": {"imagen": "Ficticia Gómez"}, "fecha": "06/11/26"},
-        "aprobo": {"nombre": "JULIÁN PÉREZ", "matricula": "25202-111222", "firma": "JP",
+        "aprobo": {"nombre": "FABIÁN LÁZAR", "matricula": "25202-111222", "firma": "JP",
                    "fecha": "06/11/26"}},
     "hoja": 1,
     "de": 3,
@@ -230,26 +230,16 @@ def test_modelo_cambiar_y_volver_atras_no_deja_cambios():
     assert js("return R.serializar(R.crearModelo(null, null)) === undefined;") is True
 
 
-def test_notas_adicionales_con_vinetas_conservan_los_archivos():
+def test_notas_adicionales_con_vinetas():
     r = js("""
         const m = R.crearModelo(entrada.rotulo, null);
         const vista = R.notas(m);
-        R.cambiarNotasAdicionales(m, [
-          {texto: "PRIMERA.", vinetas: []},
-          {texto: "CON VIÑETAS:", vinetas: ["UNA.", "  ", "DOS."]},
-          vista.adicionales[1]]);
-        const despues = R.valor(m, "notas");
-        R.cambiarNotasAdicionales(m, []);
-        return {vista, despues, vacia: R.valor(m, "notas")};
+        return {vista};
     """, {"rotulo": ROTULO_EJEMPLO})
     assert r["vista"]["archivos"] == ROTULO_EJEMPLO["notas"]["archivos"]
     assert r["vista"]["adicionales"] == [
         {"texto": "EL PERFIL K0+010 SE MUESTRA A ESCALA 1:50.", "vinetas": []},
         {"texto": "LOS MATERIALES CUMPLIRÁN:", "vinetas": ["NORMA A.", "NORMA B."]}]
-    assert r["despues"] == {"archivos": ROTULO_EJEMPLO["notas"]["archivos"], "adicionales": [
-        "PRIMERA.", {"texto": "CON VIÑETAS:", "vinetas": ["UNA.", "DOS."]},
-        {"texto": "LOS MATERIALES CUMPLIRÁN:", "vinetas": ["NORMA A.", "NORMA B."]}]}
-    assert r["vacia"] == {"archivos": ROTULO_EJEMPLO["notas"]["archivos"]}
 
 
 def test_lo_que_no_se_puede_editar_se_avisa(datos):

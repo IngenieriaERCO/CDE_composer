@@ -25,14 +25,14 @@ def _png(ruta, color=(10, 20, 120, 255)):
 def test_personas_solo_nombres_validos_y_con_png(tmp_path):
     firmas = tmp_path / "firmas"
     _png(firmas / "Líber Álamo Peñón" / "firma.png")
-    _png(firmas / "María Ocaña" / "azul.png")  # sin firma.png, pero con un PNG: vale
+    _png(firmas / "Mirta Peñaz" / "azul.png")  # sin firma.png, pero con un PNG: vale
     (firmas / "Sin Imagen").mkdir()
     (firmas / "Sin Imagen" / "leame.txt").write_text("x", encoding="utf-8")
     _png(firmas / "mal.nombre" / "firma.png")
     (firmas / "suelto.png").write_bytes(b"no es carpeta")
     personas, avisos = personas_firmas(firmas)
     assert [(p["nombre"], p["firma"]) for p in personas] == [
-        ("Líber Álamo Peñón", True), ("María Ocaña", True), ("Sin Imagen", False)]
+        ("Líber Álamo Peñón", True), ("Mirta Peñaz", True), ("Sin Imagen", False)]
     assert avisos == [
         "firmas: se omitió la carpeta 'mal.nombre' (el nombre solo admite letras, números, "
         "espacio, «_» y «-»)"]

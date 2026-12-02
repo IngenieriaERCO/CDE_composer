@@ -64,7 +64,7 @@ ROTULO = {
     "este": "4.876.543,21", "norte": "2.012.345,67",
     "revisiones": [{"ver": "A", "fecha": "2026-10-20", "descripcion": "REVISIÓN INTERNA"},
                    {"ver": "0", "fecha": "2026-11-06", "descripcion": "EMISIÓN"}],
-    "firmas": {"dibujo": {"nombre": "LUIS Á. NÚÑEZ", "fecha": "2026-11-06"}},
+    "firmas": {"dibujo": {"nombre": "LÍBER Á. PEÑÓN", "fecha": "2026-11-06"}},
     "hoja": 1, "de": 2, "no_plano": "ERCO-PSF-CIV-PL-0001",
 }
 
@@ -76,7 +76,7 @@ def test_rotulo_completo_y_etiquetas(entorno):
     assert r.rotulo["escala"] == "1:50" and r.rotulo["rev"] == "0"  # 0 = emisión final
     texto = _texto_pdf(entorno / "p.pdf")
     for esperado in ["PLANTA GENERAL Y PERFIL", "4.876.543,21", "REVISIÓN INTERNA", "EMISIÓN",
-                     "LUIS Á. NÚÑEZ", "ERCO-PSF-CIV-PL-0001", "DEFINIR", "1:50", "ESC: 1:50"]:
+                     "LÍBER Á. PEÑÓN", "ERCO-PSF-CIV-PL-0001", "DEFINIR", "1:50", "ESC: 1:50"]:
         assert esperado in texto, esperado
     assert texto.count("ESC: 1:50") == 2 and r.etiquetas == ["d1", "d2"]
     assert not list(entorno.glob(".*.componiendo.pdf"))

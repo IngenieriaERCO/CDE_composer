@@ -28,10 +28,6 @@ ESCALAS_ESTANDAR = (5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 750, 1000, 1500, 
 ESCALA_MAXIMA = 100000  # una escala escrita a mano: entero de 1 a este valor
 
 
-def es_normalizada(n: float) -> bool:
-    return n in ESCALAS_ESTANDAR
-
-
 @dataclass
 class EntradaInventario:
     prefijo: str

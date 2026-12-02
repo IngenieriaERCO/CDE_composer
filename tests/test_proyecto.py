@@ -16,8 +16,8 @@ PROYECTO = {
     "revisor": ["INTERVENTORÍA", "ÑANDÚ LTDA."],
     "prefijo_no_plano": "ERCO-PSF-CIV-PL-",
     "firmas": {
-        "dibujo": {"nombre": "LUIS Á. NÚÑEZ P.", "matricula": "PRACTICANTE"},
-        "reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321"},
+        "dibujo": {"nombre": "LÍBER Á. PEÑÓN P.", "matricula": "PRACTICANTE"},
+        "reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321"},
     },
 }
 

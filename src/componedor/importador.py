@@ -25,7 +25,6 @@ from componedor.paquete import (
 )
 from componedor.validacion import Comprobacion, ResultadoVerificacion
 
-CATEGORIAS = ("manifiesto", "archivos", "integridad", "coherencia", "escala")
 _ESCALA = "i)"  # prefijo de la comprobación de coherencia de la escala física
 
 Motivo = tuple[str, str]  # (categoría, texto)

@@ -964,7 +964,6 @@
     filas.push(nodo("div", { class: "medida" }, "Teclas + y − (o el tirador de la esquina) cambian la escala."));
     const botones = nodo("div", { class: "botones" });
     const acciones = [
-      ...(esZona(c) && !esDeArchivo(c) && DATOS.modelspace !== false && window.EditorPanelZonas ? [["Editar zona…", () => window.EditorPanelZonas.editar(c)]] : []),
       ["Centrar", () => moverCentro(c, B.centroZona(ZONA))],
       ["Escala sugerida", () => sugerida && cambiarEscala(c, sugerida)],
       ["Ajustar a la hoja", () => ajustarALaHoja(c)],
@@ -1003,8 +1002,7 @@
     return [fila,
       nodo("div", { class: "medida" }, b.dxf.nombre + " · zona X " + n(z.rect[0]) + " a " + n(z.rect[2]) +
         ", Y " + n(z.rect[1]) + " a " + n(z.rect[3])),
-      nodo("div", { class: "medida" }, "Capas: " + capas + ". «Editar zona…» abre el Model Space para cambiar el " +
-        "rectángulo o las capas."),
+      nodo("div", { class: "medida" }, "Capas: " + capas + "."),
       ...lineasEscalaDibujo(z.escala_dibujo, c.escala)];
   }
 
@@ -1044,7 +1042,7 @@
   }
 
   /**
-   * «Agregar a la hoja» del cuadro «Zonas del modelo» (Fase 10e): la zona como borrador, con su
+   * Agrega una zona a la hoja («Agregar bloque»): la zona como borrador, con su
    * nombre (Zona_01… o el escrito) y su tamaño real a la escala elegida, centrada en el área de
    * dibujo (corrida si ya hay otra ahí). z: {nombre, rect, capas, excluir, modo, desmarcadas,
    * escala, catalogo}. Devuelve su id.
@@ -1077,23 +1075,6 @@
       escalas: catalogo.escalas || B.ESCALAS,
       zona: { rect: z.rect.slice(), capas: z.capas || null, excluir: z.excluir || null, modo: z.modo || "excluir",
         desmarcadas: (z.desmarcadas || []).slice(), escala_dibujo: z.escala_dibujo || null } };
-  }
-
-  /** «Editar zona…» → «Guardar cambios en la hoja»: otro rectángulo, capas o escala; el centro y
-   *  el nombre se quedan. */
-  function actualizarZona(id, z) {
-    const c = estado.colocaciones.find((x) => x.id === id && esZona(x));
-    if (!c) return false;
-    const catalogo = z.catalogo;
-    const anterior = c.bloque;
-    c.bloque = datosZona(z, catalogo, catalogo.unidades.mm_por_unidad, anterior.nombre);
-    c.escala = z.escala;
-    if (P()) P().soltar(anterior); // la vista previa de la zona vieja ya no hace falta
-    c.original = null;
-    estado.seleccion = c.id;
-    marcarCambios();
-    actualizar();
-    return true;
   }
 
   function campoCentro(etiqueta, valor, indice) {
@@ -2211,10 +2192,9 @@
       return abrirHojas(leidas, indice, true);
     },
     colocaciones: () => estado.colocaciones, zona: () => ZONA, aplicarExportado, registrarDetalles,
-    // Zonas borrador (Fase 10e): agregar desde el cuadro «Zonas del modelo», cambiarla al editarla,
-    // y los nombres que ya usa el plano (para pedir el siguiente Zona_NN).
+    // Zonas borrador: agregar («Agregar bloque») y los nombres que ya usa el plano.
     // Los nombres de todo el proyecto (las zonas no se repiten entre hojas: cada una, un paquete).
-    agregarZona, actualizarZona, nombresEnUso: () => [...new Set(estado.colocaciones.map((c) => c.id)
+    agregarZona, nombresEnUso: () => [...new Set(estado.colocaciones.map((c) => c.id)
       .concat([...zonasDelProyecto()]))],
     ortofoto: () => estado.ortofoto, fijarOrtofoto, cajasOrtofoto,
     cuadriculaHoja: () => estado.cuadricula, fijarCuadricula, nombreHoja: () => estado.hojas[estado.activa].nombre,

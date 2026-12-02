@@ -393,3 +393,32 @@ def test_las_rutas_de_la_ortofoto_piden_token_y_origen(servidor_ortofoto):
     assert pedido(s, "POST", "/api/ortofoto/elegir",
                   cabeceras={"Origin": "http://evil.example"})[0] == 403
     assert pedido(s, "GET", "/api/ortofoto/elegir")[0] == 404  # solo POST
+
+
+# --- un pedido rechazado con cuerpo ----------------------------------------------------------
+
+def test_un_rechazo_con_cuerpo_siempre_llega(servidor):
+    """Si se respondía sin leer el cuerpo, Windows cortaba ~3 de cada 100 (ConnectionAbortedError)."""
+    for _ in range(300):
+        assert pedido(servidor, "POST", "/api/latido", origen=False, cuerpo=b"{}")[0] == 403
+    for _ in range(20):
+        assert pedido(servidor, "POST", "/api/no_existe", cuerpo=b"x" * 60000)[0] == 404
+    assert pedido(servidor, "PUT", "/api/latido", cuerpo=b"{}")[0] == 405
+
+
+def test_un_cuerpo_anunciado_que_no_llega_no_retiene_al_servidor(servidor):
+    c = http.client.HTTPConnection("127.0.0.1", servidor.puerto, timeout=20)
+    inicio = time.monotonic()
+    c.putrequest("POST", "/api/latido", skip_host=True)
+    c.putheader("Host", f"127.0.0.1:{servidor.puerto}")
+    c.putheader("Content-Length", "999999999")
+    c.endheaders()
+    assert c.getresponse().status == 403 and time.monotonic() - inicio < 5
+    c.close()
+
+
+def test_las_rutas_que_se_quitaron_no_existen(servidor):
+    assert pedido(servidor, "GET", "/api/planos")[0] == 404
+    for ruta in ("/api/planos/guardar", "/api/hojas/indice", "/api/localizacion/quitar",
+                 "/api/textos/zona", "/api/zonas/nombre"):
+        assert pedido(servidor, "POST", ruta)[0] == 404, ruta

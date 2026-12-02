@@ -1,7 +1,6 @@
 """Interfaz de línea de comandos: python -m componedor.cli <subcomando> ..."""
 
 import argparse
-import json
 import sys
 import webbrowser
 from dataclasses import dataclass, replace

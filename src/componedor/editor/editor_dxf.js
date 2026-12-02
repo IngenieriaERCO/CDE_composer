@@ -243,12 +243,12 @@
       const avance = typeof prep.porcentaje === "number" ? " " + numero(prep.porcentaje, 0) + " %" : "";
       return { clase: "preparando", porcentaje: typeof prep.porcentaje === "number" ? prep.porcentaje : null,
         texto: "Preparando la vista previa del Model Space…" + avance + " · lleva " + transcurrido(prep.transcurrido_s) +
-          ". Mientras tanto las vistas lejanas tardan; cuando esté lista, el zoom de «Zonas del modelo» irá rápido." };
+          ". Mientras tanto las vistas lejanas tardan; cuando esté lista, saldrán rápido." };
     }
     if (prep.estado === "lista") {
       const tardo = typeof prep.segundos === "number" ? " (se preparó en " + transcurrido(prep.segundos) + ")" : "";
       return { clase: "lista", porcentaje: 100,
-        texto: "Vista previa lista" + tardo + ": el zoom de «Zonas del modelo» ya va rápido." };
+        texto: "Vista previa lista" + tardo + ": las vistas previas ya salen rápido." };
     }
     if (prep.estado === "fallida") {
       return { clase: "fallida", porcentaje: null,

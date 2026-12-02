@@ -71,7 +71,7 @@ def test_valores_simples_tablas_y_calculados(definicion, fuente):
             {"ver": "B", "fecha": "2026-11-06", "descripcion": "AJUSTE"},
             {"ver": "0", "fecha": "2026-10-01", "descripcion": "EMISIÓN"},
         ],
-        "firmas": {"reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR)"], "fecha": "2026-11-06"},
+        "firmas": {"reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR)"], "fecha": "2026-11-06"},
                    "dibujo": {"nombre": "LANP", "firma": "L.N."}},
     }
     p = preparar_rotulo(definicion, valores, [50.0, 1000.0], fuente)
@@ -84,7 +84,7 @@ def test_valores_simples_tablas_y_calculados(definicion, fuente):
     assert t["revisiones.B.ver"] == ["B"] and t["revisiones.B.descripcion"] == ["AJUSTE"]
     assert t["revisiones.0.ver"] == ["0"] and t["revisiones.0.fecha"] == ["2026-10-01"]
     assert not any(r.startswith(("revisiones.A.", "revisiones.C.")) for r in t)
-    assert t["firmas.reviso.nombre"] == ["ANDRÉS GÓMEZ", "(DIRECTOR)"]
+    assert t["firmas.reviso.nombre"] == ["BRUNO FÁBULA", "(DIRECTOR)"]
     assert t["firmas.dibujo.firma"] == ["L.N."]
     # Una revisión de fila B queda en la Y de la fila B (118,8 a 125,2), centrada en alto.
     (fila_b,) = [x for x in p.textos if x.ruta == "revisiones.B.fecha"]

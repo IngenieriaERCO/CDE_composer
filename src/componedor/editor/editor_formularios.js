@@ -357,13 +357,6 @@
     return anio + "-" + v.mm + "-" + v.dd;
   }
 
-  /** Fecha de hoy en ISO (hora local), para el botón «Hoy». */
-  function hoyIso(ahora) {
-    const d = ahora || new Date();
-    const dos = (n) => String(n).padStart(2, "0");
-    return d.getFullYear() + "-" + dos(d.getMonth() + 1) + "-" + dos(d.getDate());
-  }
-
   // ---------------------------------------------------------------------------------------
   // Calculados (solo lectura): REV. y ESCALA, como rotulo.py.
   // ---------------------------------------------------------------------------------------
@@ -740,7 +733,6 @@
     partesFormato,
     formatearFecha,
     fechaIso,
-    hoyIso,
     letrasValidas,
     ultimaRevision,
     numeroConMiles,

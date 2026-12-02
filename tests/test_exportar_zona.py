@@ -230,33 +230,6 @@ def test_sin_el_recorte_la_verificacion_final_fallaria(armar, tmp_path, monkeypa
         componer_plano(leer_plano(plano), tmp_path / "plano.pdf")
 
 
-# --- el nombre de una zona que se agrega a la hoja (Fase 10e) --------------------------------
-
-def test_nombre_de_una_zona_nueva(armar, tmp_path):
-    app = armar()
-    assert app.nombre_zona() == {"nombre": "Zona_01"}
-    # Los de la hoja (ocupados) y los ya publicados en la carpeta del DXF no se repiten.
-    assert app.nombre_zona(["Zona_01", "Seccion"]) == {"nombre": "Zona_02"}
-    _hecha(app, app.exportar_zona(ZONA, escala=50, nombre="Zona_01"))
-    assert app.nombre_zona() == {"nombre": "Zona_02"}
-    assert app.nombre_zona(["zona_02"]) == {"nombre": "Zona_03"}  # sin distinguir mayúsculas
-    with pytest.raises(ErrorAplicacion, match="«ocupados»") as e:
-        app.nombre_zona("Zona_01")
-    assert e.value.estado_http == 400
-
-
-def test_nombre_de_zona_sin_dxf(tmp_path):
-    cfg = ConfigExportador(comando_falso(), tmp_path / "trabajo", 5.0, None, tmp_path / "paquetes",
-                           tmp_path / "_para_borrar")
-    app = AplicacionEditor(tmp_path / "editor.html", ZONA_A1, cfg, elegir=lambda i: None)
-    try:
-        with pytest.raises(ErrorAplicacion, match="Todavía no se cargó") as e:
-            app.nombre_zona()
-        assert e.value.estado_http == 409
-    finally:
-        app.cerrar()
-
-
 def test_dos_zonas_de_la_hoja_con_su_nombre_y_su_centro(armar, tmp_path):
     """Lo que hace «Exportar bloques y zonas»: cada zona con su nombre fijo y el centro de su
     borrador; la misma zona dos veces (otra escala, otro nombre) son dos paquetes."""

@@ -90,10 +90,6 @@
       // Zonas del Model Space (Fase 10d): solo números y nombres de capa; nunca rutas.
       previaZona: (cuerpo) => pedir("POST", "/api/previa/zona", cuerpo),
       exportarZona: (cuerpo) => pedir("POST", "/api/exportar/zona", cuerpo),
-      // Fase 10e: el nombre Zona_NN de una zona que se agrega a la hoja (ocupados: los de la hoja).
-      nombreZona: (ocupados) => pedir("POST", "/api/zonas/nombre", { ocupados: ocupados || [] }),
-      // La escala escrita en los textos de una zona (protocolo 1.3): {zona, capas?, excluir?}.
-      textosZona: (cuerpo) => pedir("POST", "/api/textos/zona", cuerpo),
       exportados: () => pedir("GET", "/api/exportados"),
       tarea: (id) => pedir("GET", tarea(id)),
       cancelar: (id) => pedir("POST", tarea(id) + "/cancelar"),
@@ -113,14 +109,10 @@
       localizacion: () => pedir("GET", "/api/localizacion"),
       elegirLocalizacion: (archivoPlano) => pedir("POST", "/api/localizacion/elegir",
         archivoPlano ? { archivo_plano: archivoPlano } : {}),
-      quitarLocalizacion: () => pedir("POST", "/api/localizacion/quitar"),
       imagenLocalizacion: () => pedir("GET", "/api/localizacion/imagen", null, true),
       // Varias hojas (versión 7): planos de la carpeta del editor e índice <proyecto>.hojas.json.
-      planos: () => pedir("GET", "/api/planos"),
       leerPlano: (archivo) => pedir("POST", "/api/planos/leer", { archivo }),
-      guardarPlano: (archivo, texto, nuevo) => pedir("POST", "/api/planos/guardar", { archivo, texto, nuevo: !!nuevo }),
       hojas: (cuerpo) => pedir("POST", "/api/hojas", cuerpo),
-      guardarIndice: (indice, hojas) => pedir("POST", "/api/hojas/indice", { indice, hojas }),
       // Copia automática (8d): {base, archivo, viejo, texto}; la lista, leer y borrar por base.
       guardarAutoguardado: (cuerpo) => pedir("POST", "/api/autoguardado/guardar", cuerpo),
       autoguardados: () => pedir("GET", "/api/autoguardados"),

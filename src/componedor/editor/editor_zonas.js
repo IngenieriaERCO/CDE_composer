@@ -1,5 +1,5 @@
 /*
- * Editor de planos — «Zonas del modelo» (Fase 10d): la lógica, sin pantalla. Funciona en el
+ * Editor de planos — las zonas del plano («Agregar bloque» y planos viejos): lógica. Funciona en el
  * navegador (window.EditorZonas) y en Node (module.exports), para probarla desde pytest.
  *
  * Coordenadas:
@@ -282,7 +282,7 @@
   const etiquetaEscala = (c) => (c.eje ? c.eje + " " : "") + B.textoEscala(c.n);
 
   /**
-   * Qué dicen los textos de la zona sobre su escala. activo: la respuesta de /api/textos/zona
+   * Qué dicen los textos de la zona sobre su escala. activo: lo que da textos_zona.py
    * con el filtro de capas que se exporta; todo: la misma sin filtro (o null si no hay filtro).
    * {estado: "una" | "varias" | "ninguna", propuesta: {n, fuente} | null,
    *  candidatos: [{etiqueta, n, eje, veces, fuente}], excluidas: [{etiqueta, n, capa, fuente}]}.

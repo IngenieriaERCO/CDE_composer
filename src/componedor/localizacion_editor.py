@@ -6,7 +6,6 @@
   el plano (relativa a la carpeta del editor), bytes, fecha, píxeles y formato.
 - `imagen()`: los bytes de la imagen elegida, para la vista previa (solo esa, y solo si no cambió
   en el disco).
-- `quitar()`: la olvida (el archivo no se toca).
 """
 
 import os
@@ -100,10 +99,6 @@ class LocalizacionEditor:
                       "px": list(px), "formato": formato}
         self.carpeta_inicial = ruta.parent
         return {"elegida": ruta.name, "localizacion": self.estado()}
-
-    def quitar(self) -> dict:
-        self.ruta = self.ficha = None
-        return {"quitada": True}
 
     def imagen(self) -> tuple[bytes, str]:
         """(bytes, tipo MIME) de la imagen elegida."""

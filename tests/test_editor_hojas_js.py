@@ -18,7 +18,7 @@ DEF = {"campos": {
     "revisiones": {"tipo": "tabla"}, "firmas": {"tipo": "tabla"}, "este": {"tipo": "texto"}}}
 ROTULO = {"titulo": "PLANTA GENERAL", "hoja": "1", "de": "1", "no_plano": "ERCO-PL-106",
           "notas": {"adicionales": ["NOTA 1"]}, "revisiones": [{"ver": "0", "fecha": "2026-11-26"}],
-          "firmas": {"dibujo": {"nombre": "LUIS"}}, "este": "4.700.000"}
+          "firmas": {"dibujo": {"nombre": "LÍBER"}}, "este": "4.700.000"}
 
 
 def _h(codigo, entrada=None):
@@ -37,22 +37,18 @@ def test_hoja_nueva():
     assert plano["rosa_vientos"] == {"visible": False} and plano["ortofoto"] == {"archivo": "f.tif"}
     # Sin título ni automáticos; firmas, coordenadas, notas y revisiones copiadas.
     assert plano["rotulo"] == {"notas": {"adicionales": ["NOTA 1"]}, "revisiones": ROTULO["revisiones"],
-                               "firmas": {"dibujo": {"nombre": "LUIS"}}, "este": "4.700.000"}
+                               "firmas": {"dibujo": {"nombre": "LÍBER"}}, "este": "4.700.000"}
     # Fase 14: notas y revisiones son del proyecto (no quedan por revisar); sin convenciones, nada.
     assert r["revisar"] == []
     assert plano["copiado_de"] == {"hoja": "Plano.json", "revisar": []}
 
 
-def test_nombres_y_automaticos():
-    r = _h("""return [H.nombreNuevaHoja("Plano", ["Plano.json"]), H.nombreNuevaHoja("Plano", ["plano_02.json", "x.json"]),
-        H.camposAutomaticos(entrada.def), H.sinHojaNiDe(entrada.rotulo, entrada.def).hoja,
-        H.sinHojaNiDe(entrada.rotulo, entrada.def).no_plano,
+def test_automaticos_y_por_revisar():
+    r = _h("""return [H.camposAutomaticos(entrada.def),
         H.porRevisar(["notas", "revisiones"], {notas: 1, revisiones: [1]}, (c) => (c === "notas" ? 2 : [1]))];""",
            {"rotulo": ROTULO, "def": DEF})
-    assert r[0] == "Plano_02.json" and r[1] == "Plano_03.json"
-    assert r[2] == {"hoja": "hoja_actual", "de": "total_hojas", "no_plano": "numero_siguiente"}
-    assert r[3] is None and r[4] == "ERCO-PL-106"  # el número de la primera hoja se queda
-    assert r[5] == ["revisiones"]  # las notas se cambiaron: ya no están por revisar
+    assert r[0] == {"hoja": "hoja_actual", "de": "total_hojas", "no_plano": "numero_siguiente"}
+    assert r[1] == ["revisiones"]  # las notas se cambiaron: ya no están por revisar
 
 
 def test_version_7_en_el_editor_y_en_python(entorno_editor):  # noqa: F811

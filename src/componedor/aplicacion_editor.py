@@ -668,24 +668,6 @@ class AplicacionEditor:
             self._previa_por_ref[clave] = tarea.id
         return {"tarea": tarea.foto()}
 
-    def pedir_textos_zona(self, zona=None, capas=None, excluir=None) -> dict:
-        """Encola `texts` (protocolo 1.3, §4.3): la escala escrita en los textos de la zona, con
-        ese filtro de capas. {"tarea": foto}; el resultado es el de `textos_zona.leer_textos`.
-        409 con un trabajador 1.2 o anterior (no la sabe leer)."""
-        dxf = self._dxf_activo()
-        if not admite_textos(self.canal.listo):
-            version = (self.canal.listo or {}).get("protocol_version")
-            raise ErrorAplicacion(409, f"Este Exportador (protocolo {version}) no lee la escala "
-                                       f"escrita en el dibujo: hace falta el protocolo 1.3.")
-        try:
-            datos = pedido_textos(dxf["sesion"], zona, capas, excluir)
-        except PedidoZonaInvalido as e:
-            raise ErrorAplicacion(400, str(e)) from None
-        tarea = self.canal.encolar("textos_zona", "texts", datos,
-                                   procesar=lambda data, t: leer_textos(data),
-                                   preparar=self._turno(self._registro_viejo(dxf), datos))
-        return {"tarea": tarea.foto()}
-
     def _al_previar_zona(self, data: dict, tarea: Tarea) -> dict:
         previa = leer_previa_zona(data, self.carpeta_previas)  # PreviaInvalida es ValueError
         self._previas[tarea.id] = previa.pop("png")
@@ -955,28 +937,6 @@ class AplicacionEditor:
             if generado:
                 self._zonas_en_curso[(str(carpeta), base.lower())] = foto["id"]
         return {"tarea": foto}
-
-    def nombre_zona(self, ocupados=None) -> dict:
-        """El nombre de una zona que se agrega a la hoja (Fase 10e, decisión B): el primer
-        `Zona_NN` sin paquetes en la carpeta del DXF, ni exportándose, ni en `ocupados` (los
-        nombres de las zonas que ya están en la hoja). {"nombre"}. La zona se queda con él."""
-        if self.config is None or self.config.paquetes is None:
-            raise ErrorAplicacion(409, SIN_SECCION)
-        dxf = self._dxf_activo()
-        if ocupados is None:
-            ocupados = []
-        if not (isinstance(ocupados, list) and len(ocupados) <= 2000
-                and all(isinstance(n, str) for n in ocupados)):
-            raise ErrorAplicacion(400, "«ocupados» debe ser una lista de nombres.")
-        carpeta = carpeta_del_dxf(self.config.paquetes, dxf["dxf"]["nombre"])
-        with self._candado:
-            reservados = list(ocupados) + [
-                nombre for (c, nombre), id_tarea in self._zonas_en_curso.items()
-                if c == str(carpeta) and self._en_curso(id_tarea)]
-            try:
-                return {"nombre": nombre_libre(carpeta, reservados)}
-            except PedidoZonaInvalido as e:
-                raise ErrorAplicacion(400, str(e)) from None
 
     def _en_curso(self, id_tarea: str) -> bool:
         t = self.canal.tarea(id_tarea) if self.canal else None

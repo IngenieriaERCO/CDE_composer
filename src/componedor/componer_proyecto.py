@@ -27,8 +27,6 @@ from componedor.plano import PlanoInvalido, leer_plano
 from componedor.plano_proyecto import ProyectoInvalido, leer_proyecto
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 
-TOL_PT = 0.01  # las páginas se copian tal cual: la tolerancia es solo de redondeo
-
 
 class ProyectoNoComponible(ValueError):
     """El proyecto no se compone (el mensaje lista cada hoja con su problema)."""

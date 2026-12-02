@@ -19,10 +19,6 @@
 })(typeof self !== "undefined" ? self : this, function (A) {
   "use strict";
 
-  const SUFIJO = ".hojas.json";
-  // Los que solo cuentan la hoja (no el número de plano, que la primera hoja escribe a mano).
-  const SOLO_INDICE = ["hoja_actual", "total_hojas"];
-
   const clonar = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
   /** {campo: "hoja_actual" | "total_hojas" | "numero_siguiente"} de la definición del rótulo. */
@@ -30,27 +26,6 @@
     const salida = {};
     const campos = (definicion && definicion.campos) || {};
     for (const [nombre, c] of Object.entries(campos)) if (c && c.tipo === "texto" && c.automatico) salida[nombre] = c.automatico;
-    return salida;
-  }
-
-  const sinJson = (archivo) => String(archivo).replace(/\.json$/i, "");
-
-  /** El primer «<base>_NN.json» (NN desde 02) que no está en `existentes`. */
-  function nombreNuevaHoja(base, existentes) {
-    const usados = new Set((existentes || []).map((n) => String(n).toLowerCase()));
-    for (let n = 2; n < 1000; n++) {
-      const nombre = base + "_" + String(n).padStart(2, "0") + ".json";
-      if (!usados.has(nombre.toLowerCase())) return nombre;
-    }
-    return null;
-  }
-
-  /** El rótulo sin «hoja» ni «de» escritos (pasan a salir del índice). */
-  function sinHojaNiDe(rotulo, definicion) {
-    if (!rotulo || typeof rotulo !== "object") return rotulo;
-    const auto = camposAutomaticos(definicion);
-    const salida = clonar(rotulo);
-    for (const [campo, tipo] of Object.entries(auto)) if (SOLO_INDICE.includes(tipo)) delete salida[campo];
     return salida;
   }
 
@@ -90,6 +65,5 @@
     return { hoja: valor.hoja, revisar: (valor.revisar || []).slice() };
   }
 
-  return { SUFIJO, camposAutomaticos, nombreNuevaHoja, sinHojaNiDe, planoNuevaHoja,
-    porRevisar, leerCopiado, sinJson };
+  return { camposAutomaticos, planoNuevaHoja, porRevisar, leerCopiado };
 });

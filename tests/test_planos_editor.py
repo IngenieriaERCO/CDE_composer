@@ -1,11 +1,12 @@
 """Los planos de la carpeta del editor para «Nueva hoja a partir de esta» (planos_editor.py):
-solo archivos .json de esa carpeta, una hoja nueva no pisa otra, el índice y los automáticos."""
+solo archivos .json de esa carpeta, el índice, los automáticos y la copia automática."""
 
 import json
 
 import pytest
 
 from componedor.aplicacion_editor import ErrorAplicacion
+from componedor.hojas_proyecto import escribir_indice
 from componedor.planos_editor import PlanosEditor
 
 CAMPOS = {"hoja": "hoja_actual", "de": "total_hojas", "no_plano": "numero_siguiente"}
@@ -15,40 +16,29 @@ def _texto(**rotulo):
     return json.dumps({"version": 7, "formato": "f.json", "detalles": [], "rotulo": rotulo})
 
 
-def test_guardar_leer_y_listar(tmp_path):
+def _guardar(carpeta, nombre, texto):
+    (carpeta / nombre).write_text(texto, encoding="utf-8", newline="\n")
+
+
+def test_leer(tmp_path):
     p = PlanosEditor(tmp_path)
-    p.guardar("Plano.json", _texto(no_plano="PL-106"))
-    assert p.leer("Plano.json")["texto"] == _texto(no_plano="PL-106")
-    assert b"\r\n" not in (tmp_path / "Plano.json").read_bytes()
-    with pytest.raises(ErrorAplicacion) as e:  # una hoja nueva no pisa otra
-        p.guardar("Plano.json", _texto(), nuevo=True)
-    assert e.value.estado_http == 409
-    p.guardar("Plano.json", _texto(no_plano="PL-200"))  # guardar la misma hoja sí
+    _guardar(tmp_path, "Plano.json", _texto(no_plano="PL-106"))
+    assert p.leer("Plano.json") == {"archivo": "Plano.json", "texto": _texto(no_plano="PL-106")}
     for malo in ("../x.json", "sub/x.json", "C:\\x.json", "x.txt", "p.hojas.json", ""):
         with pytest.raises(ErrorAplicacion) as e:
-            p.guardar(malo, _texto())
+            p.leer(malo)
         assert e.value.estado_http == 400
-    for texto in ("{", "[]", json.dumps({"sin": "version"}), None):
-        with pytest.raises(ErrorAplicacion):
-            p.guardar("y.json", texto)
     with pytest.raises(ErrorAplicacion) as e:
         p.leer("no_esta.json")
     assert e.value.estado_http == 404
-    p.guardar("Plano_02.json", _texto())
-    p.guardar_indice("Plano", ["Plano.json", "Plano_02.json"])
-    assert p.listar() == {"planos": ["Plano.json", "Plano_02.json"],
-                          "indices": {"Plano": ["Plano.json", "Plano_02.json"]}}
 
 
 def test_hojas_y_automaticos(tmp_path):
     p = PlanosEditor(tmp_path)
-    p.guardar("A.json", _texto(no_plano="ERCO-PL-106"))
+    _guardar(tmp_path, "A.json", _texto(no_plano="ERCO-PL-106"))
     assert p.hojas("A.json", campos=CAMPOS)["indice"] is None
-    p.guardar("A_02.json", _texto())
-    with pytest.raises(ErrorAplicacion) as e:  # todas las hojas del índice deben existir
-        p.guardar_indice("A", ["A.json", "A_03.json"])
-    assert e.value.estado_http == 404
-    p.guardar_indice("A", ["A.json", "A_02.json"])
+    _guardar(tmp_path, "A_02.json", _texto())
+    escribir_indice(tmp_path, "A", ["A.json", "A_02.json"])
     r = p.hojas("A_02.json", campos=CAMPOS)
     assert (r["indice"], r["hojas"], r["posicion"], r["existen"]) == ("A", ["A.json", "A_02.json"], 1, [True, True])
     assert r["automaticos"] == {"hoja": "2", "de": "2", "no_plano": "ERCO-PL-107"}
@@ -63,12 +53,11 @@ def test_copia_automatica(tmp_path):
     import os
 
     p = PlanosEditor(tmp_path)
-    p.guardar("Obra.json", _texto(titulo="GUARDADO"))
+    _guardar(tmp_path, "Obra.json", _texto(titulo="GUARDADO"))
     real = (tmp_path / "Obra.json").read_bytes()
     os.utime(tmp_path / "Obra.json", (1_000_000, 1_000_000))  # el real, más viejo
     p.guardar_autoguardado("Obra", "Obra.json", False, _texto(titulo="SIN GUARDAR"))
     assert (tmp_path / "Obra.json").read_bytes() == real  # el real no se toca
-    assert p.listar()["planos"] == ["Obra.json"]  # la copia no es un plano
     (copia,) = p.autoguardados()["autoguardados"]
     assert (copia["base"], copia["archivo"], copia["viejo"], copia["mas_nueva"]) == ("Obra", "Obra.json", False, True)
     r = p.leer_autoguardado("Obra")

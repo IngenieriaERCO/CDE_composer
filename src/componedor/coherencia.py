@@ -31,8 +31,6 @@ TOL_ESQUINAS_MM = 0.01
 TOL_TRAZOS_MM = 0.5
 _EPS_MM = 1e-6  # holgura numérica para "dentro de la página"
 
-ResultadoCoherencia = ResultadoVerificacion  # mismo resultado que la integridad
-
 
 def verificar_paquete(paquete: Paquete) -> tuple[ResultadoVerificacion, ResultadoVerificacion]:
     """Integridad y coherencia de un paquete (la integridad se calcula una sola vez)."""

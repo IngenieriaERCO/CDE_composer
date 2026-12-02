@@ -42,7 +42,7 @@ editor nunca borra los `plano.json` que usted guardó.
 | `planos/` | sus `plano.json` (y, si llevan ortofoto, su copia reducida `<plano>_ortofoto/`; si llevan imagen de localización, su copia `<plano>_localizacion.png` o `.jpg`; las dos las deja `componer`) | no (datos de ERCO) |
 | `editor/` | `editor.html`, el único archivo que genera el editor (todo va incrustado dentro); y los planos que usted guarde ahí, con su `<plano>_ortofoto/` | no (se regenera) |
 | `resultados/` | los PDF que deja `Componer.bat` | no |
-| `firmas/<persona>/firma.png` | las firmas en imagen, una carpeta por persona | no (datos personales) |
+| `firmas/<persona>/` | `firma.png` y `matricula.txt`, una carpeta por persona | no (datos personales) |
 | `notas/<grupo>/*.txt` | el catálogo de notas típicas (cada subcarpeta es un grupo) | no, hasta que se decida |
 | `data/input` | paquetes del Exportador Vectorial (PDF + manifiesto) | no |
 | `data/pruebas` | paquetes y planos de prueba que se conservan (una prueba lee `planos/ejemplo_rotulo_v2.json`) | no |
@@ -404,29 +404,11 @@ falla no sale nada, y el mensaje dice todas las que fallaron. Ver
 
 **Agregar bloque** (con `Abrir editor.bat`): un DXF por bloque, de `carpeta_bloques`
 (componedor.json), completo en la hoja y con la escala leída del dibujo (ver
-[docs/editor.md](docs/editor.md)). Con `"modelspace": false` no se muestran «Cargar DXF», «Zonas
-del modelo» ni la lista de bloques.
+[docs/editor.md](docs/editor.md)). Con `"modelspace": false` no se muestran «Cargar DXF» ni la
+lista de bloques.
 
-**Zonas del modelo** (Fase 10, con `Abrir editor.bat` y un DXF cargado): el botón «Zonas del
-modelo…» de la carpeta del DXF abre un cuadro con la vista previa de todo el **Model Space** y sus
-grupos de dibujo. La vista se maneja **como en AutoCAD** (rueda: acercar y alejar hacia el cursor;
-rueda apretada y arrastrar: mover; doble clic con la rueda: ver todo) y la imagen se vuelve a
-pedir nítida al dejar de mover la rueda. Con el clic izquierdo se dibuja un **rectángulo**, a
-cualquier zoom, se marcan las **capas** (todas al
-empezar; opción «solo las marcadas»), se elige la **escala** (con el tamaño en la hoja y aviso si
-no cabe en el A1; con un Exportador 1.3 lee el «ESC 1:N» escrito en la zona y la propone,
-o pide elegir si hay varias, y avisa en ámbar si se exporta a otra) y un **nombre** opcional (vacío: `Zona_01`, `Zona_02`…). **«Agregar a la
-hoja»** la pone en el A1 como **borrador**: con su tamaño real a esa escala y la
-vista previa encima, se mueve y cambia de escala como un bloque, y **«Exportar bloques y zonas»**
-la publica en `data/input/dxf/<DXF>/` y la deja como detalle real en el mismo sitio (y en
-**«Detalles disponibles»**). Las zonas se guardan en el plano.json (versión 6: los borradores
-reaparecen al abrirlo) y **«Volver a exportar zonas»** las exporta otra vez, cada una en su lugar,
-cuando cambia el DXF.
-Lo que cruza el borde de la zona se corta en el PDF (máscara de recorte, todo vector). Con un
-Exportador 1.2, la vista previa del Model Space se prepara en segundo plano desde la carga (el
-editor dice «Preparando la vista previa… · lleva N s» y luego «lista»); desde entonces cada vista
-sale en menos de medio segundo. Paso a paso
-en [docs/servidor_editor.md](docs/servidor_editor.md#zonas-del-modelo-paso-a-paso).
+**Planos con zonas del Model Space** (flujo viejo): se abren y se exportan con «Cargar ese DXF…»; el cuadro
+para dibujar zonas nuevas se retiró. Ver [docs/servidor_editor.md](docs/servidor_editor.md).
 
 ### Elementos fijos de la plantilla y datos del editor
 

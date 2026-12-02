@@ -39,7 +39,7 @@ from componedor.estilos_impresion import leer_estilo_del_manifiesto
 from componedor.formato import Formato, cargar_formato
 from componedor.fuente import FuenteInvalida, cargar_fuente
 from componedor.inventario import ACEPTADO, EntradaInventario, construir_inventario
-from componedor.proyecto import ProyectoInvalido, leer_proyecto
+from componedor.proyecto import leer_proyecto
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 from componedor.rosa import NOMBRE as ROSA
 from componedor.rosa import documento_rosa_sola

@@ -52,13 +52,13 @@ Archivo `planos/mi_plano.json`:
     "norte": "2.012.345,67",
     "revisiones": [
       {"ver": "0", "fecha": "2026-11-06", "descripcion": "EMISIÓN PARA CONSTRUCCIÓN",
-       "dibujo": "LANP", "diseno": "LANP", "reviso": "A. GÓMEZ", "aprobo": "JP"},
+       "dibujo": "LANP", "diseno": "LANP", "reviso": "B. FÁBULA", "aprobo": "JP"},
       {"ver": "A", "fecha": "2026-10-20", "descripcion": "EMISIÓN PARA REVISIÓN INTERNA"}
     ],
     "titulo": "VÍA DE ACCESO PRINCIPAL MA: PLANTA GENERAL, PERFIL LONGITUDINAL Y SECCIONES TÍPICAS",
     "firmas": {
       "dibujo": {"nombre": "LÍBER Á. PEÑÓN P.", "matricula": "PRACTICANTE", "fecha": "2026-11-06"},
-      "reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321"}
+      "reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321"}
     },
     "hoja": 1,
     "de": 3,
@@ -175,7 +175,7 @@ son angostas (unos 10 mm útiles): use iniciales.
 **Firmas**: `{"dibujo"|"diseno"|"reviso"|"aprobo": {"nombre", "matricula", "firma", "fecha"}}`.
 `firma` es texto opcional (por defecto vacía) **o una imagen**: `{"imagen": "<persona>"}` (ver
 «Firma con imagen»). La fila REVISÓ admite 2 líneas en cada celda
-(`"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR TÉCNICO)"]`).
+(`"nombre": ["BRUNO FÁBULA", "(DIRECTOR TÉCNICO)"]`).
 
 ### Imagen de localización (`rotulo.localizacion_imagen`)
 
@@ -216,8 +216,8 @@ esperados y, si es JPG, que siga siendo el JPEG original.
 ```json
 "firmas": {
   "dibujo": {"nombre": "LÍBER Á. PEÑÓN P.", "firma": {"imagen": "Líber Álamo Peñón"}},
-  "reviso": {"nombre": "ANDRÉS GÓMEZ", "firma": {"imagen": "Andrés Gómez/azul"}},
-  "diseno": {"nombre": "MARÍA JOSÉ OCAÑA", "firma": "MJO"}
+  "reviso": {"nombre": "BRUNO FÁBULA", "firma": {"imagen": "Bruno Fábula/azul"}},
+  "diseno": {"nombre": "LIVIA INÉS PEÑAZ", "firma": "MJO"}
 }
 ```
 
@@ -229,7 +229,7 @@ esperados y, si es JPG, que siga siendo el JPEG original.
   firmas/
     Líber Álamo Peñón/
       firma.png
-    Andrés Gómez/
+    Bruno Fábula/
       firma.png
       azul.png
   ```

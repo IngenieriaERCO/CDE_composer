@@ -1,9 +1,8 @@
-"""Los planos de la carpeta del editor, para «Nueva hoja a partir de esta» y el selector de
-hojas (plano versión 7, hojas_proyecto.py). Solo con el servidor local: el navegador no puede
-escribir varios archivos por su cuenta.
+"""Los planos de la carpeta del editor: leer uno, las hojas de un proyecto con índice (plano versión
+7, hojas_proyecto.py) y la copia automática. Solo con el servidor local.
 
 Solo se tocan archivos `.json` de la MISMA carpeta del editor, nombrados sin carpetas: nunca
-otra ruta. Un plano se escribe en UTF-8 con saltos LF; uno nuevo no pisa uno que ya existe.
+otra ruta.
 """
 
 import json
@@ -14,10 +13,7 @@ from componedor.aplicacion_editor import ErrorAplicacion
 from componedor.hojas_proyecto import AUTOMATICOS as TIPOS_AUTOMATICOS
 from componedor.hojas_proyecto import (
     SUFIJO,
-    IndiceInvalido,
-    escribir_indice,
     indice_de,
-    leer_indice,
     nombre_valido,
     valores_automaticos,
 )
@@ -38,40 +34,11 @@ class PlanosEditor:
                                        f"carpetas, terminado en .json).")
         return self.carpeta / archivo
 
-    def listar(self) -> dict:
-        """Los plano.json de la carpeta del editor y los índices de hojas con sus hojas."""
-        planos = sorted(p.name for p in self.carpeta.glob("*.json")
-                        if not p.name.lower().endswith((SUFIJO, AUTOGUARDADO))
-                        and nombre_valido(p.name))
-        indices = {}
-        for ruta in sorted(self.carpeta.glob(f"*{SUFIJO}")):
-            try:
-                indices[ruta.name[:-len(SUFIJO)]] = leer_indice(ruta)
-            except IndiceInvalido:
-                continue
-        return {"planos": planos, "indices": indices}
-
     def leer(self, archivo) -> dict:
         ruta = self._ruta(archivo)
         if not ruta.is_file():
             raise ErrorAplicacion(404, f"No está «{archivo}» en la carpeta del editor.")
         return {"archivo": ruta.name, "texto": ruta.read_text(encoding="utf-8")}
-
-    def guardar(self, archivo, texto, nuevo: bool = False) -> dict:
-        """Escribe el plano. `nuevo`: falla si ya existe (una hoja nueva nunca pisa otra)."""
-        ruta = self._ruta(archivo)
-        if not isinstance(texto, str) or len(texto) > TAMANO_MAXIMO:
-            raise ErrorAplicacion(400, "Falta el texto del plano.")
-        try:
-            datos = json.loads(texto)
-        except json.JSONDecodeError as e:
-            raise ErrorAplicacion(400, f"El plano no es un JSON válido: {e}.") from None
-        if not (isinstance(datos, dict) and isinstance(datos.get("version"), int)):
-            raise ErrorAplicacion(400, "El plano debe ser un objeto con «version».")
-        if nuevo and ruta.exists():
-            raise ErrorAplicacion(409, f"Ya existe «{archivo}» en la carpeta del editor: no se pisa.")
-        ruta.write_text(texto, encoding="utf-8", newline="\n")
-        return {"archivo": ruta.name, "guardado": True}
 
     def hojas(self, archivo, rotulo=None, campos=None) -> dict:
         """Del plano `archivo`: su índice (o None), sus hojas, su posición y los valores
@@ -91,18 +58,6 @@ class PlanosEditor:
                 "existen": [(self.carpeta / h).is_file() for h in hojas],
                 "automaticos": valores_automaticos(ruta, campos,
                                                    rotulo if isinstance(rotulo, dict) else None)}
-
-    def guardar_indice(self, nombre, hojas) -> dict:
-        if not (isinstance(hojas, list) and hojas):
-            raise ErrorAplicacion(400, "«hojas» debe ser la lista de plano.json del proyecto.")
-        for h in hojas:
-            if not self._ruta(h).is_file():
-                raise ErrorAplicacion(404, f"La hoja «{h}» no está en la carpeta del editor.")
-        try:
-            ruta = escribir_indice(self.carpeta, nombre, hojas)
-        except IndiceInvalido as e:
-            raise ErrorAplicacion(400, str(e)) from None
-        return {"indice": ruta.name[:-len(SUFIJO)], "hojas": hojas}
 
     # --- copia automática (8d) -------------------------------------------------------------
 

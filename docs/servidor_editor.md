@@ -37,83 +37,13 @@ Edge  ──HTTP (127.0.0.1, token)──>  servidor del Componedor  ──JSON 
 
    Al final, «No exportables» (XREF, sin definición…) y los avisos del trabajador.
 
-### Zonas del modelo, paso a paso
+### Planos con zonas de un DXF del flujo viejo
 
-Para exportar como detalle un trozo del Model Space (no un bloque):
-
-1. Doble clic en `Abrir editor.bat` y **Cargar DXF** (con PRGD, unos 2 minutos: la barra dice en
-   qué va y cuánto lleva; el resto del editor se puede usar mientras tanto).
-2. En la carpeta del DXF, **Zonas del modelo…**. Se abre un cuadro grande:
-   - la primera vez se pide la vista de **todo el Model Space**. Con un DXF grande tarda más de
-     un minuto (calcula las cajas de todo el dibujo, una vez por sesión): el cuadro «Trabajando…»
-     dice el avance, cuánto lleva y tiene **Cancelar**. Se puede cerrar el cuadro y seguir;
-   - la vista se maneja **como en AutoCAD**:
-
-     | Ratón | Qué hace |
-     |---|---|
-     | Rueda | Acerca o aleja hacia donde apunta el cursor |
-     | Rueda apretada y arrastrar | Mueve la vista |
-     | Doble clic con la rueda | Ver todo el Model Space |
-     | Clic izquierdo y arrastrar | Dibuja la zona (rectángulo rojo), a cualquier zoom |
-     | Clic izquierdo en un grupo (G1, G2…) | Va a ese grupo |
-
-     Al girar la rueda la imagen que hay se agranda o achica al instante; cuando se deja de
-     mover la rueda (medio segundo), se pide al exportador una **vista nítida** de lo que se ve
-     (una barra arriba dice «Pidiendo la vista nítida… · lleva N s», con **Cancelar**; se puede
-     seguir moviendo y dibujando mientras tanto). Si la imagen que hay ya alcanza, o esa vista ya
-     se pidió, no se pide nada;
-   - arriba, «Todo el Model Space» y un botón por **grupo de dibujo** («Grupo 1 · 16 824
-     entidades»), como atajos.
-3. **Dibuje la zona** con el clic izquierdo. Acérquese con la rueda todo lo que haga falta: la
-   zona se guarda en coordenadas del dibujo y queda exacta a cualquier zoom. Al dibujarla se
-   propone la escala.
-4. **Capas**: todas marcadas al empezar (se exportan todas menos las que desmarque); con «Solo
-   las marcadas», solo las marcadas. Se listan las capas con algo en la vista (con cuántas
-   entidades); las apagadas o congeladas en el CAD salen en gris (no se dibujan). **Ver la imagen
-   con el filtro de capas** pide las vistas con ese filtro, para ver lo que se va a exportar.
-5. **Escala**: el tamaño del dibujo y de la página en la hoja; en rojo, si no cabe en el área de
-   dibujo del A1, con la escala que sí cabe. Debajo, la **escala del dibujo**: el programa lee los
-   textos de la zona y busca «ESC 1:N» (hace falta un Exportador 1.3):
-   - **una sola** escala: «Escala del dibujo: 1:10, de «SECCIÓN-PEDESTAL… · ESC-1:10» (capa …)» y
-     la pone en el campo Escala. **Ver en el dibujo** lleva la vista a ese texto y lo marca;
-   - **varias** (o un perfil con H y V): un botón por escala, «1:10 (11 textos)», para elegir;
-   - **ninguna**: «No encontré «ESC 1:N»…: revise a qué escala está dibujada»;
-   - si el texto está en una **capa excluida**: «Hay «ESC 1:10» en una capa excluida (…): no se
-     usa sola», con «Usar 1:10» por si sí;
-   - si la escala que va a exportar es otra, un **aviso ámbar**: «El dibujo está a 1:10 y se
-     exportará a 1:20: los textos saldrán a la mitad de su tamaño». Es un aviso, no un bloqueo.
-   La escala que **escribe a mano** se respeta; la que puso el programa cambia sola al cambiar la
-   zona.
-6. **Nombre** (opcional) y **Agregar a la hoja** (Fase 10e): la zona queda en el A1 como
-   **borrador** (sin exportar), centrada en el área de dibujo, con el tamaño real que tendría a
-   esa escala y su vista previa encima. Si el nombre va vacío, el servidor le da el primer
-   `Zona_01`, `Zona_02`… libre (ni en la hoja ni ya publicado); se puede cambiar después y **no
-   cambia al exportar**. Se puede agregar la misma zona otra vez, por ejemplo a otra escala
-   (otro nombre, otro paquete). El cuadro queda abierto para seguir.
-7. **En la hoja**, un borrador se maneja como un bloque del DXF:
-   - se **arrastra** con el ratón (por su centro, con el paso elegido) o con las flechas;
-   - la **escala** se cambia con el selector del panel Selección, las teclas **+ / −** o el
-     tirador de la esquina, y el centro no se mueve;
-   - en rojo si no cabe o se sale del área; las advertencias de siempre si **se pisa** con otro
-     elemento (las mismas reglas de los detalles), y una muy fuerte si dos zonas tienen el mismo
-     nombre y escala (serían el mismo paquete);
-   - el panel Selección muestra el **nombre** (editable), la zona y las capas, y **Editar
-     zona…**: abre el cuadro con esa zona, y «Guardar cambios en «Zona_01»» le cambia el
-     rectángulo, las capas o la escala (el centro y el nombre se quedan).
-8. **Exportar bloques y zonas del plano (N)** (abajo de la carpeta del DXF): un paquete por
-   bloque y por zona, uno a la vez, con barra de avance y Cancelar. Cada zona se pide con el
-   **centro de su borrador** y pasa a ser el detalle real **en ese mismo sitio** (y queda en
-   «Detalles disponibles»).
-
-9. **Guardar plano** guarda también las zonas (plano.json versión 6, Fase 10e3): los borradores
-   con su rectángulo, capas, escala, nombre y centro, y las exportadas como detalles que
-   recuerdan su zona (`"origen": {"zona"}`). Al **abrir** el plano reaparecen los borradores en la
-   hoja, con su vista previa (hace falta el DXF cargado).
-10. **Volver a exportar zonas (N)** (Fase 10e4, junto a «Exportar bloques y zonas»), para cuando
-    cambia el DXF: «Cargar DXF» otra vez (el mismo archivo: las zonas pasan al DXF nuevo, con
-    aviso) y el botón. Exporta otra vez **todas** las zonas del plano, cada una con su nombre,
-    capas y escala, **centrada donde está hoy** en la hoja (si movió un detalle, en su lugar
-    nuevo). Los paquetes viejos van a `_para_borrar/`. Si el DXF no cambió, salen de la caché.
+El cuadro «Zonas del modelo» se retiró (limpieza de 2026-12-01): ya no se dibujan zonas nuevas. Hoy se usa
+«Agregar bloque» ([editor.md](editor.md)). Un plano que ya tiene zonas se abre igual: sus borradores se
+mueven y cambian de escala como un bloque, y con «Cargar ese DXF…» se exportan («Exportar bloques del
+plano») o se vuelven a exportar («Volver a exportar zonas», cada una donde está hoy; los paquetes
+viejos van a `_para_borrar/`).
 
 El estilo de impresión es el del panel del DXF. Formato de las zonas en el plano:
 [docs/formato_plano.md](formato_plano.md#zonas-del-model-space-versión-6).
@@ -333,7 +263,7 @@ Exportador Vectorial.»
 ### Vista previa preparada en segundo plano (exportador 1.2, §4.2 de su protocolo)
 
 Tras `load`, un exportador 1.2 dibuja una vez todo el Model Space en segundo plano; desde que
-termina, cada vista de «Zonas del modelo» sale en menos de medio segundo (con PRGD, antes 40–50
+termina, cada vista del Model Space sale en menos de medio segundo (con PRGD, antes 40–50
 s las lejanas).
 
 - **Desde la carga**: «Cargar DXF» y «Volver a cargar» mandan el estilo elegido en el editor
@@ -347,48 +277,15 @@ s las lejanas).
   desde la carga. `/api/estado` lo da en `dxf.preparacion`: `{estado: "preparando" | "lista" |
   "fallida" | "detenida", porcentaje, etapa, mensaje, transcurrido_s, segundos, error, estilo}`,
   o `null` con un exportador 1.0/1.1.
-- **En el editor**: una línea en la carpeta del DXF y arriba del cuadro «Zonas del modelo»:
+- **En el editor**: una línea en la carpeta del DXF:
   - azul, con barra: «Preparando la vista previa del Model Space… 61 % · lleva 32 s. Mientras
-    tanto las vistas lejanas tardan; cuando esté lista, el zoom de «Zonas del modelo» irá
-    rápido.» (el editor pregunta el estado cada segundo mientras se prepara);
-  - verde: «Vista previa lista (se preparó en 49 s): el zoom de «Zonas del modelo» ya va
-    rápido.»;
+    tanto las vistas lejanas tardan; cuando esté lista, saldrán rápido.» (el editor pregunta el estado cada segundo mientras se prepara);
+  - verde: «Vista previa lista (se preparó en 49 s): las vistas previas ya
+    salen rápido.»;
   - ámbar: «No se pudo preparar la vista previa: <mensaje>. Todo sigue funcionando; las vistas
     lejanas tardan más.» (las vistas se siguen dibujando como en la 1.1).
 - La respuesta de una vista de zona trae `preparada` (`prepared` del exportador): si salió de lo
   preparado.
-
-### El cuadro «Zonas del modelo» (Fase 10d)
-
-- `editor_zonas.js` (lógica, probada en Node: px ↔ CAD con `cad_a_px`, el rectángulo arrastrado
-  como zona CAD a milésimas de unidad, el grupo bajo un clic, el tamaño en la hoja igual que
-  `exportar_zona.pagina_de_zona`, el filtro de capas y los cuerpos de `/api/previa/zona` y
-  `/api/exportar/zona`) y `editor_panel_zonas.js` (el `<dialog>`; la imagen y los recuadros en un
-  SVG con `viewBox` en px de la imagen, así el ratón se lleva a px con `getScreenCTM`).
-- La vista como en AutoCAD: la **cámara** es la ventana CAD que se ve. El `viewBox` del SVG sale
-  de la cámara y de la matriz `cad_a_px` de la imagen que hay, así la rueda (`zoomEnPunto`: el
-  punto bajo el cursor se queda) y el arrastre con la rueda (`desplazar`) escalan la imagen al
-  instante, sin pedir nada. El botón de la rueda no activa el autodesplazamiento del navegador.
-- Vista nítida: 200 ms después de la última vuelta de rueda o del fin del arrastre se mira si
-  la imagen que hay sirve (`necesitaVistaNitida`: cubre lo que se ve de dibujo y tiene al menos
-  0,75 px de imagen por px de pantalla). Si no, se pide `vista` = lo que se ve recortado a la
-  caja de todo el Model Space (a milésimas de unidad). Si lo que se ve abarca todo el Model
-  Space, es la vista de todo (de la caché). Las ya pedidas se guardan en el editor; pedir otra
-  cancela la que esperaba. Con «Ver la imagen con el filtro de capas», las vistas llevan el
-  filtro.
-- Por cada vista pedida el editor pregunta por su tarea **cada 120 ms** (`SONDEO_VISTA_MS`; el
-  resto de las tareas, cada 500 ms). Medido con PRGD (2026-11-26, `medir_vistas_zonas.mjs`):
-  del pedido al PNG listo, 608 ms con 500 ms y 262 ms con 120 ms; poner la imagen y pintarla,
-  unos 20 ms. Con la espera tras la rueda en 200 ms (antes 450), de la última vuelta de rueda a
-  la vista pintada: unos 400 ms (antes 1071 ms).
-- La zona, los grupos y el rectángulo que se arrastra se guardan en coordenadas del dibujo y se
-  dibujan con la matriz de la imagen que se ve: son exactos a cualquier zoom. Los grosores y las
-  letras no cambian con el zoom (`vector-effect: non-scaling-stroke`).
-- Lo largo no congela nada: todo es asíncrono; el cuadro «Trabajando…» y la carga del DXF dicen
-  cuánto llevan (se repinta cada segundo).
-- «Agregar a la hoja» (Fase 10e) pide el nombre a `POST /api/zonas/nombre` (si va vacío) y llama
-  a `EditorUI.agregarZona`; «Editar zona…» del panel Selección llama a
-  `EditorPanelZonas.editar(c)` y «Guardar cambios» a `EditorUI.actualizarZona`.
 
 ### Zonas borrador en la hoja (Fase 10e1 y 10e2)
 
@@ -405,9 +302,6 @@ s las lejanas).
   el motivo, las que no caben, se salen, son de otro DXF o con la sesión vencida.
   `EditorUI.aplicarExportado` cambia el borrador por el detalle (se reconoce por id, escala y
   `tipo: "zona"`).
-- `POST /api/zonas/nombre` `{ocupados: [nombres de la hoja]}` → `{nombre}`: el primer `Zona_NN`
-  libre (`exportar_zona.nombre_libre`: sin paquete en la carpeta del DXF, ni exportándose, ni en
-  la hoja).
 - Guardar: `textoPlano` deja fuera los borradores (con aviso en Advertencias y al guardar); si
   solo hay borradores, no guarda y lo dice.
 
@@ -441,17 +335,10 @@ s las lejanas).
 
 ### La escala del dibujo (`texts`, exportador 1.3, §4.3 de su protocolo)
 
-- `POST /api/textos/zona` → `AplicacionEditor.pedir_textos_zona` → `textos_zona.pedido_textos`:
-  `texts` con `zone`, el filtro de capas de la zona (`layers` o `exclude_layers`) y `max_texts`
-  200. `textos_zona.leer_textos` lo pasa a `{propuesta, candidatos: [{escala, n, eje, veces,
-  fuentes (hasta 3: texto, x, y, capa)}], total, segundos}`. `propuesta` solo si hay una escala sin
-  eje (en perfiles H/V siempre se elige). Con PRGD tarda menos de medio segundo.
-- El cuadro (`EditorPanelZonas.pedirTextos`, medio segundo después de cambiar la zona o las capas)
-  pide con el filtro de la zona y, si hay filtro, también sin él: lo que solo aparece sin filtro es
-  «en una capa excluida» (`EditorZonas.analizarEscalas`). Un 409 (exportador < 1.3) muestra la
-  nota y nada más.
-- `escalaOrigen` dice quién puso la escala (`"programa"` o `"usuario"`): la del programa se
-  cambia sola; la del usuario no. Al editar una zona guardada, la escala cuenta como del usuario.
+- Al abrir un bloque («Agregar bloque»), el mismo turno que lo carga pide `texts` de todo su dibujo
+  (`textos_zona.pedido_textos`, `max_texts` 200). `textos_zona.leer_textos` lo pasa a `{propuesta,
+  candidatos: [{escala, n, eje, veces, fuentes (hasta 3: texto, x, y, capa)}], total, segundos}`.
+  `propuesta` solo si hay una escala sin eje (en perfiles H/V siempre se elige).
 - La escala del dibujo se guarda en la zona (`escala_dibujo`, opcional, en el plano.json) y el
   panel Selección y Advertencias avisan si la zona se exporta a otra escala
   (`EditorZonas.avisoEscala`).
@@ -487,19 +374,14 @@ bloque:
 | `GET /api/estado` | Exportador disponible o por qué no, estado del trabajador, la carpeta del último DXF (`sesion_activa` y `preparacion`: la vista previa preparada del exportador 1.2, o `null`) y la última tarea de carga. |
 | `POST /api/dxf/elegir` | Cuerpo opcional `{"estilo": {"ctb", "transparencia"}}` (el del editor; sin él, el de `componedor.json`): con él se pide `prepare_preview` (exportador 1.2). Abre el cuadro nativo; si se elige un DXF, encola `load`. Responde `{elegido, tarea}`. 400 si el estilo no vale; 409 si ya hay un cuadro abierto o una carga en curso. |
 | `POST /api/dxf/recargar` | «Volver a cargar» (mismo `estilo` opcional): `load` otra vez con la ruta del último DXF elegido. 409 si no hay ninguno o ya se está cargando. |
-| `GET /api/planos` | Varias hojas (versión 7, `planos_editor.py`): `{planos: [nombres .json de la carpeta del editor], indices: {proyecto: [hojas]}}`. |
 | `POST /api/planos/leer` | `{archivo}` → `{archivo, texto}`. 404 si no está; 400 si el nombre lleva carpetas o no es `.json`. |
-| `POST /api/planos/guardar` | `{archivo, texto, nuevo}`: escribe el plano (UTF-8, LF) en la carpeta del editor. `nuevo: true`: 409 si ya existe (una hoja nueva nunca pisa otra). 400 si el texto no es un objeto JSON con `version`. |
 | `POST /api/hojas` | `{archivo, rotulo?, campos?}` → `{indice, hojas, posicion, existen, automaticos}`: el índice que nombra a esa hoja y los valores automáticos del rótulo (`campos`: `{campo: "hoja_actual" \| "total_hojas" \| "numero_siguiente"}`; `rotulo`: el del editor sin guardar). Sin índice: `indice: null`. |
-| `POST /api/hojas/indice` | `{indice, hojas}`: escribe `<indice>.hojas.json`; cada hoja debe existir en la carpeta (404). |
 | `GET /api/autoguardados` | Copia automática (8d): `{autoguardados: [{base, archivo, viejo, modificado, archivo_modificado, mas_nueva}]}`, las `<base>.autoguardado.json` de la carpeta del editor. |
 | `POST /api/autoguardado/guardar` | `{base, archivo, viejo, texto}`: escribe `<base>.autoguardado.json` (`{autoguardado: 1, archivo, viejo, plano}`), de una vez (temporal y reemplazo). El archivo real no se toca. |
 | `POST /api/autoguardado/leer` / `borrar` | `{base}`: `{base, archivo, viejo, texto}` / la borra (al guardar el proyecto). 404 si no hay. |
 | `GET /api/estilos` | `{estilos: [{nombre, sha256, descripcion}], por_defecto: {ctb, transparencia}, aviso}`: las tablas `.ctb` de `carpeta_ctb` y los valores de `componedor.json`. Nunca rutas. |
 | `POST /api/previa` | Cuerpo `{"ref": "<ref de la carpeta>", "estilo"?: {"ctb": <nombre de /api/estilos> \| null, "transparencia": bool}}` (sin `estilo`, el de `componedor.json`; un nombre que no es de la lista o una ruta: 400): encola `preview` con `plot_style` (la ruta la pone el servidor) y `print_transparency`. Responde `{tarea}`. 409 sin DXF o con la sesión vencida; 404 si el `ref` no está en la carpeta. El resultado de la tarea trae `px`, `cad_a_px`, `caja_cad`, `omitidos`, `en_cache` y `url` (nunca la ruta del PNG). |
 | `POST /api/previa/zona` | Cuerpo `{"zona"?: [xmin, ymin, xmax, ymax] \| null, "vista"?: [...] \| null, "excluir"?: [capas] \| null, "capas"?: [capas] \| null, "escala"?: N \| null, "estilo"?}` (unidades del dibujo; N entero de 1 a 100 000; `capas` y `excluir` no van juntas): encola `preview` de una zona (protocolo 1.1, §4.1). Responde `{tarea}`; dos pedidos iguales mientras se hace son una sola tarea. 400 si algo no vale; 409 sin DXF, con la sesión vencida o si el trabajador habla la 1.0. El resultado trae `px`, `cad_a_px`, `caja_cad`, `zona`, `vista`, `capas`, `excluir`, `filas_capas`, `grupos`, `entidades`, `escala`, `papel`, `en_cache` y `url`. |
-| `POST /api/textos/zona` | Cuerpo `{"zona": [xmin, ymin, xmax, ymax], "capas"?: [...] \| null, "excluir"?: [...] \| null}`: encola `texts` (protocolo 1.3, §4.3). Responde `{tarea}`; su resultado trae `propuesta` (N o null), `candidatos`, `total` y `segundos`. 400 si la zona no vale; 409 sin DXF, con la sesión vencida o si el trabajador habla menos de la 1.3 («no lee la escala escrita en el dibujo»). |
-| `POST /api/zonas/nombre` | Cuerpo `{"ocupados": [nombres]}` (los de la hoja): el primer `Zona_NN` sin paquete en la carpeta del DXF, ni exportándose, ni ocupado. `{nombre}`. 409 sin DXF o con la sesión vencida; 400 si `ocupados` no es una lista de textos. |
 | `POST /api/exportar/zona` | Cuerpo `{"zona": [xmin, ymin, xmax, ymax], "escala": N, "capas"?: [...] \| null, "excluir"?: [...] \| null, "nombre"?: texto (vacío: Zona_NN), "centro_mm"?: [x, y], "estilo"?}`: un pedido `export` con un trabajo de zona (§5.4). Responde `{tarea}` (tipo `exportar`). El resultado trae lo mismo que el de un bloque (`paquete`, `manifiesto`, `estilo`, `posicion_mm`, `desde_centro_mm`, `detalle`, `en_cache`, `movidos`, `avisos`; `handle` null) y además `tipo: "zona"`, `nombre`, `nombre_generado`, `zona`, `capas` y `excluir`. 400 si algo no vale o no cabe; 409 sin DXF, con la sesión vencida, con el DXF cambiado, sin unidades verificadas o con el trabajador 1.0. |
 | `POST /api/exportar` | Cuerpo `{"bloques": [{"id", "handle", "sha256", "escala", "centro_mm"}], "estilo"?: {"ctb", "transparencia"}}` (hasta 200; `estilo` como en `/api/previa`): una tarea por bloque, `{tareas}` en el mismo orden. El paquete lleva la marca del estilo (`_p<sha6>`, `_t`) y se verifica que su manifiesto traiga ese estilo. El resultado de cada una trae `paquete`, `manifiesto` (relativo a la carpeta del editor), `estilo` (`{ctb, sha256, transparencia}` del manifiesto), `posicion_mm`, `desde_centro_mm`, `detalle` (la entrada del catálogo, con su miniatura y su `estilo`), `en_cache`, `movidos` y `avisos`. 409 sin DXF, con la sesión vencida, con el DXF cambiado o de otro DXF; 404 si el bloque no está; 400 si no cabe. |
 | `POST /api/trabajador/detener` | «Detener a la fuerza». `{detenido}`. |
@@ -517,7 +399,6 @@ bloque:
 | `GET /api/localizacion` | `{localizacion}`: la imagen de localización de esta sesión (`nombre`, `archivo_plano`, `bytes`, `modificado`, `px`, `formato`, `cambio`) o `null`. También va en `/api/estado`. |
 | `POST /api/localizacion/elegir` | Cuerpo opcional `{"archivo_plano": "<la ruta que guardó el plano>"}`: solo para abrir el cuadro en esa carpeta. Abre el cuadro nativo (`.png`, `.jpg`, `.jpeg`), comprueba que sea un PNG o JPG que se pueda leer y la deja como la imagen de la sesión. `{elegida, localizacion}`. 400 si no sirve; 409 si ya hay un cuadro abierto. |
 | `GET /api/localizacion/imagen` | Los bytes de la imagen (`image/png` o `image/jpeg`), con el token en la cabecera. 404 sin imagen; 409 si cambió en el disco desde que se eligió. |
-| `POST /api/localizacion/quitar` | Olvida la imagen de la sesión (el archivo no se toca). |
 
 ## Pruebas
 

@@ -17,8 +17,8 @@ Esquema (versión 1):
                                                 puede llevar otro en el plano.json)
       "carpeta_bloques": "data/input/bloques", (opcional: un DXF por bloque, «Agregar bloque»;
                                                 se crea al usarla)
-      "modelspace": false,                     (opcional: false apaga «Zonas del modelo» y la
-                                                lista de bloques del DXF; true)
+      "modelspace": false,                     (opcional: false apaga «Cargar DXF» en la barra
+                                                y la lista de bloques del DXF; true)
       "editor": {
         "paquetes": "data/input",              (obligatorio: carpeta con los paquetes)
         "salida":   "editor",                  (obligatorio: carpeta del editor; se crea)
@@ -112,7 +112,7 @@ class ConfigEditor:
     simbolos: Path | None = None  # carpeta_simbolos (None: la biblioteca del formato)
     margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM  # recorte de cada detalle en la hoja
     carpeta_bloques: Path | None = None  # «Agregar bloque»: un DXF por bloque (None: sin botón)
-    modelspace: bool = True  # False: sin «Zonas del modelo» ni la lista de bloques del DXF
+    modelspace: bool = True  # False: sin «Cargar DXF» en la barra ni la lista de bloques
 
 
 @dataclass(frozen=True)

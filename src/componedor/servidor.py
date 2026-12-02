@@ -45,21 +45,23 @@ from componedor.ortofoto_editor import ErrorOrtofoto
 HOST = "127.0.0.1"
 CABECERA_TOKEN = "X-Componedor-Token"
 LIMITE_CUERPO = 64 * 1024
+# Lo que se lee y descarta de un pedido rechazado (`_descartar_cuerpo`).
+TOPE_DESCARTE = 1024 * 1024
+ESPERA_DESCARTE_S = 1.0
 RUTA_TAREA = re.compile(r"^/api/tareas/(t-\d+)$")
 RUTA_CANCELAR = re.compile(r"^/api/tareas/(t-\d+)/cancelar$")
 RUTA_PNG = re.compile(r"^/api/previas/(t-\d+)$")
 RUTA_PNG_ORTOFOTO = re.compile(r"^/api/ortofoto/previas/(o-\d+)$")
 RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
-              "/api/localizacion/imagen", "/api/estilos", "/api/planos", "/api/autoguardados",
+              "/api/localizacion/imagen", "/api/estilos", "/api/autoguardados",
               "/api/personas")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previa/zona",
-              "/api/exportar", "/api/exportar/zona", "/api/zonas/nombre", "/api/textos/zona",
+              "/api/exportar", "/api/exportar/zona",
               "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
-              "/api/localizacion/elegir", "/api/localizacion/quitar",
-              "/api/planos/leer", "/api/planos/guardar", "/api/hojas", "/api/hojas/indice",
-              "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar")
+              "/api/localizacion/elegir",
+              "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar")
 
 
 def ruta_conocida(metodo: str, ruta: str) -> bool:
@@ -173,14 +175,37 @@ def _manejador(servidor: ServidorEditor):
             self._atender("POST")
 
         def do_PUT(self):
+            self._descartar_cuerpo()
             self._responder(405, {"error": "Método no permitido."})
 
         do_DELETE = do_PATCH = do_PUT
+
+        def _descartar_cuerpo(self) -> None:
+            """Lee y descarta el cuerpo de un pedido rechazado. Si se cierra con algo sin leer,
+            Windows puede cortar la conexión antes de que llegue la respuesta. Con tope de tamaño
+            y de tiempo: un cuerpo enorme, o anunciado y que no llega, no retiene el hilo."""
+            try:
+                falta = min(int(self.headers.get("Content-Length") or 0), TOPE_DESCARTE)
+            except ValueError:
+                return
+            fin = time.monotonic() + ESPERA_DESCARTE_S
+            try:
+                while falta > 0 and (queda := fin - time.monotonic()) > 0:
+                    self.connection.settimeout(queda)
+                    leido = self.rfile.read1(min(falta, 64 * 1024))
+                    if not leido:
+                        break
+                    falta -= len(leido)
+            except OSError:
+                pass  # se cortó o no llegó a tiempo: se responde igual
+            finally:
+                self.connection.settimeout(None)
 
         def _atender(self, metodo: str) -> None:
             rechazo = motivo_rechazo(metodo, self.path, self.headers, servidor.token,
                                      servidor.puerto)
             if rechazo is not None:
+                self._descartar_cuerpo()
                 self._responder(rechazo[0], {"error": rechazo[1]})
                 return
             ruta = urlsplit(self.path).path
@@ -238,11 +263,6 @@ def _manejador(servidor: ServidorEditor):
                     cuerpo.get("zona"), cuerpo.get("vista"), cuerpo.get("capas"),
                     cuerpo.get("excluir"), cuerpo.get("escala"), cuerpo.get("estilo"),
                     cuerpo.get("sha256"))
-            if ruta == "/api/textos/zona":
-                return app.pedir_textos_zona(cuerpo.get("zona"), cuerpo.get("capas"),
-                                             cuerpo.get("excluir"))
-            if ruta == "/api/zonas/nombre":
-                return app.nombre_zona(cuerpo.get("ocupados"))
             if ruta == "/api/exportar/zona":
                 return app.exportar_zona(
                     cuerpo.get("zona"), cuerpo.get("capas"), cuerpo.get("excluir"),
@@ -279,21 +299,12 @@ def _manejador(servidor: ServidorEditor):
                 return {"localizacion": app.localizacion.estado()}
             if ruta == "/api/localizacion/elegir":
                 return app.localizacion.elegir(cuerpo.get("archivo_plano"))
-            if ruta == "/api/localizacion/quitar":
-                return app.localizacion.quitar()
             # Varias hojas de un proyecto (plano versión 7): planos_editor.py.
-            if metodo == "GET" and ruta == "/api/planos":
-                return app.planos.listar()
             if ruta == "/api/planos/leer":
                 return app.planos.leer(cuerpo.get("archivo"))
-            if ruta == "/api/planos/guardar":
-                return app.planos.guardar(cuerpo.get("archivo"), cuerpo.get("texto"),
-                                          cuerpo.get("nuevo") is True)
             if ruta == "/api/hojas":
                 return app.planos.hojas(cuerpo.get("archivo"), cuerpo.get("rotulo"),
                                         cuerpo.get("campos"))
-            if ruta == "/api/hojas/indice":
-                return app.planos.guardar_indice(cuerpo.get("indice"), cuerpo.get("hojas"))
             # Copia automática del trabajo sin guardar (8d).
             if metodo == "GET" and ruta == "/api/autoguardados":
                 return app.planos.autoguardados()

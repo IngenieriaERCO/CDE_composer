@@ -39,7 +39,6 @@ EM_MM = TAMANO_PT * 25.4 / 72  # el em de 10 pt, en mm
 BANDA_MM = 10.0  # franja de las etiquetas, fuera de la región (marco ↔ área de dibujo)
 # Sin la fuente del rótulo (formato sin rótulo): Helvetica, que mide como Arial.
 CIFRA_EM = 0.718  # altura de las cifras de Helvetica, en em
-ALTURA_TEXTO_MM = EM_MM * CIFRA_EM  # sin la fuente del rótulo (con Arial: 0,7163 em → 2,53 mm)
 ANCHOS_EM = {**dict.fromkeys("0123456789", 0.556), ".": 0.278, "-": 0.333}
 ESPACIO_MIN_MM = 15.0  # menos que esto entre líneas: se avisa (muy apretada)
 MAX_LINEAS = 400

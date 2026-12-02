@@ -23,7 +23,7 @@ from componedor.localizacion_editor import (
 from componedor.servidor import ServidorEditor
 
 
-def test_elegir_ficha_imagen_y_quitar(tmp_path):
+def test_elegir_ficha_e_imagen(tmp_path):
     img = png(tmp_path / "qgis" / "loc.png", 900, 600)
     elegidas = []
     loc = LocalizacionEditor(tmp_path / "editor", elegir=lambda i: elegidas.append(i) or img)
@@ -42,7 +42,6 @@ def test_elegir_ficha_imagen_y_quitar(tmp_path):
     with pytest.raises(ErrorLocalizacion) as err:
         loc.imagen()
     assert err.value.estado_http == 409
-    assert loc.quitar() == {"quitada": True} and loc.estado() is None
 
 
 def test_imagenes_que_no_sirven(tmp_path):
@@ -74,8 +73,6 @@ def test_por_http(tmp_path):
         assert estado == 200 and datos.startswith(b"\x89PNG")
         assert pedido(s, "GET", "/api/localizacion/imagen", token=False)[0] == 403
         assert pedido(s, "POST", "/api/localizacion/elegir", origen=False)[0] == 403
-        assert pedido(s, "POST", "/api/localizacion/quitar") == (200, {"quitada": True})
-        assert pedido(s, "GET", "/api/localizacion/imagen")[0] == 404
     finally:
         s.detener()
         app.cerrar()
