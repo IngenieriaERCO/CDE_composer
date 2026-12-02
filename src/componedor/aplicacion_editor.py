@@ -511,7 +511,9 @@ class AplicacionEditor:
         return caja
 
     def _al_abrir_bloque(self, data: dict, ruta: Path, hallado: dict) -> dict:
-        """Guarda el registro del bloque. {catalogo, nombre, zona, tamano_m, textos, avisos}."""
+        """Guarda el registro del bloque. {catalogo, nombre, zona, tamano_m, textos, avisos, caja_completa,
+        tinta}: `caja_completa` es el bloque entero con su holgura (lo más que se puede ver al ajustar
+        el recuadro) y `tinta`, hasta donde llega el dibujo (para avisar si el recuadro lo corta)."""
         catalogo = hallado["catalogo"]
         # Lo mismo que da «Cargar DXF», sin la lista de bloques internos: aquí no se usan.
         ligero = {k: catalogo[k] for k in ("sesion", "unidades", "margen_mm", "escalas", "avisos")}
@@ -532,7 +534,7 @@ class AplicacionEditor:
                 "tamano_m": [(x1 - x0) * k, (y1 - y0) * k],
                 # Sin la holgura: lo que mide el dibujo (para mostrarlo).
                 "dibujo_m": [(c[2] - c[0]) * k, (c[3] - c[1]) * k], "textos": textos,
-                "avisos": hallado["avisos"]}
+                "avisos": hallado["avisos"], "caja_completa": list(hallado["zona"]), "tinta": list(c)}
 
     def _registro_bloque(self, sha256) -> dict:
         reg = self._bloques.get(sha256) if isinstance(sha256, str) else None

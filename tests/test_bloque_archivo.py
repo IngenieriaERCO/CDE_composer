@@ -151,6 +151,8 @@ def test_agregar_bloque_abre_el_cuadro_en_la_carpeta_y_lo_ve_completo(armar, tmp
     assert b["zona"] == pytest.approx([-0.2, -0.2, 4.2, 2.2])
     assert b["tamano_m"] == pytest.approx([4.4, 2.4])
     assert b["dibujo_m"] == pytest.approx([4.0, 2.0])  # sin la holgura: lo que mide el dibujo
+    # Para «Ajustar recuadro»: lo más que se puede ver (el bloque con su holgura) y hasta dónde llega el dibujo.
+    assert b["caja_completa"] == pytest.approx([-0.2, -0.2, 4.2, 2.2]) and b["tinta"] == pytest.approx([0, 0, 4, 2])
     assert b["textos"]["propuesta"] == 15 and b["textos"]["candidatos"][0]["veces"] == 2
     assert b["catalogo"]["dxf"]["archivo_plano"] == "../bloques/033_18_TAPA.dxf"
     assert "bloques" not in b["catalogo"]  # la lista de bloques internos no se manda

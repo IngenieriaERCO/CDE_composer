@@ -58,7 +58,7 @@ RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/local
               "/api/personas", "/api/tablas")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona",
-              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/tablas/abrir",
+              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/tablas/abrir", "/api/tablas/vista",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir",
@@ -276,6 +276,8 @@ def _manejador(servidor: ServidorEditor):
                 return app.personas()
             if metodo == "GET" and ruta == "/api/tablas":
                 return app.tablas.listar()
+            if ruta == "/api/tablas/vista":
+                return app.tablas.vista_hoja(cuerpo.get("archivo"), cuerpo.get("hoja"))
             if ruta == "/api/tablas/abrir":
                 return app.tablas.abrir(cuerpo.get("archivo"), cuerpo.get("hoja"), cuerpo.get("rango"))
             if ruta == "/api/personas/matricula":

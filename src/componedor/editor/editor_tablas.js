@@ -178,6 +178,85 @@
     return base + "_" + Date.now();
   }
 
-  return { ANCHO_MIN_MM, LETRA_MINIMA_MM, alto, rect, escala, letra, anchoPorTirador, anchoInicial,
+  // ---------------------------------------------------------------------------------------
+  // Elegir el rango en el cuadro «Agregar tabla» (como en Excel): letras de columna, arrastre,
+  // combinadas. `vista`: la de tablas_editor.vista_hoja ({columnas, filas: [{n, nombre, desde,
+  // hasta, oculta}], combinadas: [[c0, f0, c1, f1]]}); un rango es {c0, f0, c1, f1} (Excel, desde 1).
+  // ---------------------------------------------------------------------------------------
+
+  function letraColumna(n) {
+    let s = "";
+    for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s;
+    return s;
+  }
+
+  function numeroColumna(letras) {
+    let n = 0;
+    for (const ch of letras) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n;
+  }
+
+  /** «a1:h13», «$A$1:$H$13» o una sola celda «B3» → {c0, f0, c1, f1}; o {error}. */
+  function leerRango(texto) {
+    const t = String(texto || "").replace(/\$/g, "").replace(/\s+/g, "").toUpperCase();
+    const m = /^([A-Z]{1,3})(\d{1,7})(?::([A-Z]{1,3})(\d{1,7}))?$/.exec(t);
+    if (!m) return { error: "Escriba el rango como en Excel, por ejemplo A1:H13." };
+    const a = [numeroColumna(m[1]), Number(m[2])];
+    const b = m[3] ? [numeroColumna(m[3]), Number(m[4])] : a;
+    if (a[1] < 1 || b[1] < 1) return { error: "Las filas empiezan en 1." };
+    return { c0: Math.min(a[0], b[0]), f0: Math.min(a[1], b[1]), c1: Math.max(a[0], b[0]), f1: Math.max(a[1], b[1]) };
+  }
+
+  const textoRango = (r) => letraColumna(r.c0) + r.f0 + ":" + letraColumna(r.c1) + r.f1;
+
+  /** Como Excel: si el recuadro corta una celda combinada, se agranda para incluirla entera. */
+  function expandirCombinadas(r, combinadas) {
+    const x = Object.assign({}, r);
+    for (let cambio = true; cambio;) {
+      cambio = false;
+      for (const [c0, f0, c1, f1] of combinadas || []) {
+        const toca = c0 <= x.c1 && c1 >= x.c0 && f0 <= x.f1 && f1 >= x.f0;
+        const dentro = c0 >= x.c0 && c1 <= x.c1 && f0 >= x.f0 && f1 <= x.f1;
+        if (toca && !dentro) {
+          x.c0 = Math.min(x.c0, c0); x.f0 = Math.min(x.f0, f0); x.c1 = Math.max(x.c1, c1); x.f1 = Math.max(x.f1, f1);
+          cambio = true;
+        }
+      }
+    }
+    return x;
+  }
+
+  /** La columna (o fila) visible bajo `mm` (de la imagen); fuera de la vista, la primera o la última. */
+  function enEje(eje, mm) {
+    const visibles = eje.filter((e) => !e.oculta);
+    if (!visibles.length) return null;
+    if (mm < visibles[0].desde) return visibles[0].n;
+    for (const e of visibles) if (mm < e.hasta) return e.n;
+    return visibles[visibles.length - 1].n;
+  }
+
+  /** El rango que va de la celda de un punto a la del otro (mm de la imagen), con sus combinadas. */
+  function rangoDeArrastre(vista, a, b) {
+    const ca = enEje(vista.columnas, a[0]);
+    const fa = enEje(vista.filas, a[1]);
+    const cb = enEje(vista.columnas, b[0]);
+    const fb = enEje(vista.filas, b[1]);
+    return expandirCombinadas({ c0: Math.min(ca, cb), f0: Math.min(fa, fb), c1: Math.max(ca, cb), f1: Math.max(fa, fb) },
+      vista.combinadas);
+  }
+
+  /** El recuadro del rango en mm de la imagen {x0, y0, x1, y1}; null si queda fuera de la vista. */
+  function rectDeRango(vista, r) {
+    const tramo = (eje, a, b) => {
+      const dentro = eje.filter((e) => e.n >= a && e.n <= b);
+      return dentro.length ? [dentro[0].desde, dentro[dentro.length - 1].hasta] : null;
+    };
+    const x = tramo(vista.columnas, r.c0, r.c1);
+    const y = tramo(vista.filas, r.f0, r.f1);
+    return x && y ? { x0: x[0], y0: y[0], x1: x[1], y1: y[1] } : null;
+  }
+
+  return { letraColumna, numeroColumna, leerRango, textoRango, expandirCombinadas, enEje, rangoDeArrastre, rectDeRango,
+    ANCHO_MIN_MM, LETRA_MINIMA_MM, alto, rect, escala, letra, anchoPorTirador, anchoInicial,
     centroLimitado, advertencias, leer, paraGuardar, idLibre, interseccion };
 });

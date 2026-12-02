@@ -425,14 +425,15 @@ falla no sale nada, y el mensaje dice todas las que fallaron. Ver
 **Mostrar escala**: en el panel Selección, cada detalle tiene el casillero «Mostrar escala»; desmarcado, no se escribe su «ESC: 1:N» (ni en el editor ni en el PDF), para los dibujos que ya traen su escala escrita. Una zona con su «ESC 1:N» leído, exportada a esa escala, empieza desmarcada.
 
 **Agregar tabla** (con `Abrir editor.bat`): una tabla de Excel de `carpeta_tablas` (`data/input/tablas`,
-sin los `000_`), con vista previa, otra hoja u otro rango; en la hoja se mueve y se agranda o achica
+sin los `000_`), con vista previa, otra hoja u otro rango (arrastrando sobre la hoja con sus letras y
+números, o escribiéndolo; «Cambiar rango…» después); en la hoja se mueve y se agranda o achica
 (el alto sigue la proporción del Excel). En el PDF es vector, con Arial Narrow. Un plano con tablas se
 guarda como versión 9. Ver [docs/editor.md](docs/editor.md). Comandos de revisión: `leer-tabla` y
 `tabla-pdf`.
 
 **Agregar bloque** (con `Abrir editor.bat`): un DXF por bloque, de `carpeta_bloques`
-(componedor.json), completo en la hoja y con la escala leída del dibujo (ver
-[docs/editor.md](docs/editor.md)). Con `"modelspace": false` no se muestran «Cargar DXF» ni la
+(componedor.json), completo en la hoja y con la escala leída del dibujo; «Ajustar recuadro» deja ver
+más o menos del dibujo sin cambiar la escala (ver [docs/editor.md](docs/editor.md)). Con `"modelspace": false` no se muestran «Cargar DXF» ni la
 lista de bloques.
 
 **Planos con zonas del Model Space** (flujo viejo): se abren y se exportan con «Cargar ese DXF…»; el cuadro

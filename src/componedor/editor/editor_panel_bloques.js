@@ -9,6 +9,7 @@
  *                      si todavía no se sabe; si no, su catálogo (unidades, margen…).
  *   abrir(dxf)       → promesa: lo abre en el servidor si hace falta (por su SHA-256).
  *   abrirTodos(colocaciones) → promesa: los DXF de bloques de esa lista.
+ *   limites(dxf)     → {caja, tinta} (rect CAD) para «Ajustar recuadro», o null.
  */
 (function () {
   "use strict";
@@ -26,7 +27,7 @@
 
   if (!conexion) {
     boton.title = "Para agregar un bloque, abra el editor con «Abrir editor.bat».";
-    window.EditorPanelBloques = { es, catalogo: () => null, abrir: async () => {}, abrirTodos: async () => {} };
+    window.EditorPanelBloques = { es, catalogo: () => null, abrir: async () => {}, abrirTodos: async () => {}, limites: () => null };
     return;
   }
 
@@ -63,8 +64,7 @@
       try {
         const r = await cliente.abrirBloque(dxf.sha256, estilo());
         const fin = await S.seguirTarea(cliente, r.tarea.id, () => {}, 200);
-        abiertos.set(dxf.sha256, fin.estado === "terminada" ? { catalogo: fin.resultado.catalogo }
-          : { error: D.textoError(fin) });
+        abiertos.set(dxf.sha256, fin.estado === "terminada" ? registro(fin.resultado) : { error: D.textoError(fin) });
       } catch (err) {
         abiertos.set(dxf.sha256, { error: err.message });
       }
@@ -72,6 +72,16 @@
     })();
     abiertos.set(dxf.sha256, { promesa });
     return promesa;
+  }
+
+  /** Lo que se recuerda de un DXF abierto: su catálogo y, para «Ajustar recuadro», el bloque
+   *  completo (caja) y hasta dónde llega la tinta. */
+  const registro = (r) => ({ catalogo: r.catalogo, caja: r.caja_completa || null, tinta: r.tinta || null });
+
+  /** {caja, tinta} (rect CAD) del DXF de un bloque, o null si todavía no se sabe. */
+  function limites(dxf) {
+    const a = es(dxf) ? abiertos.get(dxf.sha256) : null;
+    return a && a.catalogo && a.caja ? { caja: a.caja, tinta: a.tinta } : null;
   }
 
   async function abrirTodos(colocaciones) {
@@ -224,12 +234,12 @@
     este.resultado = fin.resultado;
     este.dxf = B.entradaDxf(fin.resultado.catalogo);
     este.analisis = A.analizarEscala(fin.resultado.textos, fin.resultado.tamano_m, B.margenHoja(), UI().zona());
-    abiertos.set(este.dxf.sha256, { catalogo: fin.resultado.catalogo });
+    abiertos.set(este.dxf.sha256, registro(fin.resultado));
     pintarBloque();
   }
 
   boton.addEventListener("click", agregar);
-  window.EditorPanelBloques = { es, catalogo, abrir, abrirTodos };
+  window.EditorPanelBloques = { es, catalogo, abrir, abrirTodos, limites };
   if (CARPETA) {
     cliente.estado().then((e) => {
       const listo = !!(e.bloques && e.bloques.disponible);

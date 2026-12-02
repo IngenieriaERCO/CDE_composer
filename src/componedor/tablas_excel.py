@@ -92,6 +92,13 @@ class Tabla:
     segmentos: list[Segmento] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
     imagenes: int = 0
+    # Para elegir el rango en el editor: las columnas y filas de Excel visibles (en el orden de
+    # anchos_mm y altos_mm), las ocultas del rango y las combinadas de la hoja (c0, f0, c1, f1).
+    columnas: list[int] = field(default_factory=list)
+    filas: list[int] = field(default_factory=list)
+    columnas_ocultas: list[int] = field(default_factory=list)
+    filas_ocultas: list[int] = field(default_factory=list)
+    combinadas: list[tuple[int, int, int, int]] = field(default_factory=list)
 
     @property
     def ancho_mm(self) -> float:
@@ -210,7 +217,10 @@ def leer_tabla(ruta: Path | str, hoja: str | None = None, rango: str | None = No
         return x is not None and x.value is not None and str(x.value) != ""
 
     avisos.extend(avisos_previos)
-    tabla = Tabla(ruta, huella(ruta), nombre_hoja, visibles, rango_txt, anchos, altos, avisos=avisos)
+    tabla = Tabla(ruta, huella(ruta), nombre_hoja, visibles, rango_txt, anchos, altos, avisos=avisos,
+                  columnas=cols, filas=filas,
+                  columnas_ocultas=[c for c in range(c0, c1 + 1) if c not in ix],
+                  filas_ocultas=[f for f in range(f0, f1 + 1) if f not in iy], combinadas=combinadas)
     tabla.imagenes = len(getattr(ws, "_images", [])) + _imagenes_en_celda(ruta)
     if tabla.imagenes:
         avisos.append(f"La hoja trae {tabla.imagenes} imagen(es): todavía no se dibujan en el plano.")

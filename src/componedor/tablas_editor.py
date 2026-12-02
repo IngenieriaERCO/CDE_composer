@@ -20,6 +20,8 @@ from componedor.tablas_excel import TablaInvalida, leer_tabla
 from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, png_tabla
 
 MAX_PREVIAS = 48
+EXTRA = 2  # columnas y filas vacías que se muestran después de la tabla al elegir el rango
+MAX_COLUMNAS, MAX_FILAS = 80, 400
 PREFIJO_OCULTO = "000_"
 
 
@@ -82,12 +84,7 @@ class TablasEditor:
         except TablaInvalida as e:
             raise ErrorAplicacion(400, str(e)) from None
         m = maquetar_tabla(tabla, None, fuentes)
-        png = png_tabla(m, fuentes)
-        with self._candado:
-            ident = f"x-{next(self._numeros)}"
-            self._previas[ident] = png
-            while len(self._previas) > MAX_PREVIAS:
-                self._previas.pop(next(iter(self._previas)))
+        ident = self._guardar_png(png_tabla(m, fuentes))
         return {"tabla": {
             "archivo_plano": self._para_plano(ruta), "nombre": tabla.nombre, "sha256": tabla.sha256,
             "hoja": tabla.hoja, "hojas": tabla.hojas, "rango": tabla.rango,
@@ -95,6 +92,54 @@ class TablasEditor:
             # Altura de las mayúsculas más chicas a tamaño natural (en la hoja: por la escala).
             "letra_mm": round(m.letra_min_mm, 4) if m.letra_min_mm else None,
             "avisos": m.avisos, "imagenes": tabla.imagenes, "url": f"/api/tablas/previa/{ident}"}}
+
+    def _guardar_png(self, png: bytes) -> str:
+        with self._candado:
+            ident = f"x-{next(self._numeros)}"
+            self._previas[ident] = png
+            while len(self._previas) > MAX_PREVIAS:
+                self._previas.pop(next(iter(self._previas)))
+        return ident
+
+    def vista_hoja(self, archivo_plano, hoja=None) -> dict:
+        """Para elegir el rango: la hoja desde A1 hasta 2 columnas y 2 filas después de lo que
+        tiene, con la cuadrícula de Excel; dónde está cada columna y fila (mm de la imagen, Y
+        hacia abajo), las ocultas, las combinadas y el rango automático."""
+        from openpyxl.utils import get_column_letter, range_boundaries
+
+        ruta = self._ruta(archivo_plano)
+        if hoja is not None and not (isinstance(hoja, str) and 0 < len(hoja) <= 100):
+            raise ErrorAplicacion(400, "«hoja» debe ser un texto.")
+        try:
+            auto = leer_tabla(ruta, hoja or None, None, self.config.separador_decimal, self.config.separador_miles)
+            _, _, c1, f1 = range_boundaries(auto.rango)
+            c1 = min(max(c1, *(c for (_, _, c, _) in auto.combinadas), 1) + EXTRA, MAX_COLUMNAS)
+            f1 = min(max(f1, *(f for (_, _, _, f) in auto.combinadas), 1) + EXTRA, MAX_FILAS)
+            amplia = leer_tabla(ruta, auto.hoja, f"A1:{get_column_letter(c1)}{f1}", self.config.separador_decimal,
+                                self.config.separador_miles)
+            fuentes = cargar_fuentes(self.config)
+        except TablaInvalida as e:
+            raise ErrorAplicacion(400, str(e)) from None
+        m = maquetar_tabla(amplia, None, fuentes)
+        ident = self._guardar_png(png_tabla(m, fuentes, cuadricula=True))
+
+        def ejes(visibles, ocultas, medidas, letra):
+            salida, pos = [], 0.0
+            todas = sorted([(v, False) for v in visibles] + [(o, True) for o in ocultas])
+            medida = dict(zip(visibles, medidas))
+            for n, oculta in todas:
+                ancho = 0.0 if oculta else medida[n]
+                salida.append({"n": n, "nombre": letra(n), "desde": round(pos, 3), "hasta": round(pos + ancho, 3),
+                               "oculta": oculta})
+                pos += ancho
+            return salida
+        return {"vista": {
+            "hoja": amplia.hoja, "hojas": amplia.hojas, "rango_auto": auto.rango,
+            "ancho_mm": round(m.ancho_mm, 3), "alto_mm": round(m.alto_mm, 3),
+            "columnas": ejes(amplia.columnas, amplia.columnas_ocultas, amplia.anchos_mm, get_column_letter),
+            "filas": ejes(amplia.filas, amplia.filas_ocultas, amplia.altos_mm, str),
+            "combinadas": [list(c) for c in amplia.combinadas],
+            "url": f"/api/tablas/previa/{ident}"}}
 
     def png(self, ident: str) -> bytes:
         png = self._previas.get(ident)

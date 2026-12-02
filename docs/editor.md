@@ -352,6 +352,20 @@ se elige otro lugar, avisa.
 3. **Poner en la hoja**. Se mueve, se cambia de escala y se exporta como siempre («Exportar bloques
    del plano»). Se pueden tener bloques de muchos DXF: el servidor carga cada uno en su turno.
 
+**Ajustar recuadro** (panel Selección, con el bloque seleccionado): para ver más o menos del dibujo
+sin cambiar la escala ni deformarlo. Aparecen 8 cuadritos amarillos (los 4 lados y las 4 esquinas):
+
+- al arrastrar uno se mueve ese lado (o esa esquina), de a un «Paso» de la barra (1 mm, 5 mm…); el
+  dibujo no se mueve en la hoja: solo se ve más o menos de él;
+- no se agranda más allá del bloque completo ni queda de menos de 5 mm;
+- si el recuadro corta el dibujo, se avisa (en Selección y en Advertencias): lo de afuera no sale;
+- **Restablecer (bloque completo)** vuelve a mostrarlo entero; **Terminar** (o Esc) sale del modo.
+
+Un bloque **ya exportado** también se ajusta: al pulsar «Ajustar recuadro» vuelve a estar «por
+exportar» (con aviso). Si no se cambia nada, «Terminar» lo deja exportado como estaba; si se cambia,
+hay que exportarlo otra vez, y el paquete viejo pasa a `_para_borrar`. En el plano.json el recuadro es
+el `rect` de su zona: no hay versión nueva.
+
 Si el DXF cambia en el disco, hay que quitar el bloque y agregarlo otra vez (el tamaño puede haber
 cambiado). En el plano.json es una zona del tamaño del dibujo: no hay versión nueva.
 
@@ -365,10 +379,18 @@ Con `Abrir editor.bat` y `carpeta_tablas` en `componedor.json` (`data/input/tabl
 
 1. **Agregar tabla** abre la lista de los Excel de la carpeta (y subcarpetas), con un filtro por nombre.
    No aparecen los que empiezan por `000_` (como `000_INDICE_TABLAS.xlsx`).
-2. Al elegir uno se ve la **vista previa** (la dibuja el servidor igual que saldrá en el PDF), su tamaño
-   en Excel al 100 % y los avisos. Se puede elegir **otra hoja** del libro o escribir **otro rango**
-   (`A1:H13`, «Usar este rango»). Por defecto: la primera hoja visible y el rango con datos o bordes (o
-   el área de impresión, si la tiene).
+2. Al elegir uno se ve **la hoja de Excel** con sus encabezados (A, B, C… arriba y 1, 2, 3… a la
+   izquierda) y, marcado en verde, el rango que se va a poner. Por defecto: la primera hoja visible y el
+   rango con datos o bordes (o el área de impresión, si la tiene). Para elegir otro:
+   - **arrastrar** con el ratón sobre las celdas, como en Excel, o
+   - **escribirlo** en «Rango» (`A1:H13`, `b3:f20`; con Enter). Los dos van juntos: lo que se arrastra se
+     escribe solo y lo que se escribe se marca. Un rango mal escrito se pone en rojo.
+   - Si el rango corta una **celda combinada**, se agranda para incluirla entera (se avisa).
+   - Las filas y columnas **ocultas** se ven como una línea gruesa (no salen en el plano).
+   - **Automático** vuelve al rango con datos. Se puede elegir **otra hoja** del libro.
+   Debajo, la vista previa de lo elegido (igual que saldrá en el PDF), su tamaño en Excel al 100 % y los
+   avisos. Si lo elegido es el rango automático, el plano guarda «automático»: si el Excel crece, la
+   tabla crece con él; si no, guarda ese rango fijo.
 3. **Poner en la hoja**: queda centrada en el área de dibujo, a su tamaño de Excel o, si no entra,
    achicada para que entre.
 
@@ -378,7 +400,8 @@ En la hoja, la tabla:
 - se **agranda o achica** con el tirador de la esquina, las teclas **+ / −** (10 %) o escribiendo su
   ancho en el panel Selección. El alto sigue la proporción del Excel: crece todo junto, letra incluida;
 - el panel Selección dice su alto, a qué % del Excel está y la **letra más chica** (altura de las
-  mayúsculas), y tiene Centrar, Al 100 %, Que entre en el área, Volver a leer el Excel y Quitar.
+  mayúsculas), y tiene Centrar, Al 100 %, Que entre en el área, **Cambiar rango…** (abre el mismo cuadro
+  con su rango; al cambiarlo la tabla queda al mismo % del Excel), Volver a leer el Excel y Quitar.
 
 Advertencias: si se sale del área de dibujo (componer no la acepta), si se pisa con un detalle u otra
 tabla, si la letra queda de menos de 2 mm, y lo que avise la lectura del Excel (relleno fuera de la tabla,

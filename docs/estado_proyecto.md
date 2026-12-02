@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-01)
+# Estado del proyecto (2026-12-02)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -33,7 +33,27 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | 14 | Nombre y matrícula, título partido, copiar el rótulo | 492cbe5 |
 | Limpieza | Lo de abajo | 2a94ef2 |
 | Carpetas | README por carpeta, `componedor.local.json`, `revisar-instalacion` | a015801 |
-| Tablas | Tablas de Excel en el plano (T1–T3) | este commit |
+| Tablas | Tablas de Excel en el plano (T1–T3) | b64058a |
+| Mejoras | Rango de la tabla con el ratón; «Ajustar recuadro» de un bloque | este commit |
+
+## Dos mejoras: rango de la tabla y recuadro del bloque (2026-12-02)
+
+- **Rango de la tabla** (`tablas_editor.vista_hoja`, `/api/tablas/vista`, `editor_tablas.js`,
+  `editor_panel_tablas.js`): el cuadro «Agregar tabla» muestra la hoja de Excel (de A1 a dos columnas y dos
+  filas después de la tabla) con letras y números; el rango se elige arrastrando o escribiéndolo (van
+  juntos). Una combinada cortada agranda el rango; las ocultas se ven como línea gruesa. Si lo elegido es
+  el automático, el plano guarda «automático» (sin `rango`). «Cambiar rango…» en Selección, al mismo % del
+  Excel.
+- **Ajustar recuadro** (`editor_recuadro.js`, en `editor_ui.js`): 8 tiradores mueven los lados del recuadro
+  de un bloque de «Agregar bloque» de a un «Paso», sin cambiar la escala; el dibujo no se mueve en la hoja.
+  Nunca más que el bloque completo (el servidor da `caja_completa` y `tinta` al abrirlo); aviso si corta el
+  dibujo; «Restablecer». Un exportado vuelve a «por exportar» (si no se cambia, queda como estaba); al
+  exportar de nuevo, el paquete viejo va a `_para_borrar`. Sin versión nueva del plano.
+
+**Pruebas**: **1793 pasan** y 1 se salta (antes 1787): `test_editor_recuadro_js` (4), dos en
+`test_tablas_editor` y una comprobación en `test_bloque_archivo`. En Edge: `verificar_tablas.mjs` y
+`verificar_recuadro.mjs` (exportador real, exportar, componer, `_para_borrar`): TODO OK. Los planos que se
+conservan componen idéntico a antes.
 
 ## Tablas de Excel — T1, T2 y T3 (2026-12-02)
 

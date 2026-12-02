@@ -83,6 +83,11 @@
   estado.hojas = [hojaDesdeEstado("Hoja 1")];
   let arrastre = null; // {c, dx, dy} en mm (c: detalle o bloque), {rosa: true, dx, dy} o {c, tirador: true}
   let paneo = null; // {x, y, vista} en px de pantalla
+  // «Ajustar recuadro» (ver más abajo).
+  const RC = window.EditorRecuadro;
+  const PB = () => window.EditorPanelBloques || null;
+  let ajuste = null; // {id, original (el exportado antes de volver a «por exportar») | null, cambiado}
+  const ultimasPrevias = new Map(); // id → {previa, rect}: la última vista previa lista de cada bloque
   let ultimasAdvertencias = [];
 
   // ---------------------------------------------------------------------------------------
@@ -152,6 +157,7 @@
 
   /** Estado de la vista previa de un bloque: {estado, url, datos, caja_cad, mm_por_unidad, mensaje}. */
   function previaDe(c) {
+    if (arrastre && arrastre.recuadro && arrastre.c === c) return arrastre.previa; // fija mientras se ajusta
     const panel = P();
     return panel ? panel.previa(c.bloque) : { estado: "sin_servidor",
       mensaje: "Vista previa: abra el editor con «Abrir editor.bat»." };
@@ -319,6 +325,10 @@
         lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': escala no normalizada (" +
           B.textoEscala(c.escala) + ")." });
       }
+    }
+    for (const c of estado.colocaciones.filter(esDeArchivo)) {
+      const aviso = avisoRecuadro(c);
+      if (aviso) lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': " + aviso.charAt(0).toLowerCase() + aviso.slice(1) });
     }
     const deArchivo = bloques.filter(esDeArchivo);
     const zonas = bloques.filter((c) => esZona(c) && !esDeArchivo(c));
@@ -664,6 +674,25 @@
     return t.id;
   }
 
+  /** «Cambiar rango…»: la misma tabla con otra hoja o rango. Conserva la escala (el % del Excel) y
+   *  el centro; si así ya no entra en el área, la corre hacia dentro. */
+  function cambiarRangoTabla(id, d) {
+    const t = estado.tablas.find((x) => x.id === id);
+    if (!t) return;
+    const s = T.escala(t) || 1;
+    t.archivo = d.archivo;
+    t.hoja = d.hoja || null;
+    t.rango = d.rango || null;
+    t.sha256 = d.info.sha256;
+    t.info = d.info;
+    t.ancho = Math.max(T.ANCHO_MIN_MM, Math.round(d.info.natural_mm[0] * s * 100) / 100);
+    t.centro = T.centroLimitado(t, t.centro, ZONA);
+    estado.seleccion = t.id;
+    marcarCambios();
+    actualizar();
+    mensaje("Tabla «" + t.id + "»: rango " + d.info.rango + (t.rango ? "" : " (automático)") + ", al " + Math.round(s * 100) + " % del Excel.", "ok");
+  }
+
   function pintarPropiedadesTabla(panel, t) {
     const filas = [nodo("div", { class: "nombre" }, t.id + " · tabla de Excel")];
     filas.push(nodo("div", { class: "medida archivo-tabla" }, t.archivo.split("/").pop() + (t.info && t.info.hoja ? " · hoja «" +
@@ -701,6 +730,7 @@
         if (t.info && t.info.natural_mm) t.ancho = T.anchoInicial(t.info.natural_mm, ZONA);
         moverTabla(t, T.centroLimitado(t, t.centro, ZONA));
       }],
+      ["Cambiar rango…", () => { if (PT() && PT().disponible) PT().abrir(t); else mensaje("Para cambiar el rango, abra el editor con «Abrir editor.bat».", "error"); }],
       ["Volver a leer el Excel", () => { if (PT()) PT().cargarInfo(t); }],
       ["Quitar", () => quitarTabla(t)]];
     for (const [texto, accion] of acciones) {
@@ -724,12 +754,18 @@
     const r = L.rectPapelAPantalla(pagina, ESCALA);
     if (extendida() && c.ortofoto !== true) rectSvg(nodoSvg("rect", { class: "fondo-blanco" }, g), pagina);
     const previa = previaDe(c);
-    if (previa.estado === "lista" && previa.caja_cad && previa.mm_por_unidad) {
-      const k = B.mmPorUnidadCad(previa.mm_por_unidad, c.escala);
-      const rect = L.rectPapelAPantalla(B.imagenEnPapel(previa.datos, B.centroCaja(previa.caja_cad), c.centro, k), ESCALA);
-      const imagen = nodoSvg("image", { x: rect.x, y: rect.y, width: rect.ancho, height: rect.alto,
-        preserveAspectRatio: "none", class: "previa-bloque" }, g);
-      imagen.setAttribute("href", previa.url);
+    const vista = imagenDeBloque(c, previa);
+    if (vista) {
+      const k = B.mmPorUnidadCad(vista.previa.mm_por_unidad, c.escala);
+      const rect = L.rectPapelAPantalla(B.imagenEnPapel(vista.previa.datos, B.centroCaja(vista.previa.caja_cad),
+        vista.centro, k), ESCALA);
+      // Un bloque de «Agregar bloque» se ve recortado a su recuadro (como lo recorta la exportación).
+      const padre = esDeArchivo(c) ? nodoSvg("svg", { x: r.x, y: r.y, width: r.ancho, height: r.alto, class: "recorte-detalle" }, g) : g;
+      const dx = padre === g ? 0 : r.x;
+      const dy = padre === g ? 0 : r.y;
+      const imagen = nodoSvg("image", { x: rect.x - dx, y: rect.y - dy, width: rect.ancho, height: rect.alto,
+        preserveAspectRatio: "none", class: "previa-bloque" + (vista.vieja ? " vieja" : "") }, padre);
+      imagen.setAttribute("href", vista.previa.url);
     }
     rectSvg(nodoSvg("rect", { class: "pagina" }, g), pagina);
     rectSvg(nodoSvg("rect", { class: "dibujo" }, g), dibujoDe(c));
@@ -747,12 +783,165 @@
       pintarAvisoOrtofoto(g, c, pagina);
     }
     g.addEventListener("pointerdown", (ev) => empezarArrastre(ev, c));
-    if (c.id === estado.seleccion) {
+    if (c.id === estado.seleccion && ajuste && ajuste.id === c.id) {
+      g.classList.add("ajustando");
+      for (const q of RC.puntos(pagina)) {
+        const pp = L.rectPapelAPantalla([q.x, q.y, q.x, q.y], ESCALA);
+        const t = nodoSvg("rect", { class: "tirador recuadro", "data-tirador": q.t, x: pp.x - TIRADOR_PX / 2, y: pp.y - TIRADOR_PX / 2,
+          width: TIRADOR_PX, height: TIRADOR_PX, style: "cursor: " + q.cursor }, g);
+        nodoSvg("title", {}, t).textContent = "Arrastre para ver más o menos del dibujo (la escala no cambia)";
+        t.addEventListener("pointerdown", (ev) => empezarRecuadro(ev, c, q.t));
+      }
+    } else if (c.id === estado.seleccion) {
       const t = nodoSvg("rect", { class: "tirador", x: r.x + r.ancho - TIRADOR_PX / 2, y: r.y - TIRADOR_PX / 2,
         width: TIRADOR_PX, height: TIRADOR_PX }, g);
       nodoSvg("title", {}, t).textContent = "Arrastre para cambiar la escala (el centro no se mueve)";
       t.addEventListener("pointerdown", (ev) => empezarTirador(ev, c));
     }
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // «Ajustar recuadro» de un bloque de «Agregar bloque»: los 8 tiradores mueven los lados del
+  // recuadro (la zona del Model Space) sin cambiar la escala; el dibujo no se mueve en la hoja.
+  // Lógica en editor_recuadro.js.
+  // ---------------------------------------------------------------------------------------
+
+
+  /** La imagen a mostrar: la vista previa de hoy o, mientras llega la nueva, la última (con su
+   *  rect: se pone donde estaba el dibujo). {previa, centro, vieja} o null. */
+  function imagenDeBloque(c, previa) {
+    const rect = esZona(c) ? c.bloque.zona.rect : null;
+    const valida = (x) => x && x.estado === "lista" && x.caja_cad && x.mm_por_unidad;
+    if (arrastre && arrastre.recuadro && arrastre.c === c && valida(previa)) {
+      return { previa, centro: centroDeRect(c, arrastre.previaRect), vieja: true };
+    }
+    if (valida(previa)) {
+      if (rect) ultimasPrevias.set(c.id, { previa, rect: rect.slice(), dxf: c.bloque.dxf.sha256 });
+      return { previa, centro: c.centro, vieja: false };
+    }
+    const u = rect ? ultimasPrevias.get(c.id) : null;
+    if (u && u.dxf === c.bloque.dxf.sha256) return { previa: u.previa, centro: centroDeRect(c, u.rect), vieja: true };
+    return null;
+  }
+
+  /** Mm de papel por unidad CAD de un bloque de archivo (null si su DXF no está abierto). */
+  function kDe(c, dxf) {
+    const cat = PB() ? PB().catalogo(dxf || c.bloque.dxf) : null;
+    const mmU = cat && cat.unidades && cat.unidades.mm_por_unidad;
+    return mmU ? B.mmPorUnidadCad(mmU, esBloque(c) ? c.escala : c.detalle.escala) : null;
+  }
+
+  /** Dónde cae en la hoja el centro de otro rect CAD del mismo bloque. */
+  function centroDeRect(c, rect) {
+    const k = kDe(c);
+    return k ? RC.nuevoCentro(c.centro, c.bloque.zona.rect, rect, k) : c.centro;
+  }
+
+  /** Los límites del recuadro: {caja (el bloque completo), tinta} o null. */
+  const limitesDe = (c) => (PB() ? PB().limites(esBloque(c) ? c.bloque.dxf : c.zona.dxf) : null);
+
+  /** Lo que avisa el recuadro de un bloque de archivo si corta el dibujo ("" si no). */
+  function avisoRecuadro(c) {
+    const l = limitesDe(c);
+    const rect = esBloque(c) ? (esZona(c) ? c.bloque.zona.rect : null) : c.zona ? c.zona.rect : null;
+    return l && rect ? RC.avisoCortes(RC.cortes(rect, l.tinta)) : "";
+  }
+
+  /** Un bloque exportado vuelve a ser un bloque por exportar (en el mismo lugar), para ajustarlo. */
+  function aBorrador(c) {
+    const z = c.zona;
+    const cat = PB() ? PB().catalogo(z.dxf) : null;
+    const mmU = cat && cat.unidades && cat.unidades.mm_por_unidad;
+    if (!mmU) return null;
+    const n = { id: c.id, escala: c.detalle.escala, bloque: null,
+      centro: [c.pos[0] + c.detalle.tamano_pagina_mm[0] / 2, c.pos[1] + c.detalle.tamano_pagina_mm[1] / 2] };
+    n.bloque = datosZona({ rect: z.rect, capas: z.capas, excluir: z.excluir, modo: z.modo, desmarcadas: z.desmarcadas,
+      escala_dibujo: z.escala_dibujo }, cat, mmU, c.id);
+    n.bloque.dxf = z.dxf;
+    if (typeof c.margen === "number") n.margen = c.margen;
+    if (c.etiqueta_escala === false) n.etiqueta_escala = false;
+    if (c.ortofoto === true) n.ortofoto = true;
+    return n;
+  }
+
+  function empezarAjuste(c) {
+    if (!esDeArchivo(c)) return;
+    if (!limitesDe(c) || !kDe(c, esBloque(c) ? null : c.zona.dxf)) {
+      if (PB()) PB().abrir(esBloque(c) ? c.bloque.dxf : c.zona.dxf, true).then(() => actualizar());
+      mensaje("Abriendo el bloque en el servidor… vuelva a pulsar «Ajustar recuadro» en un momento.", "error");
+      return;
+    }
+    let original = null;
+    if (!esBloque(c)) {
+      const n = aBorrador(c);
+      const i = estado.colocaciones.indexOf(c);
+      original = c;
+      estado.colocaciones[i] = n;
+      c = n;
+      mensaje("«" + c.id + "» vuelve a estar por exportar mientras lo ajusta. Si cambia el recuadro, al exportar " +
+        "el paquete viejo pasa a _para_borrar.", "ok");
+    }
+    ajuste = { id: c.id, original, cambiado: false };
+    estado.seleccion = c.id;
+    actualizar();
+  }
+
+  /** Sale de «Ajustar recuadro». Un exportado que no se cambió vuelve a ser el de antes. */
+  function terminarAjuste() {
+    if (!ajuste) return;
+    const a = ajuste;
+    ajuste = null;
+    if (a.original && !a.cambiado) {
+      const i = estado.colocaciones.findIndex((x) => x.id === a.id && esBloque(x));
+      if (i >= 0) estado.colocaciones[i] = a.original;
+    } else if (a.original) {
+      mensaje("«" + a.id + "» quedó por exportar con su recuadro nuevo: expórtelo («Exportar bloques del plano»).", "ok");
+    }
+  }
+
+  /** Pone el rect nuevo, con el centro corrido para que el dibujo no se mueva. */
+  function cambiarRecuadro(c, rect, base) {
+    const k = kDe(c);
+    if (!k) return;
+    const z = c.bloque.zona;
+    if (z.rect.every((v, i) => v === rect[i])) return;
+    c.centro = RC.nuevoCentro(base ? base.centro : c.centro, base ? base.rect : z.rect, rect, k);
+    z.rect = rect.slice();
+    const cat = PB().catalogo(c.bloque.dxf);
+    c.bloque.tamano_m = window.EditorZonas.tamanoM(rect, cat.unidades.mm_por_unidad);
+    c.bloque.sugerida = B.escalaSugerida(c.bloque.tamano_m, B.margenHoja(), ZONA);
+    if (ajuste && ajuste.id === c.id) ajuste.cambiado = true;
+    marcarCambios();
+    actualizar();
+  }
+
+  function empezarRecuadro(ev, c, t) {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    const p = puntoPapel(ev);
+    const previa = previaDe(c);
+    const u = ultimasPrevias.get(c.id);
+    const lista = previa && previa.estado === "lista";
+    arrastre = { c, recuadro: t, inicio: [p.x, p.y], base: { rect: c.bloque.zona.rect.slice(), centro: c.centro.slice() },
+      previa: lista ? previa : u ? u.previa : { estado: "pidiendo" },
+      previaRect: lista ? c.bloque.zona.rect.slice() : u ? u.rect : c.bloque.zona.rect.slice() };
+    svg.setPointerCapture(ev.pointerId);
+  }
+
+  function arrastrarRecuadro(p) {
+    const a = arrastre;
+    const k = kDe(a.c);
+    const l = limitesDe(a.c);
+    if (!k || !l) return;
+    const rect = RC.ajustar(a.base.rect, a.recuadro, [p.x - a.inicio[0], p.y - a.inicio[1]], k,
+      { paso: estado.paso, caja: l.caja });
+    cambiarRecuadro(a.c, rect, a.base);
+  }
+
+  /** Vuelve al bloque completo (el dibujo no se mueve). */
+  function restablecerRecuadro(c) {
+    const l = limitesDe(c);
+    if (l) cambiarRecuadro(c, l.caja);
   }
 
   function actualizar() {
@@ -955,6 +1144,7 @@
     filas[0].appendChild(nodo("strong", {}, c.id));
     filas[0].appendChild(nodo("span", { class: "medida" }, " · " + c.detalle.id + " · 1:" + c.detalle.escala));
     const botones = nodo("div", { class: "botones" });
+    if (esDeArchivo(c) && c.zona) filas.push(...filasRecuadro(c));
     const acciones = [
       ["Centrar", () => mover(c, L.centrarDetalle(c.detalle, margenDe(c), ZONA))],
       ["Traer al frente", () => reordenar(c, +Infinity)],
@@ -1114,6 +1304,7 @@
     const textoPrevia = { lista: "Vista previa lista" + (previa.datos && previa.datos.en_cache ? " (de la caché)" : "") + ".",
       pidiendo: "Pidiendo vista previa al trabajador…" }[previa.estado] || previa.mensaje || "";
     if (textoPrevia) filas.push(nodo("div", { class: "medida" }, textoPrevia));
+    if (esDeArchivo(c)) filas.push(...filasRecuadro(c));
     filas.push(nodo("div", { class: "medida" }, "Teclas + y − (o el tirador de la esquina) cambian la escala."));
     const botones = nodo("div", { class: "botones" });
     const acciones = [
@@ -1132,6 +1323,39 @@
       botones.appendChild(boton);
     }
     panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), botones);
+  }
+
+  /** «Ajustar recuadro» en el panel Selección: el botón o, en el modo, el recuadro y sus botones. */
+  function filasRecuadro(c) {
+    const filas = [];
+    const aviso = avisoRecuadro(c);
+    if (ajuste && ajuste.id === c.id) {
+      const l = limitesDe(c);
+      const completo = l && RC.esCompleto(c.bloque.zona.rect, l.caja);
+      const caja = nodo("div", { class: "ajuste-recuadro" });
+      caja.append(nodo("div", { class: "medida" }, "Ajustando el recuadro: arrastre los cuadritos de los lados y las esquinas " +
+        "(de " + String(estado.paso).replace(".", ",") + " en " + String(estado.paso).replace(".", ",") + " mm, el «Paso» de la barra). La escala no cambia y el dibujo no se mueve."),
+      nodo("div", { class: "medida" }, completo ? "Muestra el bloque completo." : "Muestra una parte del bloque."));
+      if (aviso) caja.append(nodo("div", { class: "medida aviso-escala" }, aviso));
+      const botones = nodo("div", { class: "botones" });
+      const listo = nodo("button", { type: "button", class: "principal", id: "btn-terminar-recuadro" }, "Terminar");
+      listo.addEventListener("click", () => { terminarAjuste(); actualizar(); });
+      const completoB = nodo("button", { type: "button", id: "btn-restablecer-recuadro" }, "Restablecer (bloque completo)");
+      completoB.disabled = !!completo;
+      completoB.addEventListener("click", () => restablecerRecuadro(c));
+      botones.append(listo, completoB);
+      caja.append(botones);
+      filas.push(caja);
+      return filas;
+    }
+    if (aviso) filas.push(nodo("div", { class: "medida aviso-escala" }, aviso));
+    const b = nodo("button", { type: "button", id: "btn-ajustar-recuadro",
+      title: "Mover los lados del recuadro para ver más o menos del dibujo, sin cambiar la escala" }, "Ajustar recuadro");
+    b.addEventListener("click", () => empezarAjuste(c));
+    const fila = nodo("div", { class: "botones" });
+    fila.appendChild(b);
+    filas.push(fila);
+    return filas;
   }
 
   /** Lo propio de una zona borrador en el panel Selección: nombre (editable), DXF, zona y capas. */
@@ -1434,6 +1658,7 @@
   // ---------------------------------------------------------------------------------------
 
   function seleccionar(id) {
+    if (ajuste && ajuste.id !== id) terminarAjuste();
     estado.seleccion = id;
     if (id) estado.rosaSeleccionada = false;
     actualizar();
@@ -1613,6 +1838,7 @@
   }
 
   function quitar(c) {
+    if (ajuste && ajuste.id === c.id) ajuste = null;
     estado.colocaciones = estado.colocaciones.filter((x) => x !== c);
     // La vista previa que esperaba turno ya no hace falta (si ningún otro usa ese bloque).
     if (esBloque(c) && P() && !estado.colocaciones.some((x) => esBloque(x) &&
@@ -1690,7 +1916,9 @@
     } else if (arrastre) {
       const pos = [L.ajustarAPaso(p.x - arrastre.dx, estado.paso),
         L.ajustarAPaso(p.y - arrastre.dy, estado.paso)];
-      if (arrastre.tirador) {
+      if (arrastre.recuadro) {
+        arrastrarRecuadro(p);
+      } else if (arrastre.tirador) {
         const c = arrastre.c;
         cambiarEscala(c, B.escalaPorTirador(c.centro, [p.x, p.y], c.bloque.tamano_m, B.margenHoja(), escalasDe(c)));
       } else if (arrastre.rosa) moverRosa(pos);
@@ -1713,9 +1941,11 @@
         seleccionar(null);
       }
     }
+    const eraRecuadro = !!(arrastre && arrastre.recuadro);
     arrastre = null;
     paneo = null;
     svg.classList.remove("paneando");
+    if (eraRecuadro) actualizar(); // ahora sí: la vista previa del recuadro nuevo
   }
   svg.addEventListener("pointerup", terminar);
   svg.addEventListener("pointercancel", terminar);
@@ -1766,6 +1996,11 @@
     if ((ev.key === "v" || ev.key === "V") && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
       teclaV = true;
       aplicarVistaLimpia();
+      return;
+    }
+    if (ev.key === "Escape" && ajuste) {
+      terminarAjuste();
+      actualizar();
       return;
     }
     const paso = estado.paso * (ev.shiftKey ? 10 : 1);
@@ -1963,9 +2198,14 @@
   function guardarActiva() {
     const h = estado.hojas[estado.activa];
     for (const k of CAMPOS_HOJA) h[k] = estado[k];
+    // Ajustando el recuadro de un exportado sin haberlo cambiado: para guardar, sigue exportado.
+    if (ajuste && ajuste.original && !ajuste.cambiado) {
+      h.colocaciones = estado.colocaciones.map((x) => (x.id === ajuste.id && esBloque(x) ? ajuste.original : x));
+    }
   }
 
   function cargarActiva() {
+    ajuste = null;
     const h = estado.hojas[estado.activa];
     for (const k of CAMPOS_HOJA) estado[k] = h[k];
   }
@@ -1993,6 +2233,7 @@
   /** Cambia de hoja al instante: sin guardar ni preguntar (todo queda en memoria). */
   function activar(i) {
     if (i === estado.activa || !estado.hojas[i]) return;
+    terminarAjuste();
     guardarActiva();
     estado.activa = i;
     cargarActiva();
@@ -2007,6 +2248,7 @@
   /** «+»: hoja nueva después de la activa, con el rótulo copiado sin título ni automáticos;
    *  notas, convenciones y revisiones quedan «por revisar» (como «Nueva hoja a partir de esta»). */
   function nuevaHoja() {
+    terminarAjuste();
     guardarActiva();
     const fuente = estado.hojas[estado.activa];
     const { plano, revisar } = window.EditorHojas.planoNuevaHoja({ formato: "", rotulo: R.serializar(fuente.rotulo) || {} },
@@ -2041,6 +2283,7 @@
   /** Duplica la hoja activa (detalles, bloques y zonas en el mismo sitio; las zonas con otro
    *  nombre, para que cada una dé su paquete). */
   function duplicarHoja() {
+    terminarAjuste();
     const usados = zonasDelProyecto();
     const fuente = estado.hojas[estado.activa];
     const colocaciones = fuente.colocaciones.map((c) => {
@@ -2333,7 +2576,7 @@
     return n;
   }
 
-  window.EditorUI = { agregarBloque, agregarTabla, tablas: () => estado.tablas,
+  window.EditorUI = { agregarBloque, agregarTabla, cambiarRangoTabla, tablas: () => estado.tablas,
     repintarRotulo: () => panelRotulo.pintar(), copiarRotulo,
     hojasRotulo: () => {
       guardarActiva();

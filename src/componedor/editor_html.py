@@ -38,6 +38,7 @@ MARCADORES = {
     "/*@@JS_SIN_AUTORRELLENO@@*/": "editor_sin_autorrelleno.js",  # el primero: vigila los cuadros
     "/*@@JS_BLOQUES@@*/": "editor_bloques.js",  # antes de la lógica: la usa (plano versión 3)
     "/*@@JS_BLOQUE_ARCHIVO@@*/": "editor_bloque_archivo.js",  # «Agregar bloque»: lógica
+    "/*@@JS_RECUADRO@@*/": "editor_recuadro.js",  # «Ajustar recuadro» de un bloque: lógica
     "/*@@JS_TABLAS@@*/": "editor_tablas.js",  # tablas de Excel: lógica (antes del proyecto: la usa)
     "/*@@JS_ORTOFOTO@@*/": "editor_ortofoto.js",  # antes de la lógica: la usa (plano versión 4)
     "/*@@JS_LOCALIZACION@@*/": "editor_localizacion.js",  # imagen de localización (rótulo)

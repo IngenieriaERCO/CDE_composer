@@ -286,6 +286,11 @@ main { flex: 1; display: flex; min-height: 0; }
 .detalle.bloque .etiqueta { fill: #6d28d9; }
 .detalle .estado-bloque { fill: var(--muy-fuerte); font-size: 9px; font-weight: 700; pointer-events: none; }
 .detalle .previa-bloque { pointer-events: none; }
+.detalle .previa-bloque.vieja { opacity: 0.75; }
+/* «Ajustar recuadro»: 8 tiradores cuadrados en los lados y esquinas, de otro color. */
+.detalle .tirador.recuadro { fill: #fde68a; stroke: #b45309; }
+.detalle.ajustando .pagina { stroke-dasharray: 6 3; }
+#propiedades .ajuste-recuadro { border: 1px solid #f59e0b; border-radius: 4px; padding: 4px 6px; background: #fffbeb; }
 .detalle .tirador { fill: #fff; stroke: var(--acento); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nesw-resize; }
 .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
 #hoja.vista-limpia .detalle .estado-bloque,
@@ -436,8 +441,31 @@ main { flex: 1; display: flex; min-height: 0; }
 .dialogo-tabla .lista-tablas li.sel button, .dialogo-tabla .lista-tablas li button:hover { background: #dbeafe; }
 .dialogo-tabla .detalle-tabla { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
 .dialogo-tabla .detalle-tabla .fila { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.dialogo-tabla .vista-tabla { border: 1px solid var(--borde); background: #f8fafc; overflow: auto; flex: 1; min-height: 200px; }
-.dialogo-tabla .vista-tabla img { max-width: 100%; display: block; }
+.dialogo-tabla .vista-tabla { border: 1px solid var(--borde); background: #f8fafc; overflow: auto; max-height: 220px; }
+.dialogo-tabla .vista-tabla img { max-width: 100%; max-height: 210px; display: block; }
+/* La hoja de Excel para elegir el rango: letras arriba y números a la izquierda, fijos al desplazar. */
+.dialogo-tabla .hoja-excel { border: 1px solid var(--borde); overflow: auto; flex: 0 0 auto; max-height: 46vh; min-height: 140px;
+  background: #fff; user-select: none; }
+.dialogo-tabla .lienzo-excel { position: relative; }
+.dialogo-tabla .enc-columnas { position: sticky; top: 0; z-index: 2; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; }
+.dialogo-tabla .esquina-excel { position: sticky; left: 0; width: 34px; height: 100%; background: #e2e8f0; z-index: 3; }
+.dialogo-tabla .enc-columnas .enc { position: absolute; top: 0; height: 100%; border-right: 1px solid #cbd5e1; font-size: 11px;
+  text-align: center; line-height: 20px; color: #334155; overflow: hidden; box-sizing: border-box; }
+.dialogo-tabla .cuerpo-excel { display: flex; }
+.dialogo-tabla .enc-filas { position: sticky; left: 0; z-index: 1; width: 34px; flex: none; background: #f1f5f9;
+  border-right: 1px solid #cbd5e1; }
+.dialogo-tabla .enc-filas .enc { position: absolute; left: 0; width: 100%; border-bottom: 1px solid #cbd5e1; font-size: 11px;
+  display: flex; align-items: center; justify-content: center; color: #334155; overflow: hidden; box-sizing: border-box; }
+.dialogo-tabla .enc.sel { background: #bbf7d0; color: #14532d; font-weight: 600; }
+.dialogo-tabla .enc.oculta { background: #334155; border: 0; }
+.dialogo-tabla .area-excel { position: relative; flex: none; }
+.dialogo-tabla .area-excel img { display: block; }
+.dialogo-tabla .seleccion-excel { position: absolute; left: 0; top: 0; cursor: cell; touch-action: none; }
+.dialogo-tabla .seleccion-excel .recuadro { fill: rgba(22, 163, 74, 0.12); stroke: #16a34a; stroke-width: 2.5; }
+.dialogo-tabla .seleccion-excel .oculta { stroke: #334155; stroke-width: 3; }
+.dialogo-tabla #rango-tabla.invalido { border-color: #b91c1c; background: #fef2f2; }
+.dialogo-tabla .nota-rango { font-size: 12px; color: #b45309; }
+.dialogo-tabla .ficha-tabla { display: flex; flex-direction: column; gap: 4px; }
 .dialogo-tabla .aviso-tabla { font-size: 12px; color: #92400e; }
 .dialogo-tabla .error-tabla { color: #b91c1c; }
 #propiedades .archivo-tabla { overflow-wrap: anywhere; }

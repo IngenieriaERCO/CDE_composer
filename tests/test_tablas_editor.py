@@ -161,3 +161,44 @@ def test_proyecto_version_9_solo_con_tablas():
       const sin = P8.objetoProyecto([hoja([])], datos, {});
       return [con.version, con.hojas[0].tablas.length, sin.version, 'tablas' in sin.hojas[0]];""", T1)
     assert r == [9, 1, 8, False]
+
+
+# --- Elegir el rango: la hoja con sus encabezados (servidor) y la lógica del rango (Node) -----------
+
+@requiere_narrow
+def test_vista_de_la_hoja_para_elegir_el_rango(carpetas):
+    v = app_de(carpetas).tablas.vista_hoja("../data/input/tablas/003_CUADRO.xlsx")["vista"]
+    assert (v["hoja"], v["hojas"], v["rango_auto"]) == ("Sheet", ["Sheet"], "A1:C5")
+    # A1 hasta 2 columnas y 2 filas más que la tabla.
+    assert [c["nombre"] for c in v["columnas"]] == ["A", "B", "C", "D", "E"]
+    assert [f["n"] for f in v["filas"]] == [1, 2, 3, 4, 5, 6, 7]
+    oculta = [f for f in v["filas"] if f["oculta"]]
+    assert [f["n"] for f in oculta] == [5] and oculta[0]["desde"] == oculta[0]["hasta"]  # una línea, sin alto
+    assert v["combinadas"] == [[1, 1, 3, 1]]
+    a, b = v["columnas"][0], v["columnas"][1]
+    assert a["desde"] == 0 and a["hasta"] == b["desde"] and b["hasta"] > b["desde"]
+    assert abs(v["columnas"][-1]["hasta"] - v["ancho_mm"]) < 0.01 and abs(v["filas"][-1]["hasta"] - v["alto_mm"]) < 0.01
+    assert v["url"].startswith("/api/tablas/previa/")
+    with pytest.raises(ErrorAplicacion):
+        app_de(carpetas).tablas.vista_hoja("../secreto.xlsx")
+
+
+@pytestmark_node
+def test_rango_escrito_y_arrastrado():
+    vista = {"columnas": [{"n": 1, "desde": 0, "hasta": 20, "oculta": False}, {"n": 2, "desde": 20, "hasta": 20, "oculta": True},
+                          {"n": 3, "desde": 20, "hasta": 50, "oculta": False}],
+             "filas": [{"n": f, "desde": (f - 1) * 5, "hasta": f * 5, "oculta": False} for f in range(1, 5)],
+             "combinadas": [[1, 1, 3, 1]]}
+    r = js("const v = entrada; return [T.letraColumna(1), T.letraColumna(26), T.letraColumna(27), T.letraColumna(703),"
+           " T.numeroColumna('AA'), T.leerRango('$a$1 : h13'), T.leerRango('B3'), T.leerRango('A0:B2').error,"
+           " T.leerRango('hola').error, T.textoRango({c0: 2, f0: 3, c1: 28, f1: 9}),"
+           " T.expandirCombinadas({c0: 2, f0: 1, c1: 2, f1: 2}, v.combinadas),"
+           " T.rangoDeArrastre(v, [25, 7], [45, 18]), T.rangoDeArrastre(v, [45, 18], [-5, -3]),"
+           " T.rectDeRango(v, {c0: 3, f0: 2, c1: 3, f1: 3}), T.rectDeRango(v, {c0: 9, f0: 1, c1: 9, f1: 1})];", vista)
+    assert r[:5] == ["A", "Z", "AA", "AAA", 27]
+    assert r[5] == {"c0": 1, "f0": 1, "c1": 8, "f1": 13} and r[6] == {"c0": 2, "f0": 3, "c1": 2, "f1": 3}
+    assert "filas empiezan en 1" in r[7] and "A1:H13" in r[8] and r[9] == "B3:AB9"
+    assert r[10] == {"c0": 1, "f0": 1, "c1": 3, "f1": 2}  # tocar la combinada A1:C1 la incluye entera
+    assert r[11] == {"c0": 3, "f0": 2, "c1": 3, "f1": 4}  # la columna oculta (B) nunca queda bajo el puntero
+    assert r[12] == {"c0": 1, "f0": 1, "c1": 3, "f1": 4}  # fuera de la vista: la primera y la última
+    assert r[13] == {"x0": 20, "y0": 5, "x1": 50, "y1": 15} and r[14] is None

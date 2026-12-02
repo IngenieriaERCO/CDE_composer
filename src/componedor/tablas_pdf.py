@@ -206,13 +206,27 @@ def _partir(parrafos: list[str], ancho_util: float, ancho) -> list[str]:
     return lineas
 
 
-def tabla_a_pdf(m: TablaMaquetada, fuentes: FuentesTabla) -> pymupdf.Document:
-    """Un PDF de una página del tamaño de la tabla: rellenos, textos y bordes, todo vector."""
+def tabla_a_pdf(m: TablaMaquetada, fuentes: FuentesTabla, cuadricula: bool = False) -> pymupdf.Document:
+    """Un PDF de una página del tamaño de la tabla: rellenos, textos y bordes, todo vector.
+    `cuadricula`: las líneas grises de las celdas, como en Excel (solo para elegir el rango en el
+    editor; nunca en el plano)."""
     doc = pymupdf.open()
     page = doc.new_page(width=mm_a_pt(m.ancho_mm), height=mm_a_pt(m.alto_mm))
     pt = mm_a_pt
     # Fondo blanco, como la hoja de Excel: la ortofoto y la cuadrícula no se ven a través.
     page.draw_rect(page.rect, color=None, fill=(1, 1, 1), width=0)
+    if cuadricula:
+        gris = page.new_shape()
+        x = 0.0
+        for w in [0.0] + [v * m.escala for v in m.tabla.anchos_mm]:
+            x += w
+            gris.draw_line(pymupdf.Point(pt(x), 0), pymupdf.Point(pt(x), page.rect.height))
+        y = 0.0
+        for h in [0.0] + [v * m.escala for v in m.tabla.altos_mm]:
+            y += h
+            gris.draw_line(pymupdf.Point(0, pt(y)), pymupdf.Point(page.rect.width, pt(y)))
+        gris.finish(color=(0.82, 0.82, 0.82), width=0.4)
+        gris.commit()
     for rect, color in m.rellenos:
         page.draw_rect(pymupdf.Rect(*(pt(v) for v in rect)), color=None, fill=color, width=0)
     usados: dict[str, str] = {}
@@ -295,9 +309,9 @@ def _tounicode(page: pymupdf.Page, nombre: str, texto: str, fuente: pymupdf.Font
         doc.xref_set_key(xref, "ToUnicode", f"{nuevo} 0 R")
 
 
-def png_tabla(m: TablaMaquetada, fuentes: FuentesTabla, px_max: int = 2400) -> bytes:
+def png_tabla(m: TablaMaquetada, fuentes: FuentesTabla, px_max: int = 2400, cuadricula: bool = False) -> bytes:
     """La vista previa del editor: el mismo PDF, como imagen (a lo sumo `px_max` de ancho)."""
-    with tabla_a_pdf(m, fuentes) as doc:
+    with tabla_a_pdf(m, fuentes, cuadricula) as doc:
         page = doc[0]
         zoom = min(px_max / page.rect.width, 300 / 72)
         return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False).tobytes("png")

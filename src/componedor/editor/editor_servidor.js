@@ -86,6 +86,7 @@
       matriculaDe: (nombre) => pedir("POST", "/api/personas/matricula", { nombre }),
       // «Agregar tabla»: los Excel de carpeta_tablas y, de uno, su ficha y su vista previa.
       tablas: () => pedir("GET", "/api/tablas"),
+      vistaTabla: (archivo, hoja) => pedir("POST", "/api/tablas/vista", { archivo, hoja: hoja || null }),
       abrirTabla: (archivo, hoja, rango) => pedir("POST", "/api/tablas/abrir", { archivo, hoja: hoja || null, rango: rango || null }),
       // «Agregar bloque»: lo elige el cuadro nativo; al abrir un plano, por su SHA-256.
       elegirBloque: (estilo) => pedir("POST", "/api/bloque/elegir", estilo ? { estilo } : {}),
