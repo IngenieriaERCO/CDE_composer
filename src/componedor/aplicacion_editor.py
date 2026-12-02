@@ -158,7 +158,8 @@ class AplicacionEditor:
                  elegir_localizacion: Callable[[Path | None], Path | None] | None = None,
                  margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM,
                  carpeta_bloques: Path | None = None, modelspace: bool = True,
-                 firmas: Path | None = None):
+                 firmas: Path | None = None, carpeta_tablas: Path | None = None,
+                 config_tablas=None):
         self.ruta_html = Path(ruta_html)
         # El borde que se deja en la hoja alrededor del dibujo de cada detalle (el paquete trae
         # el de la exportación, más ancho, y componer recorta): con él se mide si «cabe».
@@ -180,6 +181,9 @@ class AplicacionEditor:
             PlanosEditor,  # aquí: planos_editor importa este módulo
         )
         self.planos = PlanosEditor(self.ruta_html.parent)
+        # «Agregar tabla» (tablas de Excel): tampoco usa el trabajador.
+        from componedor.tablas_editor import TablasEditor  # aquí: tablas_editor importa este módulo
+        self.tablas = TablasEditor(carpeta_tablas, self.ruta_html.parent, config_tablas)
         self.config = config
         self._elegir = elegir
         self._fabrica = fabrica or (
@@ -248,6 +252,7 @@ class AplicacionEditor:
                 "bloques": {"disponible": self.biblioteca is not None and motivo is None,
                             "carpeta": str(self.biblioteca.carpeta) if self.biblioteca else None},
                 "modelspace": self.modelspace,
+                "tablas": {"disponible": self.tablas.carpeta is not None},
                 "dxf": dxf, "tarea": tarea.foto() if tarea else None,
                 "ortofoto": self.ortofoto.estado(), "localizacion": self.localizacion.estado()}
 

@@ -1,0 +1,183 @@
+/*
+ * Editor de planos — tablas de Excel en la hoja (T3): la lógica, sin pantalla. Funciona en el
+ * navegador (window.EditorTablas) y en Node (module.exports), para probarla desde pytest.
+ *
+ * Una tabla de la hoja: {id, archivo (relativo al plano), hoja, rango, sha256, centro: [x, y] (mm
+ * de papel, Y arriba), ancho (mm), alto (el guardado: solo sirve mientras no llega la ficha),
+ * info}. `info` es la ficha que da el servidor (tablas_editor.abrir): {natural_mm: [w, h],
+ * letra_mm (a tamaño natural), avisos, url, sha256, hoja, hojas, rango} o {error}. El alto sale
+ * de la proporción del Excel: todo crece junto (letra incluida), como en componer.
+ *
+ * Reglas (las mismas de componer): entera dentro del área de dibujo (si no, componer no la
+ * acepta); se pisa con un detalle u otra tabla: aviso; letra de menos de 2 mm: aviso; el Excel
+ * cambió desde que se puso: aviso.
+ */
+(function (raiz, fabrica) {
+  "use strict";
+  const api = fabrica();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else raiz.EditorTablas = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const ANCHO_MIN_MM = 10;
+  const LETRA_MINIMA_MM = 2.0;
+  const CLAVES = ["id", "archivo", "hoja", "rango", "sha256", "centro_mm", "ancho_mm", "alto_mm"];
+  const EPS = 1e-6;
+  const mm1 = (v) => v.toFixed(1).replace(".", ",");
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const esNumero = (v) => typeof v === "number" && isFinite(v);
+
+  const natural = (t) => (t.info && Array.isArray(t.info.natural_mm) ? t.info.natural_mm : null);
+
+  /** Alto en la hoja (mm): por la proporción del Excel; sin la ficha, el guardado. */
+  function alto(t) {
+    const n = natural(t);
+    if (n) return t.ancho * n[1] / n[0];
+    return esNumero(t.alto) && t.alto > 0 ? t.alto : t.ancho / 2;
+  }
+
+  /** [x0, y0, x1, y1] en mm de papel. */
+  function rect(t) {
+    const h = alto(t);
+    return [t.centro[0] - t.ancho / 2, t.centro[1] - h / 2, t.centro[0] + t.ancho / 2, t.centro[1] + h / 2];
+  }
+
+  /** Veces el tamaño del Excel (1 = al 100 %), o null sin la ficha. */
+  function escala(t) {
+    const n = natural(t);
+    return n ? t.ancho / n[0] : null;
+  }
+
+  /** Altura de las mayúsculas más chicas en la hoja (mm), o null. */
+  function letra(t) {
+    const s = escala(t);
+    return s && t.info && esNumero(t.info.letra_mm) ? t.info.letra_mm * s : null;
+  }
+
+  /** El ancho que deja la esquina en el puntero (el centro no se mueve), redondeado a 0,5 mm. */
+  function anchoPorTirador(t, punto) {
+    const n = natural(t) || [t.ancho, alto(t)];
+    const w = Math.max(2 * Math.abs(punto[0] - t.centro[0]), 2 * Math.abs(punto[1] - t.centro[1]) * n[0] / n[1]);
+    return Math.max(ANCHO_MIN_MM, Math.round(w * 2) / 2);
+  }
+
+  /** Ancho inicial: el natural si cabe en el área de dibujo; si no, el que la deja al 90 %. */
+  function anchoInicial(naturalMm, zona) {
+    const [w, h] = naturalMm;
+    const k = Math.min(1, 0.9 * (zona[2] - zona[0]) / w, 0.9 * (zona[3] - zona[1]) / h);
+    return Math.max(ANCHO_MIN_MM, Math.floor(w * k * 2) / 2);
+  }
+
+  const dentro = (r, z) => r[0] >= z[0] - EPS && r[1] >= z[1] - EPS && r[2] <= z[2] + EPS && r[3] <= z[3] + EPS;
+
+  function interseccion(a, b) {
+    const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+    const h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+    return w > 0.01 && h > 0.01 ? [w, h] : null;
+  }
+
+  /** El centro para que la tabla quede entera dentro de la zona (lo más cerca del pedido). */
+  function centroLimitado(t, centro, zona) {
+    const w = t.ancho / 2;
+    const h = alto(t) / 2;
+    const limitar = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(Math.max(v, a), b));
+    return [limitar(centro[0], zona[0] + w, zona[2] - w), limitar(centro[1], zona[1] + h, zona[3] - h)];
+  }
+
+  /**
+   * Advertencias de las tablas de la hoja: [{nivel, ids, texto}]. `paginas`: [{id, pagina}] de
+   * los detalles y bloques (lo que se ve de cada uno).
+   */
+  function advertencias(tablas, paginas, zona) {
+    const lista = [];
+    for (const t of tablas) {
+      if (t.info && t.info.error) {
+        lista.push({ nivel: "muy_fuerte", ids: [t.id], texto: "No se pudo leer la tabla '" + t.id + "': " + t.info.error });
+        continue;
+      }
+      const r = rect(t);
+      if (!dentro(r, zona)) {
+        lista.push({ nivel: "muy_fuerte", ids: [t.id], texto: "La tabla '" + t.id + "' se sale del área de dibujo " +
+          "(" + mm1(t.ancho) + " × " + mm1(alto(t)) + " mm): muévala o achíquela; componer no la acepta así." });
+      }
+      const l = letra(t);
+      if (l !== null && l < LETRA_MINIMA_MM - 1e-9) {
+        lista.push({ nivel: "aviso", ids: [t.id], texto: "La tabla '" + t.id + "' queda con letra de " +
+          l.toFixed(2).replace(".", ",") + " mm (menos de 2 mm): agrándela si cuesta leerla." });
+      }
+      if (t.info && t.info.cambio) {
+        lista.push({ nivel: "aviso", ids: [t.id], texto: "La tabla '" + t.id + "' cambió en su Excel desde que se puso: " +
+          "se muestra la versión de ahora." });
+      }
+      for (const a of (t.info && t.info.avisos) || []) {
+        lista.push({ nivel: "aviso", ids: [t.id], texto: "Tabla '" + t.id + "': " + a });
+      }
+      for (const p of paginas) {
+        const i = interseccion(r, p.pagina);
+        if (i) lista.push({ nivel: "fuerte", ids: [t.id, p.id], texto: "La tabla '" + t.id + "' se pisa con '" + p.id +
+          "' (" + mm1(i[0]) + " × " + mm1(i[1]) + " mm)." });
+      }
+    }
+    tablas.forEach((a, i) => {
+      for (const b of tablas.slice(i + 1)) {
+        const x = interseccion(rect(a), rect(b));
+        if (x) lista.push({ nivel: "fuerte", ids: [a.id, b.id], texto: "Las tablas '" + a.id + "' y '" + b.id +
+          "' se pisan (" + mm1(x[0]) + " × " + mm1(x[1]) + " mm)." });
+      }
+    });
+    return lista;
+  }
+
+  /** Las tablas de una hoja del plano.json: {tablas, errores}. */
+  function leer(lista) {
+    const tablas = [];
+    const errores = [];
+    if (lista === undefined || lista === null) return { tablas, errores };
+    if (!Array.isArray(lista)) return { tablas, errores: ["tablas: se esperaba una lista."] };
+    const ids = new Set();
+    lista.forEach((x, i) => {
+      const donde = "tablas[" + i + "]";
+      if (!x || typeof x !== "object" || Array.isArray(x)) return errores.push(donde + ": se esperaba un objeto.");
+      const malas = Object.keys(x).filter((k) => !CLAVES.includes(k));
+      if (malas.length) return errores.push(donde + ": campo(s) no reconocido(s): " + malas.join(", ") + ".");
+      if (typeof x.id !== "string" || !x.id.trim() || ids.has(x.id)) return errores.push(donde + ".id: falta o está repetido.");
+      if (typeof x.archivo !== "string" || !/\.xlsx$/i.test(x.archivo)) return errores.push(donde + ".archivo: se esperaba un .xlsx.");
+      if (!Array.isArray(x.centro_mm) || x.centro_mm.length !== 2 || !x.centro_mm.every(esNumero)) {
+        return errores.push(donde + ".centro_mm: se esperaba [x, y].");
+      }
+      if (!esNumero(x.ancho_mm) || x.ancho_mm < 5) return errores.push(donde + ".ancho_mm: se esperaba un número ≥ 5.");
+      ids.add(x.id);
+      tablas.push({ id: x.id, archivo: x.archivo, hoja: x.hoja || null, rango: x.rango || null,
+        sha256: x.sha256 || null, centro: x.centro_mm.slice(), ancho: x.ancho_mm,
+        alto: esNumero(x.alto_mm) ? x.alto_mm : null, info: null });
+    });
+    return { tablas, errores };
+  }
+
+  /** La entrada de "tablas" del plano.json (sin la ficha, que se vuelve a pedir al abrir). */
+  function paraGuardar(t) {
+    const o = { id: t.id, archivo: t.archivo };
+    if (t.hoja) o.hoja = t.hoja;
+    if (t.rango) o.rango = t.rango;
+    if (t.sha256) o.sha256 = t.sha256;
+    o.centro_mm = [r2(t.centro[0]), r2(t.centro[1])];
+    o.ancho_mm = r2(t.ancho);
+    o.alto_mm = r2(alto(t));
+    return o;
+  }
+
+  /** Un id corto y libre a partir del nombre del archivo («003_PRES03_CUADRO…» → «003_PRES03»). */
+  function idLibre(nombre, usados) {
+    const partes = String(nombre || "Tabla").split("_");
+    let base = partes.length > 1 ? partes.slice(0, 2).join("_") : partes[0];
+    base = base.slice(0, 40) || "Tabla";
+    const u = new Set([...(usados || [])].map((x) => String(x).toLowerCase()));
+    if (!u.has(base.toLowerCase())) return base;
+    for (let n = 2; n < 1000; n++) if (!u.has((base + "_" + n).toLowerCase())) return base + "_" + n;
+    return base + "_" + Date.now();
+  }
+
+  return { ANCHO_MIN_MM, LETRA_MINIMA_MM, alto, rect, escala, letra, anchoPorTirador, anchoInicial,
+    centroLimitado, advertencias, leer, paraGuardar, idLibre, interseccion };
+});

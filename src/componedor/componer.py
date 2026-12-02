@@ -76,7 +76,7 @@ from componedor.comprobacion_dibujo import (
     recortar_a_zona,
     tiene_fondo_de_pagina,
 )
-from componedor.configuracion import ConfigOrtofoto
+from componedor.configuracion import ConfigOrtofoto, ConfigTablas
 from componedor.cuadricula import InformeCuadricula
 from componedor.cuadricula import armar as armar_cuadricula
 from componedor.cuadricula import dibujar as dibujar_cuadricula
@@ -147,8 +147,11 @@ from componedor.simbolos import (
     dibujar_simbolos,
     verificar_simbolos,
 )
+from componedor.tablas_hoja import TablaColocada, preparar_tablas
+from componedor.tablas_pdf import verificar_tabla
 from componedor.textos_pdf import corregir_tounicode, escribir_textos, verificar_textos
 from componedor.transformaciones import rect_papel_a_pdf
+from componedor.unidades import mm_a_pt
 
 ZONA = "area_dibujo"
 TOL_VERIFICACION_MM = 0.1
@@ -205,6 +208,7 @@ class ResultadoComposicion:
     cuadriculas: list[InformeCuadricula] = field(default_factory=list)  # versión 5
     localizacion: ImagenLocalizacion | None = None  # la imagen de localización del rótulo
     extendida: bool = False  # versión 5: la ortofoto cubre toda el área de dibujo
+    tablas: list = field(default_factory=list)  # versión 9: [(id, rect mm, letra mín. mm)]
 
 
 @dataclass
@@ -238,13 +242,15 @@ class _Textos:
 def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
                    guias: bool = False, config_ortofoto: ConfigOrtofoto | None = None,
                    carpeta_simbolos: Path | None = None,
-                   margen_mm: float | None = MARGEN_POR_DEFECTO_MM) -> ResultadoComposicion:
+                   margen_mm: float | None = MARGEN_POR_DEFECTO_MM,
+                   config_tablas: ConfigTablas | None = None) -> ResultadoComposicion:
     """Compone `plano` en `salida`. Lanza `PlanoNoComponible` (o `FileExistsError`).
     config_ortofoto: ppp y calidad JPEG de la ortofoto (por defecto 300 y 85).
     carpeta_simbolos: la biblioteca de convenciones (`carpeta_simbolos` de componedor.json);
     None: la del formato. margen_mm: el borde que se deja alrededor del dibujo de cada detalle
     (`margen_detalle_mm` de componedor.json); un detalle puede traer el suyo. None: la página
-    entera, sin recorte (como antes de la Fase 11)."""
+    entera, sin recorte (como antes de la Fase 11). config_tablas: la letra y los separadores de
+    las tablas de Excel (versión 9); None: Arial Narrow y «,» «.»."""
     salida = Path(salida)
     if salida.exists() and not sobrescribir:
         raise FileExistsError(
@@ -269,10 +275,17 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
                  else elementos_visibles(formato, destino_rosa))
     aceptados = _importar(plano)
     documentos: dict[Path, pymupdf.Document] = {}
+    tablas: list[TablaColocada] = []
     try:
         colocados = _posiciones(plano, formato, aceptados, documentos, margen_mm)
         advertencias = (avisos_de_hoja(plano) + _traslapes(colocados)
                         + _sobre_elementos(colocados, elementos))
+        tablas, errores_tablas, avisos_tablas = preparar_tablas(
+            plano, formato.zonas[ZONA], [(c.id, c.ocupado) for *_, c in colocados], config_tablas)
+        if errores_tablas:
+            raise PlanoNoComponible(f"No se compone el plano: {len(errores_tablas)} problema(s) con las tablas.\n"
+                                    + "\n".join(f"- {e}" for e in errores_tablas))
+        advertencias += avisos_tablas
         textos, valores, avisos = _textos(plano, formato, colocados, elementos)
         advertencias += avisos
         localizacion = _localizacion(plano, formato)
@@ -288,11 +301,15 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
             ortofoto = _armar_ortofoto(plano, formato, colocados, eleccion,
                                        config_ortofoto or ConfigOrtofoto(), destino_rosa, textos,
                                        advertencias)
+            # Las etiquetas de la cuadrícula esquivan las tablas (que tapan con su fondo blanco).
+            ortofoto.obstaculos += [t.rect for t in tablas]
         resultado = _componer_y_verificar(formato, colocados, salida, guias, destino_rosa,
-                                          textos, ortofoto, localizacion)
+                                          textos, ortofoto, localizacion, tablas)
     finally:
         for doc in documentos.values():
             doc.close()
+        for t in tablas:
+            t.documento.close()
     if resultado.ortofoto is not None:
         advertencias += resultado.ortofoto.avisos
         resultado.extendida = ortofoto.extendida
@@ -599,7 +616,8 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                           guias: bool, destino_rosa: RectMM | None | str = MANTENER,
                           textos: _Textos | None = None,
                           ortofoto: _Ortofoto | None = None,
-                          localizacion: ImagenLocalizacion | None = None) -> ResultadoComposicion:
+                          localizacion: ImagenLocalizacion | None = None,
+                          tablas: list[TablaColocada] = ()) -> ResultadoComposicion:
     textos = textos or _Textos()
     informe_orto = None
     cuadriculas: list[InformeCuadricula] = []
@@ -645,6 +663,11 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                 trazos_por_detalle.append(peso_trazos(doc_detalle[0].get_drawings()))
                 insertar_pagina(base, formato, doc_detalle, 0, colocado.pagina_completa[:2],
                                 colocado.recorte)
+            # Tablas de Excel (versión 9): encima de los detalles, debajo de los textos del rótulo.
+            trazos_tablas = []
+            for t in tablas:
+                trazos_tablas.append(peso_trazos(t.documento[0].get_drawings()))
+                base.show_pdf_page(rect_papel_a_pdf(t.rect, formato.alto_mm), t.documento, 0)
             todos = textos.rotulo + textos.etiquetas
             if localizacion is not None:  # debajo de los textos del rótulo
                 insertar_localizacion(base, formato.alto_mm, localizacion)
@@ -664,7 +687,7 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
         problemas = _verificar(temporal, formato, informe, [c for *_, c in colocados],
                                trazos_base, trazos_por_detalle, imagenes_base, todos,
                                textos.notas, textos.simbolos, textos.firmas, informe_orto,
-                               cuadriculas, localizacion, textos.muestras)
+                               cuadriculas, localizacion, textos.muestras, list(tablas), trazos_tablas)
         if problemas:
             raise PlanoNoComponible(
                 "La verificación del PDF compuesto falló; no se generó el plano:\n"
@@ -675,7 +698,8 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
             temporal.unlink()  # cualquier falla: no queda un PDF a medias
     return ResultadoComposicion(salida, informe, [c for *_, c in colocados], rosa=informe_rosa,
                                 ortofoto=informe_orto, cuadriculas=cuadriculas,
-                                localizacion=localizacion)
+                                localizacion=localizacion,
+                                tablas=[(t.id, t.rect, t.maquetada.letra_min_mm) for t in tablas])
 
 
 def _cuadricula_rosa_y_fondos(base: pymupdf.Page, formato: Formato, o: "_Ortofoto",
@@ -724,7 +748,8 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                ortofoto: InformeOrtofoto | None = None,
                cuadriculas: list[InformeCuadricula] = (),
                localizacion: ImagenLocalizacion | None = None,
-               muestras: list[ColocacionMuestra] = ()) -> list[str]:
+               muestras: list[ColocacionMuestra] = (), tablas: list[TablaColocada] = (),
+               trazos_tablas: list[int] = ()) -> list[str]:
     """Mide el PDF guardado. Devuelve la lista de problemas (vacía si todo está bien)."""
     with pymupdf.open(ruta) as final:
         page = final[0]
@@ -738,19 +763,21 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
         textos_mal += verificar_cuadricula(page, list(cuadriculas), formato.alto_mm)
         textos_mal += verificar_localizacion(page, localizacion, formato.alto_mm)
         trazos = page.get_drawings()
-        esperados = trazos_base + sum(trazos_por_detalle)
+        esperados = trazos_base + sum(trazos_por_detalle) + sum(trazos_tablas)
         # Por peso (relleno y borde por separado: comprobacion_dibujo.peso_trazo), así no
         # importa si get_drawings() junta un relleno y un borde del mismo camino al insertar.
-        grupos = cortar_por_peso(trazos, [trazos_base, *trazos_por_detalle])
+        grupos = cortar_por_peso(trazos, [trazos_base, *trazos_por_detalle, *trazos_tablas])
         if grupos is None:
             # Los trazos de cada detalle se separan por su orden de dibujo; si el conteo no
             # cuadra no se puede saber cuáles son de quién: error, nunca verificación a ciegas.
             return [f"no se pudo separar el dibujo de cada detalle: la hoja tiene "
                     f"{peso_trazos(trazos)} trazos (relleno y borde por separado) y se esperaban "
                     f"{esperados} (hoja base {trazos_base} + detalles "
-                    f"{' + '.join(map(str, trazos_por_detalle))})"]
+                    f"{' + '.join(map(str, trazos_por_detalle))} + tablas {sum(trazos_tablas)})"]
         problemas = []
-        for colocado, propios in zip(colocados, grupos[1:]):
+        for t, propios in zip(tablas, grupos[1 + len(colocados):]):
+            problemas += _verificar_tabla(page, t, propios, formato.alto_mm)
+        for colocado, propios in zip(colocados, grupos[1:1 + len(colocados)]):
             # Su fondo blanco se reconoce por el TAMAÑO de la página (no por la posición
             # esperada): así, si el detalle quedó corrido, se mide su dibujo y no su fondo.
             # Con recorte, get_drawings() da los trazos sin recortar: la página entera.
@@ -798,6 +825,23 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                              f"base {imagenes_base}{firmas_txt}{orto_txt}): no se debe "
                              f"rasterizar ningún detalle")
         problemas += textos_mal
+    return problemas
+
+
+def _verificar_tabla(page: pymupdf.Page, t: TablaColocada, trazos: list[dict], alto_hoja_mm: float) -> list[str]:
+    """Una tabla en el PDF guardado: sus trazos dentro de su sitio (con el medio grosor de los
+    bordes) y cada texto en su celda (tablas_pdf.verificar_tabla)."""
+    problemas = []
+    destino = rect_papel_a_pdf(t.rect, alto_hoja_mm)
+    if trazos:
+        caja = pymupdf.Rect(trazos[0]["rect"])
+        for d in trazos[1:]:
+            caja |= d["rect"]
+        holgura = mm_a_pt(0.5 + TOL_VERIFICACION_MM)
+        if (caja.x0 < destino.x0 - holgura or caja.y0 < destino.y0 - holgura
+                or caja.x1 > destino.x1 + holgura or caja.y1 > destino.y1 + holgura):
+            problemas.append(f"tabla '{t.id}': sus bordes y rellenos quedaron fuera de su sitio {_rect(t.rect)}")
+    problemas += verificar_tabla(page, t.maquetada, (destino.x0, destino.y0), t.id)
     return problemas
 
 

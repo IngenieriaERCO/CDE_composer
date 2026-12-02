@@ -34,6 +34,7 @@ from componedor.configuracion import (
     leer_config_editor,
     leer_config_exportador,
     leer_config_ortofoto,
+    leer_config_tablas,
 )
 from componedor.datos_editor import (
     ARCHIVO_DATOS,
@@ -81,6 +82,8 @@ from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 from componedor.rotulo_formato import CampoConvenciones
 from componedor.servidor import ServidorEditor
 from componedor.simbolos import InformeExtraccion, extraer_simbolos
+from componedor.tablas_excel import leer_tabla, texto_tabla
+from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, tabla_a_pdf
 from componedor.transformaciones import PuntoMM
 from componedor.unidades import pt_a_mm
 from componedor.validacion import Comprobacion, ResultadoVerificacion
@@ -237,7 +240,7 @@ def componer_proyecto_cli(args) -> ResultadoProyecto | None:
     componer_todo = componer_proyecto if indice else componer_archivo_proyecto
     return componer_todo(args.plano, salida, args.sobrescribir,
                          leer_config_ortofoto(args.config) if args.config else None,
-                         simbolos, margen, formato)
+                         simbolos, margen, formato, leer_config_tablas(args.config))
 
 
 def texto_proyecto(r: ResultadoProyecto) -> str:
@@ -247,9 +250,10 @@ def texto_proyecto(r: ResultadoProyecto) -> str:
     for h in r.hojas:
         rot = h.resultado.rotulo
         numero = rot.get("no_plano") or "sin número"
+        tablas = len(h.resultado.tablas)
         lineas.append(f"  Hoja {h.numero} de {total}: {h.archivo} · {len(h.resultado.detalles)} "
-                      f"detalle(s) · No. PLANO {numero} · HOJA {rot.get('hoja', '-')} DE "
-                      f"{rot.get('de', '-')}")
+                      f"detalle(s)" + (f" · {tablas} tabla(s)" if tablas else "") + f" · No. PLANO {numero} · "
+                      f"HOJA {rot.get('hoja', '-')} DE {rot.get('de', '-')}")
     avisos = r.advertencias
     if avisos:
         lineas += ["", f"Advertencias ({len(avisos)}):"] + [f"  - {a}" for a in avisos]
@@ -515,6 +519,11 @@ def texto_composicion(plano_ruta: Path, r: ResultadoComposicion) -> str:
                           f"{c.margen_mm:g} mm de margen)")
     lineas += texto_rosa_y_rotulo(r)
     lineas += texto_ortofoto(r)
+    if r.tablas:
+        lineas += ["", f"Tablas de Excel ({len(r.tablas)}):"]
+        for ident, (x0, y0, x1, y1), letra in r.tablas:
+            lineas.append(f"  {ident}: X {x0:.1f} a {x1:.1f}, Y {y0:.1f} a {y1:.1f} mm ({x1 - x0:.1f} × "
+                          f"{y1 - y0:.1f} mm)" + (f"; letra más chica {letra:.2f} mm" if letra else ""))
     if r.localizacion is not None:
         loc = r.localizacion
         de = "la copia" if loc.origen == "copia" else "el original"
@@ -771,7 +780,9 @@ def preparar_servidor(args) -> ServidorEditor:
                                args.config).cuadricula_intervalo_m,
                            margen_hoja_mm=config.margen_detalle_mm,
                            carpeta_bloques=config.carpeta_bloques,
-                           modelspace=config.modelspace, firmas=config.firmas)
+                           modelspace=config.modelspace, firmas=config.firmas,
+                           carpeta_tablas=config.carpeta_tablas,
+                           config_tablas=leer_config_tablas(args.config))
     registro = exportador.trabajo / "servidor.log" if exportador else None
     return ServidorEditor(app, args.puerto, registro=registro)
 
@@ -998,6 +1009,21 @@ def main(argv: list[str] | None = None) -> int:
                         help=f"Termina con código {CODIGO_AVISOS} si el PDF se generó pero con "
                              f"advertencias (para los accesos directos).")
 
+    p_lt = sub.add_parser("leer-tabla",
+                          help="Lee una tabla de Excel como la pondría en el plano: rango, tamaño, celdas y avisos.")
+    p_lt.add_argument("excel", type=Path, help="El .xlsx.")
+    p_lt.add_argument("--hoja", help="La hoja (por defecto, la primera visible).")
+    p_lt.add_argument("--rango", help="El rango, p. ej. A1:H13 (por defecto, el que tiene datos).")
+    p_lt.add_argument("--config", type=Path, help="componedor.json (separadores de los números).")
+    p_tp = sub.add_parser("tabla-pdf", help="Dibuja una tabla de Excel en un PDF (como saldrá en el plano).")
+    p_tp.add_argument("excel", type=Path, help="El .xlsx.")
+    p_tp.add_argument("--salida", type=Path, required=True, help="El PDF que se escribe.")
+    p_tp.add_argument("--ancho-mm", type=float, help="Ancho en la hoja (por defecto, el del Excel al 100 %%).")
+    p_tp.add_argument("--hoja", help="La hoja (por defecto, la primera visible).")
+    p_tp.add_argument("--rango", help="El rango, p. ej. A1:H13.")
+    p_tp.add_argument("--config", type=Path, help="componedor.json (letra y separadores).")
+    p_tp.add_argument("--sobrescribir", action="store_true", help="Reemplaza el PDF si ya existe.")
+
     p_inv = sub.add_parser("inventario",
                            help="Inventario de detalles: aceptados, rechazados y si caben.")
     p_inv.add_argument("carpeta", type=Path, help="Carpeta con los paquetes del exportador.")
@@ -1138,10 +1164,27 @@ def main(argv: list[str] | None = None) -> int:
             resultado = componer_plano(plano, salida, args.sobrescribir, args.guias,
                                        config_orto, config.simbolos if config else None,
                                        config.margen_detalle_mm if config
-                                       else MARGEN_POR_DEFECTO_MM)
+                                       else MARGEN_POR_DEFECTO_MM, leer_config_tablas(args.config))
             print(texto_composicion(args.plano, resultado))
             if args.codigo_avisos and resultado.advertencias:
                 return CODIGO_AVISOS
+        elif args.subcomando == "leer-tabla":
+            config = leer_config_tablas(args.config)
+            print(texto_tabla(leer_tabla(args.excel, args.hoja, args.rango, config.separador_decimal,
+                                         config.separador_miles)))
+        elif args.subcomando == "tabla-pdf":
+            _exigir_que_no_exista(args.salida, args.sobrescribir)
+            config = leer_config_tablas(args.config)
+            tabla = leer_tabla(args.excel, args.hoja, args.rango, config.separador_decimal, config.separador_miles)
+            fuentes = cargar_fuentes(config)
+            m = maquetar_tabla(tabla, args.ancho_mm, fuentes)
+            args.salida.parent.mkdir(parents=True, exist_ok=True)
+            with tabla_a_pdf(m, fuentes) as doc:
+                doc.save(args.salida)
+            print(f"Tabla «{tabla.nombre}» ({tabla.rango}): {m.ancho_mm:.1f} × {m.alto_mm:.1f} mm, letra más chica "
+                  f"{m.letra_min_mm or 0:.2f} mm → {args.salida}")
+            for a in m.avisos:
+                print(f"  Aviso: {a}")
         elif args.subcomando == "inventario":
             formato = (cargar_formato(args.formato, usar_plantilla=False)
                        if args.formato else None)

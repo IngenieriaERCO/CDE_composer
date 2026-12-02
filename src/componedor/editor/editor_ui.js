@@ -39,6 +39,7 @@
 
   const estado = {
     colocaciones: [], // [{id, detalle, pos: [x, y]}], en orden de apilado
+    tablas: [], // tablas de Excel de la hoja (editor_tablas.js), encima de los detalles
     seleccion: null, // id
     rosa: ROSA ? { visible: true, pos: ROSA_ORIGEN.slice() } : null,
     rosaSeleccionada: false,
@@ -71,7 +72,9 @@
   R.prellenar(estado.rotulo, PRELLENADO); // plano nuevo: los datos del proyecto quedan copiados
   const P8 = window.EditorProyecto;
   const CAMPOS_HOJA = ["colocaciones", "seleccion", "rosa", "rosaSeleccionada", "rotulo", "original", "copiado",
-    "cuadricula"];
+    "cuadricula", "tablas"];
+  const T = window.EditorTablas; // tablas de Excel (T3)
+  const PT = () => window.EditorPanelTablas || null;
   function hojaDesdeEstado(nombre) {
     const h = { nombre, avisos: 0 };
     for (const k of CAMPOS_HOJA) h[k] = estado[k];
@@ -228,6 +231,7 @@
   const capaLocalizacion = nodoSvg("g", { class: "capa-localizacion" }, svg);
   const capasVistaPrevia = { simbolos: nodoSvg("g", { class: "vp-capa" }, svg) };
   const capaDetalles = nodoSvg("g", {}, svg);
+  const capaTablas = nodoSvg("g", {}, svg); // las tablas van encima de los detalles (como en componer)
   capasVistaPrevia.textos = nodoSvg("g", { class: "vp-capa" }, svg);
   capasVistaPrevia.etiquetas = nodoSvg("g", { class: "vp-capa" }, svg);
   capasVistaPrevia.firmas = nodoSvg("g", { class: "vp-capa" }, svg);
@@ -567,6 +571,148 @@
 
   const TIRADOR_PX = 12;
 
+  // ---------------------------------------------------------------------------------------
+  // Tablas de Excel (T3): su caja, la vista previa encima (la dibuja el servidor igual que
+  // componer) y, si está seleccionada, el tirador de la esquina para cambiar su tamaño.
+  // ---------------------------------------------------------------------------------------
+
+  const tablaSeleccionada = () => estado.tablas.find((t) => t.id === estado.seleccion) || null;
+
+  function dibujarTablas(niveles) {
+    capaTablas.replaceChildren();
+    for (const t of estado.tablas) {
+      const clases = ["detalle", "tabla"];
+      if (niveles.has(t.id)) clases.push(niveles.get(t.id));
+      if (t.id === estado.seleccion) clases.push("sel");
+      const g = nodoSvg("g", { class: clases.join(" "), "data-id": t.id }, capaTablas);
+      const caja = T.rect(t);
+      const r = L.rectPapelAPantalla(caja, ESCALA);
+      if (t.info && t.info.src) {
+        const imagen = nodoSvg("image", { x: r.x, y: r.y, width: r.ancho, height: r.alto, preserveAspectRatio: "none",
+          class: "previa-tabla" }, g);
+        imagen.setAttribute("href", t.info.src);
+      } else {
+        rectSvg(nodoSvg("rect", { class: "fondo-tabla" }, g), caja);
+      }
+      rectSvg(nodoSvg("rect", { class: "pagina" }, g), caja);
+      const s = T.escala(t);
+      nodoSvg("text", { class: "etiqueta", x: r.x + 3, y: r.y - 4 }, g).textContent = t.id + " · tabla" +
+        (s ? " al " + Math.round(s * 100) + " %" : "");
+      const estadoTexto = t.info && t.info.error ? "No se pudo leer: " + t.info.error
+        : !t.info ? (PT() && PT().disponible ? "Leyendo la tabla…" : "Sin vista previa (abra el editor con «Abrir editor.bat»).") : "";
+      if (estadoTexto) nodoSvg("text", { class: "estado-bloque", x: r.x + 3, y: r.y + 14 }, g).textContent = estadoTexto;
+      g.addEventListener("pointerdown", (ev) => empezarArrastreTabla(ev, t));
+      if (t.id === estado.seleccion) {
+        const tir = nodoSvg("rect", { class: "tirador", x: r.x + r.ancho - TIRADOR_PX / 2, y: r.y - TIRADOR_PX / 2,
+          width: TIRADOR_PX, height: TIRADOR_PX }, g);
+        nodoSvg("title", {}, tir).textContent = "Arrastre para agrandar o achicar la tabla (el centro no se mueve)";
+        tir.addEventListener("pointerdown", (ev) => {
+          if (ev.button !== 0) return;
+          ev.stopPropagation();
+          arrastre = { tabla: t, tirador: true };
+          svg.setPointerCapture(ev.pointerId);
+        });
+      }
+    }
+  }
+
+  function empezarArrastreTabla(ev, t) {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    const p = puntoPapel(ev);
+    if (estado.seleccion !== t.id) seleccionar(t.id);
+    arrastre = { tabla: t, dx: p.x - t.centro[0], dy: p.y - t.centro[1] };
+    svg.setPointerCapture(ev.pointerId);
+  }
+
+  function moverTabla(t, centro) {
+    t.centro = [Math.round(centro[0] * 100) / 100, Math.round(centro[1] * 100) / 100];
+    marcarCambios();
+    actualizar();
+  }
+
+  function cambiarAnchoTabla(t, ancho) {
+    if (!(ancho >= T.ANCHO_MIN_MM)) return;
+    t.ancho = Math.round(ancho * 100) / 100;
+    marcarCambios();
+    actualizar();
+  }
+
+  function quitarTabla(t) {
+    estado.tablas = estado.tablas.filter((x) => x !== t);
+    estado.seleccion = null;
+    marcarCambios();
+    actualizar();
+  }
+
+  /** «Poner en la hoja» del cuadro «Agregar tabla»: centrada en el área de dibujo y, si no cabe a
+   *  su tamaño, achicada para que entre. */
+  function agregarTabla(d) {
+    const usados = estado.colocaciones.map((c) => c.id).concat(estado.tablas.map((t) => t.id));
+    const t = { id: T.idLibre(d.info.nombre, usados), archivo: d.archivo, hoja: d.hoja || null, rango: d.rango || null,
+      sha256: d.info.sha256, centro: [(ZONA[0] + ZONA[2]) / 2, (ZONA[1] + ZONA[3]) / 2],
+      ancho: T.anchoInicial(d.info.natural_mm, ZONA), alto: null, info: d.info };
+    t.centro = T.centroLimitado(t, t.centro, ZONA);
+    estado.tablas.push(t);
+    estado.seleccion = t.id;
+    estado.rosaSeleccionada = false;
+    marcarCambios();
+    actualizar();
+    const s = T.escala(t);
+    mensaje("Tabla «" + t.id + "» en la hoja" + (s < 0.999 ? ", achicada al " + Math.round(s * 100) + " % para que entre" : "") +
+      ". Muévala con el ratón o las flechas; el tirador de la esquina la agranda o achica.", "ok");
+    return t.id;
+  }
+
+  function pintarPropiedadesTabla(panel, t) {
+    const filas = [nodo("div", { class: "nombre" }, t.id + " · tabla de Excel")];
+    filas.push(nodo("div", { class: "medida archivo-tabla" }, t.archivo.split("/").pop() + (t.info && t.info.hoja ? " · hoja «" +
+      t.info.hoja + "»" : "") + (t.info && t.info.rango ? " · " + t.info.rango : "")));
+    const ancho = nodo("input", { type: "text", inputmode: "decimal", id: "ancho-tabla", value: mm(t.ancho) });
+    ancho.addEventListener("change", () => {
+      const v = parseFloat(ancho.value.replace(",", "."));
+      if (isFinite(v)) cambiarAnchoTabla(t, v);
+      else pintarPropiedades();
+    });
+    const fila = nodo("div", { class: "fila" });
+    fila.append(nodo("label", {}, "Ancho (mm)"), ancho);
+    filas.push(fila);
+    const s = T.escala(t);
+    const l = T.letra(t);
+    filas.push(nodo("div", { class: "medida" }, "Alto " + mm(T.alto(t)) + " mm" + (s ? " · al " + Math.round(s * 100) + " % del Excel" : "") +
+      (l ? " · letra más chica " + l.toFixed(2).replace(".", ",") + " mm" : "")));
+    for (const [etiqueta, i] of [["Centro X (mm)", 0], ["Centro Y (mm)", 1]]) {
+      const f = nodo("div", { class: "fila" });
+      const input = nodo("input", { type: "text", inputmode: "decimal", value: mm(t.centro[i]) });
+      input.addEventListener("change", () => {
+        const v = parseFloat(input.value.replace(",", "."));
+        if (!isFinite(v)) return pintarPropiedades();
+        const centro = t.centro.slice();
+        centro[i] = v;
+        moverTabla(t, centro);
+      });
+      f.append(nodo("label", {}, etiqueta), input);
+      filas.push(f);
+    }
+    const botones = nodo("div", { class: "botones" });
+    const acciones = [["Centrar", () => moverTabla(t, [(ZONA[0] + ZONA[2]) / 2, (ZONA[1] + ZONA[3]) / 2])],
+      ["Al 100 %", () => t.info && t.info.natural_mm && cambiarAnchoTabla(t, t.info.natural_mm[0])],
+      ["Que entre en el área", () => {
+        if (t.info && t.info.natural_mm) t.ancho = T.anchoInicial(t.info.natural_mm, ZONA);
+        moverTabla(t, T.centroLimitado(t, t.centro, ZONA));
+      }],
+      ["Volver a leer el Excel", () => { if (PT()) PT().cargarInfo(t); }],
+      ["Quitar", () => quitarTabla(t)]];
+    for (const [texto, accion] of acciones) {
+      const b = nodo("button", { type: "button" }, texto);
+      b.addEventListener("click", accion);
+      botones.appendChild(b);
+    }
+    filas.push(botones);
+    filas.push(nodo("div", { class: "medida" }, "Flechas: mover · + y −: 10 % más grande o más chica · Supr: quitar."));
+    panel.replaceChildren(...filas);
+  }
+
   /** Un bloque sin exportar: su caja exacta, la vista previa encima y, si está seleccionado,
    *  el tirador de la esquina superior derecha para cambiar la escala. */
   function dibujarBloque(c, clases) {
@@ -613,7 +759,8 @@
     // Mismos elementos que usa componer: la rosa en su posición actual (oculta: no cuenta).
     const elementos = L.elementosVisibles(DATOS.elementos_plantilla, rosaParaLogica());
     const lista = L.advertencias(colocadosParaAdvertencias(), elementos, DATOS.advertencias)
-      .concat(advertenciasBloques(), advertenciasEstilo(), advertenciasOrtofoto(), advertenciasHoja());
+      .concat(advertenciasBloques(), advertenciasEstilo(), advertenciasOrtofoto(), advertenciasHoja(),
+        T.advertencias(estado.tablas, colocadosParaAdvertencias().map((c) => ({ id: c.id, pagina: c.pagina })), ZONA));
     // Etiquetas «ESC: 1:N» (4.3f): las mismas que pondría componer, con sus avisos al final.
     etiquetasActuales = calcularEtiquetas(elementos);
     for (const aviso of etiquetasActuales.avisos) lista.push({ nivel: "aviso", texto: aviso, ids: [] });
@@ -637,6 +784,7 @@
     dibujarCuadricula();
     dibujarLocalizacion();
     dibujarDetalles(niveles);
+    dibujarTablas(niveles);
     pintarRosa();
     pintarPropiedades();
     pintarListaPlano();
@@ -765,6 +913,11 @@
   function pintarPropiedades() {
     const panel = document.getElementById("propiedades");
     const c = seleccionada();
+    const tabla = c ? null : tablaSeleccionada();
+    if (tabla) {
+      pintarPropiedadesTabla(panel, tabla);
+      return;
+    }
     if (!c) {
       panel.replaceChildren(nodo("div", { class: "vacio" }, estado.rosaSeleccionada
         ? "Rosa de los vientos seleccionada: arrástrela o muévala con las flechas; su posición exacta está en el panel «Rosa de los vientos»."
@@ -1161,7 +1314,13 @@
       li.addEventListener("click", () => seleccionar(c.id));
       return li;
     }));
-    if (!estado.colocaciones.length) {
+    for (const t of estado.tablas) {
+      const li = nodo("li", { class: t.id === estado.seleccion ? "sel" : "" }, t.id + " · tabla (centro " +
+        mm1(t.centro[0]) + "; " + mm1(t.centro[1]) + "), " + mm1(t.ancho) + " mm de ancho");
+      li.addEventListener("click", () => seleccionar(t.id));
+      lista.appendChild(li);
+    }
+    if (!estado.colocaciones.length && !estado.tablas.length) {
       lista.appendChild(nodo("li", { class: "vacio" }, "Vacío: agregue detalles desde el panel izquierdo."));
     }
   }
@@ -1525,7 +1684,10 @@
   svg.addEventListener("pointermove", (ev) => {
     const p = puntoPapel(ev);
     document.getElementById("cursor").textContent = "Cursor: X " + mm(p.x) + "  Y " + mm(p.y) + " mm";
-    if (arrastre) {
+    if (arrastre && arrastre.tabla) {
+      if (arrastre.tirador) cambiarAnchoTabla(arrastre.tabla, T.anchoPorTirador(arrastre.tabla, [p.x, p.y]));
+      else moverTabla(arrastre.tabla, [L.ajustarAPaso(p.x - arrastre.dx, estado.paso), L.ajustarAPaso(p.y - arrastre.dy, estado.paso)]);
+    } else if (arrastre) {
       const pos = [L.ajustarAPaso(p.x - arrastre.dx, estado.paso),
         L.ajustarAPaso(p.y - arrastre.dy, estado.paso)];
       if (arrastre.tirador) {
@@ -1616,6 +1778,20 @@
       }
       return; // Supr no quita la rosa: se oculta con la casilla
     }
+    const tabla = tablaSeleccionada();
+    if (tabla) {
+      if ((ev.key === "+" || ev.key === "-") && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+        ev.preventDefault();
+        cambiarAnchoTabla(tabla, tabla.ancho * (ev.key === "+" ? 1.1 : 1 / 1.1));
+      } else if (movimientos[ev.key]) {
+        ev.preventDefault();
+        const [dx, dy] = movimientos[ev.key];
+        moverTabla(tabla, [tabla.centro[0] + dx, tabla.centro[1] + dy]);
+      } else if (ev.key === "Delete") {
+        quitarTabla(tabla);
+      }
+      return;
+    }
     const c = seleccionada();
     if (!c) return;
     if ((ev.key === "+" || ev.key === "-") && esBloque(c) && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
@@ -1703,7 +1879,7 @@
     // Versión 8: todas las hojas en un archivo; cada una se escribe como siempre (objetoPlano).
     guardarActiva();
     return P8.serializarProyecto(estado.hojas.map((h) => ({ nombre: h.nombre, colocaciones: h.colocaciones,
-      cuadricula: h.cuadricula,
+      cuadricula: h.cuadricula, tablas: (h.tablas || []).map(T.paraGuardar),
       extra: { rosa: h.rosa, rotulo: R.paraGuardar(h.rotulo), original: h.original, copiado: h.copiado } })),
     DATOS, { ortofoto: estado.ortofoto });
   }
@@ -1731,14 +1907,14 @@
       mensaje("No se pudo abrir el plano:\n- " + l.errores.join("\n- "), "error");
       return false; // el plano de antes sigue abierto, con su nombre
     }
-    return abrirHojas(l.hojas, archivo, l.version !== P8.VERSION, l.ortofoto || null);
+    return abrirHojas(l.hojas, archivo, l.version !== P8.VERSION && l.version !== P8.VERSION_TABLAS, l.ortofoto || null);
   }
 
   /** Varias hojas ya leídas ([{nombre, resultado}] de EditorLogica.leerPlano) como el proyecto
    *  abierto. `viejo`: no venían de un archivo versión 8 (al guardar, otro nombre). */
   function abrirHojas(hojas, archivo, viejo, ortofoto) {
     const avisos = [];
-    estado.hojas = hojas.map(({ nombre, resultado, cuadricula }) => {
+    estado.hojas = hojas.map(({ nombre, resultado, cuadricula, tablas }) => {
       for (const c of resultado.colocaciones) { // un DXF = una entrada (por sha256), como al agregar
         const dueño = esBloque(c) ? c.bloque : c.zona || null; // c.zona: exportado desde una zona
         if (!dueño) continue;
@@ -1754,8 +1930,10 @@
         // Sin "rosa_vientos" en el plano: visible y en su sitio (lo mismo que hace componer).
         rosa: ROSA ? resultado.rosa || { visible: true, pos: ROSA_ORIGEN.slice() } : null,
         rosaSeleccionada: false, rotulo, original: resultado.original, copiado,
-        cuadricula: cuadricula || O.cuadriculaDe(resultado.ortofoto) };
+        cuadricula: cuadricula || O.cuadriculaDe(resultado.ortofoto), tablas: tablas || [] };
     });
+    // La ficha de cada tabla (tamaño, vista previa, si su Excel cambió) la da el servidor.
+    for (const h of estado.hojas) for (const t of h.tablas) if (PT()) PT().cargarInfo(t);
     estado.activa = 0;
     cargarActiva();
     estado.ortofoto = ortofoto !== undefined ? ortofoto : (hojas.find((h) => h.resultado.ortofoto) || { resultado: {} }).resultado.ortofoto || null;
@@ -1834,7 +2012,7 @@
     const { plano, revisar } = window.EditorHojas.planoNuevaHoja({ formato: "", rotulo: R.serializar(fuente.rotulo) || {} },
       fuente.nombre, DEFINICION_ROTULO, proyectosDeOtras(estado.activa));
     const rotulo = R.crearModelo(plano.rotulo, DEFINICION_ROTULO);
-    const hoja = { nombre: P8.nombreHojaNueva(nombresHojas()), avisos: 0, colocaciones: [], seleccion: null,
+    const hoja = { nombre: P8.nombreHojaNueva(nombresHojas()), avisos: 0, colocaciones: [], tablas: [], seleccion: null,
       rosa: fuente.rosa ? JSON.parse(JSON.stringify(fuente.rosa)) : null, rosaSeleccionada: false, rotulo, original: null,
       cuadricula: copiaCuadricula(fuente), copiado: revisar.length ? { hoja: fuente.nombre, revisar: revisar.slice(),
         valores: Object.fromEntries(revisar.map((c) => [c, R.valor(rotulo, c)])) } : null };
@@ -1884,7 +2062,8 @@
     let nombre = fuente.nombre + " (copia)";
     const otros = new Set(nombresHojas().map((n) => n.toLowerCase()));
     for (let n = 2; otros.has(nombre.toLowerCase()); n++) nombre = fuente.nombre + " (copia " + n + ")";
-    const hoja = { nombre, avisos: 0, colocaciones, seleccion: null,
+    const tablas = (fuente.tablas || []).map((t) => Object.assign({}, t, { centro: t.centro.slice() }));
+    const hoja = { nombre, avisos: 0, colocaciones, tablas, seleccion: null,
       rosa: fuente.rosa ? JSON.parse(JSON.stringify(fuente.rosa)) : null, rosaSeleccionada: false,
       // Todo el rótulo menos los automáticos: el número de plano no se repite.
       rotulo: R.crearModelo(window.EditorAmbito.rotuloDuplicado(R.serializar(fuente.rotulo), DEFINICION_ROTULO),
@@ -2154,7 +2333,7 @@
     return n;
   }
 
-  window.EditorUI = { agregarBloque,
+  window.EditorUI = { agregarBloque, agregarTabla, tablas: () => estado.tablas,
     repintarRotulo: () => panelRotulo.pintar(), copiarRotulo,
     hojasRotulo: () => {
       guardarActiva();

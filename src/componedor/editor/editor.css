@@ -417,3 +417,27 @@ main { flex: 1; display: flex; min-height: 0; }
 .dialogo-rotulo .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .dialogo-rotulo .aviso-firmas { display: block; margin: 8px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
   background: #fffbeb; }
+
+/* Tablas de Excel (T3): en la hoja y el cuadro «Agregar tabla». */
+.detalle.tabla .pagina { stroke: #0f766e; stroke-width: 1.5; fill: none; }
+.detalle.tabla .etiqueta { fill: #0f766e; }
+.detalle.tabla .fondo-tabla { fill: rgba(15, 118, 110, 0.06); }
+.dialogo-tabla { width: min(1200px, 96vw); height: 88vh; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 6px;
+  box-sizing: border-box; }
+.dialogo-tabla[open] { display: flex; flex-direction: column; }
+.dialogo-tabla::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-tabla .cabeza-tabla { display: flex; justify-content: space-between; align-items: center; }
+.dialogo-tabla .cabeza-tabla h3 { margin: 0; font-size: 15px; }
+.dialogo-tabla .cuerpo-tabla { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; gap: 12px; margin-top: 8px; }
+.dialogo-tabla .lista-tablas { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+.dialogo-tabla .lista-tablas ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--borde); flex: 1; }
+.dialogo-tabla .lista-tablas li button { width: 100%; text-align: left; border: 0; background: none; padding: 4px 6px; font-size: 12px;
+  cursor: pointer; overflow-wrap: anywhere; }
+.dialogo-tabla .lista-tablas li.sel button, .dialogo-tabla .lista-tablas li button:hover { background: #dbeafe; }
+.dialogo-tabla .detalle-tabla { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+.dialogo-tabla .detalle-tabla .fila { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.dialogo-tabla .vista-tabla { border: 1px solid var(--borde); background: #f8fafc; overflow: auto; flex: 1; min-height: 200px; }
+.dialogo-tabla .vista-tabla img { max-width: 100%; display: block; }
+.dialogo-tabla .aviso-tabla { font-size: 12px; color: #92400e; }
+.dialogo-tabla .error-tabla { color: #b91c1c; }
+#propiedades .archivo-tabla { overflow-wrap: anywhere; }

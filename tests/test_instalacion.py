@@ -17,7 +17,8 @@ from componedor.instalacion import AVISO, FALTA, OK, hay_faltas, revisar
 RAIZ = Path(__file__).parent.parent
 CARPETAS = ["plantillas", "simbolos/biblioteca", "firmas", "notas", "planos", "editor", "resultados",
             "_para_borrar", "data", "data/input", "data/input/dxf", "data/input/bloques",
-            "data/input/ortofotos", "data/input/localizacion", "data/cache_exportador"]
+            "data/input/ortofotos", "data/input/localizacion", "data/input/tablas",
+            "data/cache_exportador"]
 
 
 def _equipo(tmp_path, plantilla=True, exportador=None):
@@ -183,3 +184,16 @@ def test_el_exportador_que_no_esta_en_el_path(tmp_path, monkeypatch):
     ruta = _equipo(tmp_path, exportador={"comando": "cde-exporter", "trabajo": "t"})
     (aviso,) = [x.texto for x in revisar(ruta) if x.texto.startswith("Exportador")]
     assert "no se encontró «cde-exporter» (no está en el PATH de Windows)" in aviso
+
+
+def test_tablas_sin_carpeta_o_sin_letra_son_avisos(tmp_path):
+    ruta = _equipo(tmp_path)
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    datos["carpeta_tablas"] = "data/input/tablas"
+    datos["tablas"] = {"fuentes": {"negrita": "no_esta.ttf"}}
+    ruta.write_text(json.dumps(datos), encoding="utf-8")
+    avisos = [x.texto for x in revisar(ruta) if x.nivel == AVISO]
+    assert any("no existe la carpeta data" in a and "Agregar tabla" in a for a in avisos)
+    assert any("Letra de las tablas: falta" in a and "no_esta.ttf" in a for a in avisos)
+    (tmp_path / "data" / "input" / "tablas").mkdir(parents=True)
+    assert any(x.nivel == OK and x.texto.startswith("Tablas de Excel") for x in revisar(ruta))

@@ -359,6 +359,36 @@ Con `"modelspace": false` (componedor.json) no se muestran «Cargar DXF» ni la 
 del DXF; con `true` vuelven. Es como se trabaja hoy. Un plano viejo con zonas se abre igual, y para
 exportarlas ofrece «Cargar ese DXF…» en «Exportar».
 
+## 2e-quater. Agregar tabla (tablas de Excel)
+
+Con `Abrir editor.bat` y `carpeta_tablas` en `componedor.json` (`data/input/tablas`).
+
+1. **Agregar tabla** abre la lista de los Excel de la carpeta (y subcarpetas), con un filtro por nombre.
+   No aparecen los que empiezan por `000_` (como `000_INDICE_TABLAS.xlsx`).
+2. Al elegir uno se ve la **vista previa** (la dibuja el servidor igual que saldrá en el PDF), su tamaño
+   en Excel al 100 % y los avisos. Se puede elegir **otra hoja** del libro o escribir **otro rango**
+   (`A1:H13`, «Usar este rango»). Por defecto: la primera hoja visible y el rango con datos o bordes (o
+   el área de impresión, si la tiene).
+3. **Poner en la hoja**: queda centrada en el área de dibujo, a su tamaño de Excel o, si no entra,
+   achicada para que entre.
+
+En la hoja, la tabla:
+
+- se **mueve** con el ratón o las flechas (Mayús: 10 veces el paso);
+- se **agranda o achica** con el tirador de la esquina, las teclas **+ / −** (10 %) o escribiendo su
+  ancho en el panel Selección. El alto sigue la proporción del Excel: crece todo junto, letra incluida;
+- el panel Selección dice su alto, a qué % del Excel está y la **letra más chica** (altura de las
+  mayúsculas), y tiene Centrar, Al 100 %, Que entre en el área, Volver a leer el Excel y Quitar.
+
+Advertencias: si se sale del área de dibujo (componer no la acepta), si se pisa con un detalle u otra
+tabla, si la letra queda de menos de 2 mm, y lo que avise la lectura del Excel (relleno fuera de la tabla,
+varios espacios seguidos, fórmulas sin valor guardado…). Si el Excel cambió desde que se puso, se
+muestra (y se compone) la versión de ahora, con aviso.
+
+En el PDF la tabla es **vector**: rellenos, bordes y texto real en Arial Narrow, con fondo blanco. Los
+bordes tienen grosor fijo (fino 0,13 mm, medio 0,25 mm, grueso 0,5 mm). Un plano con tablas se guarda
+como **versión 9** (`tablas` en cada hoja); uno sin tablas sigue en la 8.
+
 ## 2e-ter. Nombre y matrícula, título y copiar el rótulo entre hojas
 
 - **Nombre y matrícula** (con `Abrir editor.bat`): al hacer clic en «Nombre» se abre la lista de
@@ -873,6 +903,7 @@ arriba, una **pestaña por hoja** (con cuántas advertencias tiene) y «+»:
 - Las miniaturas son imágenes de baja resolución, solo para ubicar; la exactitud la da
   `componer` (verifica cada dibujo a ±0,1 mm).
 - Un detalle que no cabe en el área de dibujo no se puede colocar (reexpórtelo a otra escala).
+- Las tablas de Excel todavía no muestran las imágenes que traiga el Excel (se avisa).
 - La vista previa no muestra la **imagen de las firmas** (solo su caja). La tabla de cantidades y la
   escala de colores no existen todavía (subfase 4.4, en pausa).
 - Las posiciones de los detalles que usa la vista previa son las del editor, antes de

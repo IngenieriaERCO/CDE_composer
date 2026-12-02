@@ -67,7 +67,7 @@ def componer_proyecto(indice: Path | str, salida: Path | str, sobrescribir: bool
                       config_ortofoto: ConfigOrtofoto | None = None,
                       carpeta_simbolos: Path | None = None,
                       margen_mm: float | None = MARGEN_POR_DEFECTO_MM,
-                      formato: Path | None = None) -> ResultadoProyecto:
+                      formato: Path | None = None, config_tablas=None) -> ResultadoProyecto:
     """Compone todas las hojas del índice en `salida`. `formato`: el de componedor.json (con
     --config), que reemplaza el de cada hoja. Lanza `ProyectoNoComponible` (o FileExistsError)."""
     indice, salida = Path(indice), Path(salida)
@@ -89,14 +89,14 @@ def componer_proyecto(indice: Path | str, salida: Path | str, sobrescribir: bool
 
     entradas = [(archivo, cargar(archivo)) for archivo in hojas]
     return _componer_hojas(indice, nombre_proyecto(indice), entradas, salida, config_ortofoto,
-                           carpeta_simbolos, margen_mm, formato)
+                           carpeta_simbolos, margen_mm, formato, config_tablas)
 
 
 def componer_archivo_proyecto(ruta: Path | str, salida: Path | str, sobrescribir: bool = False,
                               config_ortofoto: ConfigOrtofoto | None = None,
                               carpeta_simbolos: Path | None = None,
                               margen_mm: float | None = MARGEN_POR_DEFECTO_MM,
-                              formato: Path | None = None) -> ResultadoProyecto:
+                              formato: Path | None = None, config_tablas=None) -> ResultadoProyecto:
     """Lo mismo para un proyecto de varias hojas en UN archivo (plano versión 8,
     plano_proyecto.py). Los problemas de cada hoja (al leerla o al componerla) se juntan."""
     ruta, salida = Path(ruta), Path(salida)
@@ -118,11 +118,12 @@ def componer_archivo_proyecto(ruta: Path | str, salida: Path | str, sobrescribir
 
     entradas = [(f"«{h.nombre}»", cargar(h)) for h in proyecto.hojas]
     return _componer_hojas(ruta, ruta.stem, entradas, salida, config_ortofoto, carpeta_simbolos,
-                           margen_mm, formato)
+                           margen_mm, formato, config_tablas)
 
 
 def _componer_hojas(origen: Path, nombre: str, entradas: list, salida: Path,
-                    config_ortofoto, carpeta_simbolos, margen_mm, formato) -> ResultadoProyecto:
+                    config_ortofoto, carpeta_simbolos, margen_mm, formato,
+                    config_tablas=None) -> ResultadoProyecto:
     """Compone cada hoja (`entradas`: [(etiqueta, función que da su Plano)]) en temporal, junta
     los problemas de todas, une las páginas y verifica el PDF unido."""
     total = len(entradas)
@@ -137,7 +138,8 @@ def _componer_hojas(origen: Path, nombre: str, entradas: list, salida: Path,
                     plano = replace(plano, formato=formato)
                 resultado = componer_plano(plano, Path(temporal) / f"hoja_{i:03d}.pdf", True,
                                            config_ortofoto=config_ortofoto,
-                                           carpeta_simbolos=carpeta_simbolos, margen_mm=margen_mm)
+                                           carpeta_simbolos=carpeta_simbolos, margen_mm=margen_mm,
+                                           config_tablas=config_tablas)
             except (PlanoInvalido, PlanoNoComponible, OSError, ValueError) as e:
                 texto = str(e)
                 problemas.append(f"{donde}: {texto}" if "\n" not in texto

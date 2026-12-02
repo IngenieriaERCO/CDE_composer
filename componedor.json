@@ -4,6 +4,7 @@
   "carpeta_simbolos": "simbolos",
   "margen_detalle_mm": 1,
   "carpeta_bloques": "data/input/bloques",
+  "carpeta_tablas": "data/input/tablas",
   "modelspace": false,
   "editor": {
     "paquetes": "data/input",

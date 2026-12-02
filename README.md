@@ -47,7 +47,7 @@ contenido**: eso es de ERCO o personal, y se pone en cada equipo.
 | `simbolos/` | `indice.json` (en git); `biblioteca/<id>.pdf`, un PDF por símbolo | sin esos símbolos |
 | `firmas/<persona>/` | `matricula.txt` y, si hay, `firma.png` | — |
 | `notas/<grupo>/*.txt` | el catálogo de notas típicas | — |
-| `data/input/` | paquetes del exportador; `dxf/` (los de «Exportar»), `bloques/` (un DXF por bloque), `ortofotos/`, `localizacion/` | — |
+| `data/input/` | paquetes del exportador; `dxf/` (los de «Exportar»), `bloques/` (un DXF por bloque), `tablas/` (Excel), `ortofotos/`, `localizacion/` | — |
 | `data/cache_exportador/` | la carpeta del trabajador y sus registros | se crea sola |
 | `editor/` | `editor.html` (se regenera) y los planos que guarde ahí | se crea sola |
 | `planos/` | sus `plano.json` | — |
@@ -147,6 +147,8 @@ papel (origen en la esquina inferior izquierda de la hoja, Y hacia arriba).
 | `verificar-paquete` | Muestra todas las comprobaciones de integridad y coherencia de un paquete y «RESULTADO: PASA / FALLA». |
 | `inventario` | Lista los detalles de una carpeta: aceptados o rechazados (con motivos), tamaños, si caben en la zona y escala sugerida. |
 | `componer` | Compone un plano con varios detalles a partir de un `plano.json` (o, con el índice `<proyecto>.hojas.json`, todas las hojas en un PDF): detalles, textos del rótulo, etiquetas «ESC: 1:N» y rosa de los vientos (ver [docs/formato_plano.md](docs/formato_plano.md)). Con `--config componedor.json`, usa ese formato y deja el PDF en `resultados/`; con `--codigo-avisos`, termina con código 3 si hubo advertencias. |
+| `leer-tabla` | Lee una tabla de Excel como la pondría en el plano: rango, tamaño, celdas y avisos. `--hoja`, `--rango`. |
+| `tabla-pdf` | Dibuja una tabla de Excel en un PDF (`--ancho-mm`), igual que saldrá en el plano. |
 | `revisar-instalacion` | Dice qué le falta a este equipo para abrir el editor y componer (solo lee). Lo usa `Abrir editor.bat`. |
 | `editor` | Genera `editor.html`, un editor visual de planos de un solo archivo (arrastrar detalles y la rosa, y guardar el plano.json). Con `--config componedor.json` toma todas las rutas del archivo. Ver [docs/editor.md](docs/editor.md). |
 | `servidor` | Abre ese `editor.html` desde un servidor local (solo `127.0.0.1`, con token) que habilita «Cargar DXF» con el trabajador del exportador (`cde-exporter worker`). Solo `--config componedor.json`; `--no-abrir`, `--puerto`, `--inactividad-min`. Lo usa `Abrir editor.bat`. Ver [docs/servidor_editor.md](docs/servidor_editor.md). |
@@ -421,6 +423,12 @@ falla no sale nada, y el mensaje dice todas las que fallaron. Ver
 [docs/formato_plano.md](docs/formato_plano.md#componer-el-proyecto-entero).
 
 **Mostrar escala**: en el panel Selección, cada detalle tiene el casillero «Mostrar escala»; desmarcado, no se escribe su «ESC: 1:N» (ni en el editor ni en el PDF), para los dibujos que ya traen su escala escrita. Una zona con su «ESC 1:N» leído, exportada a esa escala, empieza desmarcada.
+
+**Agregar tabla** (con `Abrir editor.bat`): una tabla de Excel de `carpeta_tablas` (`data/input/tablas`,
+sin los `000_`), con vista previa, otra hoja u otro rango; en la hoja se mueve y se agranda o achica
+(el alto sigue la proporción del Excel). En el PDF es vector, con Arial Narrow. Un plano con tablas se
+guarda como versión 9. Ver [docs/editor.md](docs/editor.md). Comandos de revisión: `leer-tabla` y
+`tabla-pdf`.
 
 **Agregar bloque** (con `Abrir editor.bat`): un DXF por bloque, de `carpeta_bloques`
 (componedor.json), completo en la hoja y con la escala leída del dibujo (ver

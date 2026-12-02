@@ -116,6 +116,7 @@ class Plano:
     hoja: str | None = None
     posicion: int | None = None
     rotulos_proyecto: tuple = ()
+    tablas: tuple = ()  # versión 9: las tablas de Excel de la hoja (plano_tablas.TablaPlano)
 
     @property
     def ruta_copia(self) -> Path:
@@ -151,8 +152,8 @@ def leer_plano(ruta: Path | str) -> Plano:
         ) from e
     if not isinstance(datos, dict):
         raise PlanoInvalido(f"El plano '{ruta}' debe ser un objeto JSON {{...}}.")
-    if datos.get("version") == 8:
-        raise PlanoInvalido(f"'{ruta.name}' es un proyecto de varias hojas (versión 8): se lee con "
+    if datos.get("version") in (8, 9):
+        raise PlanoInvalido(f"'{ruta.name}' es un proyecto de varias hojas (versión {datos.get('version')}): se lee con "
                             f"plano_proyecto.leer_proyecto (componer lo reconoce solo).")
     return plano_desde_datos(datos, ruta)
 

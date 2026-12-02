@@ -52,12 +52,13 @@ RUTA_TAREA = re.compile(r"^/api/tareas/(t-\d+)$")
 RUTA_CANCELAR = re.compile(r"^/api/tareas/(t-\d+)/cancelar$")
 RUTA_PNG = re.compile(r"^/api/previas/(t-\d+)$")
 RUTA_PNG_ORTOFOTO = re.compile(r"^/api/ortofoto/previas/(o-\d+)$")
+RUTA_PNG_TABLA = re.compile(r"^/api/tablas/previa/(x-\d+)$")
 RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
               "/api/localizacion/imagen", "/api/estilos", "/api/autoguardados",
-              "/api/personas")
+              "/api/personas", "/api/tablas")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona",
-              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula",
+              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/tablas/abrir",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir",
@@ -67,7 +68,7 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previ
 def ruta_conocida(metodo: str, ruta: str) -> bool:
     if metodo == "GET":
         return ruta in RUTAS_GET or bool(RUTA_TAREA.match(ruta) or RUTA_PNG.match(ruta)
-                                         or RUTA_PNG_ORTOFOTO.match(ruta))
+                                         or RUTA_PNG_ORTOFOTO.match(ruta) or RUTA_PNG_TABLA.match(ruta))
     if metodo == "POST":
         return ruta in RUTAS_POST or bool(RUTA_CANCELAR.match(ruta))
     return False
@@ -232,6 +233,9 @@ def _manejador(servidor: ServidorEditor):
                 if m := RUTA_PNG_ORTOFOTO.match(ruta):
                     self._enviar(200, servidor.app.ortofoto.png(m.group(1)), "image/png")
                     return
+                if m := RUTA_PNG_TABLA.match(ruta):
+                    self._enviar(200, servidor.app.tablas.png(m.group(1)), "image/png")
+                    return
                 if ruta == "/api/localizacion/imagen":
                     self._enviar(200, *servidor.app.localizacion.imagen())
                     return
@@ -270,6 +274,10 @@ def _manejador(servidor: ServidorEditor):
                     cuerpo.get("estilo"), cuerpo.get("sha256"))
             if metodo == "GET" and ruta == "/api/personas":
                 return app.personas()
+            if metodo == "GET" and ruta == "/api/tablas":
+                return app.tablas.listar()
+            if ruta == "/api/tablas/abrir":
+                return app.tablas.abrir(cuerpo.get("archivo"), cuerpo.get("hoja"), cuerpo.get("rango"))
             if ruta == "/api/personas/matricula":
                 return app.matricula(cuerpo.get("nombre"))
             if ruta == "/api/bloque/elegir":

@@ -817,7 +817,29 @@ proyecto que la traiga.
   guarda su copia reducida de la ortofoto en `<archivo>_hojaN_ortofoto/`.
 - Los planos 1 a 7 y el índice `.hojas.json` siguen igual.
 
-El editor escribe siempre la versión 8 (pestañas, docs/editor.md).
+El editor escribe la versión 8 (pestañas, docs/editor.md), o la 9 si hay tablas de Excel.
+
+## Tablas de Excel (versión 9)
+
+La versión 9 es la 8 más, en cada hoja, la lista `tablas`:
+
+```json
+"tablas": [{"id": "003_PRES03", "archivo": "../data/input/tablas/003_PRES03_CUADRO.xlsx",
+            "hoja": "Hoja1", "rango": "A1:H16", "sha256": "…",
+            "centro_mm": [342.55, 297.0], "ancho_mm": 220.0, "alto_mm": 136.6}]
+```
+
+- `archivo`: relativo a la carpeta del plano. `componer` lo lee cada vez: si cambió (otro `sha256`),
+  usa el de ahora y avisa.
+- `hoja` y `rango`: opcionales (la primera hoja visible y el rango con datos o el área de impresión).
+- `centro_mm`: el centro de la tabla en mm de papel. `ancho_mm`: el ancho en la hoja (5 a 2000 mm); el
+  alto sale de la proporción del Excel. `alto_mm` es informativo.
+- La tabla debe quedar entera dentro del área de dibujo (si no, no se compone). Se pisa con un detalle u
+  otra tabla: advertencia.
+- Va encima de los detalles y debajo de los textos del rótulo, con fondo blanco. Se verifica en el PDF
+  guardado: sus trazos en su sitio y cada texto dentro de su celda.
+
+El editor escribe la versión 9 solo si alguna hoja tiene tablas.
 
 ## Qué hace `componer` con el plano
 

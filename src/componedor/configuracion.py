@@ -17,6 +17,11 @@ Esquema (versión 1):
                                                 puede llevar otro en el plano.json)
       "carpeta_bloques": "data/input/bloques", (opcional: un DXF por bloque, «Agregar bloque»;
                                                 se crea al usarla)
+      "carpeta_tablas": "data/input/tablas",   (opcional: los Excel de «Agregar tabla»; el cuadro no
+                                                ofrece los que empiezan por «000_»)
+      "tablas": {"separador_decimal": ",",     (opcional: cómo se escriben los números de las tablas
+                 "separador_miles": ".",        y su letra, Arial Narrow; normal, negrita, cursiva
+                 "fuentes": {"normal": "C:/Windows/Fonts/ARIALN.TTF", ...}}   y negrita_cursiva)
       "modelspace": false,                     (opcional: false apaga «Cargar DXF» en la barra
                                                 y la lista de bloques del DXF; true)
       "editor": {
@@ -91,7 +96,7 @@ from componedor.recorte_detalle import (
 
 VERSION = 1
 CLAVES_GENERALES = ("version", "formato", "carpeta_simbolos", "margen_detalle_mm",
-                    "carpeta_bloques", "modelspace", "editor",
+                    "carpeta_bloques", "carpeta_tablas", "tablas", "modelspace", "editor",
                     "componer", "exportador", "ortofoto")
 # Por sección: (obligatorias, opcionales, {clave: "carpeta" | "archivo"} de las que deben existir).
 SECCIONES = {
@@ -118,6 +123,7 @@ class ConfigEditor:
     margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM  # recorte de cada detalle en la hoja
     carpeta_bloques: Path | None = None  # «Agregar bloque»: un DXF por bloque (None: sin botón)
     modelspace: bool = True  # False: sin «Cargar DXF» en la barra ni la lista de bloques
+    carpeta_tablas: Path | None = None  # «Agregar tabla»: los Excel (None: sin botón)
 
 
 @dataclass(frozen=True)
@@ -176,6 +182,7 @@ def leer_config_editor(ruta: Path | str, verificar_rutas: bool = True) -> Config
     datos, problemas = _leer_json(ruta), []
     # La carpeta de bloques no tiene que existir todavía: se crea al usarla.
     bloques = _ruta(datos.get("carpeta_bloques"), "carpeta_bloques", False, ruta.parent, problemas)
+    tablas = _ruta(datos.get("carpeta_tablas"), "carpeta_tablas", False, ruta.parent, problemas)
     modelspace = datos.get("modelspace", True)
     if not isinstance(modelspace, bool):
         problemas.append("modelspace: se esperaba true o false.")
@@ -183,7 +190,7 @@ def leer_config_editor(ruta: Path | str, verificar_rutas: bool = True) -> Config
         raise ConfigInvalida(f"El archivo de configuración '{ruta}' tiene "
                              f"{len(problemas)} problema(s):\n"
                              + "\n".join(f"- {p}" for p in problemas))
-    return ConfigEditor(**seccion, carpeta_bloques=bloques, modelspace=modelspace)
+    return ConfigEditor(**seccion, carpeta_bloques=bloques, modelspace=modelspace, carpeta_tablas=tablas)
 
 
 def leer_config_componer(ruta: Path | str, verificar_rutas: bool = True) -> ConfigComponer:
@@ -251,6 +258,61 @@ def leer_config_exportador(ruta: Path | str) -> ConfigExportador | None:
                              + "\n".join(f"- {p}" for p in problemas))
     return ConfigExportador(comando, trabajo, float(margen), cache, paquetes, para_borrar,
                             anonimos, carpeta_ctb, estilo, transparencia)
+
+
+FUENTES_TABLAS = {"normal": "C:/Windows/Fonts/ARIALN.TTF", "negrita": "C:/Windows/Fonts/ARIALNB.TTF",
+                  "cursiva": "C:/Windows/Fonts/ARIALNI.TTF", "negrita_cursiva": "C:/Windows/Fonts/ARIALNBI.TTF"}
+
+
+@dataclass(frozen=True)
+class ConfigTablas:
+    """Cómo se escriben las tablas de Excel en el plano (la letra y los separadores)."""
+    fuentes: tuple[tuple[str, Path], ...] = tuple((k, Path(v)) for k, v in FUENTES_TABLAS.items())
+    separador_decimal: str = ","
+    separador_miles: str = "."
+
+    def fuente(self, estilo: str) -> Path:
+        return dict(self.fuentes)[estilo]
+
+
+def leer_config_tablas(ruta: Path | str | None) -> ConfigTablas:
+    """La sección "tablas" (opcional: sin ella, Arial Narrow de Windows y «,» y «.»)."""
+    if ruta is None:
+        return ConfigTablas()
+    ruta = Path(ruta)
+    seccion = _leer_json(ruta).get("tablas")
+    if seccion is None:
+        return ConfigTablas()
+    problemas = []
+    if not isinstance(seccion, dict):
+        raise ConfigInvalida(f"'{ruta}': \"tablas\" debe ser un objeto con separador_decimal, "
+                             f"separador_miles y fuentes.")
+    for clave in sorted(set(seccion) - {"separador_decimal", "separador_miles", "fuentes"}):
+        problemas.append(f"tablas.{clave}: clave desconocida (se admiten separador_decimal, "
+                         f"separador_miles y fuentes).")
+    decimal = seccion.get("separador_decimal", ",")
+    miles = seccion.get("separador_miles", ".")
+    for nombre, valor in (("separador_decimal", decimal), ("separador_miles", miles)):
+        if not isinstance(valor, str) or len(valor) > 1:
+            problemas.append(f"tablas.{nombre}: se esperaba un carácter (p. ej. \",\" o \".\") o \"\".")
+    if isinstance(decimal, str) and decimal and decimal == miles:
+        problemas.append("tablas: el separador decimal y el de miles no pueden ser el mismo.")
+    fuentes = dict(FUENTES_TABLAS)
+    dadas = seccion.get("fuentes", {})
+    if not isinstance(dadas, dict):
+        problemas.append("tablas.fuentes: se esperaba {\"normal\", \"negrita\", \"cursiva\", \"negrita_cursiva\"}.")
+        dadas = {}
+    for clave, valor in dadas.items():
+        if clave not in FUENTES_TABLAS:
+            problemas.append(f"tablas.fuentes.{clave}: clave desconocida (se admiten {', '.join(FUENTES_TABLAS)}).")
+        elif not isinstance(valor, str) or not valor.strip():
+            problemas.append(f"tablas.fuentes.{clave}: se esperaba la ruta de un .ttf.")
+        else:
+            fuentes[clave] = str(ruta.parent / valor)
+    if problemas:
+        raise ConfigInvalida(f"El archivo de configuración '{ruta}' tiene {len(problemas)} problema(s):\n"
+                             + "\n".join(f"- {p}" for p in problemas))
+    return ConfigTablas(tuple((k, Path(v)) for k, v in fuentes.items()), decimal, miles)
 
 
 def leer_config_ortofoto(ruta: Path | str) -> ConfigOrtofoto:

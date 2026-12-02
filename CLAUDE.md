@@ -54,6 +54,7 @@ exportador sigue en el suyo, renombrado `CDE_Extractor`. En los dos `main` está
 - **PyMuPDF** (`import pymupdf`) para crear páginas, dibujar y colocar PDFs como
   vector (`Page.show_pdf_page`).
 - **rasterio** (trae GDAL y numpy) para leer las ortofotos GeoTIFF por ventanas y reproyectarlas.
+- **openpyxl** para leer las tablas de Excel (.xlsx) que se ponen en el plano (autorizado 2026-12-02).
 - **pytest** para pruebas.
 - No agregar otras dependencias sin justificarlo y preguntar.
 
@@ -100,7 +101,7 @@ Separaciones: el área de dibujo queda a 10 mm del marco y a 10 mm de la columna
 Hechas: 1 (núcleo PDF), 2 (ingesta), 3 (`componer` y editor), 4 (rótulo, servidor y «Exportar»), 5
 (ortofoto y cuadrícula), 6 (localización), 7 (estilo de impresión CTB), 8 (formulario y proyecto v8),
 9 (convenciones), 10 (zonas; su cuadro se retiró), 12 («Agregar bloque»), 13 (cuadrícula por hoja) y 14
-(nombre y matrícula, copiar el rótulo). El estado y los pendientes están en `docs/estado_proyecto.md`.
+(nombre y matrícula, copiar el rótulo); tablas de Excel (T1–T3; las imágenes en las celdas, T4, después). El estado y los pendientes están en `docs/estado_proyecto.md`.
 
 El flujo de hoy es **«Agregar bloque»**: un DXF por bloque. `"modelspace": false` apaga «Cargar DXF»
 en la barra; se conserva para exportar planos del flujo viejo.
@@ -127,7 +128,7 @@ Componedor/   (carpeta raíz, en Documents)
   planos/                # plano.json del usuario                                                     [README]
   editor/                # editor.html (se regenera) + planos guardados                               [README]
   resultados/            # PDF que deja Componer.bat / componer --config                              [README]
-  data/input/            # paquetes del exportador; dxf/, bloques/, ortofotos/, localizacion/         [README]
+  data/input/            # paquetes del exportador; dxf/, bloques/, tablas/, ortofotos/, localizacion/ [README]
   data/cache_exportador/ # trabajador del exportador y sus registros                                  [README]
   data/pruebas/          # paquetes y planos de prueba (una prueba lee planos/ejemplo_rotulo_v2.json) [no]
   data/verificacion/     # scripts .mjs y capturas de las verificaciones en Edge                      [no]

@@ -15,6 +15,7 @@ from componedor.configuracion import (
     ConfigInvalida,
     leer_config_editor,
     leer_config_exportador,
+    leer_config_tablas,
     ruta_local,
 )
 from componedor.formato import FormatoInvalido, PlantillaNoEncontrada, cargar_formato
@@ -92,6 +93,21 @@ def revisar(config: Path | str) -> list[Linea]:
         _biblioteca(editor.simbolos, base, anotar, leeme)
 
     # Lo opcional: sin esto el editor abre, pero falta una función.
+    if editor.carpeta_tablas is not None:
+        if editor.carpeta_tablas.is_dir():
+            anotar(OK, f"Tablas de Excel (carpeta_tablas): {_rel(editor.carpeta_tablas, base)}")
+        else:
+            anotar(AVISO, f"Tablas de Excel: no existe la carpeta {_rel(editor.carpeta_tablas, base)}: no habrá "
+                          f"«Agregar tabla». Créela (en git viene con su {LEEME}).")
+        try:
+            faltan = [str(r) for _, r in leer_config_tablas(config).fuentes if not r.is_file()]
+        except ConfigInvalida as e:
+            faltan = []
+            anotar(AVISO, f"Tablas de Excel: {e}")
+        if faltan:
+            anotar(AVISO, f"Letra de las tablas: falta {', '.join(faltan)} (Arial Narrow, viene con Office). Sin ella "
+                          f"no se pueden poner tablas; indique otra en componedor.json (tablas.fuentes).")
+
     if importlib.util.find_spec("rasterio") is None:
         anotar(AVISO, "rasterio no está instalado: no hay ortofoto de fondo. Instálelo con "
                       "pip install -e \".[dev]\".")

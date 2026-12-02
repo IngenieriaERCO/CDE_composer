@@ -33,11 +33,15 @@ from pathlib import Path
 
 from componedor.plano import Plano, PlanoInvalido, plano_desde_datos
 from componedor.plano_ortofoto import leer_cuadricula
+from componedor.plano_tablas import leer_tablas
 
 VERSION = 8
+# Versión 9 = la 8 más "tablas" (tablas de Excel) en cada hoja (plano_tablas.py). El editor escribe
+# la 9 solo si alguna hoja tiene tablas; un proyecto sin tablas sigue siendo versión 8.
+VERSIONES = (8, 9)
 CLAVES_PROYECTO = {"version", "formato", "plantilla", "dxf", "ortofoto", "hojas"}
 CLAVES_HOJA = {"nombre", "detalles", "zonas", "rosa_vientos", "rotulo", "copiado_de",
-              "cuadricula"}
+              "cuadricula", "tablas"}
 
 
 class ProyectoInvalido(PlanoInvalido):
@@ -70,7 +74,7 @@ def es_proyecto(ruta: Path | str) -> bool:
         datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return False
-    return isinstance(datos, dict) and datos.get("version") == VERSION
+    return isinstance(datos, dict) and datos.get("version") in VERSIONES
 
 
 def leer_proyecto(ruta: Path | str) -> Proyecto:
@@ -84,8 +88,8 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ProyectoInvalido(f"El proyecto '{ruta}' no es un JSON válido: {e}.") from None
     errores = []
-    if not isinstance(datos, dict) or datos.get("version") != VERSION:
-        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8).")
+    if not isinstance(datos, dict) or datos.get("version") not in VERSIONES:
+        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8 o 9).")
     for clave in sorted(set(datos) - CLAVES_PROYECTO):
         errores.append(f"{clave}: campo no reconocido en un proyecto (campos válidos: "
                        f"{', '.join(sorted(CLAVES_PROYECTO))}); lo de cada hoja va en «hojas»")
@@ -118,6 +122,12 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
                      f"{', '.join(sorted(CLAVES_HOJA))})" for clave in sorted(set(h) - CLAVES_HOJA)]
         if "cuadricula" in h:
             leer_cuadricula(h["cuadricula"], problemas, "cuadricula")
+        tablas = ()
+        if "tablas" in h:
+            if datos.get("version") != 9:
+                problemas.append("tablas: solo existe en la versión 9 del proyecto (use \"version\": 9)")
+            else:
+                tablas = leer_tablas(h["tablas"], ruta.parent, problemas)
         zonas = h.get("zonas", [])
         if not isinstance(zonas, list):
             problemas.append("zonas: se esperaba una lista de zonas del Model Space")
@@ -141,7 +151,7 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
                 problemas += _lineas(str(e))
             else:
                 leidas.append(HojaLeida(i + 1, nombres[i], replace(
-                    plano, hoja=nombres[i], posicion=i, rotulos_proyecto=tuple(rotulos))))
+                    plano, hoja=nombres[i], posicion=i, rotulos_proyecto=tuple(rotulos), tablas=tablas)))
                 continue
         leidas.append(HojaLeida(i + 1, nombres[i], None, problemas))
     return Proyecto(ruta, leidas)

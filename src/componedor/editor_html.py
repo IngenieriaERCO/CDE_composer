@@ -38,6 +38,7 @@ MARCADORES = {
     "/*@@JS_SIN_AUTORRELLENO@@*/": "editor_sin_autorrelleno.js",  # el primero: vigila los cuadros
     "/*@@JS_BLOQUES@@*/": "editor_bloques.js",  # antes de la lógica: la usa (plano versión 3)
     "/*@@JS_BLOQUE_ARCHIVO@@*/": "editor_bloque_archivo.js",  # «Agregar bloque»: lógica
+    "/*@@JS_TABLAS@@*/": "editor_tablas.js",  # tablas de Excel: lógica (antes del proyecto: la usa)
     "/*@@JS_ORTOFOTO@@*/": "editor_ortofoto.js",  # antes de la lógica: la usa (plano versión 4)
     "/*@@JS_LOCALIZACION@@*/": "editor_localizacion.js",  # imagen de localización (rótulo)
     "/*@@JS_AMBITO@@*/": "editor_ambito.js",  # antes de hojas: la usa (Fase 14)
@@ -64,6 +65,7 @@ MARCADORES = {
     "/*@@JS_ZONAS@@*/": "editor_zonas.js",  # zonas del plano («Agregar bloque» y planos viejos)
     "/*@@JS_PANEL_DXF@@*/": "editor_panel_dxf.js",
     "/*@@JS_PANEL_BLOQUES@@*/": "editor_panel_bloques.js",  # el cuadro de «Agregar bloque»
+    "/*@@JS_PANEL_TABLAS@@*/": "editor_panel_tablas.js",  # el cuadro de «Agregar tabla»
     "/*@@JS_PANEL_ORTOFOTO@@*/": "editor_panel_ortofoto.js",
     "/*@@JS_PANEL_LOCALIZACION@@*/": "editor_panel_localizacion.js",
     "/*@@JS_PANEL_PERSONAS@@*/": "editor_panel_personas.js",  # Fase 14

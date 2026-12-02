@@ -32,7 +32,30 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | 13 | Cuadrícula por hoja y ortofoto recordada | 7bdca4c |
 | 14 | Nombre y matrícula, título partido, copiar el rótulo | 492cbe5 |
 | Limpieza | Lo de abajo | 2a94ef2 |
-| Carpetas | README por carpeta, `componedor.local.json`, `revisar-instalacion` | este commit |
+| Carpetas | README por carpeta, `componedor.local.json`, `revisar-instalacion` | a015801 |
+| Tablas | Tablas de Excel en el plano (T1–T3) | este commit |
+
+## Tablas de Excel — T1, T2 y T3 (2026-12-02)
+
+- **T1, leer** (`tablas_excel.py`, `tablas_formato.py`, con openpyxl): la hoja en mm como Excel la imprime al
+  100 % (calibrado con el PDF de Excel: 1 unidad de ancho = 1,985 mm; filas ×1,055), celdas combinadas,
+  ocultas, letra, alineación, «ajustar texto», rellenos (con los colores del tema), bordes y formatos de
+  número con «,» decimal y «.» de miles (`componedor.json`, sección `tablas`). Rango: área de impresión, o
+  celdas con valor o borde (un relleno suelto fuera no entra: aviso). Comando `leer-tabla`.
+- **T2, dibujar y componer** (`tablas_pdf.py`, `tablas_hoja.py`, `plano_tablas.py`): PDF vectorial en Arial
+  Narrow con fondo blanco; un texto que no cabe se achica y se avisa. Plano versión 9 (`tablas` por hoja);
+  `componer` la pone encima de los detalles, avisa si se pisa o si cambió el Excel, y la verifica en el PDF.
+  Comando `tabla-pdf`.
+- **T3, editor** (`tablas_editor.py`, `editor_tablas.js`, `editor_panel_tablas.js`): «Agregar tabla» con la
+  lista (sin `000_`), vista previa, hoja y rango; en la hoja se mueve, se agranda con el tirador o + / −, y
+  avisa si se sale, se pisa o la letra queda de menos de 2 mm. `carpeta_tablas` en `componedor.json`.
+- **Comparación con Excel** (`data/verificacion/comparar_tablas.py`, fuera de git): las 12 tablas contra el
+  PDF que exporta Excel del mismo rango: todas las palabras se encuentran; la diferencia mediana de
+  posición es 0,1–0,3 % (máx. ≤ 1,8 %, salvo la 006, que parte renglones en otro lugar porque Arial Narrow es
+  algo más angosta, y la 008/009, por el hueco de espacios); las proporciones coinciden (±1 %).
+
+**Pruebas**: **1787 pasan** y 1 se salta (antes 1736): `test_tablas` (34), `test_tablas_editor` (15). En Edge
+(`verificar_tablas.mjs`): TODO OK. Los planos que se conservan componen idéntico a antes.
 
 ## Carpetas para un equipo nuevo (2026-12-01)
 

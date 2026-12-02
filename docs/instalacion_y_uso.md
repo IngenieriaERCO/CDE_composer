@@ -106,6 +106,10 @@ vienen, cada una con un `README.md` que dice qué va ahí. La plantilla del rót
 | `firmas\<persona>\firma.png` | Una carpeta por persona con su firma. El nombre de la carpeta es el que sale en el rótulo | Las firmas no salen en imagen |
 | `firmas\<persona>\matricula.txt` | La matrícula de esa persona, en una sola línea (UTF-8) | La matrícula se escribe a mano |
 | `notas\…\*.txt` | El catálogo de notas típicas | El editor no ofrece notas típicas |
+| `data\input\tablas\*.xlsx` | Las tablas de Excel para «Agregar tabla» (un .xlsx por tabla) | No hay tablas que poner |
+
+Las tablas se escriben con **Arial Narrow** (viene con Office: `C:\Windows\Fonts\ARIALN*.TTF`). Si el PC
+no la tiene, `revisar-instalacion` lo avisa; se puede indicar otra en `componedor.json` (`tablas.fuentes`).
 
 **Revisar qué falta** (solo lee; `Abrir editor.bat` lo hace solo antes de abrir):
 
