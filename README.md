@@ -7,7 +7,8 @@ Exportador Vectorial, sin abrir AutoCAD.
 
 Para instalar todo en otro PC (este repositorio, el Exportador `CDE_Extractor`, los archivos de
 ERCO que no están en git y cómo conectarlos), siga
-[docs/instalacion_y_uso.md](docs/instalacion_y_uso.md). En resumen, para el Componedor:
+[docs/instalacion_y_uso.md](docs/instalacion_y_uso.md) (versión corta para quien no programa, como lista para
+ir marcando: [docs/instalar_paso_a_paso.md](docs/instalar_paso_a_paso.md)). En resumen, para el Componedor:
 
 ```powershell
 py -3.12 -m venv .venv

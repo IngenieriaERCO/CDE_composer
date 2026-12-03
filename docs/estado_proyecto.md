@@ -35,7 +35,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Carpetas | README por carpeta, `componedor.local.json`, `revisar-instalacion` | a015801 |
 | Tablas | Tablas de Excel en el plano (T1–T3) | b64058a |
 | Mejoras | Rango de la tabla con el ratón; «Ajustar recuadro» de un bloque | f1ab555 |
-| Recuadro | «Ajustar recuadro» hacia afuera con la ortofoto; catálogo al volver a exportar; «Usar ortofoto» del borrador; borde del área | el siguiente a f1ab555 |
+| Recuadro | «Ajustar recuadro» hacia afuera con la ortofoto; catálogo al volver a exportar; «Usar ortofoto» del borrador; borde del área | 5da4b4c |
 
 ## Recuadro hacia afuera (2026-12-02)
 
@@ -158,6 +158,9 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 
 ## Pendientes
 
+- **Opcional: `revisar-instalacion` más completo.** Que cuente los DXF de la carpeta de bloques
+  (`carpeta_bloques`) y revise la de ortofotos. Hoy no las mira; la guía corta
+  ([instalar_paso_a_paso.md](instalar_paso_a_paso.md)) le pide a quien instala que las revise a mano.
 - **4.4 — en pausa, se va a redefinir.** El alcance anterior (tablas de cantidades de
   movimiento de tierras, escala de colores de cortes y rellenos) queda como referencia hasta la
   nueva definición. La imagen de localización en su recuadro ya está hecha (ver arriba).

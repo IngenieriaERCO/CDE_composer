@@ -11,6 +11,10 @@ Guía para dejar funcionando, en un PC con Windows, los dos programas:
 Se trabaja siempre en la rama **`dev`** de cada repositorio (`main` está protegido). Tiempo
 aproximado: 20 minutos.
 
+Para quien no programa hay una versión corta, como lista para ir marcando:
+[instalar_paso_a_paso.md](instalar_paso_a_paso.md). Esta guía larga trae los detalles y la tabla
+«Si algo falla» (punto 8).
+
 ## 1. Lo que hace falta en el PC
 
 | Programa | Para qué | Cómo comprobarlo (PowerShell) |
@@ -92,7 +96,8 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-Sus dependencias son PyMuPDF y rasterio (y pytest para las pruebas). rasterio lee las ortofotos
+Sus dependencias son PyMuPDF, rasterio y openpyxl (y pytest para las pruebas); `pip` las instala
+todas con ese comando. openpyxl lee las tablas de Excel (.xlsx). rasterio lee las ortofotos
 GeoTIFF; trae GDAL y numpy ya compilados (unos 44 MB de descarga y 150 MB instalado), así que no
 hay que instalar GDAL aparte.
 
@@ -107,6 +112,9 @@ vienen, cada una con un `README.md` que dice qué va ahí. La plantilla del rót
 | `firmas\<persona>\matricula.txt` | La matrícula de esa persona, en una sola línea (UTF-8) | La matrícula se escribe a mano |
 | `notas\…\*.txt` | El catálogo de notas típicas | El editor no ofrece notas típicas |
 | `data\input\tablas\*.xlsx` | Las tablas de Excel para «Agregar tabla» (un .xlsx por tabla) | No hay tablas que poner |
+| `data\input\bloques\*.dxf` | Los DXF para «Agregar bloque» (un DXF por bloque; se pueden ordenar en subcarpetas) | El cuadro de «Agregar bloque» abre vacío (se puede buscar el DXF en otra carpeta) |
+| `data\input\ortofotos\*.tif` | Las ortofotos GeoTIFF de fondo (lugar sugerido: «Cargar ortofoto» las toma de cualquier carpeta) | No hay ortofoto de fondo ni cuadrícula con foto |
+| `data\input\localizacion\*.png` o `*.jpg` | La imagen de localización del rótulo (lugar sugerido) | La casilla de localización queda vacía |
 
 Las tablas se escriben con **Arial Narrow** (viene con Office: `C:\Windows\Fonts\ARIALN*.TTF`). Si el PC
 no la tiene, `revisar-instalacion` lo avisa; se puede indicar otra en `componedor.json` (`tablas.fuentes`).
@@ -130,8 +138,10 @@ usan Node, el exportador real o los archivos de ERCO que falten).
 
 El Componedor lanza el exportador con `exportador.comando` y busca las tablas CTB en
 `exportador.carpeta_ctb`. En `componedor.json` (el de todos) vienen genéricos: `cde-exporter` (en el
-PATH) y `../CDE_Extractor/data/input/ctb` (el exportador clonado al lado, punto 2). Si en este PC
-está en otro lado (por ejemplo, se instaló antes y en otra carpeta), se dice en
+PATH) y `../CDE_Extractor/data/input/ctb` (el exportador clonado al lado, punto 2). El
+`cde-exporter.exe` del punto 3 queda en `.venv\Scripts` del exportador, que normalmente no está en el
+PATH; por eso, aunque se haya clonado como en el punto 2, casi siempre hay que decir su ruta (y la de
+las CTB, si está en otra carpeta) en
 **`componedor.local.json`**: un archivo de ESTE PC, al lado de `componedor.json`, que **no va a git**
 y se mezcla encima.
 
@@ -150,8 +160,8 @@ y se mezcla encima.
    rutas con `/` (en JSON, `\` se escribe `\\`):
 
    ```json
-   {"exportador": {"comando": "C:/ERCO/Exportador Vectorial/.venv/Scripts/cde-exporter.exe",
-                   "carpeta_ctb": "C:/ERCO/Exportador Vectorial/data/input/ctb"}}
+   {"exportador": {"comando": "C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe",
+                   "carpeta_ctb": "C:/ERCO/CDE_Extractor/data/input/ctb"}}
    ```
 
    No cambie `componedor.json`: es el de todos.
@@ -203,7 +213,7 @@ que guarde ahí), `resultados\` (los PDF), `data\cache_exportador\` (el trabajad
 | «El cde-exporter instalado no tiene la orden «worker»» | El exportador está viejo o no está en `dev`: en `CDE_Extractor`, `git checkout dev`, `git pull` y `pip install -e ".[dev]"` (punto 3). |
 | «No se encontró el comando «cde-exporter»…» | El Componedor no encuentra el exportador: punto 5 (`componedor.local.json`). |
 | «El trabajador del exportador no respondió en 60 s» | La primera vez después de instalar o actualizar puede tardar. Repita; si sigue, mire `data\cache_exportador\trabajador.log`. |
-| «Cargar DXF» aparece desactivado | El editor se abrió sin servidor (doble clic en `editor.html`, o se cerró la ventana negra). Ábralo con `Abrir editor.bat`. |
+| «Agregar bloque» aparece desactivado | El editor se abrió sin servidor (doble clic en `editor.html`, o se cerró la ventana negra). Ábralo con `Abrir editor.bat`. |
 | Un error con «Ver detalle» | El mensaje dice qué pasó; «Ver detalle» trae el texto técnico y la ruta del registro (`data\cache_exportador\trabajador.log`): cópielos para quien mantiene el Exportador. |
 | `Abrir editor.bat` dice «Falta algo para abrir el editor» | La lista de arriba dice qué (líneas FALTA) y dónde ponerlo: casi siempre un archivo de ERCO del punto 4, como la plantilla del rótulo. |
 | `Abrir editor.bat` dice «No se pudo generar el editor» | Lea el mensaje; si no es claro, corra `revisar-instalacion` (punto 4). |
