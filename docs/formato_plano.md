@@ -80,6 +80,7 @@ Archivo `planos/mi_plano.json`:
 | `detalles[].posicion_mm` | `[x, y]` (números) | uno de los dos | Esquina inferior izquierda de la **página** del detalle, en mm de papel. |
 | `detalles[].centrar` | `true` | uno de los dos | Centra la página del detalle en el área de dibujo. |
 | `detalles[].etiqueta_escala` | `true` / `false` | no (v2) | `false`: ese detalle no lleva la etiqueta «ESC: 1:N». Por defecto `true`. |
+| `detalles[].titulo` | objeto | no (v2) | El cuadro de título del detalle: `{"texto", "marco", "desplazamiento_mm"}`. Ver «Cuadro de título de cada detalle». Sin él, no hay cuadro. |
 | `detalles[].margen_mm` | número de 0 a 50 | no (v2) | Borde que se deja alrededor de su dibujo en la hoja (ver «Recorte»). Sin la clave, `margen_detalle_mm` de `componedor.json` (1 mm). |
 | `rosa_vientos` | objeto | no (v2) | `{"visible": true/false, "posicion_mm": [x, y]}`, ambos opcionales (ver abajo). |
 | `rotulo` | objeto | no (v2) | Valores de los campos del rótulo (ver abajo). |
@@ -520,6 +521,47 @@ marcada. No cambia «no cabe»: la etiqueta nunca contó para caber.
 
 Las etiquetas y los campos calculados se escriben siempre que el formato tenga la sección
 `"rotulo"`, también en un plano versión 1.
+
+## Cuadro de título de cada detalle
+
+Como en las presentaciones del DWG: el **nombre** del detalle y, debajo, **«ESC: 1:N»**, en una cajita
+con marco. Es opcional, por detalle (también en un bloque pendiente y en una zona borrador, que lo pasa a
+su detalle al exportarla):
+
+```json
+"titulo": {"texto": "PLANTA DE CIMENTACIÓN", "marco": true, "desplazamiento_mm": [0, -12.5]}
+```
+
+| Campo | Tipo | Obligatorio | Qué es |
+|---|---|---|---|
+| `texto` | texto | sí | El nombre, en una sola línea (hasta 120 caracteres). Se dibuja siempre en MAYÚSCULAS. |
+| `marco` | `true` / `false` | no | `false`: solo el texto, sin marco ni fondo. Por defecto `true`. |
+| `desplazamiento_mm` | `[x, y]` | no | Movido a mano: mm desde su sitio de debajo (X a la derecha, Y hacia arriba). Sin él, va solo. |
+
+- **Escala**: la segunda línea sale con «Mostrar escala» (`etiqueta_escala`) y es la del manifiesto
+  (no se guarda). El cuadro **reemplaza** la etiqueta «ESC: 1:N» suelta: nunca salen dos escalas. Con
+  `"etiqueta_escala": false`, el cuadro lleva solo el nombre.
+- **Estilo** (medido en el plano original de PRGD, hoja 3): letra del formato (Arial), mayúsculas de
+  **2,0 mm** en las dos líneas, centradas, 3,33 mm de base a base (interlineado 1,0 de AutoCAD); marco
+  negro de **0,254 mm** con **fondo blanco** (tapa la ortofoto), a 3,0 mm del texto a los lados, 1,4 mm
+  sobre las mayúsculas y 1,7 mm bajo la última línea.
+- **Dónde va**: sin `desplazamiento_mm`, como la etiqueta ESC: centrado **debajo del dibujo** con su borde
+  a 3 mm y, si ahí no cabe, **encima**; si tampoco, no se dibuja y se avisa. Con `desplazamiento_mm`, va
+  donde se dejó: si se sale del área de dibujo no se dibuja (advertencia); si se monta sobre algo, se
+  dibuja y se avisa. No cuenta para «no cabe» del detalle. La cuadrícula no pone sus números encima.
+- **En el PDF**: texto real (se puede buscar) y el marco como un rectángulo vectorial; se verifican los
+  dos en el PDF guardado (±0,1 mm). Va encima de los detalles, las tablas y la ortofoto.
+- **Planos viejos**: sin `titulo` todo queda como antes. Se admite desde la versión 2 sin subir la
+  versión; un Componedor anterior no abre un plano que lo traiga.
+- **Nombre que se propone** (el editor, al agregar un bloque): el del DXF sin el prefijo `NNN_NN_`, con
+  espacios en vez de «_» y en mayúsculas (los sufijos como «01» o «PARTE 1» se dejan), con las
+  correcciones de tildes de `componedor.json`:
+
+  ```json
+  "titulos": {"correcciones": {"CIMENTACION": "CIMENTACIÓN", "SECCION": "SECCIÓN"}}
+  ```
+
+  Palabras enteras, una a una. Se pueden agregar más; las que no estén se corrigen a mano en el panel.
 
 ## Bloques de un DXF sin exportar (versión 3)
 

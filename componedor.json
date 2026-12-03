@@ -5,6 +5,33 @@
   "margen_detalle_mm": 1,
   "carpeta_bloques": "data/input/bloques",
   "carpeta_tablas": "data/input/tablas",
+  "titulos": {
+    "correcciones": {
+      "CIMENTACION": "CIMENTACIÓN",
+      "CONSTRUCCION": "CONSTRUCCIÓN",
+      "CONEXION": "CONEXIÓN",
+      "DISTRIBUCION": "DISTRIBUCIÓN",
+      "ELECTRICA": "ELÉCTRICA",
+      "ELECTRICO": "ELÉCTRICO",
+      "ELEVACION": "ELEVACIÓN",
+      "GEOMETRIA": "GEOMETRÍA",
+      "INSTALACION": "INSTALACIÓN",
+      "ISOMETRICO": "ISOMÉTRICO",
+      "LOCALIZACION": "LOCALIZACIÓN",
+      "METALICA": "METÁLICA",
+      "PROTECCION": "PROTECCIÓN",
+      "SECCION": "SECCIÓN",
+      "SUBESTACION": "SUBESTACIÓN",
+      "TIPICA": "TÍPICA",
+      "TIPICO": "TÍPICO",
+      "TITULO": "TÍTULO",
+      "TUBERIA": "TUBERÍA",
+      "TUBERIAS": "TUBERÍAS",
+      "UBICACION": "UBICACIÓN",
+      "UNION": "UNIÓN",
+      "VIA": "VÍA"
+    }
+  },
   "modelspace": false,
   "editor": {
     "paquetes": "data/input",

@@ -59,12 +59,13 @@ from componedor.plano_dxf import (
 from componedor.plano_ortofoto import OrtofotoPlano, leer_ortofoto
 from componedor.plano_zonas import ZonaPlano, leer_origen_zona, leer_zonas
 from componedor.recorte_detalle import MARGEN_MAXIMO_MM, margen_valido
+from componedor.titulo_detalle import TituloDetalle, leer_titulo
 
 VERSIONES_SOPORTADAS = (1, 2, 3, 4, 5, 6, 7)
 CLAVES_PLANO = {"version", "formato", "plantilla", "detalles"}
 CLAVES_DETALLE = {"id", "manifiesto", "posicion_mm", "centrar"}
 CLAVES_PLANO_V2 = CLAVES_PLANO | {"rotulo", "rosa_vientos"}
-CLAVES_DETALLE_V2 = CLAVES_DETALLE | {"etiqueta_escala", "margen_mm"}
+CLAVES_DETALLE_V2 = CLAVES_DETALLE | {"etiqueta_escala", "margen_mm", "titulo"}
 CLAVES_DETALLE_V5 = CLAVES_DETALLE_V2 | {"ortofoto"}
 CLAVES_DETALLE_V6 = CLAVES_DETALLE_V5 | {"origen"}  # exportado desde una zona: {"zona": nombre}
 CLAVES_PLANO_V3 = CLAVES_PLANO_V2 | {"dxf"}
@@ -88,6 +89,7 @@ class DetallePlano:
     ortofoto: bool = False  # versión 5: lleva la ortofoto detrás (versión 4: todos)
     zona: str | None = None  # versión 6: exportado desde esa zona (su nombre)
     margen_mm: float | None = None  # versión 2: margen del recorte; None: el de componedor.json
+    titulo: TituloDetalle | None = None  # versión 2: cuadro de título (titulo_detalle.py)
 
 
 @dataclass(frozen=True)
@@ -395,6 +397,8 @@ def _detalle(item, donde: str, carpeta: Path, errores: list[str],
         errores.append(f"{donde}.margen_mm: se esperaba un número de 0 a {MARGEN_MAXIMO_MM:g} mm "
                        f"(el borde blanco alrededor del dibujo); tiene {margen!r}")
 
+    titulo = leer_titulo(item["titulo"], donde, errores) if "titulo" in item else None
+
     zona = None
     if zonas is not None and "origen" in item:
         zona = leer_origen_zona(item["origen"], f"{donde}.origen", zonas, errores)
@@ -402,7 +406,7 @@ def _detalle(item, donde: str, carpeta: Path, errores: list[str],
     if len(errores) > n_errores:
         return None
     return DetallePlano(ident, manifiesto, posicion, bool(centrar), etiqueta, usa, zona,
-                        float(margen) if margen is not None else None)
+                        float(margen) if margen is not None else None, titulo)
 
 
 def _ruta(datos: dict, clave: str, carpeta: Path, errores: list[str], obligatoria: bool,

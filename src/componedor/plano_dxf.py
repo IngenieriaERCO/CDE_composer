@@ -27,8 +27,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from componedor.titulo_detalle import TituloDetalle, leer_titulo
+
 CLAVES_DXF = {"id", "archivo", "sha256", "bytes", "unidades", "margen_mm"}
-CLAVES_PENDIENTE = {"id", "origen", "centro_mm", "etiqueta_escala"}
+CLAVES_PENDIENTE = {"id", "origen", "centro_mm", "etiqueta_escala", "titulo"}
 CLAVES_PENDIENTE_V5 = CLAVES_PENDIENTE | {"ortofoto"}  # versión 5: ortofoto por detalle
 CLAVES_ORIGEN = {"dxf", "bloque", "handle", "ocurrencia", "escala", "tamano_m", "caja_exacta"}
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -60,6 +62,7 @@ class BloquePendiente:
     caja_exacta: bool = True
     etiqueta_escala: bool = True
     ortofoto: bool = False  # versión 5
+    titulo: TituloDetalle | None = None  # cuadro de título (titulo_detalle.py)
 
 
 def _numero(v) -> bool:
@@ -160,10 +163,11 @@ def leer_pendiente(item: dict, donde: str, dxfs: dict[str, DxfPlano],
     usa = item.get("ortofoto", False)
     if not isinstance(usa, bool):
         errores.append(f"{donde}.ortofoto: se esperaba true o false")
+    titulo = leer_titulo(item["titulo"], donde, errores) if "titulo" in item else None
     if len(errores) > n:
         return None
     return BloquePendiente(ident, centro_mm=(float(centro[0]), float(centro[1])),
-                           etiqueta_escala=etiqueta, ortofoto=usa, **datos)
+                           etiqueta_escala=etiqueta, ortofoto=usa, titulo=titulo, **datos)
 
 
 def _origen(origen: dict, donde: str, dxfs: dict[str, DxfPlano], errores: list[str]) -> dict:

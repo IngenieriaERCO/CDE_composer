@@ -155,3 +155,15 @@ def test_usar_ortofoto_en_las_zonas(tmp_path):
     assert errores == ["z[0].ortofoto: se esperaba true o false"]
     assert ("zona 'Z2': lleva \"ortofoto\": true, pero el plano no tiene la sección \"ortofoto\""
             in error(tmp_path, plano_v6(zonas=[zona(), zona("Z2", ortofoto=True)])))
+
+
+def test_titulo_en_las_zonas():
+    """«titulo» (opcional): el cuadro de título del borrador; sin la clave, sin cuadro."""
+    from componedor.plano_zonas import leer_zonas
+    from componedor.titulo_detalle import TituloDetalle
+
+    errores = []
+    zonas = leer_zonas([zona(), zona("Z2", titulo={"texto": "CORTE A-A", "marco": False})], "d1", "z", errores)
+    assert errores == [] and [z.titulo for z in zonas] == [None, TituloDetalle("CORTE A-A", False)]
+    assert leer_zonas([zona(titulo={"texto": 3})], "d1", "z", errores) == []
+    assert errores == ["z[0].titulo.texto: se esperaba el nombre del detalle (un texto no vacío)"]

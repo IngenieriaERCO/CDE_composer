@@ -81,7 +81,7 @@ from componedor.cuadricula import InformeCuadricula
 from componedor.cuadricula import armar as armar_cuadricula
 from componedor.cuadricula import dibujar as dibujar_cuadricula
 from componedor.cuadricula import verificar as verificar_cuadricula
-from componedor.etiquetas_escala import DetalleParaEtiqueta, colocar_etiquetas
+from componedor.etiquetas_escala import CuadroPuesto, DetalleParaEtiqueta, colocar
 from componedor.firmas import FirmaPedida, insertar_firmas, verificar_firmas
 from componedor.formato import (
     EPS_MM,
@@ -151,6 +151,7 @@ from componedor.simbolos import (
 )
 from componedor.tablas_hoja import TablaColocada, preparar_tablas
 from componedor.tablas_pdf import verificar_tabla
+from componedor.titulos_pdf import dibujar_marcos, peso_marcos, verificar_marcos
 from componedor.textos_pdf import corregir_tounicode, escribir_textos, verificar_textos
 from componedor.transformaciones import rect_papel_a_pdf
 from componedor.unidades import mm_a_pt
@@ -201,6 +202,7 @@ class ResultadoComposicion:
     rosa: InformeRosa | None = None  # None: el formato no tiene rosa (o no tiene plantilla)
     rotulo: dict[str, str] = field(default_factory=dict)  # valor final de cada campo de texto
     etiquetas: list[str] = field(default_factory=list)  # ids de detalles con etiqueta ESC
+    titulos: list[str] = field(default_factory=list)  # ids de detalles con cuadro de título
     notas: NotasMaquetadas | None = None  # cuántas notas, líneas y a qué altura (4.2a)
     simbolos: list[ColocacionSimbolo] = field(default_factory=list)  # convenciones (4.2b)
     muestras: list[ColocacionMuestra] = field(default_factory=list)  # línea y relleno (9a)
@@ -239,6 +241,7 @@ class _Textos:
     biblioteca: Biblioteca | None = None
     firmas: list[FirmaPedida] = field(default_factory=list)
     muestras: list[ColocacionMuestra] = field(default_factory=list)  # línea y relleno (9a)
+    cuadros: list[CuadroPuesto] = field(default_factory=list)  # cuadros de título (su marco)
 
 
 def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
@@ -325,7 +328,9 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
                                     f"«{carpeta_copia(plano.ruta_copia)}»: {e}")
     resultado.advertencias = advertencias
     resultado.rotulo = valores
-    resultado.etiquetas = [t.ruta.split(".", 1)[1] for t in textos.etiquetas]
+    resultado.etiquetas = [t.ruta.split(".", 1)[1] for t in textos.etiquetas
+                           if t.ruta.startswith("etiqueta_escala.")]
+    resultado.titulos = [c.id for c in textos.cuadros]
     resultado.notas = textos.notas
     resultado.simbolos = textos.simbolos
     resultado.muestras = textos.muestras
@@ -583,12 +588,12 @@ def _textos(plano: Plano, formato: Formato, colocados: list[tuple],
                                  fuente, plano.carpeta)
     except RotuloInvalido as e:
         raise PlanoNoComponible(f"No se compone el plano. {e}") from e
-    etiquetas, avisos = colocar_etiquetas(
-        [DetalleParaEtiqueta(c.id, c.dibujo, c.escala, detalle.etiqueta_escala)
+    etiquetas, avisos, cuadros = colocar(
+        [DetalleParaEtiqueta(c.id, c.dibujo, c.escala, detalle.etiqueta_escala, detalle.titulo)
          for detalle, _, _, c in colocados],
         formato.zonas[ZONA], [(e.nombre, e.rect) for e in elementos], fuente)
     return (_Textos(fuente, rotulo.textos, etiquetas, rotulo.notas, rotulo.simbolos,
-                    rotulo.biblioteca, rotulo.firmas, rotulo.muestras), rotulo.valores,
+                    rotulo.biblioteca, rotulo.firmas, rotulo.muestras, cuadros), rotulo.valores,
             rotulo.advertencias + avisos)
 
 
@@ -677,6 +682,9 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
             for t in tablas:
                 trazos_tablas.append(peso_trazos(t.documento[0].get_drawings()))
                 base.show_pdf_page(rect_papel_a_pdf(t.rect, formato.alto_mm), t.documento, 0)
+            # Cuadros de título: el marco con fondo blanco, encima de detalles y tablas y debajo
+            # de los textos (su nombre y su escala van con los demás textos).
+            dibujar_marcos(base, textos.cuadros, formato.alto_mm)
             todos = textos.rotulo + textos.etiquetas
             if localizacion is not None:  # debajo de los textos del rótulo
                 insertar_localizacion(base, formato.alto_mm, localizacion)
@@ -696,7 +704,8 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
         problemas = _verificar(temporal, formato, informe, [c for *_, c in colocados],
                                trazos_base, trazos_por_detalle, imagenes_base, todos,
                                textos.notas, textos.simbolos, textos.firmas, informe_orto,
-                               cuadriculas, localizacion, textos.muestras, list(tablas), trazos_tablas)
+                               cuadriculas, localizacion, textos.muestras, list(tablas), trazos_tablas,
+                               textos.cuadros)
         if problemas:
             raise PlanoNoComponible(
                 "La verificación del PDF compuesto falló; no se generó el plano:\n"
@@ -758,7 +767,7 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                cuadriculas: list[InformeCuadricula] = (),
                localizacion: ImagenLocalizacion | None = None,
                muestras: list[ColocacionMuestra] = (), tablas: list[TablaColocada] = (),
-               trazos_tablas: list[int] = ()) -> list[str]:
+               trazos_tablas: list[int] = (), cuadros: list[CuadroPuesto] = ()) -> list[str]:
     """Mide el PDF guardado. Devuelve la lista de problemas (vacía si todo está bien)."""
     with pymupdf.open(ruta) as final:
         page = final[0]
@@ -772,18 +781,23 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
         textos_mal += verificar_cuadricula(page, list(cuadriculas), formato.alto_mm)
         textos_mal += verificar_localizacion(page, localizacion, formato.alto_mm)
         trazos = page.get_drawings()
-        esperados = trazos_base + sum(trazos_por_detalle) + sum(trazos_tablas)
+        marcos = peso_marcos(list(cuadros))
+        esperados = trazos_base + sum(trazos_por_detalle) + sum(trazos_tablas) + marcos
         # Por peso (relleno y borde por separado: comprobacion_dibujo.peso_trazo), así no
         # importa si get_drawings() junta un relleno y un borde del mismo camino al insertar.
-        grupos = cortar_por_peso(trazos, [trazos_base, *trazos_por_detalle, *trazos_tablas])
+        grupos = cortar_por_peso(trazos, [trazos_base, *trazos_por_detalle, *trazos_tablas]
+                                 + ([marcos] if marcos else []))
         if grupos is None:
             # Los trazos de cada detalle se separan por su orden de dibujo; si el conteo no
             # cuadra no se puede saber cuáles son de quién: error, nunca verificación a ciegas.
             return [f"no se pudo separar el dibujo de cada detalle: la hoja tiene "
                     f"{peso_trazos(trazos)} trazos (relleno y borde por separado) y se esperaban "
                     f"{esperados} (hoja base {trazos_base} + detalles "
-                    f"{' + '.join(map(str, trazos_por_detalle))} + tablas {sum(trazos_tablas)})"]
+                    f"{' + '.join(map(str, trazos_por_detalle))} + tablas {sum(trazos_tablas)}"
+                    + (f" + marcos de título {marcos}" if marcos else "") + ")"]
         problemas = []
+        if marcos:
+            problemas += verificar_marcos(list(cuadros), grupos[-1], formato.alto_mm)
         for t, propios in zip(tablas, grupos[1 + len(colocados):]):
             problemas += _verificar_tabla(page, t, propios, formato.alto_mm)
         for colocado, propios in zip(colocados, grupos[1:1 + len(colocados)]):

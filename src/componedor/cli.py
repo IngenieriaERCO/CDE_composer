@@ -612,6 +612,8 @@ def texto_rosa_y_rotulo(r: ResultadoComposicion) -> list[str]:
     if r.rotulo or r.etiquetas:
         ids = ", ".join(r.etiquetas) if r.etiquetas else "ninguno"
         lineas.append(f"Etiquetas \"ESC: 1:N\": {len(r.etiquetas)} ({ids}).")
+    if r.titulos:
+        lineas.append(f"Cuadros de título: {len(r.titulos)} ({', '.join(r.titulos)}).")
     return lineas
 
 

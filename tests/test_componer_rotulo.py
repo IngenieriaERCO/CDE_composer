@@ -320,3 +320,65 @@ def test_hoja_y_de_con_el_mismo_centro_en_el_pdf(entorno):
                    if w[4] in ("1", "12") and w[0] * k > 805}
     assert centros["1"] == pytest.approx(centros["12"], abs=0.1)
     assert centros["1"] == pytest.approx((812.9 + 827.4) / 2, abs=0.1)
+
+
+# --- cuadro de título por detalle ----------------------------------------------------------------
+
+def _marcos(ruta):
+    with pymupdf.open(ruta) as doc:
+        return [d for d in doc[0].get_drawings()
+                if d.get("type") == "fs" and tuple(d.get("fill") or ()) == (1.0, 1.0, 1.0)
+                and abs((d.get("width") or 0) - 0.254 * 72 / 25.4) < 1e-3]
+
+
+def test_cuadro_de_titulo_en_el_pdf(entorno, capsys):
+    titulo = {"titulo": {"texto": "Planta de cimentación"}}
+    plano = _plano(entorno, [("d1", "s", (40, 300), titulo), ("d2", "s", (40, 100))], rotulo=ROTULO)
+    r = componer_plano(plano, entorno / "p.pdf")
+    assert r.advertencias == [] and r.titulos == ["d1"] and r.etiquetas == ["d2"]
+    texto = _texto_pdf(entorno / "p.pdf")
+    # Texto real (se puede buscar), en mayúsculas, y una sola escala por detalle.
+    assert "PLANTA DE CIMENTACIÓN\nESC: 1:50" in texto and texto.count("ESC: 1:50") == 2
+    (marco,) = _marcos(entorno / "p.pdf")
+    # Dibujo de d1: X 77,3..277,3, Y 321,3..401,3 → marco centrado en X 177,3, su tope a 3 mm.
+    x0, y0, x1, y1 = marco["rect"]
+    alto_hoja = 594.0 * 72 / 25.4
+    assert (x0 + x1) / 2 * 25.4 / 72 == pytest.approx(177.3, abs=0.01)
+    assert (alto_hoja - y0) * 25.4 / 72 == pytest.approx(318.3, abs=0.01)
+    assert (y1 - y0) * 25.4 / 72 == pytest.approx(1.4 + 2.0 + 10 / 3 + 1.7, abs=0.01)
+    assert tuple(marco["color"]) == (0.0, 0.0, 0.0)
+    with pymupdf.open(entorno / "p.pdf") as doc:  # nada se rasteriza (solo el logo del rótulo)
+        assert not any(pymupdf.Rect(i["bbox"]).intersects(marco["rect"])
+                       for i in doc[0].get_image_info())
+    assert main(["componer", str(entorno / "plano.json"), "--salida", str(entorno / "q.pdf")]) == 0
+    assert "Cuadros de título: 1 (d1)." in capsys.readouterr().out
+
+
+def test_cuadro_de_titulo_sin_marco_ni_escala(entorno):
+    op = {"titulo": {"texto": "VISTA", "marco": False}, "etiqueta_escala": False}
+    r = componer_plano(_plano(entorno, [("d1", "s", (40, 300), op)]), entorno / "p.pdf")
+    assert r.advertencias == [] and r.titulos == ["d1"] and r.etiquetas == []
+    texto = _texto_pdf(entorno / "p.pdf")
+    assert "VISTA" in texto and "ESC:" not in texto
+    assert _marcos(entorno / "p.pdf") == []
+
+
+def test_cuadro_de_titulo_movido_y_sobre_otro_detalle(entorno):
+    # d1 encima de d0 (dibujos Y 131,3..211,3 y Y 47,3..127,3): movido 60 mm hacia abajo, su
+    # cuadro queda sobre el dibujo de d0: se dibuja igual y se avisa.
+    op = {"titulo": {"texto": "VISTA", "desplazamiento_mm": [0, -60]}}
+    detalles = [("d0", "s", (40, 26), {"etiqueta_escala": False}), ("d1", "s", (40, 110), op)]
+    r = componer_plano(_plano(entorno, detalles), entorno / "p.pdf")
+    assert r.titulos == ["d1"]
+    assert r.advertencias == ["Advertencia: el título «VISTA» del detalle 'd1' se monta sobre el "
+                              "dibujo de 'd0'."]
+    (marco,) = _marcos(entorno / "p.pdf")
+    alto_hoja = 594.0 * 72 / 25.4
+    assert (alto_hoja - marco["rect"].y0) * 25.4 / 72 == pytest.approx(131.3 - 3 - 60, abs=0.01)
+
+
+def test_cuadro_de_titulo_en_un_plano_version_1_es_error(entorno):
+    from componedor.plano import PlanoInvalido
+    with pytest.raises(PlanoInvalido) as e:
+        _plano(entorno, [("d1", "s", (40, 300), {"titulo": {"texto": "A"}})], version=1)
+    assert "titulo" in str(e.value)

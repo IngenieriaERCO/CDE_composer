@@ -22,6 +22,8 @@ Esquema (versión 1):
       "tablas": {"separador_decimal": ",",     (opcional: cómo se escriben los números de las tablas
                  "separador_miles": ".",        y su letra, Arial Narrow; normal, negrita, cursiva
                  "fuentes": {"normal": "C:/Windows/Fonts/ARIALN.TTF", ...}}   y negrita_cursiva)
+      "titulos": {"correcciones":              (opcional: palabras que se corrigen en el nombre
+                  {"CIMENTACION": "CIMENTACIÓN"}}  que se propone a cada cuadro de título)
       "modelspace": false,                     (opcional: false apaga «Cargar DXF» en la barra
                                                 y la lista de bloques del DXF; true)
       "editor": {
@@ -96,8 +98,8 @@ from componedor.recorte_detalle import (
 
 VERSION = 1
 CLAVES_GENERALES = ("version", "formato", "carpeta_simbolos", "margen_detalle_mm",
-                    "carpeta_bloques", "carpeta_tablas", "tablas", "modelspace", "editor",
-                    "componer", "exportador", "ortofoto")
+                    "carpeta_bloques", "carpeta_tablas", "tablas", "titulos", "modelspace",
+                    "editor", "componer", "exportador", "ortofoto")
 # Por sección: (obligatorias, opcionales, {clave: "carpeta" | "archivo"} de las que deben existir).
 SECCIONES = {
     "editor": (("paquetes", "salida"), ("notas", "firmas", "proyecto"),
@@ -313,6 +315,36 @@ def leer_config_tablas(ruta: Path | str | None) -> ConfigTablas:
         raise ConfigInvalida(f"El archivo de configuración '{ruta}' tiene {len(problemas)} problema(s):\n"
                              + "\n".join(f"- {p}" for p in problemas))
     return ConfigTablas(tuple((k, Path(v)) for k, v in fuentes.items()), decimal, miles)
+
+
+def leer_config_titulos(ruta: Path | str | None) -> dict[str, str]:
+    """Las correcciones de la sección "titulos" (palabra sin tilde → con tilde, en mayúsculas), que
+    se aplican al nombre que se propone a un cuadro de título. Sin la sección: ninguna."""
+    if ruta is None:
+        return {}
+    ruta = Path(ruta)
+    seccion = _leer_json(ruta).get("titulos")
+    if seccion is None:
+        return {}
+    problemas = []
+    if not isinstance(seccion, dict):
+        problemas.append("titulos: se esperaba {\"correcciones\": {\"CIMENTACION\": \"CIMENTACIÓN\", ...}}.")
+        seccion = {}
+    for clave in sorted(set(seccion) - {"correcciones"}):
+        problemas.append(f"titulos.{clave}: clave desconocida (se admite correcciones).")
+    correcciones = seccion.get("correcciones", {})
+    if not isinstance(correcciones, dict):
+        problemas.append("titulos.correcciones: se esperaba {\"PALABRA\": \"PALABRA CON TILDE\", ...}.")
+        correcciones = {}
+    for clave, valor in correcciones.items():
+        if (not isinstance(valor, str) or not clave.strip() or not valor.strip()
+                or len(clave.split()) != 1 or len(valor.split()) != 1):
+            problemas.append(f"titulos.correcciones.{clave}: se esperaba una palabra (sin espacios) "
+                             f"en cada lado.")
+    if problemas:
+        raise ConfigInvalida(f"El archivo de configuración '{ruta}' tiene {len(problemas)} problema(s):\n"
+                             + "\n".join(f"- {p}" for p in problemas))
+    return {k.strip().upper(): v.strip().upper() for k, v in correcciones.items()}
 
 
 def leer_config_ortofoto(ruta: Path | str) -> ConfigOrtofoto:

@@ -21,6 +21,8 @@ plano tiene zonas):
 - `ortofoto` (opcional, solo `true`): el borrador lleva marcado «Usar ortofoto»; al exportarlo, su
   detalle lleva `"ortofoto": true`. Necesita la sección "ortofoto" del plano. Una zona ya exportada
   no la lleva (la guarda su detalle).
+- `titulo` (opcional): el cuadro de título del borrador (titulo_detalle.py); al exportarlo, pasa a
+  su detalle.
 
 Una zona exportada es un detalle normal ("manifiesto", "posicion_mm") que además lleva
 `"origen": {"zona": "<nombre>"}`. Una zona sin ningún detalle que la nombre es un BORRADOR
@@ -33,9 +35,10 @@ import math
 from dataclasses import dataclass
 
 from componedor.plano_dxf import leer_escala
+from componedor.titulo_detalle import TituloDetalle, leer_titulo
 
 CLAVES_ZONA = {"nombre", "zona", "capas", "excluir", "escala", "centro_mm", "tamano_m",
-               "escala_dibujo", "etiqueta_escala", "ortofoto"}
+               "escala_dibujo", "etiqueta_escala", "ortofoto", "titulo"}
 CLAVES_ORIGEN_ZONA = {"zona"}
 
 
@@ -52,6 +55,7 @@ class ZonaPlano:
     escala_dibujo: float | None = None  # N de 1:N a la que está dibujada (o None)
     etiqueta_escala: bool = True  # False: sin la etiqueta «ESC: 1:N» en la hoja
     ortofoto: bool = False  # True: el borrador lleva «Usar ortofoto»
+    titulo: TituloDetalle | None = None  # cuadro de título; al exportar pasa a su detalle
 
 
 def _numero(v) -> bool:
@@ -114,11 +118,12 @@ def leer_zonas(valor, dxf: str, donde: str, errores: list[str]) -> list[ZonaPlan
         usa = z.get("ortofoto", False)
         if not isinstance(usa, bool):
             errores.append(f"{aqui}.ortofoto: se esperaba true o false")
+        titulo = leer_titulo(z["titulo"], aqui, errores) if "titulo" in z else None
         if len(errores) == n:
             zonas.append(ZonaPlano(dxf, nombre, tuple(float(v) for v in rect), escala,
                                    (float(centro[0]), float(centro[1])),
                                    (float(tamano[0]), float(tamano[1])), capas, excluir,
-                                   escala_dibujo, etiqueta, usa))
+                                   escala_dibujo, etiqueta, usa, titulo))
     return zonas
 
 

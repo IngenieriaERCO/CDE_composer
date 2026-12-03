@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-02)
+# Estado del proyecto (2026-12-03)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -36,6 +36,23 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Tablas | Tablas de Excel en el plano (T1–T3) | b64058a |
 | Mejoras | Rango de la tabla con el ratón; «Ajustar recuadro» de un bloque | f1ab555 |
 | Recuadro | «Ajustar recuadro» hacia afuera con la ortofoto; catálogo al volver a exportar; «Usar ortofoto» del borrador; borde del área | 5da4b4c |
+| Docs | Guía corta de instalación paso a paso | 88b8a67 |
+| Títulos | Cuadro de título por detalle: parte 1 (`componer`) hecha, sin commit; sigue la parte 2 (editor) | — |
+
+## Cuadro de título por detalle (en curso, 2026-12-03)
+
+El nombre del detalle y «ESC: 1:N» en una cajita con marco, como en las presentaciones del DWG
+(docs/formato_plano.md, «Cuadro de título de cada detalle»). Por partes:
+
+1. **`componer` (hecha, sin commit)**: clave `titulo` en detalles, pendientes y zonas (sin subir la
+   versión); el cuadro reemplaza la etiqueta ESC suelta; debajo, si no encima, si no aviso; movido a mano
+   con `desplazamiento_mm`; marco de 0,254 mm con fondo blanco, verificado en el PDF guardado; nombre por
+   defecto con las correcciones de tildes de `componedor.json` (`titulos.correcciones`). Medidas tomadas
+   del PDF original de PRGD (hoja 3). Los planos sin `titulo` componen idénticos.
+2. **Editor** (pendiente): casilleros «Mostrar título» y «Marco», nombre editable, arrastre, «Volver a su
+   sitio», valor inicial (activado, salvo que el dibujo ya traiga su nombre y escala) y aviso si el cuadro
+   es más ancho que el detalle.
+3. **Documentación y verificación en Edge** (pendiente).
 
 ## Recuadro hacia afuera (2026-12-02)
 
