@@ -433,7 +433,8 @@ guarda como versión 9. Ver [docs/editor.md](docs/editor.md). Comandos de revisi
 
 **Agregar bloque** (con `Abrir editor.bat`): un DXF por bloque, de `carpeta_bloques`
 (componedor.json), completo en la hoja y con la escala leída del dibujo; «Ajustar recuadro» deja ver
-más o menos del dibujo sin cambiar la escala (ver [docs/editor.md](docs/editor.md)). Con `"modelspace": false` no se muestran «Cargar DXF» ni la
+más o menos del dibujo sin cambiar la escala, también hacia afuera hasta el borde del área de dibujo (con
+ortofoto, ahí se ve la foto) (ver [docs/editor.md](docs/editor.md)). Con `"modelspace": false` no se muestran «Cargar DXF» ni la
 lista de bloques.
 
 **Planos con zonas del Model Space** (flujo viejo): se abren y se exportan con «Cargar ese DXF…»; el cuadro

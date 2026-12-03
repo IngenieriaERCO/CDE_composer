@@ -90,6 +90,10 @@ class Dibujo:
     # pdf.drawing.mask.zone_page_mm (desde el esquema 1.5): la zona del Model Space en la
     # página (x0, y0, x1, y1; mm, Y abajo), sin el bleed_mm. None sin máscara de recorte.
     mascara_mm: tuple[float, float, float, float] | None = None
+    # selection.window (paquete de una zona o bloque del Model Space) pasada por la matriz: la
+    # ventana que se pidió exportar, en la página (x0, y0, x1, y1; mm, Y abajo). Puede ser más
+    # grande que el dibujo («Ajustar recuadro» hacia afuera). None si no viene (informativo).
+    ventana_mm: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -198,7 +202,8 @@ def _construir(lec: "_Lector", ruta: Path) -> Manifiesto | None:
         matriz = lec.numeros("pdf.drawing.cad_to_page.matrix", 6)
         mascara = _leer_mascara(lec)
         if cmin and cmax and None not in limites and matriz:
-            dibujo = Dibujo((*cmin, *cmax), limites, MatrizCad(*matriz), mascara)
+            m = MatrizCad(*matriz)
+            dibujo = Dibujo((*cmin, *cmax), limites, m, mascara, _ventana(lec.datos, m))
 
     estado = lec.texto("validation.status")
     if estado is not None and estado not in ESTADOS_VALIDACION:
@@ -234,6 +239,21 @@ def _leer_mascara(lec: "_Lector") -> tuple[float, float, float, float] | None:
         lec.error("pdf.drawing.mask.zone_page_mm", "debe cumplir x1 > x0 e y1 > y0")
         return None
     return zona
+
+
+def _ventana(datos: dict, matriz: MatrizCad) -> tuple[float, float, float, float] | None:
+    """`selection.window` ([xmin, ymin, xmax, ymax] CAD) pasada por la matriz a mm de la página.
+    Informativa: si falta o no son cuatro números finitos con max > min, None (no se rechaza)."""
+    seleccion = datos.get("selection")
+    ventana = seleccion.get("window") if isinstance(seleccion, dict) else None
+    if not (isinstance(ventana, list) and len(ventana) == 4
+            and not any(_problema_numero(v, False, False) for v in ventana)
+            and ventana[2] > ventana[0] and ventana[3] > ventana[1]):
+        return None
+    esquinas = [matriz.cad_a_pagina(x, y) for x in (ventana[0], ventana[2])
+                for y in (ventana[1], ventana[3])]
+    return (min(x for x, _ in esquinas), min(y for _, y in esquinas),
+            max(x for x, _ in esquinas), max(y for _, y in esquinas))
 
 
 class _Lector:

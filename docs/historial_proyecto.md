@@ -3615,3 +3615,63 @@ planos conservan su rótulo idéntico al abrir y guardar. PLANO-PILOTO-FINAL y p
 igual que antes.
 
 **Pruebas**: **1712 pasan** y 1 se salta (antes 1654): `test_personas`, `test_editor_ambito_js`.
+
+### «Ajustar recuadro» hacia afuera, con la ortofoto en lo agregado (2026-12-02)
+
+Pedido: estirar un bloque con coordenadas y ortofoto (001_01_PLANTA_GENERAL) para que ocupe toda la mitad
+izquierda de la hoja, con foto y cuadrícula en lo agregado.
+
+- **Exportador**: antes de programar se probó (`data/verificacion/probar_ventana_grande.py`) que acepta una
+  ventana más grande que el dibujo: página de 451,8 × 556,6 mm, el dibujo en su sitio, ≈ 100 s, igual que la
+  ventana completa. El manifiesto no trae máscara en ese caso, pero sí `selection.window`.
+- **Por qué el PDF volvía al dibujo**: con una ventana más grande, `page_bounds_mm` es solo lo dibujado, y
+  componer recorta a eso más 1 mm. Ahora `manifiesto.Dibujo.ventana_mm` es `selection.window` pasada por la
+  matriz, y un detalle con `"ortofoto": true` se ve hasta ella más el margen (`recorte_ventana`). La foto y
+  la cuadrícula ya seguían al recorte.
+- **Planos viejos**: PLANO-PILOTO-FINAL tiene zonas del flujo viejo con ortofoto, y en una (PLANTA_GENERAL
+  1:500) algo dibujado se sale de la zona (el Exportador no lo recortó): con solo la ventana se habrían
+  cortado 2,8 mm de dibujo. Por eso el recorte es lo más grande entre «dibujo + margen» y «recuadro +
+  margen», y lo que agrega el recuadro no pasa del área de dibujo (un plano viejo no queda fuera). En esos
+  planos solo cambia hasta dónde llega la foto.
+- **Editor**: `editor_recuadro.js` cambia el tope «bloque completo» por el borde del área de dibujo
+  (`limiteDeArea`), con doble clic (`alBorde`) y el aviso «va más allá del dibujo» (`afuera`, `avisoAfuera`).
+  Un exportado con ortofoto ocupa su recuadro (`editor_logica.detalleRecortado`, con `ventana_mm` del
+  catálogo): si no, al exportarlo se encogía al dibujo.
+- **0,01 mm adentro del borde**: con el recuadro tan alto como el área (548,6 mm), la posición, que se
+  guarda redondeada a 0,01 mm, no tenía ningún valor que cupiera y componer lo rechazaba («se pasa 0.0 mm
+  por abajo»). `BORDE_MM = 0,01` deja ese margen; está muy por debajo de la tolerancia de ±0,1 mm.
+- **Medidas (001 a 1:1000, `foto_google_sat.tif` de 0,12 m/px, cuadrícula de 50 m, recuadro 319,85 ×
+  548,58 mm)**: exportar 71–80 s; componer 46–59 s; PDF de 5,14 MB con 28 mosaicos de foto (1,88 MB y
+  17–23 s el mismo plano sin ortofoto). El recorte, la foto y la cuadrícula coinciden con el recuadro a
+  ±0,1 mm. 1805 pruebas pasan, 1 se salta.
+
+### Volver a exportar a la misma escala y «Usar ortofoto» de un borrador (2026-12-02)
+
+Problema que vio el usuario: en PLANO-PILOTO-FINAL-TABLAS2 (hoja 1), al ajustar el recuadro del 001 a 1:500 (cortando
+el dibujo a la derecha) y exportarlo, el bloque «creció» 48 mm a la derecha, se acortó 24 mm arriba y se traslapó con
+UBICACIÓN - SUBESTACIÓN.
+
+- **La causa no era el recorte** («dibujo + 1 mm o recuadro + 1 mm»): el Exportador había cortado el dibujo justo en
+  el recuadro (`clip.clipped_entities` 3, `not_clipped` vacío) y el paquete en disco estaba bien. El editor mostraba
+  la página de 501,74 × 532,24 mm del paquete de las 18:29 (caja completa): volver a exportar a la misma escala da
+  **el mismo nombre de paquete**, y `registrarDetalles` se quedaba con la entrada vieja del catálogo (página, dibujo,
+  ventana, miniatura). Ahora `EditorLogica.registrarEnCatalogo` la reemplaza en el mismo objeto (conserva su id), y
+  todo lo que usa ese paquete queda al día. En «volver a exportar», el centro se toma antes de reemplazarla.
+- **«Usar ortofoto» de una zona borrador** no se guardaba: ahora `"ortofoto": true` opcional en `dxf[i].zonas[]`
+  (`plano_zonas.py`, `plano.py`: exige la sección «ortofoto»; `editor_bloques.js`, `editor_logica.js`). Sin
+  versión nueva.
+- **Pendiente, sin programar**: `recuadro_ajustado`, para recortar justo al recuadro un texto que el Exportador no
+  pudo cortar (`not_clipped`); solo si aparece un caso real.
+- **Borde del área** (arreglado después, a pedido): un exportado pegado al borde (x = 22,7), al pulsar «Ajustar
+  recuadro», volvía a borrador 0,000007 mm fuera del área (ruido de las cuentas con coordenadas CAD de millones de
+  unidades) y «Exportar» lo omitía («se sale del área de dibujo»). `EditorBloques.centroAdentro` corre el centro lo
+  justo hacia adentro solo si se sale por ruido (hasta `REDONDEO_MM` = 0,001 mm); si se sale más, no lo toca y se
+  avisa como siempre. Se aplica al volver a borrador (`aBorrador`) y al mover un lado del recuadro
+  (`cambiarRecuadro`). Prueba `test_centro_adentro_corrige_solo_el_ruido_del_borde`; en Edge, el mismo caso pegado
+  a 22,7: el recuadro empieza en 22,7 y la segunda exportación sale (TODO OK).
+
+**Pruebas**: **1808 pasan** y 1 se salta (antes 1805): `test_registrar_en_catalogo_reemplaza_el_mismo_manifiesto`, `test_usar_ortofoto_de_un_borrador`,
+`test_usar_ortofoto_en_las_zonas`. En Edge (`verificar_dos_exportaciones.mjs`): 001 a 1:500 con ortofoto, exportar,
+ajustar el recuadro y volver a exportar sin cerrar el editor: mismo manifiesto, el editor usa la página nueva
+(451,74 mm, antes 501,74), ocupa el recuadro, sin traslape, el PDF igual: TODO OK. Planos guardados (PLANO-PILOTO-FINAL,
+planoprueba2, planopruebatablas, TABLAS, TABLAS2, PGRD): idénticos a antes del cambio.

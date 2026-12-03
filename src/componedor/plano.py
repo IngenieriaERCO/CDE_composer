@@ -245,6 +245,10 @@ def plano_desde_datos(datos: dict, ruta: Path) -> Plano:
             if d.ortofoto:
                 errores.append(f"detalle '{d.id}': lleva \"ortofoto\": true, pero el plano no "
                                f"tiene la sección \"ortofoto\" (qué ortofoto usar)")
+        for z in zonas:
+            if z.ortofoto:
+                errores.append(f"zona '{z.nombre}': lleva \"ortofoto\": true, pero el plano no "
+                               f"tiene la sección \"ortofoto\" (qué ortofoto usar)")
     elif version == 4:  # la versión 4 la ponía detrás de todos: se migra así
         detalles = [replace(d, ortofoto=True) for d in detalles]
         pendientes = [replace(d, ortofoto=True) for d in pendientes]

@@ -357,14 +357,25 @@ sin cambiar la escala ni deformarlo. Aparecen 8 cuadritos amarillos (los 4 lados
 
 - al arrastrar uno se mueve ese lado (o esa esquina), de a un «Paso» de la barra (1 mm, 5 mm…); el
   dibujo no se mueve en la hoja: solo se ve más o menos de él;
-- no se agranda más allá del bloque completo ni queda de menos de 5 mm;
+- se achica (ver menos del dibujo) o se agranda **hacia afuera**, más allá del bloque completo, hasta el
+  borde del área de dibujo; nunca queda de menos de 5 mm;
+- **doble clic** en un cuadrito lleva ese lado (o los dos de una esquina) hasta el borde del área: así un
+  dibujo con ortofoto ocupa, por ejemplo, toda la mitad izquierda de la hoja;
+- lo agregado hacia afuera, **con «Usar ortofoto»**, muestra la foto y la cuadrícula, en el editor y en el
+  PDF (el PDF se recorta al recuadro más el margen de 1 mm, no al dibujo). **Sin ortofoto** queda en
+  blanco: cuenta para «cabe» y traslapes, pero en el PDF el bloque se recorta a su dibujo;
 - si el recuadro corta el dibujo, se avisa (en Selección y en Advertencias): lo de afuera no sale;
 - **Restablecer (bloque completo)** vuelve a mostrarlo entero; **Terminar** (o Esc) sale del modo.
 
 Un bloque **ya exportado** también se ajusta: al pulsar «Ajustar recuadro» vuelve a estar «por
 exportar» (con aviso). Si no se cambia nada, «Terminar» lo deja exportado como estaba; si se cambia,
 hay que exportarlo otra vez, y el paquete viejo pasa a `_para_borrar`. En el plano.json el recuadro es
-el `rect` de su zona: no hay versión nueva.
+el `rect` de su zona: no hay versión nueva. El paquete nuevo tiene el mismo nombre que el viejo (el
+nombre lleva la escala, no el recuadro): el editor reemplaza en su lista los datos del viejo (página,
+dibujo, recuadro, miniatura) y todo lo que use ese paquete en el plano se ve con los nuevos.
+
+Un borrador que todavía no se exportó guarda en el plano.json si tiene marcado «Usar ortofoto»
+(`"ortofoto": true` en su zona) y al abrir el plano vuelve marcado.
 
 Si el DXF cambia en el disco, hay que quitar el bloque y agregarlo otra vez (el tamaño puede haber
 cambiado). En el plano.json es una zona del tamaño del dibujo: no hay versión nueva.

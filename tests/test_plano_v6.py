@@ -140,3 +140,18 @@ def test_mostrar_escala_en_las_zonas(tmp_path):
     assert [z.etiqueta_escala for z in plano.zonas] == [True, False]
     assert "dxf[0].zonas[0].etiqueta_escala: se esperaba true o false" in error(
         tmp_path, plano_v6(zonas=[zona(etiqueta_escala="no")]))
+
+
+def test_usar_ortofoto_en_las_zonas(tmp_path):
+    """«ortofoto» (opcional, solo true): el borrador con «Usar ortofoto»; sin la clave, sin foto
+    (las zonas de antes siguen igual). Sin la sección "ortofoto" del plano, no vale."""
+    from componedor.plano_zonas import leer_zonas
+
+    errores = []
+    zonas = leer_zonas([zona(), zona("Z2", ortofoto=True), zona("Z3", ortofoto=False)], "d1", "z", errores)
+    assert errores == [] and [z.ortofoto for z in zonas] == [False, True, False]
+    errores = []
+    assert leer_zonas([zona(ortofoto="si")], "d1", "z", errores) == []
+    assert errores == ["z[0].ortofoto: se esperaba true o false"]
+    assert ("zona 'Z2': lleva \"ortofoto\": true, pero el plano no tiene la sección \"ortofoto\""
+            in error(tmp_path, plano_v6(zonas=[zona(), zona("Z2", ortofoto=True)])))

@@ -104,6 +104,13 @@ La página de cada paquete trae el margen de la exportación (5 mm). En la hoja 
 página entera**: se recorta a su dibujo (`page_bounds_mm`) más el margen (`margen_mm` del
 detalle o, sin él, `margen_detalle_mm` de `componedor.json`, 1 mm), sin salirse de la página.
 
+Excepción: un detalle con `"ortofoto": true` (y la sección `ortofoto` en el plano) cuyo paquete trae
+`selection.window` (bloques y zonas del Model Space) se ve también hasta **su recuadro** (esa ventana
+pasada por la matriz) más el margen. El recuadro puede ser más grande que el dibujo («Ajustar recuadro»
+hacia afuera): ahí se ven la foto y la cuadrícula. Lo dibujado nunca se corta (si algo se sale de la
+ventana, como en algunos paquetes viejos, se sigue viendo) y lo que agrega el recuadro no pasa del área
+de dibujo. No hay clave nueva ni versión.
+
 - `posicion_mm` **sigue siendo la esquina de la página entera**: el dibujo no se mueve al
   cambiar el margen; solo se ve más o menos borde. Un plano viejo abre y se compone con el
   dibujo en el mismo sitio (con 1 mm de borde en lugar de 5).
@@ -721,6 +728,7 @@ plano guarda todas las zonas, exportadas o no, en la entrada de su DXF:
 | `centro_mm` | Centro de la PÁGINA en la hoja (mm de papel, Y hacia arriba). |
 | `tamano_m` | Tamaño real de la zona (para la caja en la hoja). |
 | `etiqueta_escala` | Opcional, solo `false`: el borrador no lleva «ESC: 1:N» («Mostrar escala» desmarcado); al exportarla, su detalle lo hereda. |
+| `ortofoto` | Opcional, solo `true`: el borrador lleva «Usar ortofoto»; al exportarla, su detalle lleva `"ortofoto": true`. Necesita la sección `ortofoto` del plano. Una zona exportada no lo lleva (lo guarda su detalle). Sin versión nueva: un plano sin el campo abre igual. |
 | `escala_dibujo` | Opcional: «1:N» a la que está dibujada la zona (la del texto «ESC 1:N» o la que eligió el usuario), o null. Sin el campo, no se sabe. Solo sirve para avisar si se exporta a otra escala. |
 
 - **Exportada**: un detalle normal (`manifiesto`, `posicion_mm`) con `"origen": {"zona":

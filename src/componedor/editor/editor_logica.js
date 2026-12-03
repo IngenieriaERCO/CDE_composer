@@ -119,9 +119,30 @@
   function recorteDetalle(detalle, margen) {
     const [ancho, alto] = detalle.tamano_pagina_mm;
     if (margen === null || margen === undefined || !detalle.limites_dibujo_mm) return [0, 0, ancho, alto];
-    const l = detalle.limites_dibujo_mm;
+    const l = detalle.recorte_base_mm || detalle.limites_dibujo_mm;
     return [Math.max(0, l[0] - margen), Math.max(0, l[1] - margen),
       Math.min(ancho, l[2] + margen), Math.min(alto, l[3] + margen)];
+  }
+
+  /** El detalle para medir lo que se ve: con ortofoto y recuadro exportado (ventana_mm), su recuadro
+   *  y su dibujo juntos (recorte_detalle.recorte_ventana): el recuadro puede ir más allá del dibujo y
+   *  ahí va la foto, pero lo dibujado nunca se corta. Sin ortofoto, el mismo detalle. */
+  function detalleRecortado(detalle, conFoto) {
+    if (!(conFoto && detalle && detalle.ventana_mm && detalle.limites_dibujo_mm)) return detalle;
+    const v = detalle.ventana_mm;
+    const l = detalle.limites_dibujo_mm;
+    return Object.assign({}, detalle, { recorte_base_mm: [Math.min(v[0], l[0]), Math.min(v[1], l[1]), Math.max(v[2], l[2]), Math.max(v[3], l[3])] });
+  }
+
+  /** Lo que se ve en la hoja de un exportado con ortofoto, como componer: su dibujo más el margen y,
+   *  junto, su recuadro más el margen sin salir de `zona` (un plano viejo no queda fuera del área). */
+  function visibleConFoto(detalle, pos, margen, zona) {
+    const dibujo = visibleEnPapel(detalle, pos, margen);
+    if (!detalle.ventana_mm || margen === null || margen === undefined) return dibujo;
+    const v = visibleEnPapel(Object.assign({}, detalle, { recorte_base_mm: detalle.ventana_mm }), pos, margen);
+    const w = [Math.max(v[0], zona[0]), Math.max(v[1], zona[1]), Math.min(v[2], zona[2]), Math.min(v[3], zona[3])];
+    if (w[2] <= w[0] || w[3] <= w[1]) return dibujo;
+    return [Math.min(dibujo[0], w[0]), Math.min(dibujo[1], w[1]), Math.max(dibujo[2], w[2]), Math.max(dibujo[3], w[3])];
   }
 
   /** Lo que se ve del detalle en papel con la página en pos. */
@@ -317,6 +338,35 @@
     return base + "_" + n;
   }
 
+  /**
+   * Registra en `catalogo` (se modifica) los detalles que devolvió una exportación. Uno nuevo se agrega
+   * con un id único. Uno cuyo manifiesto ya está se REEMPLAZA en el mismo objeto, conservando su id:
+   * volver a exportar a la misma escala da el mismo nombre de paquete, pero con otra página, dibujo,
+   * ventana y miniatura; como las colocaciones apuntan a ese objeto, todas quedan al día.
+   * Devuelve {entradas, nuevos, cambiados}.
+   */
+  function registrarEnCatalogo(catalogo, detalles) {
+    const entradas = [];
+    let nuevos = 0;
+    let cambiados = 0;
+    for (const d of detalles || []) {
+      let e = catalogo.find((x) => normalizarRuta(x.manifiesto) === normalizarRuta(d.manifiesto));
+      if (!e) {
+        e = Object.assign({}, d, { id: idUnico(d.id, new Set(catalogo.map((x) => x.id))) });
+        catalogo.push(e);
+        nuevos++;
+      } else {
+        const id = e.id;
+        const antes = JSON.stringify(Object.assign({}, e, { id: null }));
+        for (const k of Object.keys(e)) delete e[k];
+        Object.assign(e, d, { id });
+        if (JSON.stringify(Object.assign({}, e, { id: null })) !== antes) cambiados++;
+      }
+      entradas.push(e);
+    }
+    return { entradas, nuevos, cambiados };
+  }
+
   function zonaEditable(datos) {
     const zona = datos.zonas.find((z) => z.nombre === ZONA_EDITABLE);
     return zona ? zona.rect_mm : null;
@@ -386,7 +436,7 @@
       const d = {
         id: c.id,
         manifiesto: c.detalle.manifiesto,
-        posicion_mm: redondearDetalle(c.pos, c.detalle, margenDe(c, datos), zona),
+        posicion_mm: redondearDetalle(c.pos, detalleRecortado(c.detalle, usaOrtofoto(c)), margenDe(c, datos), zona),
       };
       if (etiqueta === false) {
         d.etiqueta_escala = false;
@@ -408,7 +458,7 @@
     };
     if (pendientes.length || conZona.length) {
       nuevo.dxf = dxfParaGuardar(pendientes.map((c) => c.bloque.dxf).concat(dxfsZonas), original);
-      const zonas = zonasParaGuardar(conZona);
+      const zonas = zonasParaGuardar(conZona, conOrtofoto);
       for (const d of nuevo.dxf) {
         if (zonas.has(d.id)) d.zonas = zonas.get(d.id);
         else delete d.zonas;
@@ -721,6 +771,13 @@
       const borrador = { id: z.nombre, escala: z.escala, centro, bloque: Object.assign(zonaDeColocacion(z).bloque,
         { sugerida: B.escalaSugerida(z.tamano_m, margenDe(null, datos), zona) }) };
       if (z.etiqueta_escala === false) borrador.etiqueta_escala = false; // «Mostrar escala» desmarcado
+      if (z.ortofoto === true) { // «Usar ortofoto» marcado
+        if (!ortofoto) {
+          errores.push("zonas: '" + z.nombre + "' lleva \"ortofoto\": true, pero el plano no tiene la sección \"ortofoto\".");
+          continue;
+        }
+        borrador.ortofoto = true;
+      }
       colocaciones.push(borrador);
     }
     if (errores.length) return vacio(errores);
@@ -743,14 +800,16 @@
         tamano_m: z.tamano_m.slice(), caja_exacta: true, sugerida: null, escalas: B.ESCALAS, zona: datosZona } });
   }
 
-  /** Las zonas del plano para guardar: por id de DXF, la lista "zonas" (versión 6). */
-  function zonasParaGuardar(colocaciones) {
+  /** Las zonas del plano para guardar: por id de DXF, la lista "zonas" (versión 6). conOrtofoto: el
+   *  plano tiene la sección "ortofoto" (sin ella, un borrador no escribe "ortofoto"). */
+  function zonasParaGuardar(colocaciones, conOrtofoto) {
     const porDxf = new Map();
     for (const c of colocaciones) {
       let z;
-      if (c.bloque && c.bloque.zona) { // borrador: su escala y su centro
+      if (c.bloque && c.bloque.zona) { // borrador: su escala, su centro y «Usar ortofoto»
         z = { dxf: c.bloque.dxf, guardar: B.zonaParaGuardar(Object.assign({ nombre: c.bloque.nombre,
-          tamano_m: c.bloque.tamano_m }, c.bloque.zona), c.escala, c.centro, c.etiqueta_escala) };
+          tamano_m: c.bloque.tamano_m }, c.bloque.zona), c.escala, c.centro, c.etiqueta_escala,
+          !!conOrtofoto && c.ortofoto === true) };
       } else if (c.zona && c.detalle) { // exportada: la escala y el centro del detalle de hoy
         const t = c.detalle.tamano_pagina_mm;
         z = { dxf: c.zona.dxf, guardar: B.zonaParaGuardar(c.zona, c.detalle.escala,
@@ -783,6 +842,8 @@
     margenValido,
     etiquetaInicial,
     recorteDetalle,
+    detalleRecortado,
+    visibleConFoto,
     visibleEnPapel,
     clampDetalle,
     centrarDetalle,
@@ -798,6 +859,7 @@
     claveSobreElemento,
     advertencias,
     idUnico,
+    registrarEnCatalogo,
     zonaEditable,
     serializarPlano,
     objetoPlano,

@@ -87,6 +87,8 @@
   const RC = window.EditorRecuadro;
   const PB = () => window.EditorPanelBloques || null;
   let ajuste = null; // {id, original (el exportado antes de volver a «por exportar») | null, cambiado}
+  let toqueRecuadro = null; // {id, t, tiempo}: el último clic en un tirador del recuadro (doble clic)
+  const DOBLE_CLIC_MS = 450;
   const ultimasPrevias = new Map(); // id → {previa, rect}: la última vista previa lista de cada bloque
   let ultimasAdvertencias = [];
 
@@ -141,8 +143,12 @@
   B.fijarMargenHoja(L.margenDe(null, DATOS));
   const margenDe = (c) => L.margenDe(c, DATOS);
   const paginaBloque = (c) => B.paginaMm(c.bloque.tamano_m, c.escala, B.margenHoja());
+  // Un exportado con ortofoto se ve también hasta su recuadro (ventana_mm), no solo su dibujo, sin
+  // salir del área: como componer (recorte_detalle.recorte_ventana).
+  const conFoto = (c) => c.ortofoto === true && !!estado.ortofoto;
+  const vistoDe = (c) => L.detalleRecortado(c.detalle, conFoto(c));
   const paginaDe = (c) => esBloque(c) ? B.rectCentrado(c.centro, paginaBloque(c))
-    : L.visibleEnPapel(c.detalle, c.pos, margenDe(c));
+    : conFoto(c) ? L.visibleConFoto(c.detalle, c.pos, margenDe(c), ZONA) : L.visibleEnPapel(c.detalle, c.pos, margenDe(c));
   const dibujoDe = (c) => esBloque(c) ? B.rectDibujo(c.centro, paginaBloque(c), B.margenHoja())
     : L.dibujoEnPapel(c.detalle, c.pos);
   const escalaDe = (c) => esBloque(c) ? c.escala : c.detalle.escala;
@@ -789,7 +795,8 @@
         const pp = L.rectPapelAPantalla([q.x, q.y, q.x, q.y], ESCALA);
         const t = nodoSvg("rect", { class: "tirador recuadro", "data-tirador": q.t, x: pp.x - TIRADOR_PX / 2, y: pp.y - TIRADOR_PX / 2,
           width: TIRADOR_PX, height: TIRADOR_PX, style: "cursor: " + q.cursor }, g);
-        nodoSvg("title", {}, t).textContent = "Arrastre para ver más o menos del dibujo (la escala no cambia)";
+        nodoSvg("title", {}, t).textContent = "Arrastre para ver más o menos del dibujo (la escala no cambia); " +
+          "doble clic: ese lado hasta el borde del área de dibujo";
         t.addEventListener("pointerdown", (ev) => empezarRecuadro(ev, c, q.t));
       }
     } else if (c.id === estado.seleccion) {
@@ -840,6 +847,18 @@
   /** Los límites del recuadro: {caja (el bloque completo), tinta} o null. */
   const limitesDe = (c) => (PB() ? PB().limites(esBloque(c) ? c.bloque.dxf : c.zona.dxf) : null);
 
+  /** Hasta dónde puede llegar el recuadro (rect CAD): el borde del área de dibujo, con el margen. */
+  function limiteRecuadro(c, k, base) {
+    return RC.limiteDeArea(base ? base.rect : c.bloque.zona.rect, base ? base.centro : c.centro, k, ZONA, B.margenHoja());
+  }
+
+  /** Lo que avisa el recuadro si va más allá del bloque completo ("" si no). */
+  function avisoAfuera(c) {
+    const l = limitesDe(c);
+    const rect = esBloque(c) ? (esZona(c) ? c.bloque.zona.rect : null) : c.zona ? c.zona.rect : null;
+    return l && rect ? RC.avisoAfuera(RC.afuera(rect, l.caja), c.ortofoto === true && !!estado.ortofoto) : "";
+  }
+
   /** Lo que avisa el recuadro de un bloque de archivo si corta el dibujo ("" si no). */
   function avisoRecuadro(c) {
     const l = limitesDe(c);
@@ -861,6 +880,9 @@
     if (typeof c.margen === "number") n.margen = c.margen;
     if (c.etiqueta_escala === false) n.etiqueta_escala = false;
     if (c.ortofoto === true) n.ortofoto = true;
+    // Pegado al borde del área, el centro recalculado puede quedar millonésimas de mm afuera
+    // (coordenadas CAD grandes): se deja dentro, o «Exportar» lo omitiría.
+    n.centro = B.centroAdentro(n.centro, paginaBloque(n), ZONA);
     return n;
   }
 
@@ -910,6 +932,7 @@
     const cat = PB().catalogo(c.bloque.dxf);
     c.bloque.tamano_m = window.EditorZonas.tamanoM(rect, cat.unidades.mm_por_unidad);
     c.bloque.sugerida = B.escalaSugerida(c.bloque.tamano_m, B.margenHoja(), ZONA);
+    c.centro = B.centroAdentro(c.centro, paginaBloque(c), ZONA); // el ruido del redondeo, siempre dentro
     if (ajuste && ajuste.id === c.id) ajuste.cambiado = true;
     marcarCambios();
     actualizar();
@@ -918,6 +941,14 @@
   function empezarRecuadro(ev, c, t) {
     if (ev.button !== 0) return;
     ev.stopPropagation();
+    // Doble clic (dos toques seguidos en el mismo tirador): ese lado hasta el borde del área.
+    const ahora = Date.now();
+    const doble = toqueRecuadro && toqueRecuadro.id === c.id && toqueRecuadro.t === t && ahora - toqueRecuadro.tiempo < DOBLE_CLIC_MS;
+    toqueRecuadro = doble ? null : { id: c.id, t, tiempo: ahora };
+    if (doble) {
+      recuadroAlBorde(c, t);
+      return;
+    }
     const p = puntoPapel(ev);
     const previa = previaDe(c);
     const u = ultimasPrevias.get(c.id);
@@ -934,8 +965,17 @@
     const l = limitesDe(a.c);
     if (!k || !l) return;
     const rect = RC.ajustar(a.base.rect, a.recuadro, [p.x - a.inicio[0], p.y - a.inicio[1]], k,
-      { paso: estado.paso, caja: l.caja });
+      { paso: estado.paso, limite: limiteRecuadro(a.c, k, a.base) });
+    // Si se movió, ya no es la primera mitad de un doble clic.
+    if (!rect.every((v, i) => v === a.base.rect[i])) toqueRecuadro = null;
     cambiarRecuadro(a.c, rect, a.base);
+  }
+
+  /** Doble clic en un tirador: su lado hasta el borde del área de dibujo (el dibujo no se mueve). */
+  function recuadroAlBorde(c, t) {
+    const k = kDe(c);
+    if (!k) return;
+    cambiarRecuadro(c, RC.alBorde(c.bloque.zona.rect, t, limiteRecuadro(c, k)));
   }
 
   /** Vuelve al bloque completo (el dibujo no se mueve). */
@@ -1121,7 +1161,7 @@
     const visible = paginaDe(c);
     const dibujo = L.dibujoEnPapel(c.detalle, c.pos);
     // Se muestra exactamente lo que se guardará (0,01 mm, redondeado hacia dentro del área).
-    const guardada = L.redondearDetalle(c.pos, c.detalle, margenDe(c), ZONA);
+    const guardada = L.redondearDetalle(c.pos, vistoDe(c), margenDe(c), ZONA);
     const filas = [
       nodo("div", { class: "fila" }, ""),
       campo("X (mm)", guardada[0], 0),
@@ -1146,7 +1186,7 @@
     const botones = nodo("div", { class: "botones" });
     if (esDeArchivo(c) && c.zona) filas.push(...filasRecuadro(c));
     const acciones = [
-      ["Centrar", () => mover(c, L.centrarDetalle(c.detalle, margenDe(c), ZONA))],
+      ["Centrar", () => mover(c, L.centrarDetalle(vistoDe(c), margenDe(c), ZONA))],
       ["Traer al frente", () => reordenar(c, +Infinity)],
       ["Enviar atrás", () => reordenar(c, -Infinity)],
       ["Quitar", () => quitar(c)],
@@ -1332,11 +1372,19 @@
     if (ajuste && ajuste.id === c.id) {
       const l = limitesDe(c);
       const completo = l && RC.esCompleto(c.bloque.zona.rect, l.caja);
+      const mas = l && RC.afuera(c.bloque.zona.rect, l.caja).length > 0;
+      const menos = l && RC.cortes(c.bloque.zona.rect, l.caja).length > 0;
       const caja = nodo("div", { class: "ajuste-recuadro" });
       caja.append(nodo("div", { class: "medida" }, "Ajustando el recuadro: arrastre los cuadritos de los lados y las esquinas " +
-        "(de " + String(estado.paso).replace(".", ",") + " en " + String(estado.paso).replace(".", ",") + " mm, el «Paso» de la barra). La escala no cambia y el dibujo no se mueve."),
-      nodo("div", { class: "medida" }, completo ? "Muestra el bloque completo." : "Muestra una parte del bloque."));
+        "(de " + String(estado.paso).replace(".", ",") + " en " + String(estado.paso).replace(".", ",") + " mm, el «Paso» de la barra), " +
+        "hacia adentro o hacia afuera hasta el borde del área de dibujo. Doble clic en un cuadrito: ese lado hasta el borde. " +
+        "La escala no cambia y el dibujo no se mueve."),
+      nodo("div", { class: "medida" }, completo ? "Muestra el bloque completo."
+        : mas && !menos ? "Muestra el bloque completo y más." : mas ? "Muestra más que el bloque por un lado y menos por otro."
+          : "Muestra una parte del bloque."));
       if (aviso) caja.append(nodo("div", { class: "medida aviso-escala" }, aviso));
+      const afueraTexto = avisoAfuera(c);
+      if (afueraTexto) caja.append(nodo("div", { class: "medida", id: "aviso-recuadro-afuera" }, afueraTexto));
       const botones = nodo("div", { class: "botones" });
       const listo = nodo("button", { type: "button", class: "principal", id: "btn-terminar-recuadro" }, "Terminar");
       listo.addEventListener("click", () => { terminarAjuste(); actualizar(); });
@@ -1349,6 +1397,8 @@
       return filas;
     }
     if (aviso) filas.push(nodo("div", { class: "medida aviso-escala" }, aviso));
+    const afueraTexto = avisoAfuera(c);
+    if (afueraTexto) filas.push(nodo("div", { class: "medida", id: "aviso-recuadro-afuera" }, afueraTexto));
     const b = nodo("button", { type: "button", id: "btn-ajustar-recuadro",
       title: "Mover los lados del recuadro para ver más o menos del dibujo, sin cambiar la escala" }, "Ajustar recuadro");
     b.addEventListener("click", () => empezarAjuste(c));
@@ -1492,14 +1542,14 @@
         pintarPropiedades();
         return;
       }
-      if (numero !== null && !L.cabeDetalle(c.detalle, numero, ZONA)) {
+      if (numero !== null && !L.cabeDetalle(vistoDe(c), numero, ZONA)) {
         mensaje("Con " + mm(numero) + " mm de margen '" + c.id + "' no cabe en el área de dibujo.", "error");
         pintarPropiedades();
         return;
       }
       if (numero === null) delete c.margen;
       else c.margen = numero;
-      const dentro = L.clampDetalle(c.pos, c.detalle, margenDe(c), ZONA);
+      const dentro = L.clampDetalle(c.pos, vistoDe(c), margenDe(c), ZONA);
       if (dentro) c.pos = dentro; // si con el margen nuevo se salía, se acomoda
       marcarCambios();
       actualizar();
@@ -1819,7 +1869,7 @@
       moverCentro(c, [pos[0] + p[0] / 2, pos[1] + p[1] / 2]);
       return;
     }
-    const limitada = L.clampDetalle(pos, c.detalle, margenDe(c), ZONA);
+    const limitada = L.clampDetalle(pos, vistoDe(c), margenDe(c), ZONA);
     if (!limitada) return;
     if (limitada[0] !== c.pos[0] || limitada[1] !== c.pos[1]) {
       c.pos = limitada;
@@ -2484,23 +2534,16 @@
   }
 
   /**
-   * Agrega al catálogo los detalles de paquetes exportados desde el editor (etapa 3), si no
-   * están (por su manifiesto). Devuelve la entrada del catálogo de cada uno.
+   * Los detalles de paquetes exportados desde el editor (etapa 3) en el catálogo: uno nuevo se
+   * agrega; uno que ya estaba (mismo manifiesto: se volvió a exportar a la misma escala) se
+   * reemplaza con sus datos nuevos, y lo que lo usa en el plano queda al día. Devuelve la entrada
+   * del catálogo de cada uno.
    */
   function registrarDetalles(detalles) {
-    const salida = [];
-    let nuevos = 0;
-    for (const d of detalles || []) {
-      let entrada = CATALOGO.find((x) => x.manifiesto === d.manifiesto);
-      if (!entrada) {
-        entrada = Object.assign({}, d, { id: L.idUnico(d.id, new Set(CATALOGO.map((x) => x.id))) });
-        CATALOGO.push(entrada);
-        nuevos++;
-      }
-      salida.push(entrada);
-    }
-    if (nuevos) pintarCatalogo();
-    return salida;
+    const r = L.registrarEnCatalogo(CATALOGO, detalles);
+    if (r.nuevos || r.cambiados) pintarCatalogo();
+    if (r.cambiados) actualizar();
+    return r.entradas;
   }
 
   /**
@@ -2516,12 +2559,14 @@
       : !!c.zona && resultado.tipo === "zona" && c.detalle.escala === resultado.escala)); // volver a exportar
     if (i < 0) return false; // se quitó o se cambió mientras se exportaba
     const c = lista[i];
-    const [detalle] = registrarDetalles([resultado.detalle]);
-    // El centro: el del borrador, o (volver a exportar) el de la página del detalle de hoy.
+    // El centro: el del borrador, o (volver a exportar) el de la página del detalle de hoy. Antes
+    // de registrar: con el mismo manifiesto, la entrada del catálogo se reemplaza por la nueva.
     const centroDe = esBloque(c) ? c.centro
       : [c.pos[0] + c.detalle.tamano_pagina_mm[0] / 2, c.pos[1] + c.detalle.tamano_pagina_mm[1] / 2];
+    const [detalle] = registrarDetalles([resultado.detalle]);
     const pos = B.posicionExportada(centroDe, resultado.desde_centro_mm);
-    const limitada = L.clampDetalle(pos, detalle, margenDe(c), ZONA) || pos;
+    const limitada = L.clampDetalle(pos, L.detalleRecortado(detalle, c.ortofoto === true && !!estado.ortofoto),
+      margenDe(c), ZONA) || pos;
     const nueva = { id: c.id, detalle, pos: limitada };
     if (typeof c.margen === "number") nueva.margen = c.margen; // volver a exportar: su margen
     if (c.etiqueta_escala === false) nueva.etiqueta_escala = false;

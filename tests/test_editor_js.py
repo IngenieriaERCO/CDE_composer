@@ -450,3 +450,81 @@ def test_se_acomoda_lo_que_se_ve(entorno):
     assert r["izq"] == pytest.approx([22.7 - 36.3, 300])  # x de la página < 22,7: se ve desde 22,7
     assert r["der"] == pytest.approx([662.4 - 238.3, 300])
     assert r["cabe"] == [True, False]
+
+
+def test_con_ortofoto_lo_visible_es_el_recuadro(entorno):
+    """Un exportado con ventana_mm (recuadro más grande que el dibujo): con ortofoto, lo que se ve
+    es el recuadro más el margen; sin ortofoto (o sin ventana), el dibujo más el margen."""
+    _, datos = entorno
+    r = js("""
+      const d = Object.assign({}, entrada.datos.detalles[0], { ventana_mm: [10, 8, 250, 112] });
+      const sin = Object.assign({}, d, { ventana_mm: null });
+      return [L.visibleEnPapel(L.detalleRecortado(d, true), [30, 40], 1), L.visibleEnPapel(L.detalleRecortado(d, false), [30, 40], 1),
+              L.visibleEnPapel(L.detalleRecortado(sin, true), [30, 40], 1), L.detalleRecortado(d, false) === d,
+              L.cabeDetalle(L.detalleRecortado(Object.assign({}, d, { ventana_mm: [-400, 8, 250, 112] }), true), 1, [0, 0, 600, 500])];
+    """, {"datos": datos})
+    assert r[0] == pytest.approx([39, 47, 281, 153])
+    assert r[1] == pytest.approx([66.3, 60.3, 268.3, 142.3]) and r[2] == pytest.approx(r[1])
+    assert r[3] is True
+    assert r[4] is True  # sin salirse de la página: -400 se recorta a 0
+
+
+def test_con_ortofoto_nunca_se_corta_el_dibujo_ni_sale_del_area(entorno):
+    """Como componer (recorte_ventana): una ventana más chica que lo dibujado (paquete viejo) no corta el
+    dibujo, y lo que agrega la ventana no pasa del área."""
+    _, datos = entorno
+    r = js("""
+      const d = entrada.datos.detalles[0];  // dibujo en papel +37,3..+237,3 × +21,3..+101,3
+      const chica = Object.assign({}, d, { ventana_mm: [40, 25, 230, 95] });
+      const grande = Object.assign({}, d, { ventana_mm: [10, 8, 250, 112] });
+      return [L.visibleEnPapel(L.detalleRecortado(chica, true), [30, 40], 1),
+              L.visibleConFoto(grande, [30, 40], 1, [50, 0, 200, 600]), L.visibleConFoto(grande, [30, 40], 1, [400, 0, 500, 600])];
+    """, {"datos": datos})
+    assert r[0] == pytest.approx([66.3, 60.3, 268.3, 142.3])  # el dibujo + 1 mm, entero
+    assert r[1] == pytest.approx([50, 47, 268.3, 153])  # la ventana, hasta x = 50 y 200; el dibujo, entero
+    assert r[2] == pytest.approx([66.3, 60.3, 268.3, 142.3])  # ventana fuera del área: solo el dibujo
+
+
+def test_recuadro_tan_alto_como_el_area_cabe_al_redondear():
+    """«Ajustar recuadro» lleva el recuadro hasta 0,01 mm del borde del área (editor_recuadro.BORDE_MM):
+    así la posición, que se guarda redondeada a 0,01 mm, sigue dejando lo visible dentro del área (componer
+    no tolera ni 0,01 mm). Página de 556,600005 mm de alto, como la de 001_01_PLANTA_GENERAL."""
+    r = js("""
+      const R = require(entrada.recuadro);
+      const zona = [22.7, 22.7, 662.4, 571.3], b = R.BORDE_MM;
+      const d = { tamano_pagina_mm: [327.86, 556.600005086263], limites_dibujo_mm: [54, 146, 276, 383],
+        ventana_mm: [5, 5.000005086635497, 322.86 - 2 * b, 551.600005086263 - 2 * b] };
+      const v = L.detalleRecortado(d, true);
+      const pos = L.redondearDetalle([18.7 + b, 18.6999949 + b], v, 1, zona);
+      return { pos, visible: L.visibleEnPapel(v, pos, 1) };
+    """, {"recuadro": str(LOGICA.with_name("editor_recuadro.js"))})
+    x0, y0, x1, y1 = r["visible"]
+    assert x0 >= 22.7 - 1e-6 and y0 >= 22.7 - 1e-6 and y1 <= 571.3 + 1e-6
+    assert r["pos"] == [round(v, 2) for v in r["pos"]]
+
+
+def test_registrar_en_catalogo_reemplaza_el_mismo_manifiesto():
+    """Volver a exportar a la misma escala da el mismo manifiesto con otros datos: la entrada del
+    catálogo se reemplaza EN EL MISMO OBJETO (conserva su id), así lo que la usa queda al día. Uno
+    nuevo se agrega con id único; los mismos datos no cuentan como cambio."""
+    r = js("""
+      const viejo = {id: "p", manifiesto: "../data/p.manifest.json", tamano_pagina_mm: [501.74, 532.24],
+        limites_dibujo_mm: [29.4, 13.5, 472.9, 518.5], ventana_mm: [5, 5, 496.7, 527.2], viejo_campo: 1,
+        miniatura: {data_url: "data:viejo"}};
+      const catalogo = [viejo];
+      const colocado = {id: "p", detalle: viejo, pos: [18.71, 18.71]};
+      const nuevo = {id: "p", manifiesto: "./../data/p.manifest.json", tamano_pagina_mm: [453.43, 556.58],
+        limites_dibujo_mm: [12.4, 51.9, 448.4, 526.2], ventana_mm: [5, 5, 448.4, 551.6],
+        miniatura: {data_url: "data:nuevo"}};
+      const r1 = L.registrarEnCatalogo(catalogo, [nuevo]);
+      const r2 = L.registrarEnCatalogo(catalogo, [Object.assign({}, nuevo)]);
+      const r3 = L.registrarEnCatalogo(catalogo, [{id: "p", manifiesto: "../data/otro.manifest.json"}]);
+      return {mismo: r1.entradas[0] === viejo && colocado.detalle === viejo, n1: [r1.nuevos, r1.cambiados],
+        n2: [r2.nuevos, r2.cambiados], n3: [r3.nuevos, r3.cambiados], id3: r3.entradas[0].id,
+        visto: colocado.detalle, largo: catalogo.length};""")
+    assert r["mismo"] is True and r["n1"] == [0, 1] and r["n2"] == [0, 0]
+    assert r["visto"]["tamano_pagina_mm"] == [453.43, 556.58]
+    assert r["visto"]["ventana_mm"] == [5, 5, 448.4, 551.6]
+    assert r["visto"]["miniatura"] == {"data_url": "data:nuevo"}
+    assert r["visto"]["id"] == "p" and "viejo_campo" not in r["visto"]
+    assert r["n3"] == [1, 0] and r["id3"] == "p_2" and r["largo"] == 2

@@ -33,7 +33,7 @@ def detalle_para_editor(aceptado: PaqueteAceptado, ident: str, carpeta_editor: P
                         zona: RectMM, max_px: int = MAX_PX_MINIATURA,
                         margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM) -> dict:
     """{id, manifiesto, bloque, escala, tamano_pagina_mm, limites_dibujo_mm, cad_a_pagina,
-    mm_por_unidad, cabe, tiene_fondo, notas, estilo, miniatura: {data_url, ancho_px, alto_px}}.
+    mm_por_unidad, ventana_mm, cabe, tiene_fondo, notas, estilo, miniatura: {data_url, ancho_px, alto_px}}.
     `estilo`: {ctb, sha256, transparencia} de las opciones del manifiesto."""
     paquete = aceptado.paquete
     m = paquete.manifiesto
@@ -55,6 +55,9 @@ def detalle_para_editor(aceptado: PaqueteAceptado, ident: str, carpeta_editor: P
         "cad_a_pagina": [m.pdf.dibujo.matriz.a, m.pdf.dibujo.matriz.b, m.pdf.dibujo.matriz.c,
                          m.pdf.dibujo.matriz.d, m.pdf.dibujo.matriz.e, m.pdf.dibujo.matriz.f],
         "mm_por_unidad": m.unidades.milimetros_por_unidad,
+        # El recuadro exportado (papel, como limites_dibujo_mm): con ortofoto se recorta a él.
+        "ventana_mm": list(limites_dibujo_en_papel(m.pdf.dibujo.ventana_mm, alto, (0.0, 0.0)))
+        if m.pdf.dibujo.ventana_mm else None,
         "cabe": cabe_recortado((ancho, alto), m.pdf.dibujo.limites_pagina_mm, margen_hoja_mm,
                                zona),
         "tiene_fondo": fondo,

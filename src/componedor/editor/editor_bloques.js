@@ -162,6 +162,23 @@
     return [eje(centro[0], pagina[0], zona[0], zona[2]), eje(centro[1], pagina[1], zona[1], zona[3])];
   }
 
+  // Lo más que se corrige sin avisar: el ruido de las cuentas con coordenadas CAD grandes
+  // (millones de unidades) deja la página millonésimas de mm fuera del área; muy por debajo de la
+  // tolerancia de ±0,1 mm de las medidas.
+  const REDONDEO_MM = 0.001;
+
+  /**
+   * El centro para que la página quede dentro de la zona cuando se sale SOLO por ruido numérico
+   * (hasta REDONDEO_MM por lado): se corre lo justo hacia adentro. Si está dentro, o se sale más
+   * (eso lo avisa el editor como siempre), el centro no cambia.
+   */
+  function centroAdentro(centro, pagina, zona) {
+    const r = rectCentrado(centro, pagina);
+    const fuera = Math.max(zona[0] - r[0], zona[1] - r[1], r[2] - zona[2], r[3] - zona[3]);
+    if (!(fuera > 0) || fuera > REDONDEO_MM) return centro.slice();
+    return centroLimitado(centro, pagina, zona);
+  }
+
   /** Centro del área (donde aparece un bloque nuevo). */
   const centroZona = (zona) => [(zona[0] + zona[2]) / 2, (zona[1] + zona[3]) / 2];
 
@@ -234,7 +251,7 @@
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const esNumero = (v) => typeof v === "number" && isFinite(v);
   const CLAVES_DXF = ["archivo", "bytes", "id", "margen_mm", "sha256", "unidades", "zonas"];
-  const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "etiqueta_escala", "excluir", "nombre", "tamano_m", "zona"];
+  const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "etiqueta_escala", "excluir", "nombre", "ortofoto", "tamano_m", "zona"];
   const CLAVES_PENDIENTE = ["centro_mm", "etiqueta_escala", "id", "origen", "ortofoto"];
   const CLAVES_ORIGEN = ["bloque", "caja_exacta", "dxf", "escala", "handle", "ocurrencia", "tamano_m"];
 
@@ -381,8 +398,12 @@
         if (z.etiqueta_escala !== undefined && typeof z.etiqueta_escala !== "boolean") {
           return errores.push(donde + ".etiqueta_escala: se esperaba true o false.");
         }
+        if (z.ortofoto !== undefined && typeof z.ortofoto !== "boolean") {
+          return errores.push(donde + ".ortofoto: se esperaba true o false.");
+        }
         zonas.push({ nombre: z.nombre, rect: r.slice(), capas: solo, excluir, escala: n, centro: c.slice(),
-          tamano_m: t.slice(), dxf: dxfs.get(d.id), escala_dibujo: dibujo, etiqueta_escala: z.etiqueta_escala !== false });
+          tamano_m: t.slice(), dxf: dxfs.get(d.id), escala_dibujo: dibujo, etiqueta_escala: z.etiqueta_escala !== false,
+          ortofoto: z.ortofoto === true });
       });
     });
     return zonas;
@@ -390,13 +411,15 @@
 
   /** Una zona para la lista "zonas" del plano (versión 6). z: {nombre, rect, capas, excluir,
    *  tamano_m}; escala: N; centro: [x, y] mm (centro de la página en la hoja). etiqueta:
-   *  false = un borrador sin la etiqueta «ESC: 1:N» (en una exportada la guarda su detalle). */
-  function zonaParaGuardar(z, escala, centro, etiqueta) {
+   *  false = un borrador sin la etiqueta «ESC: 1:N» (en una exportada la guarda su detalle).
+   *  ortofoto: true = un borrador con «Usar ortofoto» (en una exportada la guarda su detalle). */
+  function zonaParaGuardar(z, escala, centro, etiqueta, ortofoto) {
     const g = { nombre: z.nombre, zona: z.rect.slice(), capas: z.capas ? z.capas.slice() : null,
       excluir: z.excluir ? z.excluir.slice() : null, escala: textoEscala(escala),
       centro_mm: [r2(centro[0]), r2(centro[1])], tamano_m: z.tamano_m.slice() };
     if (z.escala_dibujo) g.escala_dibujo = textoEscala(z.escala_dibujo); // la escala a la que está dibujada
     if (etiqueta === false) g.etiqueta_escala = false; // «Mostrar escala» desmarcado
+    if (ortofoto === true) g.ortofoto = true; // «Usar ortofoto» marcado
     return g;
   }
 
@@ -491,7 +514,7 @@
   return {
     margenHoja,
     fijarMargenHoja, EPS_MM, ESCALAS, ESCALA_MAXIMA, esNormalizada, leerEscalaEscrita, escalaAjustada, pedidosExportar, posicionExportada, paginaMm, excesoDeTamano, cabePorTamano, escalaSugerida, escalaVecina, textoEscala,
-    leerEscala, rectCentrado, rectDibujo, centroLimitado, centroZona, estadoCaja, escalaPorTirador,
+    leerEscala, rectCentrado, rectDibujo, centroLimitado, centroAdentro, REDONDEO_MM, centroZona, estadoCaja, escalaPorTirador,
     mmPorUnidadCad, centroCaja, cadAPapel, pxACad, imagenEnPapel, entradaDxf, nombreArchivo,
     leerListaDxf, leerPendiente, asignarIdsDxf, listaDxf, pendienteParaGuardar, leerZonas, zonaParaGuardar };
 });

@@ -47,6 +47,8 @@ class EntradaInventario:
     # cad_to_page [a, b, c, d, e, f] y mm reales por unidad CAD: para ubicar la ortofoto.
     cad_a_pagina: tuple[float, float, float, float, float, float] | None = None
     mm_por_unidad: float | None = None
+    # selection.window en la página (mm, Y abajo): el recuadro de un bloque o zona; None si no viene.
+    ventana_pagina_mm: tuple[float, float, float, float] | None = None
 
 
 def _matriz(m) -> tuple[float, ...] | None:
@@ -91,6 +93,7 @@ def construir_inventario(carpeta: Path | str, formato: Formato | None = None,
             limites_pagina_mm=m.pdf.dibujo.limites_pagina_mm if m else None,
             cad_a_pagina=_matriz(m),
             mm_por_unidad=m.unidades.milimetros_por_unidad if m else None,
+            ventana_pagina_mm=m.pdf.dibujo.ventana_mm if m else None,
         )
         if rect_zona is not None and m is not None:
             _evaluar_cabida(entrada, m, zona, rect_zona, margen_hoja_mm)

@@ -351,3 +351,40 @@ def test_escala_no_normalizada_en_el_plano_v3(entorno_editor):
     r = js("return L.leerPlano(entrada.texto, entrada.datos).colocaciones[0].escala;",
            {"texto": texto, "datos": datos})
     assert r == 3500
+
+
+def test_centro_adentro_corrige_solo_el_ruido_del_borde():
+    """Un exportado pegado al borde del área (x = 22,7), al volver a borrador con «Ajustar recuadro»,
+    queda 0,000007 mm afuera por el ruido de las coordenadas CAD grandes y «Exportar» lo omitía. Se
+    corre lo justo hacia adentro; dentro, o afuera de verdad (eso se avisa), el centro no cambia."""
+    r = js("""
+      const area = [22.7, 22.7, 662.4, 571.3];
+      const pagina = [448.74012, 524.23777];
+      const izq = 22.699993070339133;  // el caso medido en Edge
+      const ruido = [izq + pagina[0] / 2, 296.99999];
+      const arriba = [400, 571.3 + 0.0004 - pagina[1] / 2];  // arriba, 0,0004 mm afuera
+      const dentro = [300, 297];
+      const lejos = [22.7 - 0.5 + pagina[0] / 2, 297];  // 0,5 mm afuera: se avisa, no se toca
+      const res = {};
+      for (const [k, c] of Object.entries({ruido, arriba, dentro, lejos})) {
+        const n = B.centroAdentro(c, pagina, area);
+        res[k] = {antes: B.estadoCaja(c, pagina, area).dentro, despues: B.estadoCaja(n, pagina, area).dentro,
+          dx: n[0] - c[0], dy: n[1] - c[1], izq: B.rectCentrado(n, pagina)[0], igual: n[0] === c[0] && n[1] === c[1]};
+      }
+      // Exportar ya no lo omite: el pedido sale.
+      const cat = {dxf: {sha256: "ab", nombre: "a.dxf"}, sesion_activa: true, bloques: [{handle: "H"}]};
+      const borrador = (centro) => [{id: "x", escala: 500, centro,
+        bloque: {dxf: {sha256: "ab"}, handle: "H", tamano_m: [(pagina[0] - 2) * 0.5, (pagina[1] - 2) * 0.5], caja_exacta: true}}];
+      res.omitido = B.pedidosExportar(borrador(ruido), cat, area).omitidos.length;
+      res.omitidoArreglado = B.pedidosExportar(borrador(B.centroAdentro(ruido, pagina, area)), cat, area).omitidos.length;
+      res.tope = B.REDONDEO_MM;
+      return res;""")
+    assert r["ruido"]["antes"] is False and r["ruido"]["despues"] is True
+    assert 0 < r["ruido"]["dx"] < 1e-5 and r["ruido"]["dy"] == 0
+    assert r["ruido"]["izq"] >= 22.7 - 1e-9  # el redondeo queda dentro del área
+    assert r["arriba"]["antes"] is False and r["arriba"]["despues"] is True
+    assert -0.0005 < r["arriba"]["dy"] < 0 and r["arriba"]["dx"] == 0
+    assert r["dentro"]["igual"] is True and r["dentro"]["despues"] is True
+    assert r["lejos"]["igual"] is True and r["lejos"]["despues"] is False
+    assert r["omitido"] == 1 and r["omitidoArreglado"] == 0
+    assert r["tope"] == 0.001

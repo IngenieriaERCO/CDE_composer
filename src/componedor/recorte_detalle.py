@@ -14,6 +14,11 @@ línea del borde puede quedar fuera).
 `posicion_mm` del plano sigue siendo la esquina inferior izquierda de la PÁGINA entera del
 paquete: el dibujo no se mueve al cambiar el margen, solo cambia lo que se ve. Lo visible en la
 hoja es `visible_en_papel`; eso es lo que debe quedar dentro del área de dibujo.
+
+Un bloque CON ortofoto (paquete con `selection.window`) se recorta también a su recuadro más el
+margen (`recorte_ventana`): el recuadro puede ir más allá del dibujo («Ajustar recuadro» hacia
+afuera) y ahí va la foto con su cuadrícula, igual que en el editor. Nunca menos que el dibujo más el
+margen, y lo agregado sin salir del área de dibujo.
 """
 
 from componedor.cad_a_papel import limites_dibujo_en_papel
@@ -30,6 +35,31 @@ def recorte_pagina(tamano_pagina_mm: tuple[float, float], limites_pagina_mm: Rec
     x0, y0, x1, y1 = limites_pagina_mm
     return (max(0.0, x0 - margen_mm), max(0.0, y0 - margen_mm),
             min(ancho, x1 + margen_mm), min(alto, y1 + margen_mm))
+
+
+def recorte_ventana(tamano_pagina_mm: tuple[float, float], limites_pagina_mm: RectMM,
+                    ventana_mm: RectMM, margen_mm: float,
+                    zona_pagina_mm: RectMM | None = None) -> RectMM:
+    """Un bloque con ortofoto: su recuadro (la ventana que se exportó, que puede ser más grande que el
+    dibujo) más el margen, donde se ve la foto, pero nunca menos que su dibujo más el margen (en
+    paquetes viejos algún texto o relleno se sale de la ventana: no se corta). Lo que agrega el
+    recuadro no pasa de `zona_pagina_mm` (el área de dibujo en mm de la página), para que un plano
+    viejo no quede fuera del área. Todo en mm de la página, Y abajo."""
+    dibujo = recorte_pagina(tamano_pagina_mm, limites_pagina_mm, margen_mm)
+    v = recorte_pagina(tamano_pagina_mm, ventana_mm, margen_mm)
+    if zona_pagina_mm is not None:
+        z = zona_pagina_mm
+        v = (max(v[0], z[0]), max(v[1], z[1]), min(v[2], z[2]), min(v[3], z[3]))
+        if v[2] <= v[0] or v[3] <= v[1]:
+            return dibujo
+    return (min(dibujo[0], v[0]), min(dibujo[1], v[1]), max(dibujo[2], v[2]), max(dibujo[3], v[3]))
+
+
+def zona_en_pagina(zona: RectMM, alto_pagina_mm: float, posicion_mm: tuple[float, float]) -> RectMM:
+    """La zona (mm de papel, Y arriba) en mm de la página del detalle (Y abajo), con la página en
+    `posicion_mm` (su esquina inferior izquierda)."""
+    x, y = posicion_mm
+    return (zona[0] - x, alto_pagina_mm - (zona[3] - y), zona[2] - x, alto_pagina_mm - (zona[1] - y))
 
 
 def visible_en_papel(recorte: RectMM, alto_pagina_mm: float,

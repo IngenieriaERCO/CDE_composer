@@ -12,12 +12,15 @@ from test_componer_ortofoto import MATRIZ, POCO, X0_CAD, Y0_CAD
 
 from componedor import componer
 from componedor.componer import PlanoNoComponible, componer_plano
+from componedor.manifiesto import leer_manifiesto
 from componedor.ortofoto_pdf import papel_a_cad
 from componedor.plano import PlanoInvalido, leer_plano
 from componedor.recorte_detalle import (
     posicion_centrada_recorte,
     recorte_pagina,
+    recorte_ventana,
     visible_en_papel,
+    zona_en_pagina,
 )
 from componedor.transformaciones import rect_pdf_a_papel
 
@@ -185,3 +188,96 @@ def test_con_ortofoto_la_foto_va_detras_de_lo_que_se_ve(tmp_path):
     assert foto["rect_mm"] == pytest.approx(a.ocupado, abs=0.01)
     pagina = (30.0, 40.0, 290.0, 160.0)
     assert error_de_posicion(foto, lambda x, y: papel_a_cad((x, y), pagina, MATRIZ), tif) < 4
+
+
+# --- un bloque con el recuadro más grande que el dibujo («Ajustar recuadro» hacia afuera) ----
+# La ventana exportada (selection.window, CAD) cae en la página en (10, 8, 250, 112) mm: más que el
+# dibujo (37,3..237,3 × 18,7..98,7). Con ortofoto se recorta a ella más el margen; sin ortofoto, al dibujo.
+VENTANA_CAD = [X0_CAD + (10 - 17.3) / 20, Y0_CAD + 6 + (18.7 - 112) / 20,
+               X0_CAD + (250 - 17.3) / 20, Y0_CAD + 6 + (18.7 - 8) / 20]
+
+
+def _con_ventana(manifiesto, ventana=VENTANA_CAD):
+    datos = json.loads(manifiesto.read_text(encoding="utf-8"))
+    datos["selection"] = {"kind": "modelspace", "window": ventana}
+    manifiesto.write_text(json.dumps(datos), encoding="utf-8")
+
+
+def test_la_ventana_del_manifiesto(tmp_path):
+    crear_paquete_real(tmp_path, "a", sin_fondo=True)
+    ruta = tmp_path / "a.manifest.json"
+    assert leer_manifiesto(ruta).pdf.dibujo.ventana_mm is None  # sin selection.window
+    _con_ventana(ruta)
+    assert leer_manifiesto(ruta).pdf.dibujo.ventana_mm == pytest.approx((10, 8, 250, 112), abs=1e-6)
+    for malo in ([1, 2, 3], [5, 5, 1, 1], ["a", 0, 1, 1], None):  # informativa: no se rechaza
+        _con_ventana(ruta, malo)
+        assert leer_manifiesto(ruta).pdf.dibujo.ventana_mm is None
+    # Recorte: la ventana más el margen, sin salirse de la página (260 × 120).
+    assert recorte_ventana((260, 120), LIMITES, (10, 8, 250, 112), 1) == pytest.approx((9, 7, 251, 113))
+    assert recorte_ventana((260, 120), LIMITES, (0.5, 8, 250, 119.5), 1) == pytest.approx((0, 7, 251, 120))
+
+
+def test_la_ventana_nunca_corta_el_dibujo_ni_sale_del_area():
+    # Un paquete viejo: la ventana (la zona dibujada) más chica que lo dibujado (un texto que se salía):
+    # se sigue viendo el dibujo entero más el margen.
+    assert recorte_ventana((260, 120), LIMITES, (40, 20, 230, 90), 1) == pytest.approx((36.3, 17.7, 238.3, 99.7))
+    # Lo que agrega la ventana no pasa del área (aquí, en mm de la página, x de 20 a 200).
+    assert recorte_ventana((260, 120), LIMITES, (10, 8, 250, 112), 1, (20, 0, 200, 120)) == pytest.approx(
+        (20, 7, 238.3, 113))
+    # Ventana entera fuera del área: el dibujo más el margen.
+    assert recorte_ventana((260, 120), LIMITES, (10, 8, 250, 112), 1, (300, 0, 400, 120)) == pytest.approx(
+        recorte_pagina((260, 120), LIMITES, 1))
+    # El área de dibujo en mm de la página con la página en (30, 40) y 120 mm de alto.
+    assert zona_en_pagina(AREA, 120, (30, 40)) == pytest.approx((-7.3, -411.3, 632.4, 137.3))
+
+
+def _plano_foto(tmp_path, ortofoto=True, seccion=True):
+    escribir_formato(tmp_path / "formato.json",
+                     plantilla=crear_plantilla_sintetica(tmp_path / "rotulo.pdf"))
+    crear_paquete_real(tmp_path / "input", "a", sin_fondo=True)
+    _con_ventana(tmp_path / "input" / "a.manifest.json")
+    tif = tmp_path / "fotos" / "orto.tif"
+    crear_geotiff(tif, ancho=400, alto=200, origen=(X0_CAD - 2, Y0_CAD + 8), pixel=0.05,
+                  sinusoidal=True)
+    ruta = tmp_path / "planos" / "plano.json"
+    ruta.parent.mkdir()
+    datos = {"version": 5, "formato": "../formato.json",
+             "detalles": [{"id": "a", "manifiesto": "../input/a.manifest.json",
+                           "posicion_mm": [30.0, 40.0], **({"ortofoto": True} if ortofoto else {})}]}
+    if seccion:
+        datos["ortofoto"] = {"archivo": "../fotos/orto.tif", "bytes": tif.stat().st_size,
+                             "crs": "EPSG:9377", "crs_dibujo": "EPSG:9377", "opacidad": 1.0,
+                             "cuadricula": {"visible": True, "intervalo_m": 2}}
+    ruta.write_text(json.dumps(datos), encoding="utf-8")
+    return leer_plano(ruta)
+
+
+def test_con_ortofoto_se_respeta_el_recuadro(tmp_path):
+    """La foto y el recorte llegan al recuadro + 1 mm, no al dibujo + 1 mm; el dibujo no se mueve
+    y sigue siendo vector (la verificación final de componer, ±0,1 mm, pasa)."""
+    r = componer_plano(_plano_foto(tmp_path), tmp_path / "p.pdf", config_ortofoto=POCO)
+    (a,) = r.detalles
+    # Página en (30, 40), alto 120: la ventana (10, 8, 250, 112) + 1 mm en papel (Y arriba).
+    assert a.ocupado == pytest.approx((39, 47, 281, 153), abs=1e-4)
+    assert a.dibujo == pytest.approx(_dibujo(30, 40), abs=1e-4)  # el dibujo, en su sitio
+    assert any(c == pytest.approx(a.ocupado, abs=0.01) for c in _recortes_pdf(tmp_path / "p.pdf"))
+    assert r.ortofoto.cobertura == {"a": 1.0}
+    (foto,) = [i for i in imagenes_pdf(tmp_path / "p.pdf", 594.0) if i["filtro"] == "/DCTDecode"]
+    assert foto["rect_mm"] == pytest.approx(a.ocupado, abs=0.01)
+    pagina = (30.0, 40.0, 290.0, 160.0)
+    assert error_de_posicion(foto, lambda x, y: papel_a_cad((x, y), pagina, MATRIZ),
+                             tmp_path / "fotos" / "orto.tif") < 4
+    # La cuadrícula ocupa todo el recuadro (no solo el dibujo): líneas a la izquierda del dibujo y
+    # de borde a borde del recuadro.
+    (c,) = r.cuadriculas
+    verticales = [ln for ln in c.lineas_mm if ln[0] == ln[2]]
+    assert min(ln[0] for ln in verticales) < a.dibujo[0] - 5
+    assert all(ln[1] == pytest.approx(a.ocupado[1], abs=0.01) and ln[3] == pytest.approx(a.ocupado[3], abs=0.01)
+               for ln in verticales)
+
+
+@pytest.mark.parametrize("ortofoto, seccion", [(False, True), (False, False)])
+def test_sin_ortofoto_se_recorta_al_dibujo(tmp_path, ortofoto, seccion):
+    r = componer_plano(_plano_foto(tmp_path, ortofoto, seccion), tmp_path / "p.pdf",
+                       config_ortofoto=POCO)
+    assert r.detalles[0].ocupado == pytest.approx(_dibujo(30, 40, 1), abs=1e-4)

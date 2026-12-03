@@ -103,6 +103,9 @@ def construir_datos_editor(carpeta_paquetes: Path | str, ruta_formato: Path | st
             # Para la ortofoto (caja CAD de la página en la hoja): cad_to_page y mm por unidad.
             "cad_a_pagina": list(e.cad_a_pagina) if e.cad_a_pagina else None,
             "mm_por_unidad": e.mm_por_unidad,
+            # El recuadro exportado (papel, como limites_dibujo_mm): con ortofoto se recorta a él.
+            "ventana_mm": list(limites_dibujo_en_papel(e.ventana_pagina_mm, alto, (0.0, 0.0)))
+            if e.ventana_pagina_mm else None,
             # Cabe lo que se verá: el dibujo más el margen (no la página con el margen de la
             # exportación). Un detalle puede llevar otro margen: el editor lo vuelve a medir.
             "cabe": bool(e.cabe),

@@ -18,6 +18,9 @@ plano tiene zonas):
   textos salen de otro tamaño: el editor lo avisa.
 - `etiqueta_escala` (opcional, solo `false`): el borrador no lleva la etiqueta «ESC: 1:N» en la
   hoja (casillero «Mostrar escala»); al exportarlo, su detalle lleva `"etiqueta_escala": false`.
+- `ortofoto` (opcional, solo `true`): el borrador lleva marcado «Usar ortofoto»; al exportarlo, su
+  detalle lleva `"ortofoto": true`. Necesita la sección "ortofoto" del plano. Una zona ya exportada
+  no la lleva (la guarda su detalle).
 
 Una zona exportada es un detalle normal ("manifiesto", "posicion_mm") que además lleva
 `"origen": {"zona": "<nombre>"}`. Una zona sin ningún detalle que la nombre es un BORRADOR
@@ -32,7 +35,7 @@ from dataclasses import dataclass
 from componedor.plano_dxf import leer_escala
 
 CLAVES_ZONA = {"nombre", "zona", "capas", "excluir", "escala", "centro_mm", "tamano_m",
-               "escala_dibujo", "etiqueta_escala"}
+               "escala_dibujo", "etiqueta_escala", "ortofoto"}
 CLAVES_ORIGEN_ZONA = {"zona"}
 
 
@@ -48,6 +51,7 @@ class ZonaPlano:
     excluir: tuple[str, ...] | None = None
     escala_dibujo: float | None = None  # N de 1:N a la que está dibujada (o None)
     etiqueta_escala: bool = True  # False: sin la etiqueta «ESC: 1:N» en la hoja
+    ortofoto: bool = False  # True: el borrador lleva «Usar ortofoto»
 
 
 def _numero(v) -> bool:
@@ -107,11 +111,14 @@ def leer_zonas(valor, dxf: str, donde: str, errores: list[str]) -> list[ZonaPlan
         etiqueta = z.get("etiqueta_escala", True)
         if not isinstance(etiqueta, bool):
             errores.append(f"{aqui}.etiqueta_escala: se esperaba true o false")
+        usa = z.get("ortofoto", False)
+        if not isinstance(usa, bool):
+            errores.append(f"{aqui}.ortofoto: se esperaba true o false")
         if len(errores) == n:
             zonas.append(ZonaPlano(dxf, nombre, tuple(float(v) for v in rect), escala,
                                    (float(centro[0]), float(centro[1])),
                                    (float(tamano[0]), float(tamano[1])), capas, excluir,
-                                   escala_dibujo, etiqueta))
+                                   escala_dibujo, etiqueta, usa))
     return zonas
 
 

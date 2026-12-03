@@ -34,7 +34,52 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Limpieza | Lo de abajo | 2a94ef2 |
 | Carpetas | README por carpeta, `componedor.local.json`, `revisar-instalacion` | a015801 |
 | Tablas | Tablas de Excel en el plano (T1–T3) | b64058a |
-| Mejoras | Rango de la tabla con el ratón; «Ajustar recuadro» de un bloque | este commit |
+| Mejoras | Rango de la tabla con el ratón; «Ajustar recuadro» de un bloque | f1ab555 |
+| Recuadro | «Ajustar recuadro» hacia afuera con la ortofoto; catálogo al volver a exportar; «Usar ortofoto» del borrador; borde del área | el siguiente a f1ab555 |
+
+## Recuadro hacia afuera (2026-12-02)
+
+- «Ajustar recuadro» agranda el recuadro de un bloque más allá del bloque completo, hasta el borde del área
+  de dibujo (0,01 mm adentro, por el redondeo de la posición); doble clic en un cuadrito lleva ese lado al
+  borde. La escala y el dibujo no cambian; «Restablecer» vuelve al bloque completo.
+- **Con «Usar ortofoto»**, lo agregado muestra foto y cuadrícula en el editor y en el PDF: un detalle con
+  ortofoto se ve hasta su recuadro (`selection.window` del manifiesto, por la matriz) más el margen
+  (`recorte_detalle.recorte_ventana`; el catálogo del editor trae `ventana_mm`), sin cortar nunca lo dibujado
+  y sin salir del área de dibujo. Sin ortofoto, como antes: el PDF se recorta al dibujo. Sin clave ni versión
+  nueva del plano. En los planos viejos con ortofoto la foto llega hasta su recuadro (como ya se veía en el
+  editor); nada dibujado cambia.
+- El Exportador acepta la ventana más grande que el dibujo sin cambios (probado con 001_01_PLANTA_GENERAL).
+- **Arreglo: volver a exportar a la misma escala.** El paquete nuevo tiene el mismo nombre (el nombre lleva la
+  escala, no el recuadro), y el editor se quedaba con los datos del viejo en su catálogo: el bloque se veía con la
+  página, el dibujo y la miniatura de antes (en PLANO-PILOTO-FINAL-TABLAS2 creció 48 mm a la derecha y se
+  traslapó). Ahora la entrada se reemplaza con los datos nuevos (`EditorLogica.registrarEnCatalogo`), y todo
+  lo que usa ese paquete en el plano queda al día. El PDF de `componer` ya salía bien: lee el paquete del disco.
+- **Arreglo: «Usar ortofoto» de una zona borrador** se pierde al guardar. Ahora `dxf[i].zonas[]` lleva
+  `"ortofoto": true` (opcional, solo con la sección «ortofoto»; `plano_zonas.py` y `editor_bloques.js`). Sin
+  versión nueva del plano.
+- **Arreglo: borde del área.** Un exportado pegado al borde (x = 22,7), al pulsar «Ajustar recuadro», quedaba
+  0,000007 mm fuera del área por el ruido de las coordenadas CAD y «Exportar» lo omitía. Ahora el centro se corre lo
+  justo hacia adentro, solo si la salida es ruido (≤ 0,001 mm; `EditorBloques.centroAdentro`).
+  Pruebas: 1809 (1808 pasan y `test_solo_los_detalles_marcados_llevan_ortofoto` falló una vez en la suite
+  completa: intermitente, pasa sola y su archivo 3 de 3 veces; no la toca este cambio, que es solo JS). En Edge, el
+  caso pegado a x = 22,7: TODO OK. Antes del commit, la suite completa 3 veces seguidas: 1809 pasan y 1 se salta
+  en las tres, sin fallos.
+- **Pendiente (solo si aparece un caso real): `recuadro_ajustado`.** Un texto que el Exportador no puede
+  cortar (`selection.clip.not_clipped`) y que cruza un recuadro ajustado a mano hoy se ve entero (el recorte
+  con ortofoto nunca corta lo dibujado). La idea: marcar el bloque al ajustar su recuadro y, con la marca,
+  recortar justo al recuadro. No se programó.
+
+**Pruebas de los dos arreglos**: **1808 pasan** y 1 se salta (antes 1805). En Edge,
+`verificar_dos_exportaciones.mjs` (exportar, ajustar el recuadro y volver a exportar sin cerrar el editor): TODO OK.
+Planos guardados: idénticos a antes del cambio.
+
+**Pruebas**: **1805 pasan** y 1 se salta (antes 1793): recorte con ventana y planos viejos
+(`test_recorte_detalle`), `ventana_mm` del catálogo, lo visible en el editor y el redondeo junto al borde
+(`test_editor_js`), límite, doble clic y aviso (`test_editor_recuadro_js`). En Edge: `verificar_afuera.mjs`
+con 001 a 1:1000, `foto_google_sat.tif` y cuadrícula de 50 m, estirado a la mitad izquierda: TODO OK; PDF de
+5,14 MB, exportar 71–80 s, componer 46–59 s. Planos guardados: planoprueba2 y planopruebatablas idénticos;
+PLANO-PILOTO-FINAL cambia solo la foto y la cuadrícula de sus 3 detalles con ortofoto (trazos iguales a
+0,0001 mm); PGRD no compone, como antes, por las firmas «Ficticia».
 
 ## Dos mejoras: rango de la tabla y recuadro del bloque (2026-12-02)
 

@@ -128,7 +128,9 @@ from componedor.recorte_detalle import (
     MARGEN_POR_DEFECTO_MM,
     posicion_centrada_recorte,
     recorte_pagina,
+    recorte_ventana,
     visible_en_papel,
+    zona_en_pagina,
 )
 from componedor.rosa import NOMBRE as ROSA
 from componedor.rosa import (
@@ -468,6 +470,7 @@ def _posiciones(plano: Plano, formato: Formato, aceptados: dict[Path, PaqueteAce
     """(detalle, aceptado, documento, DetalleColocado) por detalle; junta TODOS los errores.
     Lo que debe caber en el área es lo que se ve: el dibujo más el margen (recorte_detalle)."""
     zona = formato.zonas[ZONA]
+    con_foto = plano.ortofoto is not None
     colocados, errores = [], []
     con_fondo: dict[Path, bool] = {}  # por PDF: se mira una sola vez
     trazos_pdf: dict[Path, RectMM | None] = {}  # por PDF: sus trazos, en mm de su página
@@ -490,6 +493,12 @@ def _posiciones(plano: Plano, formato: Formato, aceptados: dict[Path, PaqueteAce
             x, y = posicion_centrada_recorte(recorte, alto, zona)
         else:
             x, y = posicion_centrada((ancho, alto), zona)
+        # Un bloque con ortofoto se recorta también a su recuadro (la ventana exportada): puede ir
+        # más allá del dibujo y ahí se ve la foto; sin salir del área (recorte_detalle.py).
+        ventana = aceptado.manifiesto.pdf.dibujo.ventana_mm if con_foto and detalle.ortofoto else None
+        if recorte is not None and ventana is not None:
+            recorte = recorte_ventana((ancho, alto), limites, ventana, margen,
+                                      zona_en_pagina(zona, alto, (x, y)))
         pagina = (x, y, x + ancho, y + alto)
         ocupado = visible_en_papel(recorte, alto, (x, y)) if recorte is not None else pagina
         motivo = motivo_fuera_de_zona(ocupado, ZONA, zona)

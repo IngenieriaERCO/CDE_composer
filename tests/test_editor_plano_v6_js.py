@@ -188,3 +188,30 @@ def test_valor_inicial_de_mostrar_escala():
     """Desmarcado solo si el dibujo trae su escala y es la misma con que se exporta."""
     r = js("return [L.etiquetaInicial(10, 10), L.etiquetaInicial(10, 20), L.etiquetaInicial(null, 10), L.etiquetaInicial(undefined, 50)];")
     assert r == [False, True, True, True]
+
+
+def test_usar_ortofoto_de_un_borrador(entorno_editor):  # noqa: F811
+    """«Usar ortofoto» marcado en una zona borrador: se guarda ("ortofoto": true, solo con la sección
+    "ortofoto"), al abrir vuelve marcado y guardar otra vez da el mismo JSON. Sin la sección, no vale."""
+    _, datos = entorno_editor
+    con = borrador("Zona_01", 10, (342.55, 297.0))
+    con["ortofoto"] = True
+    r = js("""
+      const dxf = B.entradaDxf(entrada.catalogo);
+      const cs = entrada.colocados.map((c) => Object.assign(c, {bloque: Object.assign(c.bloque, {dxf})}));
+      const orto = {archivo: "a.tif", opacidad: 1};
+      const texto = L.serializarPlano(cs, entrada.datos, {ortofoto: orto});
+      const sinSeccion = JSON.parse(L.serializarPlano(cs, entrada.datos));
+      const l = L.leerPlano(texto, entrada.datos);
+      const otra = L.serializarPlano(l.colocaciones, entrada.datos, {original: l.original, ortofoto: l.ortofoto});
+      const p = JSON.parse(texto);
+      delete p.ortofoto;
+      const mal = L.leerPlano(JSON.stringify(p), entrada.datos);
+      return {zonas: JSON.parse(texto).dxf[0].zonas, sin: sinSeccion.dxf[0].zonas, errores: l.errores,
+        marcados: l.colocaciones.map((c) => c.ortofoto === true), igual: otra === texto, mal: mal.errores};""",
+           {"catalogo": CATALOGO, "datos": datos, "colocados": [con, borrador("Zona_02", 20, (520, 180))]})
+    assert r["zonas"][0]["ortofoto"] is True and "ortofoto" not in r["zonas"][1]
+    assert all("ortofoto" not in z for z in r["sin"])  # sin la sección "ortofoto" no se escribe
+    assert r["errores"] == [] and r["marcados"] == [True, False]
+    assert r["igual"] is True
+    assert any("'Zona_01' lleva \"ortofoto\": true, pero el plano no tiene la sección" in e for e in r["mal"])
