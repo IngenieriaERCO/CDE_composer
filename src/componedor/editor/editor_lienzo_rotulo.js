@@ -22,6 +22,7 @@
   const CLASE_PROBLEMA = { error: "vp-problema", aviso: "vp-problema aviso" };
   const ALTURA_ROTULO_FIRMA_MM = 1.4; // texto «firma: <persona>» dentro de la caja
   const AUMENTO = 100; // los textos se escriben 100 veces más grandes y se reducen (ver `texto`)
+  const GROSOR_MARCO_MM = 0.254; // el marco del cuadro de título (titulo_detalle.GROSOR_MARCO_MM)
 
   /**
    * opciones: {svg, capas: {simbolos, textos, etiquetas, firmas, problemas} (<g> vacíos ya en
@@ -123,11 +124,36 @@
       for (const t of textos) texto(t, capas.etiquetas);
     }
 
-    function limpiar() {
-      for (const g of Object.values(capas)) g.replaceChildren();
+    /**
+     * Cuadros de título (capa `titulos`, aparte de la vista previa del rótulo: siempre se ven, para
+     * poder arrastrarlos). cuadros: los de EditorVistaPrevia.etiquetasEscala ({id, rect, marco,
+     * dibujado}); textos: sus líneas. Devuelve [[id, <g>]] para que el editor les ponga el arrastre.
+     */
+    function dibujarTitulos(cuadros, textos, seleccion) {
+      const capa = capas.titulos;
+      if (!capa) return [];
+      capa.replaceChildren();
+      const nodos = [];
+      for (const q of cuadros) {
+        const g = nodo("g", { class: "titulo-detalle" + (q.dibujado ? "" : " no-dibujado") + (q.id === seleccion ? " sel" : ""),
+          "data-id": q.id }, capa);
+        nodo("rect", Object.assign(rect(q.rect), { class: q.marco ? "titulo-marco" : "titulo-sin-marco",
+          "stroke-width": GROSOR_MARCO_MM }), g);
+        const t = textos.find((x) => x.ruta === "titulo_detalle." + q.id);
+        if (t) texto(t, g);
+        nodo("title", {}, g).textContent = q.dibujado
+          ? "Título de «" + q.id + "»: arrástrelo para moverlo («Volver a su sitio» en el panel del detalle)."
+          : "Título de «" + q.id + "»: así como está NO sale en el PDF (vea las advertencias). Arrástrelo a un sitio libre.";
+        nodos.push([q.id, g]);
+      }
+      return nodos;
     }
 
-    return { dibujarRotulo, dibujarEtiquetas, limpiar };
+    function limpiar() { // la vista previa del rótulo apagada: los cuadros de título siguen
+      for (const [nombre, g] of Object.entries(capas)) if (nombre !== "titulos") g.replaceChildren();
+    }
+
+    return { dibujarRotulo, dibujarEtiquetas, dibujarTitulos, limpiar };
   }
 
   /**

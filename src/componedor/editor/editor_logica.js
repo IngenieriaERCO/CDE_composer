@@ -37,6 +37,9 @@
   // Varias hojas (versión 7): "copiado_de" y la hoja vacía.
   const H = typeof module === "object" && module.exports
     ? require("./editor_hojas.js") : self.EditorHojas;
+  // Cuadro de título de cada detalle (editor_titulo.js).
+  const TT = typeof module === "object" && module.exports
+    ? require("./editor_titulo.js") : self.EditorTitulo;
 
   const EPS_MM = 1e-6; // igual que formato.EPS_MM: solo ruido numérico
   const ZONA_EDITABLE = "area_dibujo";
@@ -417,20 +420,21 @@
     // "ortofoto" del detalle tal como se escribirá (solo con la sección "ortofoto").
     const usaOrtofoto = (c) => conOrtofoto && c.ortofoto === true;
     const igualOrtofoto = (c) => usaOrtofoto(c) === (c.original.ortofoto === true);
+    const igualTitulo = (c) => TT.igual(c.titulo, c.tituloOriginal);
     const detalles = colocaciones.map((c) => {
       const etiqueta = c.etiqueta_escala === false ? false : undefined;
       const etiquetaOriginal = c.original && c.original.etiqueta_escala === false ? false : undefined;
       if (c.bloque) { // sin exportar: centro y escala (no se movió ni cambió: tal como vino)
         if (c.original && mismaPos(c.centro, c.centroOriginal) && c.escala === c.escalaOriginal &&
-            etiqueta === etiquetaOriginal && igualOrtofoto(c)) {
+            etiqueta === etiquetaOriginal && igualOrtofoto(c) && igualTitulo(c)) {
           return JSON.parse(JSON.stringify(c.original));
         }
         return B.pendienteParaGuardar(c, conOrtofoto);
       }
       const margen = typeof c.margen === "number" ? c.margen : undefined;
       if (c.original && mismaPos(c.pos, c.posOriginal) && etiqueta === etiquetaOriginal &&
-          igualOrtofoto(c) && margen === c.original.margen_mm) {
-        if (etiqueta === false || margen !== undefined) v2 = true;
+          igualOrtofoto(c) && margen === c.original.margen_mm && igualTitulo(c)) {
+        if (etiqueta === false || margen !== undefined || c.titulo) v2 = true;
         return JSON.parse(JSON.stringify(c.original));
       }
       const d = {
@@ -448,6 +452,10 @@
       }
       if (usaOrtofoto(c)) d.ortofoto = true;
       if (c.zona) d.origen = { zona: c.zona.nombre }; // versión 6: exportado desde esa zona
+      if (c.titulo) { // cuadro de título (versión 2 en adelante)
+        d.titulo = TT.paraGuardar(c.titulo);
+        v2 = true;
+      }
       return d;
     });
     const nuevo = {
@@ -682,6 +690,7 @@
         const colocacion = { id: item.id, bloque: b.bloque, escala: b.escala, centro, original: item,
           centroOriginal: igual ? centro.slice() : null, escalaOriginal: b.escala };
         if (b.etiqueta_escala === false) colocacion.etiqueta_escala = false;
+        if (b.titulo) colocacion.titulo = colocacion.tituloOriginal = b.titulo;
         colocaciones.push(colocacion);
         return;
       }
@@ -722,6 +731,15 @@
           : "solo existe en la versión 2 del plano (use \"version\": 2)."));
         return;
       }
+      let titulo = null;
+      if (item.titulo !== undefined) {
+        if (!v2) {
+          errores.push(donde + ".titulo: solo existe en la versión 2 del plano o posteriores.");
+          return;
+        }
+        titulo = TT.leer(item.titulo, donde, errores);
+        if (!titulo) return;
+      }
       const ajustada = clampDetalle(pos, detalle, margen, zona);
       if (ajustada[0] !== pos[0] || ajustada[1] !== pos[1]) {
         avisos.push("'" + item.id + "' se salía del área de dibujo: se movió a (" +
@@ -740,6 +758,7 @@
       }
       if (item.etiqueta_escala === false) colocacion.etiqueta_escala = false;
       if (item.margen_mm !== undefined) colocacion.margen = item.margen_mm;
+      if (titulo) colocacion.titulo = colocacion.tituloOriginal = titulo;
       colocaciones.push(colocacion);
     });
     if (errores.length) return vacio(errores);
@@ -771,6 +790,7 @@
       const borrador = { id: z.nombre, escala: z.escala, centro, bloque: Object.assign(zonaDeColocacion(z).bloque,
         { sugerida: B.escalaSugerida(z.tamano_m, margenDe(null, datos), zona) }) };
       if (z.etiqueta_escala === false) borrador.etiqueta_escala = false; // «Mostrar escala» desmarcado
+      if (z.titulo) borrador.titulo = z.titulo; // su cuadro de título
       if (z.ortofoto === true) { // «Usar ortofoto» marcado
         if (!ortofoto) {
           errores.push("zonas: '" + z.nombre + "' lleva \"ortofoto\": true, pero el plano no tiene la sección \"ortofoto\".");
@@ -809,7 +829,7 @@
       if (c.bloque && c.bloque.zona) { // borrador: su escala, su centro y «Usar ortofoto»
         z = { dxf: c.bloque.dxf, guardar: B.zonaParaGuardar(Object.assign({ nombre: c.bloque.nombre,
           tamano_m: c.bloque.tamano_m }, c.bloque.zona), c.escala, c.centro, c.etiqueta_escala,
-          !!conOrtofoto && c.ortofoto === true) };
+          !!conOrtofoto && c.ortofoto === true, c.titulo) };
       } else if (c.zona && c.detalle) { // exportada: la escala y el centro del detalle de hoy
         const t = c.detalle.tamano_pagina_mm;
         z = { dxf: c.zona.dxf, guardar: B.zonaParaGuardar(c.zona, c.detalle.escala,

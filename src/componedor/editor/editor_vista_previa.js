@@ -330,6 +330,7 @@
    */
   function etiquetasEscala(entrada) {
     const fuente = entrada.fuente;
+    const cuadros = [];
     const altura = entrada.altura_mm === undefined ? ALTURA_ETIQUETA_MM : entrada.altura_mm;
     const separacion = entrada.separacion_mm === undefined ? SEPARACION_ETIQUETA_MM : entrada.separacion_mm;
     const em = altura / fuente.altura_mayusculas; // tamaño de la fuente en mm
@@ -339,6 +340,10 @@
     const textos = [];
     const avisos = [];
     for (const d of entrada.detalles) {
+      if (d.titulo) {
+        ponerTitulo(d, entrada, separacion, puestas, textos, avisos, cuadros);
+        continue;
+      }
       if (d.con_etiqueta === false) continue;
       const texto = textoEtiqueta(d.denominador);
       const ancho = M.anchoMm(fuente, texto, altura);
@@ -365,11 +370,108 @@
           "). Mueva el detalle o ponga \"etiqueta_escala\": false.");
       }
     }
-    return { textos, avisos };
+    return { textos, avisos, cuadros };
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Cuadro de título (copia de titulo_detalle.py y etiquetas_escala._poner_titulo).
+  // ---------------------------------------------------------------------------------------
+
+  const ALTURA_TITULO_MM = 2.0;
+  const INTERLINEA_TITULO_MM = ALTURA_TITULO_MM * 5 / 3;
+  const MARGEN_LADOS_TITULO_MM = 3.0;
+  const MARGEN_ARRIBA_TITULO_MM = 1.4;
+  const MARGEN_ABAJO_TITULO_MM = 1.7;
+  const GROSOR_MARCO_TITULO_MM = 0.254;
+
+  function lineasTitulo(titulo, escala) {
+    return [titulo.texto.toUpperCase()].concat(escala ? [escala] : []);
+  }
+
+  function tamanoTitulo(lineas, fuente) {
+    const ancho = Math.max(...lineas.map((l) => M.anchoMm(fuente, l, ALTURA_TITULO_MM))) + 2 * MARGEN_LADOS_TITULO_MM;
+    const alto = MARGEN_ARRIBA_TITULO_MM + ALTURA_TITULO_MM + (lineas.length - 1) * INTERLINEA_TITULO_MM + MARGEN_ABAJO_TITULO_MM;
+    return [ancho, alto];
+  }
+
+  function rectDebajo(dibujo, tamano, separacion) {
+    const cx = (dibujo[0] + dibujo[2]) / 2;
+    const arriba = dibujo[1] - separacion;
+    return [cx - tamano[0] / 2, arriba - tamano[1], cx + tamano[0] / 2, arriba];
+  }
+
+  function rectEncima(dibujo, tamano, separacion) {
+    const cx = (dibujo[0] + dibujo[2]) / 2;
+    const abajo = dibujo[3] + separacion;
+    return [cx - tamano[0] / 2, abajo, cx + tamano[0] / 2, abajo + tamano[1]];
+  }
+
+  function textoCuadro(id, lineas, rect, fuente) {
+    const cx = (rect[0] + rect[2]) / 2;
+    const puestas = lineas.map((texto, i) => {
+      const ancho = M.anchoMm(fuente, texto, ALTURA_TITULO_MM);
+      const base = rect[3] - MARGEN_ARRIBA_TITULO_MM - ALTURA_TITULO_MM - i * INTERLINEA_TITULO_MM;
+      return { texto, base_mm: [cx - ancho / 2, base], ancho_mm: ancho };
+    });
+    return { ruta: "titulo_detalle." + id, lineas: puestas, altura_mm: ALTURA_TITULO_MM, reducido_desde: null, celda_mm: rect };
+  }
+
+  /**
+   * Un cuadro de título: en `cuadros` va siempre {id, rect, debajo, marco, dibujado, ancho_dibujo}
+   * (también el que no se dibuja, para poder arrastrarlo); si se dibuja, su texto va en `textos`.
+   */
+  function ponerTitulo(d, entrada, separacion, puestas, textos, avisos, cuadros) {
+    const fuente = entrada.fuente;
+    const lineas = lineasTitulo(d.titulo, d.con_etiqueta === false ? null : textoEtiqueta(d.denominador));
+    const faltan = M.sinAncho(fuente, lineas.join(""));
+    if (faltan.length) {
+      avisos.push("Advertencia: no se dibujó el título «" + lineas[0] + "» del detalle '" + d.id + "': la letra no tiene " +
+        faltan.join(" ") + ". Cambie el nombre en el panel del detalle.");
+      return;
+    }
+    const tamano = tamanoTitulo(lineas, fuente);
+    const debajo = rectDebajo(d.dibujo_mm, tamano, separacion);
+    const cuadro = { id: d.id, rect: debajo, debajo, marco: d.titulo.marco !== false, dibujado: false,
+      ancho_dibujo: d.dibujo_mm[2] - d.dibujo_mm[0] };
+    cuadros.push(cuadro);
+    const otros = entrada.elementos || [];
+    const desplazamiento = d.titulo.desplazamiento_mm;
+    if (desplazamiento) {
+      cuadro.rect = [debajo[0] + desplazamiento[0], debajo[1] + desplazamiento[1], debajo[2] + desplazamiento[0],
+        debajo[3] + desplazamiento[1]];
+      const m = motivo(cuadro.rect, d.id, entrada.area_mm, entrada.detalles, otros, puestas);
+      if (m === "se sale del área de dibujo") {
+        avisos.push("Advertencia: no se dibujó el título «" + lineas[0] + "» del detalle '" + d.id + "': " + m +
+          ". Muévalo dentro del área o use «Volver a su sitio».");
+        return;
+      }
+      if (m !== null) avisos.push("Advertencia: el título «" + lineas[0] + "» del detalle '" + d.id + "' " + m + ".");
+    } else {
+      const motivos = {};
+      let sitio = null;
+      for (const [nombre, rect] of [["debajo", debajo], ["encima", rectEncima(d.dibujo_mm, tamano, separacion)]]) {
+        const m = motivo(rect, d.id, entrada.area_mm, entrada.detalles, otros, puestas);
+        if (m === null) {
+          sitio = rect;
+          break;
+        }
+        motivos[nombre] = m;
+      }
+      if (!sitio) {
+        avisos.push("Advertencia: no se dibujó el título «" + lineas[0] + "» del detalle '" + d.id + "': no cabe a " +
+          pyG(separacion) + " mm de su dibujo (debajo: " + motivos.debajo + "; encima: " + motivos.encima +
+          "). Muévalo a mano o mueva el detalle.");
+        return;
+      }
+      cuadro.rect = sitio;
+    }
+    cuadro.dibujado = true;
+    puestas.push(["el título de '" + d.id + "'", cuadro.rect]);
+    textos.push(textoCuadro(d.id, lineas, cuadro.rect, fuente));
   }
 
   return {
-    ALTURA_ETIQUETA_MM, SEPARACION_ETIQUETA_MM,
-    colocarSimbolo, cajaFirma, piezasRotulo, textoEtiqueta, etiquetasEscala,
+    ALTURA_ETIQUETA_MM, SEPARACION_ETIQUETA_MM, ALTURA_TITULO_MM, GROSOR_MARCO_TITULO_MM,
+    colocarSimbolo, cajaFirma, piezasRotulo, textoEtiqueta, etiquetasEscala, tamanoTitulo,
   };
 });

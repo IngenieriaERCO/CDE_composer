@@ -36,6 +36,7 @@ ARCHIVO_HTML = "editor.html"
 MARCADORES = {
     "/*@@CSS@@*/": "editor.css",
     "/*@@JS_SIN_AUTORRELLENO@@*/": "editor_sin_autorrelleno.js",  # el primero: vigila los cuadros
+    "/*@@JS_TITULO@@*/": "editor_titulo.js",  # cuadro de título de cada detalle (lo usan bloques y lógica)
     "/*@@JS_BLOQUES@@*/": "editor_bloques.js",  # antes de la lógica: la usa (plano versión 3)
     "/*@@JS_BLOQUE_ARCHIVO@@*/": "editor_bloque_archivo.js",  # «Agregar bloque»: lógica
     "/*@@JS_RECUADRO@@*/": "editor_recuadro.js",  # «Ajustar recuadro» de un bloque: lógica
@@ -86,7 +87,8 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                    ruta_proyecto: Path | str | None = None,
                    carpeta_simbolos: Path | str | None = None,
                    margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM,
-                   carpeta_bloques: Path | str | None = None, modelspace: bool = True) -> Path:
+                   carpeta_bloques: Path | str | None = None, modelspace: bool = True,
+                   correcciones_titulos: dict[str, str] | None = None) -> Path:
     """Escribe `editor.html` en `carpeta_salida` (nada más). Devuelve su ruta.
 
     Mismas reglas que `preparar-editor`: no pisa una carpeta con contenido salvo con
@@ -95,6 +97,8 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
     exacto; un plano.json u otro archivo del usuario nunca se toca). `carpeta_notas`: notas
     típicas para el catálogo del rótulo (se incrustan). Nada de
     firmas/ va aquí (los nombres los da el servidor). `ruta_proyecto`: proyecto.json para prellenar (4.3b).
+    `correcciones_titulos`: palabra sin tilde → con tilde, para el nombre que se propone a cada
+    cuadro de título (componedor.json, "titulos").
     """
     carpeta_salida = Path(carpeta_salida)
     with tempfile.TemporaryDirectory(prefix="componedor_editor_") as temporal:
@@ -107,6 +111,7 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
         datos["carpeta_bloques"] = (None if carpeta_bloques is None
                                     else ruta_relativa(carpeta_bloques, carpeta_salida))
         datos["modelspace"] = modelspace
+        datos["titulos_correcciones"] = dict(correcciones_titulos or {})
         html = construir_html(datos, Path(temporal), carpeta_salida)
     carpeta_salida.mkdir(parents=True, exist_ok=True)
     ruta = carpeta_salida / ARCHIVO_HTML

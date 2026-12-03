@@ -833,6 +833,28 @@ escala, empieza desmarcada (el dibujo ya la trae; Selección dice «El dibujo ya
 escrito.»); a otra escala, o sin escala leída, empieza marcada. Después manda lo que elija el
 usuario.
 
+**«Mostrar título» (cuadro de título del detalle).** Debajo de «Mostrar escala», el casillero
+**«Mostrar título (nombre y escala en un cuadro)»** pone el nombre del detalle y «ESC: 1:N» en dos
+líneas centradas, de 2,0 mm, dentro de un marco de 0,254 mm con fondo blanco, como en las presentaciones
+del DWG. Con el cuadro prendido, la etiqueta «ESC» suelta no se dibuja (va dentro del cuadro).
+
+- **Valor inicial**: un bloque o detalle nuevo empieza con el cuadro prendido y el nombre del archivo
+  sin «NNN_NN_», con espacios y con las tildes de `componedor.json` (`titulos.correcciones`), por ejemplo
+  «004_05_PLANTA_DE_CIMENTACION_01» → «PLANTA DE CIMENTACIÓN 01». Si el dibujo ya trae su nombre y escala
+  (la misma regla de «Mostrar escala»), empieza apagado. Los detalles de planos viejos abren sin cuadro.
+- **Nombre**: se escribe en el campo «Nombre» y se aplica con Enter o al salir del campo; sale en
+  mayúsculas, en una sola línea (hasta 120 caracteres). Vacío no vale: vuelve el de antes.
+- **Marco (con fondo blanco)**: desmarcado, el texto queda sin marco y sin fondo.
+- **Mover**: el cuadro se arrastra con el ratón en la hoja (siempre queda dentro del área de dibujo);
+  **«Volver a su sitio»** lo devuelve a su posición automática (debajo del dibujo, a 3 mm; si no cabe,
+  encima). Si no cabe en ninguna, se ve en rojo punteado y sale el aviso de `componer`; se puede
+  arrastrar a un sitio libre.
+- **Aviso de ancho**: si el cuadro mide más de ancho que el dibujo, Selección y la lista de
+  advertencias lo dicen («…más que el dibujo (… mm). Acorte el nombre si se ve mal.»). No impide
+  componer.
+- Apagar y volver a prender recupera el nombre que tenía. Se guarda en el plano.json como
+  `"titulo": {"texto": ..., "marco": true, "desplazamiento_mm": [dx, dy]}` (docs/formato_plano.md).
+
 **Etiquetas «ESC: 1:N» (4.3f).** Al final de la lista sale, también en amarillo, el aviso de
 `componer` cuando la etiqueta de un detalle no cabe ni debajo ni encima de su dibujo (se
 saldría del área de dibujo o se montaría sobre otro dibujo, la rosa u otra etiqueta), por

@@ -32,6 +32,9 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
+  // editor_titulo.js (cuadro de título): en el navegador ya está cargado (va antes en editor.html).
+  const TT = typeof module === "object" && module.exports ? require("./editor_titulo.js") : self.EditorTitulo;
+
   const EPS_MM = 1e-6; // igual que formato.EPS_MM
   // Escalas normalizadas de ingeniería. Igual que inventario.ESCALAS_ESTANDAR (una prueba lo
   // compara). Una escala escrita a mano puede no estar aquí: entero de 1 a ESCALA_MAXIMA.
@@ -251,8 +254,9 @@
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const esNumero = (v) => typeof v === "number" && isFinite(v);
   const CLAVES_DXF = ["archivo", "bytes", "id", "margen_mm", "sha256", "unidades", "zonas"];
-  const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "etiqueta_escala", "excluir", "nombre", "ortofoto", "tamano_m", "zona"];
-  const CLAVES_PENDIENTE = ["centro_mm", "etiqueta_escala", "id", "origen", "ortofoto"];
+  const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "etiqueta_escala", "excluir", "nombre", "ortofoto",
+    "tamano_m", "titulo", "zona"];
+  const CLAVES_PENDIENTE = ["centro_mm", "etiqueta_escala", "id", "origen", "ortofoto", "titulo"];
   const CLAVES_ORIGEN = ["bloque", "caja_exacta", "dxf", "escala", "handle", "ocurrencia", "tamano_m"];
 
   function desconocida(objeto, validas) {
@@ -343,6 +347,8 @@
     if (item.ortofoto !== undefined && typeof item.ortofoto !== "boolean") {
       return errores.push(donde + ".ortofoto: se esperaba true o false."), null;
     }
+    const titulo = item.titulo === undefined ? null : TT.leer(item.titulo, donde, errores);
+    if (item.titulo !== undefined && !titulo) return null;
     return {
       bloque: { dxf, nombre: o.bloque, handle: o.handle, ocurrencia: o.ocurrencia,
         tamano_m: t.slice(), caja_exacta: o.caja_exacta !== false,
@@ -352,6 +358,7 @@
       centro: c.slice(),
       etiqueta_escala: item.etiqueta_escala,
       ortofoto: item.ortofoto === true,
+      titulo,
     };
   }
 
@@ -401,9 +408,11 @@
         if (z.ortofoto !== undefined && typeof z.ortofoto !== "boolean") {
           return errores.push(donde + ".ortofoto: se esperaba true o false.");
         }
+        const titulo = z.titulo === undefined ? null : TT.leer(z.titulo, donde, errores);
+        if (z.titulo !== undefined && !titulo) return;
         zonas.push({ nombre: z.nombre, rect: r.slice(), capas: solo, excluir, escala: n, centro: c.slice(),
           tamano_m: t.slice(), dxf: dxfs.get(d.id), escala_dibujo: dibujo, etiqueta_escala: z.etiqueta_escala !== false,
-          ortofoto: z.ortofoto === true });
+          ortofoto: z.ortofoto === true, titulo });
       });
     });
     return zonas;
@@ -413,13 +422,14 @@
    *  tamano_m}; escala: N; centro: [x, y] mm (centro de la página en la hoja). etiqueta:
    *  false = un borrador sin la etiqueta «ESC: 1:N» (en una exportada la guarda su detalle).
    *  ortofoto: true = un borrador con «Usar ortofoto» (en una exportada la guarda su detalle). */
-  function zonaParaGuardar(z, escala, centro, etiqueta, ortofoto) {
+  function zonaParaGuardar(z, escala, centro, etiqueta, ortofoto, titulo) {
     const g = { nombre: z.nombre, zona: z.rect.slice(), capas: z.capas ? z.capas.slice() : null,
       excluir: z.excluir ? z.excluir.slice() : null, escala: textoEscala(escala),
       centro_mm: [r2(centro[0]), r2(centro[1])], tamano_m: z.tamano_m.slice() };
     if (z.escala_dibujo) g.escala_dibujo = textoEscala(z.escala_dibujo); // la escala a la que está dibujada
     if (etiqueta === false) g.etiqueta_escala = false; // «Mostrar escala» desmarcado
     if (ortofoto === true) g.ortofoto = true; // «Usar ortofoto» marcado
+    if (titulo) g.titulo = TT.paraGuardar(titulo); // cuadro de título del borrador
     return g;
   }
 
@@ -470,6 +480,7 @@
     };
     if (c.etiqueta_escala === false) d.etiqueta_escala = false;
     if (c.ortofoto === true && conOrtofoto) d.ortofoto = true; // versión 5
+    if (c.titulo) d.titulo = TT.paraGuardar(c.titulo);
     return d;
   }
 

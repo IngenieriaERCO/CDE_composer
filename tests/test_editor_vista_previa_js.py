@@ -20,13 +20,14 @@ import pytest
 
 import componedor
 from componedor.datos_editor import preparar_editor
-from componedor.etiquetas_escala import DetalleParaEtiqueta, colocar_etiquetas
+from componedor.etiquetas_escala import DetalleParaEtiqueta, colocar, colocar_etiquetas
 from componedor.firmas import caja_firma
 from componedor.formato import cargar_formato
 from componedor.fuente import cargar_fuente
 from componedor.rotulo import RotuloInvalido, preparar_rotulo
 from componedor.rotulo_formato import Celda
 from componedor.simbolos import Simbolo, colocar_simbolo
+from componedor.titulo_detalle import TituloDetalle
 from conftest import crear_paquete_real, requiere_arial
 from test_datos_rotulo_editor import _formato_con_biblioteca
 from test_firmas import garabato
@@ -318,6 +319,55 @@ def test_etiquetas_escala_iguales_que_python(entorno):
         assert s["avisos"] == avisos
         avisos_vistos += len(avisos)
     assert avisos_vistos > 10  # el azar sí produjo etiquetas que no caben
+
+
+NOMBRES = ["PLANTA DE CIMENTACIÓN", "Vista frontal", "CORTE A-A", "DETALLE TÍPICO DE REJILLA R1 PARTE 3",
+           "ISOMÉTRICO", "PLANTA UBICACIÓN - SUBESTACIÓN GD-02"]
+
+
+def _caso_titulos(azar):
+    caso = _caso_etiquetas(azar)
+    for d in caso["detalles"]:
+        if azar.random() < 0.7:
+            titulo = {"texto": azar.choice(NOMBRES), "marco": azar.random() > 0.3}
+            if azar.random() < 0.3:
+                titulo["desplazamiento_mm"] = [azar.uniform(-80, 80), azar.uniform(-80, 80)]
+            d["titulo"] = titulo
+    return caso
+
+
+def test_titulos_iguales_que_python(entorno):
+    """El cuadro de título del editor = el de componer (etiquetas_escala.colocar): textos, avisos y
+    el marco de cada cuadro dibujado."""
+    azar = random.Random(11)
+    casos = [_caso_titulos(azar) for _ in range(250)]
+    casos.append({"detalles": [{"id": "a", "dibujo_mm": (100, 200, 300, 260), "denominador": 35.0,
+                                "con_etiqueta": True, "titulo": {"texto": "PLANTA ☃", "marco": True}}],
+                  "area": AREA, "elementos": []})
+    salida = js(ETIQUETAS, {"casos": casos, "fuente": entorno["datos"]["rotulo"]["fuente"]})
+    vistos = {"cuadros": 0, "avisos": 0, "movidos": 0}
+    for c, s in zip(casos, salida):
+        detalles = []
+        for d in c["detalles"]:
+            t = d.get("titulo")
+            titulo = None if t is None else TituloDetalle(
+                t["texto"], t["marco"], tuple(t["desplazamiento_mm"]) if "desplazamiento_mm" in t else None)
+            detalles.append(DetalleParaEtiqueta(d["id"], tuple(d["dibujo_mm"]), d["denominador"],
+                                                d["con_etiqueta"], titulo))
+        textos, avisos, cuadros = colocar(detalles, c["area"], [(n, tuple(r)) for n, r in c["elementos"]],
+                                          entorno["fuente"])
+        comparar_textos(s["textos"], textos)
+        assert s["avisos"] == avisos
+        dibujados = [q for q in s["cuadros"] if q["dibujado"]]
+        assert [q["id"] for q in dibujados] == [q.id for q in cuadros]
+        for q_js, q_py in zip(dibujados, cuadros):
+            _iguales(q_js["rect"], list(q_py.rect), q_py.id)
+            assert q_js["marco"] == q_py.marco
+        vistos["cuadros"] += len(cuadros)
+        vistos["avisos"] += sum("título" in a for a in avisos)
+        vistos["movidos"] += sum(1 for d in c["detalles"] if "desplazamiento_mm" in d.get("titulo", {}))
+    assert vistos["cuadros"] > 300 and vistos["avisos"] > 20 and vistos["movidos"] > 50
+    assert "la letra no tiene ☃" in salida[-1]["avisos"][0]
 
 
 # --- muestras de línea y relleno (subfase 9a) ---------------------------------------------------

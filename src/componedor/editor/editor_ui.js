@@ -15,6 +15,7 @@
 
   const L = window.EditorLogica;
   const B = window.EditorBloques;
+  const TT = window.EditorTitulo; // cuadro de título de cada detalle
   const DATOS = JSON.parse(document.getElementById("datos-editor").textContent);
   const svg = document.getElementById("hoja");
   const NS = svg.namespaceURI; // namespace del SVG en línea (sin escribir ninguna URL)
@@ -23,6 +24,8 @@
   const ANCHO_PX = DATOS.imagen_plantilla.ancho_px;
   const ALTO_PX = DATOS.imagen_plantilla.alto_px;
   const CATALOGO = DATOS.detalles;
+  // Correcciones de tildes para el nombre que se propone al cuadro de título (componedor.json).
+  const CORRECCIONES_TITULOS = DATOS.titulos_correcciones || {};
   // Rosa de los vientos (subfase 4.1): null si el formato no la declara (datos anteriores).
   const ROSA = DATOS.rosa_vientos || null;
   const ROSA_ORIGEN = ROSA ? [ROSA.rect_mm[0], ROSA.rect_mm[1]] : null;
@@ -244,6 +247,7 @@
   const capasVistaPrevia = { simbolos: nodoSvg("g", { class: "vp-capa" }, svg) };
   const capaDetalles = nodoSvg("g", {}, svg);
   const capaTablas = nodoSvg("g", {}, svg); // las tablas van encima de los detalles (como en componer)
+  capasVistaPrevia.titulos = nodoSvg("g", { class: "capa-titulos" }, svg); // cuadros de título (marco y texto)
   capasVistaPrevia.textos = nodoSvg("g", { class: "vp-capa" }, svg);
   capasVistaPrevia.etiquetas = nodoSvg("g", { class: "vp-capa" }, svg);
   capasVistaPrevia.firmas = nodoSvg("g", { class: "vp-capa" }, svg);
@@ -880,6 +884,7 @@
     if (typeof c.margen === "number") n.margen = c.margen;
     if (c.etiqueta_escala === false) n.etiqueta_escala = false;
     if (c.ortofoto === true) n.ortofoto = true;
+    if (c.titulo) n.titulo = c.titulo;
     // Pegado al borde del área, el centro recalculado puede quedar millonésimas de mm afuera
     // (coordenadas CAD grandes): se deja dentro, o «Exportar» lo omitiría.
     n.centro = B.centroAdentro(n.centro, paginaBloque(n), ZONA);
@@ -993,6 +998,10 @@
     // Etiquetas «ESC: 1:N» (4.3f): las mismas que pondría componer, con sus avisos al final.
     etiquetasActuales = calcularEtiquetas(elementos);
     for (const aviso of etiquetasActuales.avisos) lista.push({ nivel: "aviso", texto: aviso, ids: [] });
+    for (const q of etiquetasActuales.cuadros) {
+      const a = avisoAnchoTitulo(q);
+      if (a) lista.push({ nivel: "aviso", texto: "'" + q.id + "': " + a, ids: [] });
+    }
     ultimasAdvertencias = lista;
     if (estado.hojas[estado.activa].avisos !== lista.length) {
       estado.hojas[estado.activa].avisos = lista.length;
@@ -1014,6 +1023,7 @@
     dibujarLocalizacion();
     dibujarDetalles(niveles);
     dibujarTablas(niveles);
+    dibujarTitulos();
     pintarRosa();
     pintarPropiedades();
     pintarListaPlano();
@@ -1038,15 +1048,15 @@
   const casillaVistaPrevia = document.getElementById("vista-previa");
   const lienzoRotulo = CON_VISTA_PREVIA ? LR.crear({ svg, capas: capasVistaPrevia, escala: ESCALA,
     fuente: FUENTE_ROTULO, simbolos: DATOS_ROTULO.simbolos }) : null;
-  let etiquetasActuales = { textos: [], avisos: [] };
+  let etiquetasActuales = { textos: [], avisos: [], cuadros: [] };
   let claveRotulo = null;
   let cuadroPendiente = false;
 
   function calcularEtiquetas(elementos) {
-    if (!CON_ETIQUETAS) return { textos: [], avisos: [] };
+    if (!CON_ETIQUETAS) return { textos: [], avisos: [], cuadros: [] };
     return V.etiquetasEscala({
       detalles: estado.colocaciones.map((c) => ({ id: c.id, dibujo_mm: dibujoDe(c),
-        denominador: escalaDe(c), con_etiqueta: c.etiqueta_escala !== false })),
+        denominador: escalaDe(c), con_etiqueta: c.etiqueta_escala !== false, titulo: c.titulo || null })),
       area_mm: ZONA, elementos: elementos.map((e) => [e.nombre, e.rect_mm]), fuente: FUENTE_ROTULO,
     });
   }
@@ -1073,7 +1083,46 @@
       lienzoRotulo.dibujarRotulo(V.piezasRotulo({ rotulo, definicion: DEFINICION_ROTULO, fuente: FUENTE_ROTULO,
         simbolos: DATOS_ROTULO.simbolos, catalogo: DATOS_ROTULO.notas, escalas, automaticos: estado.automaticos }));
     }
-    lienzoRotulo.dibujarEtiquetas(etiquetasActuales.textos);
+    // Los textos de los cuadros de título van con su marco (dibujarTitulos), no aquí.
+    lienzoRotulo.dibujarEtiquetas(etiquetasActuales.textos.filter((t) => !t.ruta.startsWith("titulo_detalle.")));
+  }
+
+  /** Los cuadros de título en la hoja (siempre, aunque la vista previa del rótulo esté apagada). */
+  function dibujarTitulos() {
+    if (!lienzoRotulo) return;
+    const nodos = lienzoRotulo.dibujarTitulos(etiquetasActuales.cuadros, etiquetasActuales.textos, estado.seleccion);
+    for (const [id, g] of nodos) g.addEventListener("pointerdown", (ev) => empezarArrastreTitulo(ev, id));
+  }
+
+  /** «Más ancho que el detalle»: el cuadro de título mide más que el dibujo. */
+  function avisoAnchoTitulo(q) {
+    const ancho = q.rect[2] - q.rect[0];
+    if (!(ancho > q.ancho_dibujo + 0.05)) return null;
+    return "el cuadro de título mide " + mm(ancho) + " mm de ancho, más que el dibujo (" + mm(q.ancho_dibujo) +
+      " mm). Acorte el nombre si se ve mal.";
+  }
+
+  function empezarArrastreTitulo(ev, id) {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    const q = etiquetasActuales.cuadros.find((x) => x.id === id);
+    const c = estado.colocaciones.find((x) => x.id === id);
+    if (!q || !c || !c.titulo) return;
+    if (estado.seleccion !== id) seleccionar(id);
+    const p = puntoPapel(ev);
+    arrastre = { titulo: c, debajo: q.debajo.slice(), rect: q.rect.slice(), inicio: [p.x, p.y] };
+    svg.setPointerCapture(ev.pointerId);
+  }
+
+  function moverTitulo(p) {
+    const a = arrastre;
+    const mover = [L.ajustarAPaso(p.x - a.inicio[0], estado.paso), L.ajustarAPaso(p.y - a.inicio[1], estado.paso)];
+    const d = TT.desplazamientoDentro(a.debajo, a.rect, mover, ZONA);
+    const actual = a.titulo.titulo.desplazamiento_mm;
+    if (actual && actual[0] === d[0] && actual[1] === d[1]) return;
+    a.titulo.titulo = TT.conDesplazamiento(a.titulo.titulo, d);
+    marcarCambios();
+    actualizar();
   }
 
   if (casillaVistaPrevia) {
@@ -1196,7 +1245,7 @@
       b.addEventListener("click", accion);
       botones.appendChild(b);
     }
-    panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), botones);
+    panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
   }
 
   // Estilo de impresión con que se exportó cada detalle (de su manifiesto) frente al elegido en
@@ -1273,6 +1322,87 @@
     const caja = nodo("div");
     caja.append(fila, nodo("div", { class: "medida" }, "El dibujo ya trae «ESC " + B.textoEscala(dibujo) + "» escrito."));
     return caja;
+  }
+
+  /**
+   * Cuadro de título: «Mostrar título», el nombre, «Marco» y «Volver a su sitio». El nombre se
+   * cambia al salir del cuadro de texto o con Enter (el panel se vuelve a pintar con cada cambio).
+   */
+  function casillasTitulo(c) {
+    const caja = nodo("div", { class: "casillas-titulo" });
+    const fila = nodo("label", { class: "casilla-ortofoto casilla-titulo" });
+    const casilla = nodo("input", { type: "checkbox", id: "mostrar-titulo" });
+    casilla.checked = !!c.titulo;
+    fila.title = "Pone el nombre del detalle y su escala en un cuadro debajo del dibujo (en la hoja y en el PDF).";
+    casilla.addEventListener("change", () => mostrarTitulo(c, casilla.checked));
+    fila.append(casilla, " Mostrar título (nombre y escala en un cuadro)");
+    caja.appendChild(fila);
+    if (!c.titulo) return caja;
+    const nombre = nodo("input", { type: "text", id: "nombre-titulo", maxlength: String(TT.LARGO_MAXIMO),
+      title: "El nombre del detalle (sale en MAYÚSCULAS). Enter o salir del cuadro para aplicarlo." });
+    nombre.value = c.titulo.texto;
+    nombre.addEventListener("change", () => {
+      const texto = nombre.value.trim();
+      if (!texto) {
+        nombre.value = c.titulo.texto; // vacío no vale: vuelve el de antes
+        return;
+      }
+      if (texto === c.titulo.texto) return;
+      c.titulo = TT.conTexto(c.titulo, texto);
+      marcarCambios();
+      actualizar();
+    });
+    nombre.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") nombre.blur();
+      ev.stopPropagation(); // las flechas y Supr escriben aquí, no mueven ni quitan el detalle
+    });
+    const filaNombre = nodo("label", { class: "fila-titulo" }, "Nombre ");
+    filaNombre.appendChild(nombre);
+    const filaMarco = nodo("label", { class: "casilla-ortofoto casilla-marco" });
+    const marco = nodo("input", { type: "checkbox", id: "marco-titulo" });
+    marco.checked = c.titulo.marco !== false;
+    marco.addEventListener("change", () => {
+      c.titulo = TT.conMarco(c.titulo, marco.checked);
+      marcarCambios();
+      actualizar();
+    });
+    filaMarco.append(marco, " Marco (con fondo blanco)");
+    const volver = nodo("button", { type: "button", id: "titulo-a-su-sitio" }, "Volver a su sitio");
+    volver.disabled = !c.titulo.desplazamiento_mm;
+    volver.title = "El cuadro vuelve debajo del dibujo, centrado (o encima, si debajo no cabe).";
+    volver.addEventListener("click", () => {
+      c.titulo = TT.conDesplazamiento(c.titulo, null);
+      marcarCambios();
+      actualizar();
+    });
+    caja.append(filaNombre, filaMarco, volver);
+    const q = etiquetasActuales.cuadros.find((x) => x.id === c.id);
+    const ancho = q ? avisoAnchoTitulo(q) : null;
+    let nota;
+    if (q && !q.dibujado) {
+      nota = nodo("div", { class: "medida aviso-escala" }, "Así como está, el título NO sale en el PDF (vea las " +
+        "advertencias): arrástrelo a un sitio libre o mueva el detalle.");
+    } else if (ancho) {
+      nota = nodo("div", { class: "medida aviso-escala" }, "Ojo: " + ancho);
+    } else {
+      nota = nodo("div", { class: "medida" }, c.titulo.desplazamiento_mm
+        ? "Movido a mano: arrástrelo en la hoja para moverlo otra vez."
+        : "Debajo del dibujo, centrado (si no cabe, encima). Arrástrelo en la hoja para moverlo.");
+    }
+    caja.appendChild(nota);
+    return caja;
+  }
+
+  function mostrarTitulo(c, si) {
+    if (!!c.titulo === !!si) return;
+    if (si) {
+      c.titulo = c.tituloApagado || TT.inicial(c.id, CORRECCIONES_TITULOS, true);
+    } else {
+      c.tituloApagado = c.titulo; // si lo vuelve a marcar, recupera su nombre (no se guarda)
+      delete c.titulo;
+    }
+    marcarCambios();
+    actualizar();
   }
 
   function mostrarEscala(c, si) {
@@ -1362,7 +1492,7 @@
       if (texto === "Escala sugerida") boton.disabled = !sugerida || sugerida === c.escala;
       botones.appendChild(boton);
     }
-    panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), botones);
+    panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
   }
 
   /** «Ajustar recuadro» en el panel Selección: el botón o, en el modo, el recuadro y sus botones. */
@@ -1486,7 +1616,12 @@
     c.centro = B.centroLimitado(centro, paginaBloque(c), ZONA);
     // «Mostrar escala» empieza desmarcado si el dibujo ya trae su «ESC 1:N» y es la misma escala
     // con que se exporta (si no, la del dibujo diría otra: se deja marcado). Solo al agregar.
-    if (L.etiquetaInicial(z.escala_dibujo, z.escala) === false) c.etiqueta_escala = false;
+    const conEscala = L.etiquetaInicial(z.escala_dibujo, z.escala);
+    if (conEscala === false) c.etiqueta_escala = false;
+    // El cuadro de título, activado con su marco, salvo que el dibujo ya traiga su nombre y escala
+    // (la misma regla de «Mostrar escala»). Solo al agregar.
+    const titulo = TT.inicial(c.id, CORRECCIONES_TITULOS, conEscala);
+    if (titulo) c.titulo = titulo;
     estado.colocaciones.push(c);
     estado.seleccion = c.id;
     marcarCambios();
@@ -1763,7 +1898,7 @@
     for (let i = 0; i < 20 && ocupada(pos); i++) {
       pos = L.clampDetalle([pos[0] + 10, pos[1] - 10], detalle, margen, ZONA);
     }
-    estado.colocaciones.push({ id, detalle, pos });
+    estado.colocaciones.push({ id, detalle, pos, titulo: TT.inicial(detalle.id, CORRECCIONES_TITULOS, true) });
     estado.seleccion = id;
     marcarCambios();
     actualizar();
@@ -1960,7 +2095,9 @@
   svg.addEventListener("pointermove", (ev) => {
     const p = puntoPapel(ev);
     document.getElementById("cursor").textContent = "Cursor: X " + mm(p.x) + "  Y " + mm(p.y) + " mm";
-    if (arrastre && arrastre.tabla) {
+    if (arrastre && arrastre.titulo) {
+      moverTitulo(p);
+    } else if (arrastre && arrastre.tabla) {
       if (arrastre.tirador) cambiarAnchoTabla(arrastre.tabla, T.anchoPorTirador(arrastre.tabla, [p.x, p.y]));
       else moverTabla(arrastre.tabla, [L.ajustarAPaso(p.x - arrastre.dx, estado.paso), L.ajustarAPaso(p.y - arrastre.dy, estado.paso)]);
     } else if (arrastre) {
@@ -2571,6 +2708,7 @@
     if (typeof c.margen === "number") nueva.margen = c.margen; // volver a exportar: su margen
     if (c.etiqueta_escala === false) nueva.etiqueta_escala = false;
     if (c.ortofoto === true) nueva.ortofoto = true; // exportado: sigue con su ortofoto
+    if (c.titulo) nueva.titulo = c.titulo; // y con su cuadro de título
     // Una zona exportada recuerda su zona (se guarda en el plano y se puede volver a exportar).
     if (esZona(c)) {
       nueva.zona = Object.assign({ nombre: c.bloque.nombre, tamano_m: c.bloque.tamano_m.slice(), dxf: c.bloque.dxf },

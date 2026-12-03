@@ -35,6 +35,7 @@ from componedor.configuracion import (
     leer_config_exportador,
     leer_config_ortofoto,
     leer_config_tablas,
+    leer_config_titulos,
 )
 from componedor.datos_editor import (
     ARCHIVO_DATOS,
@@ -1108,7 +1109,8 @@ def main(argv: list[str] | None = None) -> int:
                                        carpeta_simbolos=opciones.simbolos,
                                        margen_detalle_mm=opciones.margen_detalle_mm,
                                        carpeta_bloques=opciones.carpeta_bloques,
-                                       modelspace=opciones.modelspace)
+                                       modelspace=opciones.modelspace,
+                                       correcciones_titulos=leer_config_titulos(args.config))
             carpeta = ruta_html.parent.resolve()
             print(f"Editor generado: {ruta_html.resolve()} "
                   f"({ruta_html.stat().st_size / 1024:.0f} KB)")
