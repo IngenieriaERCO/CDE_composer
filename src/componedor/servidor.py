@@ -45,6 +45,10 @@ from componedor.ortofoto_editor import ErrorOrtofoto
 HOST = "127.0.0.1"
 CABECERA_TOKEN = "X-Componedor-Token"
 LIMITE_CUERPO = 64 * 1024
+# La copia automática manda el plano entero como texto: un proyecto con varias hojas, notas y
+# tablas pasa de 64 KB (uno real pesaba 75 KB y el servidor lo rechazaba con 413 en silencio).
+LIMITE_PLANO = 5 * 1024 * 1024
+RUTAS_CON_PLANO = ("/api/autoguardado/guardar",)
 # Lo que se lee y descarta de un pedido rechazado (`_descartar_cuerpo`).
 TOPE_DESCARTE = 1024 * 1024
 ESPERA_DESCARTE_S = 1.0
@@ -63,6 +67,18 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previ
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir",
               "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar")
+
+
+def limite_cuerpo(ruta: str) -> int:
+    """Bytes máximos del cuerpo de un POST a `ruta`: 5 MB si lleva un plano; 64 KB el resto."""
+    return LIMITE_PLANO if ruta in RUTAS_CON_PLANO else LIMITE_CUERPO
+
+
+def _tamano(n: int) -> str:
+    """«75 KB», «5,3 MB» (para los avisos)."""
+    if n >= 1024 * 1024:
+        return f"{n / (1024 * 1024):.1f} MB".replace(".", ",").replace(",0 MB", " MB")
+    return f"{-(-n // 1024)} KB"
 
 
 def ruta_conocida(metodo: str, ruta: str) -> bool:
@@ -104,8 +120,9 @@ def motivo_rechazo(metodo: str, url: str, cabeceras, token: str, puerto: int
             largo = int(cabeceras.get("Content-Length") or 0)
         except ValueError:
             return 400, "Content-Length inválido."
-        if largo > LIMITE_CUERPO:
-            return 413, "Cuerpo demasiado grande."
+        limite = limite_cuerpo(partes.path)
+        if largo > limite:
+            return 413, f"Envío demasiado grande: {_tamano(largo)} (el límite es {_tamano(limite)})."
     return None
 
 

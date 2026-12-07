@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-03)
+# Estado del proyecto (2026-12-07)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -39,8 +39,20 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Docs | Guía corta de instalación paso a paso | 88b8a67 |
 | Títulos | Cuadro de título por detalle: parte 1 (`componer`) | 9fa1f71 |
 | Títulos | Parte 2 (editor): casilleros, nombre, arrastre, «Volver a su sitio», aviso de ancho | 9e34fa6 |
-| CTB V2 | `CTB_ERCO_V2.ctb` por defecto, tomada del Exportador; sin la derivada de PRGD | (con «Re-exportar») |
-| Re-exportar | «Volver a exportar» no omite un detalle por su zona entera; si su dibujo no cabe, lo corre lo mínimo y avisa | (con «CTB V2») |
+| CTB V2 y Re-exportar | `CTB_ERCO_V2.ctb` por defecto, tomada del Exportador; «Volver a exportar» no omite un detalle por su zona entera (si su dibujo no cabe, lo corre lo mínimo y avisa) | 63145f5 |
+| Copia automática | Acepta planos de hasta 5 MB (antes 64 KB: error 413 en silencio) y avisa en pantalla si falla | commit «Copia automática: planos de hasta 5 MB…» |
+
+## Copia automática de planos grandes (2026-12-07)
+
+- Síntoma: la copia automática no se escribía para planos de más de 64 KB (el `123LA` pesa 75 KB). El
+  servidor la rechazaba con **413** (todo POST tenía tope de 64 KB) y el editor no decía nada; en el
+  registro del servidor hay 319 rechazos desde el 2026-11-27.
+- Arreglo: `servidor.py` tiene tope por ruta (`limite_cuerpo`): `/api/autoguardado/guardar` acepta
+  hasta **5 MB**; el resto de la API sigue en 64 KB. El 413 dice el tamaño y el límite («Envío
+  demasiado grande: 75 KB (el límite es 64 KB).»).
+- `editor_autoguardado.js`: si un envío falla, aviso rojo en pantalla («La copia automática NO se
+  guardó: … Guarde el proyecto (Guardar) para no perder los cambios.»), una vez por motivo; cuando
+  vuelve a funcionar, aviso verde «La copia automática volvió a guardarse.».
 
 ## Volver a exportar sin «se sale del área» falso (2026-12-07)
 

@@ -8,6 +8,9 @@
  * - Al abrir el editor, si hay una copia más nueva que su archivo (o de un proyecto que nunca se
  *   guardó), se ofrece recuperarla; si no se quiere, se ofrece borrarla.
  *
+ * - Si un envío falla (p. ej. 413, plano demasiado grande, o servidor cerrado), se avisa en pantalla
+ *   (una vez por motivo; vuelve a avisar si cambia) y, cuando vuelve a funcionar, también se dice.
+ *
  * Sin el servidor no hace nada (el navegador no puede escribir archivos por su cuenta).
  */
 (function () {
@@ -20,6 +23,12 @@
   const CADA_MS = 60 * 1000;
   const vista = { base: null, ultimoTexto: null, ultimo: null, error: null, ocupado: false };
   window.EditorPruebaAutoguardado = { vista, ahora: () => autoguardar(), ofrecer: () => ofrecer() };
+
+  /** El aviso en pantalla cuando la copia no se pudo guardar. */
+  function textoFallo(motivo) {
+    return "La copia automática NO se guardó: " + motivo + " Guarde el proyecto (Guardar) para no perder " +
+      "los cambios.";
+  }
 
   /** El nombre de la copia: «Obra.json» y «Obra.hojas.json» → «Obra»; sin nombre, «sin_nombre». */
   function base() {
@@ -41,10 +50,13 @@
       vista.base = b;
       vista.ultimoTexto = texto;
       vista.ultimo = Date.now();
+      if (vista.error) ui.mensaje("La copia automática volvió a guardarse.", "ok");
       vista.error = null;
       return true;
     } catch (e) {
-      vista.error = e.message;
+      const motivo = (e && e.message) || "error desconocido.";
+      if (motivo !== vista.error) ui.mensaje(textoFallo(motivo), "error"); // no repetir cada minuto
+      vista.error = motivo;
       return false;
     } finally {
       vista.ocupado = false;

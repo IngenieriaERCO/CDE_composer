@@ -950,7 +950,9 @@ arriba, una **pestaña por hoja** (con cuántas advertencias tiene) y «+»:
   Nunca pisa el archivo real y **se borra sola al guardar**. Si el editor se cierra o se cae, al
   abrirlo de nuevo ofrece recuperarla (solo si es más nueva que el archivo guardado): se abre con
   el nombre del archivo real y con cambios por guardar (un plano viejo sigue proponiendo
-  `<nombre>_proyecto.json`). Si no se recupera, ofrece borrarla.
+  `<nombre>_proyecto.json`). Si no se recupera, ofrece borrarla. Acepta planos de hasta 5 MB. Si
+  una copia no se puede guardar (servidor cerrado, plano demasiado grande…), sale un aviso rojo con
+  el motivo (una vez por motivo) y, cuando vuelve a guardarse, uno verde.
 
 ## 7. Limitaciones
 

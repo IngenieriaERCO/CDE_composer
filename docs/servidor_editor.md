@@ -117,7 +117,8 @@ En la carpeta `trabajo`:
 - **Origin**: en un POST es obligatorio y debe ser el del propio servidor. Una página abierta
   con `file://` (Origin «null») u otro sitio reciben 403. Si viene `Sec-Fetch-Site`, debe ser
   `same-origin` (o `none` para abrir la página desde la barra de direcciones).
-- POST solo con cuerpo JSON de hasta 64 KB. Rutas desconocidas: 404. Otros métodos: 405.
+- POST solo con cuerpo JSON de hasta 64 KB (la copia automática, `POST /api/autoguardado/guardar`,
+  hasta 5 MB porque lleva el plano entero); si pasa, 413 con el tamaño y el límite. Rutas desconocidas: 404. Otros métodos: 405.
 - **Ninguna ruta entrega archivos del disco** salvo el propio `editor.html` y el PNG de una vista
   previa terminada. El PNG se entrega solo si está **dentro de la carpeta de vistas previas del
   trabajador** (`<trabajo>/previews`, comprobado con la ruta resuelta), y también pide el token.

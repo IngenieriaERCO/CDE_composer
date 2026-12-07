@@ -13,7 +13,9 @@ from componedor.configuracion import ConfigExportador
 from componedor.servidor import (
     CABECERA_TOKEN,
     LIMITE_CUERPO,
+    LIMITE_PLANO,
     ServidorEditor,
+    limite_cuerpo,
     motivo_rechazo,
 )
 
@@ -116,6 +118,35 @@ def test_post_exige_origin_propio_y_json(servidor):
     assert pedido(servidor, "POST", "/api/latido", {"Sec-Fetch-Site": "cross-site"})[0] == 403
     assert pedido(servidor, "POST", "/api/latido", {"Sec-Fetch-Site": "same-origin"}) == (
         200, {"ok": True})
+
+
+def test_limite_del_cuerpo_por_ruta():
+    """La copia automática lleva el plano entero: hasta 5 MB; el resto de la API, 64 KB."""
+    assert limite_cuerpo("/api/autoguardado/guardar") == LIMITE_PLANO == 5 * 1024 * 1024
+    assert limite_cuerpo("/api/latido") == limite_cuerpo("/api/hojas") == LIMITE_CUERPO == 64 * 1024
+    cab = {"Host": "127.0.0.1:8000", CABECERA_TOKEN: "t", "Origin": "http://127.0.0.1:8000",
+           "Content-Type": "application/json", "Content-Length": str(75 * 1024)}
+    assert motivo_rechazo("POST", "/api/autoguardado/guardar", cab, "t", 8000) is None
+    assert motivo_rechazo("POST", "/api/latido", cab, "t", 8000) == (
+        413, "Envío demasiado grande: 75 KB (el límite es 64 KB).")
+    cab["Content-Length"] = str(LIMITE_PLANO + 300 * 1024)
+    assert motivo_rechazo("POST", "/api/autoguardado/guardar", cab, "t", 8000) == (
+        413, "Envío demasiado grande: 5,3 MB (el límite es 5 MB).")
+
+
+def test_copia_automatica_de_un_plano_grande(servidor, tmp_path):
+    """Un plano de 75 KB (como el real que daba 413) se guarda; uno de más de 5 MB se rechaza."""
+    plano = {"version": 8, "hojas": [{"notas": "x" * (75 * 1024)}]}
+    cuerpo = json.dumps({"base": "Obra", "archivo": "Obra.json", "viejo": False,
+                         "texto": json.dumps(plano)}).encode()
+    assert len(cuerpo) > LIMITE_CUERPO
+    estado, r = pedido(servidor, "POST", "/api/autoguardado/guardar", cuerpo=cuerpo)
+    assert (estado, r) == (200, {"autoguardado": "Obra.autoguardado.json"})
+    guardado = json.loads((tmp_path / "Obra.autoguardado.json").read_text(encoding="utf-8"))
+    assert guardado["plano"] == plano
+    enorme = b'{"texto": "' + b"a" * LIMITE_PLANO + b'"}'
+    estado, r = pedido(servidor, "POST", "/api/autoguardado/guardar", cuerpo=enorme)
+    assert estado == 413 and "el límite es 5 MB" in r["error"]
 
 
 def test_rutas_desconocidas_y_metodos(servidor):
