@@ -49,7 +49,7 @@
   const LATIDO_MS = 60000;
 
   const vista = { estado: null, tarea: null, error: null, ocupado: false, recargar: null,
-    exportacion: { trabajos: [], omitidos: [], pidiendo: false },
+    exportacion: { trabajos: [], omitidos: [], movidos: [], pidiendo: false },
     anonimos: { abierto: false, filtro: "" }, // la subsección se recuerda entre repintados
     miniaturas: new Set(), // "sha256|handle" de las tarjetas con «Ver vista previa» abierta
     // Estilo de impresión: la lista del servidor (/api/estilos) y el elegido {ctb, transparencia}.
@@ -665,6 +665,9 @@
     if (x.omitidos.length) {
       caja.appendChild(lista(x.omitidos.map((o) => "'" + o.id + "' no se exporta: " + o.motivo + "."), "avisos-dxf"));
     }
+    if (x.movidos && x.movidos.length) {
+      caja.appendChild(lista(x.movidos.map((m) => "'" + m.id + "': " + m.texto + "."), "movidos-dxf"));
+    }
     for (const t of x.trabajos) {
       const fila = nodo("div", { class: "trabajo-exportar " + t.foto.estado, "data-tarea": t.foto.id });
       fila.appendChild(nodo("div", { class: "nombre" }, t.ids.join(", ") + " · " + B.textoEscala(t.escala)));
@@ -739,6 +742,10 @@
         caja.appendChild(lista(t.fallas.concat(t.omitidos).map((f) => "Hoja " + (f.hoja + 1) + " («" + f.nombreHoja + "») · " +
           f.id + ": " + f.motivo), "avisos-dxf"));
       }
+      if (t.movidos.length) {
+        caja.appendChild(lista(t.movidos.map((m) => "Hoja " + (m.hoja + 1) + " («" + m.nombreHoja + "») · " +
+          m.id + ": " + m.texto + "."), "movidos-dxf"));
+      }
     }
     return caja;
   }
@@ -753,7 +760,7 @@
     const { cola, omitidos } = window.EditorZonas.colaDeHojas(hojas, catalogo, ui.zona(), vista.estilo || null, soloZonas,
       catalogoDe);
     const t = x.todas = { enMarcha: true, soloZonas: !!soloZonas, total: cola.length, hecho: 0, hojas: hojas.length,
-      inicio: Date.now(), exportados: 0, fallas: [], omitidos, actual: null, tarea: null, cancelando: false,
+      inicio: Date.now(), exportados: 0, fallas: [], omitidos, movidos: [], actual: null, tarea: null, cancelando: false,
       cancelado: false, pendientes: 0 };
     x.trabajos = x.trabajos.filter(enMarcha);
     pintar();
@@ -784,8 +791,11 @@
         }
         t.hecho = k + 1;
         if (foto.estado === "terminada") {
-          if (ui.aplicarExportado(item.id, foto.resultado, item.hoja)) t.exportados++;
-          else t.fallas.push(Object.assign({}, item, { motivo: "se quitó o se cambió mientras se exportaba" }));
+          const puesto = ui.aplicarExportado(item.id, foto.resultado, item.hoja);
+          if (puesto) {
+            t.exportados++;
+            if (puesto.texto) t.movidos.push(Object.assign({}, item, { texto: puesto.texto }));
+          } else t.fallas.push(Object.assign({}, item, { motivo: "se quitó o se cambió mientras se exportaba" }));
         } else if (foto.estado === "cancelada") { // no es una falla: queda sin empezar, como borrador
           t.cancelado = true;
           t.pendientes = cola.length - k;
@@ -801,7 +811,9 @@
       ui.refrescar();
       ui.mensaje((soloZonas ? "Volver a exportar zonas de todas las hojas: " : "Exportar todas las hojas: ") +
         t.exportados + " exportado(s)" + (t.fallas.length + t.omitidos.length ? ", " + (t.fallas.length + t.omitidos.length) +
-        " con problemas (la lista está en el panel del DXF)" : "") + ". Hay cambios: guarde el plano.",
+        " con problemas (la lista está en el panel del DXF)" : "") +
+        (t.movidos.length ? "; " + t.movidos.length + " corrido(s) lo mínimo para que quepa(n) (la lista está en el panel del DXF)" : "") +
+        ". Hay cambios: guarde el plano.",
       t.fallas.length + t.omitidos.length ? "aviso" : "ok");
       await refrescar();
     }
@@ -823,6 +835,7 @@
       ? window.EditorZonas.pedidosZonas(ui.colocaciones(), catalogo, ui.zona(), vista.estilo || null, !!soloZonas, catalogoDe)
       : { pedidos: [], omitidos: [] };
     x.omitidos = omitidos.concat(zonas.omitidos);
+    x.movidos = [];
     x.trabajos = x.trabajos.filter(enMarcha); // los terminados de antes ya no hacen falta
     if (!pedidos.length && !zonas.pedidos.length) {
       pintar();
@@ -876,7 +889,10 @@
       t.foto = Object.assign({}, t.foto, { estado: "fallida", error: { mensaje: err.message } });
     }
     if (t.foto.estado === "terminada" && UI()) {
-      for (const id of t.ids) UI().aplicarExportado(id, t.foto.resultado);
+      for (const id of t.ids) {
+        const puesto = UI().aplicarExportado(id, t.foto.resultado);
+        if (puesto && puesto.texto) x.movidos.push({ id, texto: puesto.texto });
+      }
     }
     const codigo = t.foto.error && t.foto.error.codigo;
     if (!t.deBloque && (codigo === "DXF_CHANGED" || codigo === "NO_SESSION")) {

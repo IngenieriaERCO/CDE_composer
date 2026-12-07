@@ -38,7 +38,51 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Recuadro | «Ajustar recuadro» hacia afuera con la ortofoto; catálogo al volver a exportar; «Usar ortofoto» del borrador; borde del área | 5da4b4c |
 | Docs | Guía corta de instalación paso a paso | 88b8a67 |
 | Títulos | Cuadro de título por detalle: parte 1 (`componer`) | 9fa1f71 |
-| Títulos | Parte 2 (editor): casilleros, nombre, arrastre, «Volver a su sitio», aviso de ancho | (este commit) |
+| Títulos | Parte 2 (editor): casilleros, nombre, arrastre, «Volver a su sitio», aviso de ancho | 9e34fa6 |
+| CTB V2 | `CTB_ERCO_V2.ctb` por defecto, tomada del Exportador; sin la derivada de PRGD | (con «Re-exportar») |
+| Re-exportar | «Volver a exportar» no omite un detalle por su zona entera; si su dibujo no cabe, lo corre lo mínimo y avisa | (con «CTB V2») |
+
+## Volver a exportar sin «se sale del área» falso (2026-12-07)
+
+- Síntoma: al «Volver a exportar bloques de todas las hojas» con la V2 (plano `123LA`), 6 detalles
+  salieron «se sale del área de dibujo: muévala» sin haberlos movido, y **no se exportaron**.
+- Causa medida (no es la CTB: en los 22 paquetes que existen con las dos tablas, `_pb4a909` y
+  `_p7a663f`, la página y la caja del dibujo miden lo mismo, diferencia 0,0 mm). La revisión previa
+  de `pedidosZonas` usaba la **zona entera** + 1 mm, centrada en la página de hoy, mientras que en la
+  hoja (y al colocarlos) cuenta **lo que se ve**: su dibujo + 1 mm (recorte de la Fase 11). Con el
+  mismo código del editor sobre el plano guardado:
+  - Hoja 7 `Zona_03` (1:20): la zona tiene 11,80 mm vacíos a la izquierda del dibujo y 6,41 arriba;
+    su dibujo toca el borde (22,71 y 571,30) y la zona se sale 11,80 y 6,41 mm.
+  - Hoja 5 `SECC-LONG-TRAMPA_DE_ACEITE_GEOMETRIA` (1:20): 2,70 mm; Hoja 4 `Zona_02` (1:25): 0,53 mm.
+  - Hoja 6 `VISTA_LATERAL_DERECHA` y Hoja 9 `ALZADO-CERRAMIENTO`: 0,0000093 y 0,0000033 mm (ruido de
+    las coordenadas CAD grandes, pegados al borde).
+  - Hoja 2 `PLANTA_UBICACION_-_SUBESTACION_GD-01`: con el plano guardado queda 0,3 mm adentro; no se
+    pudo reproducir (quizá estaba en otra posición al exportar).
+- Arreglo: al volver a exportar, un detalle ya exportado no se omite por su zona (solo si no cabe a
+  esa escala). Al volver, `aplicarExportado` lo deja donde estaba; si su dibujo no cupiera, lo corre lo
+  mínimo y el panel del DXF lo dice («se movió X mm para que quepa (…)»). Los borradores siguen como
+  antes. Verificado en Edge con `123LA.json` (`data/verificacion/verificar_reexportar.mjs`): los 6
+  vuelven exactamente a su sitio; uno corrido 5 mm afuera vuelve y avisa «se movió 5,8 mm…».
+
+## CTB oficial de ERCO por defecto (2026-12-03)
+
+- La tabla de impresión por defecto es **`CTB_ERCO_V2.ctb`**, la oficial de ERCO (igual que el
+  Exportador desde su commit 4a36f0b). El Componedor la toma de **dentro del Exportador instalado**
+  (`cde_exporter/cad/ctb/`, módulo `ctb_exportador.py`), así que ya no depende de
+  `data\input\ctb\` ni hay que configurar `carpeta_ctb` (queda solo para usar otra carpeta).
+- `componedor.json`: `"estilo_impresion": "CTB_ERCO_V2.ctb"`, sin `carpeta_ctb`. Sin la clave, también
+  V2; `null`: sin CTB, a propósito.
+- Si falta la tabla: `revisar-instalacion` la marca **FALTA** (el `.bat` se detiene) y el servidor no
+  arranca, con un mensaje que dice qué archivo falta y en qué carpeta debe estar. Sin Exportador
+  instalado no se revisa (ya hay un aviso del Exportador).
+- Se quitó la CTB derivada de PRGD de la configuración, el código, las pruebas y las guías.
+- **Paso para el usuario: volver a exportar los paquetes hechos con la CTB derivada.** Llevan
+  **`_pb4a909`** en el nombre (por ejemplo `001_01_PLANTA_GENERAL_1-500_pb4a909_t`). El editor los
+  deja como están y avisa que se exportaron con otro estilo; para pasarlos a la V2: abrir el plano en
+  el editor, **«Volver a exportar bloques de todas las hojas»** y guardar el plano. Los paquetes nuevos
+  llevan **`_p7a663f`** y el plano pasa a usarlos. Como el nombre es otro, los viejos (`_pb4a909`) no
+  se mueven solos: cuando el plano ya componga con los nuevos, se pueden pasar a mano a
+  `_para_borrar\` (en `data\input\dxf\<dxf>\`, los `.pdf`, `.txt` y `.manifest.json` con `_pb4a909`).
 
 ## Cuadro de título por detalle (en curso, 2026-12-03)
 
@@ -147,7 +191,7 @@ conservan componen idéntico a antes.
   sigue fuera (`.gitignore`: `/carpeta/*` y `!/carpeta/README.md`). `data/pruebas/` y
   `data/verificacion/`, fuera enteras.
 - `componedor.local.json` (fuera de git): los ajustes de un equipo, mezclados encima de
-  `componedor.json`. `componedor.json` trae `carpeta_ctb` genérica (`../CDE_Extractor/...`).
+  `componedor.json`.
 - `revisar-instalacion` (`instalacion.py`, solo lee): OK / AVISO / FALTA en español. `Abrir editor.bat`
   lo corre primero y se detiene si falta algo que impide abrir el editor.
 - El editor no cuenta el `README.md` de su carpeta como contenido.

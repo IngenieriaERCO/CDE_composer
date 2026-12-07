@@ -259,7 +259,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .carpeta-dxf .dato { color: var(--suave); font-size: 12px; }
 .bloques-dxf { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .bloque-dxf { border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px 6px; }
-.notas-bloque, .avisos-dxf, .problemas-dxf, .omitidos { margin: 2px 0 0; padding-left: 16px; font-size: 12px; }
+.notas-bloque, .avisos-dxf, .movidos-dxf, .problemas-dxf, .omitidos { margin: 2px 0 0; padding-left: 16px; font-size: 12px; }
 .notas-bloque, .problemas-dxf { color: var(--fuerte); }
 .omitidos-dxf { margin-top: 6px; font-size: 12px; }
 .progreso-dxf { display: flex; flex-direction: column; gap: 4px; }

@@ -136,12 +136,11 @@ usan Node, el exportador real o los archivos de ERCO que falten).
 
 ## 5. Conectar el Componedor con el Exportador
 
-El Componedor lanza el exportador con `exportador.comando` y busca las tablas CTB en
-`exportador.carpeta_ctb`. En `componedor.json` (el de todos) vienen genéricos: `cde-exporter` (en el
-PATH) y `../CDE_Extractor/data/input/ctb` (el exportador clonado al lado, punto 2). El
-`cde-exporter.exe` del punto 3 queda en `.venv\Scripts` del exportador, que normalmente no está en el
-PATH; por eso, aunque se haya clonado como en el punto 2, casi siempre hay que decir su ruta (y la de
-las CTB, si está en otra carpeta) en
+El Componedor lanza el exportador con `exportador.comando`. La tabla de impresión (CTB) oficial de
+ERCO, **`CTB_ERCO_V2.ctb`**, viene **dentro del Exportador** (`cde_exporter\cad\ctb\`) y el Componedor
+la toma de ahí: no hay que copiarla ni configurarla. En `componedor.json` (el de todos) viene
+`cde-exporter` (en el PATH). El `cde-exporter.exe` del punto 3 queda en `.venv\Scripts` del
+exportador, que normalmente no está en el PATH; por eso casi siempre hay que decir su ruta en
 **`componedor.local.json`**: un archivo de ESTE PC, al lado de `componedor.json`, que **no va a git**
 y se mezcla encima.
 
@@ -156,16 +155,17 @@ y se mezcla encima.
 2. **Busque `cde-exporter.exe`**: está en la carpeta del exportador, en `.venv\Scripts\` (por
    ejemplo `C:\ERCO\CDE_Extractor\.venv\Scripts\cde-exporter.exe`). Si no está, instálelo (punto 3).
 3. **Cree `componedor.local.json`** en la carpeta del Componedor (al lado de `componedor.json`), con
-   la ruta del exportador y la de sus CTB (`<carpeta del exportador>\data\input\ctb`). Escriba las
-   rutas con `/` (en JSON, `\` se escribe `\\`):
+   la ruta del exportador. Escriba la ruta con `/` (en JSON, `\` se escribe `\\`):
 
    ```json
-   {"exportador": {"comando": "C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe",
-                   "carpeta_ctb": "C:/ERCO/CDE_Extractor/data/input/ctb"}}
+   {"exportador": {"comando": "C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe"}}
    ```
 
    No cambie `componedor.json`: es el de todos.
-4. **Vuelva a revisar** (punto 1): `Exportador` y `Estilos de impresión` deben decir OK.
+4. **Vuelva a revisar** (punto 1): `Exportador` y `Estilo de impresión` deben decir OK. Si
+   `Estilo de impresión` dice FALTA, el mensaje dice qué archivo falta (`CTB_ERCO_V2.ctb`) y en qué
+   carpeta debe estar: casi siempre basta con actualizar el Exportador (`git pull` en su carpeta, rama
+   `dev`).
 
 Otra forma, sin `componedor.local.json`: agregar `<carpeta del exportador>\.venv\Scripts` al PATH de
 Windows (Configuración → Sistema → Acerca de → Configuración avanzada del sistema → Variables de

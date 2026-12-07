@@ -51,13 +51,15 @@ Esquema (versión 1):
                                                 al menos esas entidades visibles se ofrecen
                                                 en «Anónimos (opcionales)» de la carpeta; va
                                                 en load como anonymous_min_entities; 100)
-        "carpeta_ctb": "../Exportador Vectorial/data/input/ctb",
-                                               (opcional: carpeta de las tablas de estilos
+        "carpeta_ctb": "C:/ERCO/mis_ctb",      (opcional: carpeta de las tablas de estilos
                                                 de impresión .ctb que ofrece el editor al
-                                                exportar; sin ella, solo «sin CTB»)
-        "estilo_impresion": "CTB_ERCO_derivada_PRGD.ctb",
-                                               (opcional: la tabla elegida al abrir el editor,
-                                                por NOMBRE, de esa carpeta; null: sin CTB)
+                                                exportar; sin ella, la del Exportador
+                                                instalado, cde_exporter/cad/ctb, que trae
+                                                CTB_ERCO_V2.ctb)
+        "estilo_impresion": "CTB_ERCO_V2.ctb", (opcional: la tabla elegida al abrir el editor,
+                                                por NOMBRE, de esa carpeta; sin la clave,
+                                                CTB_ERCO_V2.ctb, la oficial de ERCO; null: sin
+                                                CTB)
         "imprimir_transparencia": false        (opcional: con false no se dibujan los rellenos
                                                 con transparencia del 80 % o más; true)
       },
@@ -72,8 +74,8 @@ Esquema (versión 1):
     }
 
 Ajustes de UN equipo: `componedor.local.json`, al lado (fuera de git). Tiene la misma forma, solo
-con lo que cambia en este equipo (p. ej. {"exportador": {"carpeta_ctb": "../Exportador
-Vectorial/data/input/ctb"}}), y se mezcla encima de componedor.json clave por clave. Sus rutas
+con lo que cambia en este equipo (p. ej. {"exportador": {"comando":
+"C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe"}}), y se mezcla encima de componedor.json clave por clave. Sus rutas
 relativas también se toman desde esa carpeta.
 
 Cada comando lee solo su sección (`leer_config_editor`, `leer_config_componer`,
@@ -89,6 +91,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from componedor.ctb_exportador import CTB_POR_DEFECTO, carpeta_ctb_del_exportador
 from componedor.estilos_impresion import nombre_valido
 from componedor.recorte_detalle import (
     MARGEN_MAXIMO_MM,
@@ -146,8 +149,8 @@ class ConfigExportador:
     paquetes: Path | None = None  # «Exportar»: <paquetes>/<dxf>/ (None: no se puede exportar)
     para_borrar: Path | None = None  # adónde se mueven los paquetes viejos
     anonimos_min_entidades: int = 100  # load: anonymous_min_entities
-    carpeta_ctb: Path | None = None  # tablas .ctb que ofrece el editor (estilos_impresion)
-    estilo_impresion: str | None = None  # la elegida por defecto (nombre de archivo)
+    carpeta_ctb: Path | None = None  # tablas .ctb que ofrece el editor (sin la clave: las del Exportador)
+    estilo_impresion: str | None = None  # la elegida (nombre); None: sin CTB. leer_config_exportador pone V2
     imprimir_transparencia: bool = True  # por defecto (print_transparency)
 
     def opciones_trabajador(self) -> tuple[str, ...]:
@@ -242,15 +245,12 @@ def leer_config_exportador(ruta: Path | str) -> ConfigExportador | None:
                          "visibles que debe dibujar un bloque anónimo para ofrecerlo).")
     carpeta_ctb = _ruta(seccion.get("carpeta_ctb"), "exportador.carpeta_ctb", False, ruta.parent,
                         problemas)
-    estilo = seccion.get("estilo_impresion")
-    if estilo is not None:
-        if not nombre_valido(estilo):
-            problemas.append("exportador.estilo_impresion: se esperaba el NOMBRE de una tabla .ctb "
-                             "de carpeta_ctb (sin carpetas, p. ej. \"CTB_ERCO_derivada_PRGD.ctb\") "
-                             "o null.")
-        elif "carpeta_ctb" not in seccion or seccion.get("carpeta_ctb") is None:
-            problemas.append("exportador.estilo_impresion: falta exportador.carpeta_ctb (la "
-                             "carpeta donde está la tabla).")
+    if seccion.get("carpeta_ctb") is None and comando:
+        carpeta_ctb = carpeta_ctb_del_exportador(comando)  # la que trae el Exportador (V2)
+    estilo = seccion.get("estilo_impresion", CTB_POR_DEFECTO)
+    if estilo is not None and not nombre_valido(estilo):
+        problemas.append("exportador.estilo_impresion: se esperaba el NOMBRE de una tabla .ctb "
+                         f"(sin carpetas, p. ej. \"{CTB_POR_DEFECTO}\") o null (sin CTB).")
     transparencia = seccion.get("imprimir_transparencia", True)
     if not isinstance(transparencia, bool):
         problemas.append("exportador.imprimir_transparencia: se esperaba true o false.")

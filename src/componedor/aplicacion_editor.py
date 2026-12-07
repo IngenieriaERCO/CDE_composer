@@ -561,8 +561,8 @@ class AplicacionEditor:
         transparencia = self.config.imprimir_transparencia if self.config else True
         aviso = None
         if carpeta is None:
-            aviso = ("componedor.json no dice dónde están las tablas de estilos "
-                     "(exportador.carpeta_ctb): solo «sin CTB».")
+            aviso = ("No se encontró la carpeta de tablas del Exportador (cde_exporter/cad/ctb) "
+                     "ni hay exportador.carpeta_ctb en componedor.json: solo «sin CTB».")
         elif not carpeta.is_dir():
             aviso = f"No existe la carpeta de tablas de estilos «{carpeta}»: solo «sin CTB»."
         elif not lista:

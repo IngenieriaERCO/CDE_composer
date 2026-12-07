@@ -87,13 +87,18 @@ Si algo sale distinto de lo que dice aquí, busque el mensaje en la tabla **«Si
      paso es esta:
 
      ```json
-     {"exportador": {"comando": "C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe", "carpeta_ctb": "C:/ERCO/CDE_Extractor/data/input/ctb"}}
+     {"exportador": {"comando": "C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe"}}
      ```
 
   2. **Archivo → Guardar como**, en `C:\ERCO\CDE_composer`. En «Tipo» elija **«Todos los archivos»**
      y en «Nombre» escriba `componedor.local.json` (si no, queda como `.json.txt` y no sirve).
   3. No cambie `componedor.json`: es el de todos.
-- [ ] Vuelva a correr la revisión: **`Exportador`** y **`Estilos de impresión`** deben decir **OK**.
+- [ ] Vuelva a correr la revisión: **`Exportador`** y **`Estilo de impresión`** deben decir **OK**.
+  La línea del estilo debe nombrar **`CTB_ERCO_V2.ctb`**, la tabla de impresión oficial de ERCO. Viene
+  dentro del Exportador: no hay que copiarla. Si dice **FALTA**, el mensaje dice qué archivo falta y
+  en qué carpeta debe estar; casi siempre se arregla actualizando el Exportador (en
+  `C:\ERCO\CDE_Extractor`, `git pull origin dev`; como se instaló con `-e` en el paso 4, no hay que
+  reinstalarlo).
 
 ## 7. Poner sus archivos
 

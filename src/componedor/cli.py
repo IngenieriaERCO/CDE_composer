@@ -37,6 +37,7 @@ from componedor.configuracion import (
     leer_config_tablas,
     leer_config_titulos,
 )
+from componedor.ctb_exportador import falta_ctb
 from componedor.datos_editor import (
     ARCHIVO_DATOS,
     ARCHIVO_PLANTILLA,
@@ -778,6 +779,11 @@ def preparar_servidor(args) -> ServidorEditor:
                          f"(«Abrir editor.bat» lo hace, o el subcomando editor --config).")
     formato = cargar_formato(config.formato, usar_plantilla=False)
     exportador = leer_config_exportador(args.config)
+    if exportador is not None:
+        # Sin la tabla de impresión elegida no se exporta bien: se para aquí, con qué falta y dónde.
+        falta = falta_ctb(exportador.carpeta_ctb, exportador.estilo_impresion)
+        if falta:
+            raise ValueError(falta)
     app = AplicacionEditor(ruta_html, formato.zonas[ZONA_EDITABLE], exportador,
                            intervalo_cuadricula_m=leer_config_ortofoto(
                                args.config).cuadricula_intervalo_m,

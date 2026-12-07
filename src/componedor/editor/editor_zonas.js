@@ -371,6 +371,11 @@
       const b = datosParaExportar(c);
       const pagina = B.paginaMm(b.tamano_m, b.escala, B.margenHoja()); // lo que se verá en la hoja
       const e = B.estadoCaja(b.centro, pagina, areaDibujo);
+      // Volver a exportar uno ya exportado: aquí cuenta la zona entera (con la franja vacía
+      // alrededor del dibujo y el ruido de las coordenadas CAD), pero en la hoja se ve su dibujo.
+      // No se omite por salirse: al volver, aplicarExportado lo deja donde estaba y, si su dibujo
+      // no cabe ahí, lo corre lo mínimo y lo avisa. Solo se omite si no cabe a esa escala.
+      const exportado = !esZona(c);
       const propio = catalogoDe ? catalogoDe(b.dxf) : null;
       const catalogo = propio || cargado;
       let motivo = null;
@@ -382,7 +387,7 @@
           : "es de «" + b.dxf.nombre + "» y el cargado es «" + catalogo.dxf.nombre + "»";
       } else if (!catalogo.sesion_activa) motivo = "vuelva a cargar el DXF («Volver a cargar»)";
       else if (!e.cabe) motivo = "no cabe a " + B.textoEscala(b.escala) + ": cambie la escala";
-      else if (!e.dentro) motivo = "se sale del área de dibujo: muévala";
+      else if (!e.dentro && !exportado) motivo = "se sale del área de dibujo: muévala";
       if (motivo) {
         omitidos.push({ id: c.id, motivo });
         continue;

@@ -34,15 +34,15 @@ def ctb(ruta, descripcion="Tabla de prueba", relleno=""):
 
 
 def test_listar_las_tablas_de_la_carpeta(tmp_path):
-    a = ctb(tmp_path / "ctb" / "CTB_ERCO_derivada_PRGD.ctb", "Derivada del PDF de AutoCAD")
+    a = ctb(tmp_path / "ctb" / "CTB_ERCO_V2.ctb", "CTB a utilizar para diseños ERCO")
     ctb(tmp_path / "ctb" / "acad.CTB", "Diseños ERCO")
     (tmp_path / "ctb" / "notas.json").write_text("{}", encoding="utf-8")
     ctb(tmp_path / "ctb" / "sub" / "otra.ctb")  # solo ese nivel
     lista = listar(tmp_path / "ctb")
-    assert [e.nombre for e in lista] == ["acad.CTB", "CTB_ERCO_derivada_PRGD.ctb"]
+    assert [e.nombre for e in lista] == ["acad.CTB", "CTB_ERCO_V2.ctb"]
     e = lista[1]
     assert e.sha256 == hashlib.sha256(a.read_bytes()).hexdigest()
-    assert e.descripcion == "Derivada del PDF de AutoCAD" and lista[0].descripcion == "Diseños ERCO"
+    assert e.descripcion == "CTB a utilizar para diseños ERCO" and lista[0].descripcion == "Diseños ERCO"
     assert e.para_el_editor() == {"nombre": e.nombre, "sha256": e.sha256,
                                   "descripcion": e.descripcion}  # nunca la ruta
     assert listar(None) == [] and listar(tmp_path / "no_esta") == []
@@ -74,27 +74,27 @@ def test_marca_y_opciones_del_pedido(tmp_path):
 
 
 def test_nombre_del_paquete_con_marca():
-    assert nombre_paquete("I1.M1.PV1_12900", 75, "_pb4a909_t") == "I1.M1.PV1_12900_1-75_pb4a909_t"
+    assert nombre_paquete("I1.M1.PV1_12900", 75, "_p7a663f_t") == "I1.M1.PV1_12900_1-75_p7a663f_t"
     largo = "Bloque_de_nombre_muy_largo_que_casi_llena_los_sesenta_caracteres"
-    n = nombre_paquete(largo, 500, "_pb4a909_t")
-    assert len(n) <= MAX_PAQUETE and n.endswith("_1-500_pb4a909_t")
+    n = nombre_paquete(largo, 500, "_p7a663f_t")
+    assert len(n) <= MAX_PAQUETE and n.endswith("_1-500_p7a663f_t")
     assert n != nombre_paquete(largo, 500)  # no choca con el viejo
 
 
 def test_estilo_del_manifiesto():
     viejo = {"options": {"margin_mm": 5}}  # 1.3: sin las opciones
     assert estilo_del_manifiesto(viejo) == {"ctb": None, "sha256": None, "transparencia": True}
-    nuevo = {"options": {"plot_style": {"name": "CTB_ERCO_derivada_PRGD.ctb", "sha256": "b4a909ea" * 8},
+    nuevo = {"options": {"plot_style": {"name": "CTB_ERCO_V2.ctb", "sha256": "7a663fad" * 8},
                          "print_transparency": False}}
     e = estilo_del_manifiesto(nuevo)
-    assert e == {"ctb": "CTB_ERCO_derivada_PRGD.ctb", "sha256": "b4a909ea" * 8, "transparencia": False}
-    assert texto_estilo(e) == "CTB_ERCO_derivada_PRGD.ctb (b4a909…), sin transparencia"
+    assert e == {"ctb": "CTB_ERCO_V2.ctb", "sha256": "7a663fad" * 8, "transparencia": False}
+    assert texto_estilo(e) == "CTB_ERCO_V2.ctb (7a663f…), sin transparencia"
     assert texto_estilo(estilo_del_manifiesto(viejo)) == "sin CTB"
     assert estilo_del_manifiesto({"options": "x"})["ctb"] is None
 
 
 def test_un_paquete_con_otro_estilo_no_es_el_pedido():
-    sha = "b4a909ea" * 8
+    sha = "7a663fad" * 8
     base = {"source": {"dxf_sha256": "d" * 64, "reference": {"handle": "12900"}},
             "scale": {"denominator": 75}, "pdf": {"margin_mm": 5.0, "page_size_mm": [100, 100]}}
     pedido = Pedido("d" * 64, "12900", 75.0, 5.0, (100.0, 100.0), True, sha, False)
@@ -109,25 +109,27 @@ def test_un_paquete_con_otro_estilo_no_es_el_pedido():
     assert "se pidió sin CTB" in motivos_de_otro_pedido(con, sin)[0]
 
 
-def config(tmp_path, **exportador):
+def config(tmp_path, comando="no-existe-cde-exporter", **exportador):
     ruta = tmp_path / "componedor.json"
     ruta.write_text(json.dumps({"version": 1, "formato": "f.json", "exportador": {
-        "comando": "cde-exporter", "trabajo": "trabajo", **exportador}}), encoding="utf-8")
+        "comando": comando, "trabajo": "trabajo", **exportador}}), encoding="utf-8")
     return ruta
 
 
 def test_configuracion_del_estilo(tmp_path):
+    # Sin claves: la CTB oficial de ERCO (V2); sin Exportador instalado, sin carpeta.
     c = leer_config_exportador(config(tmp_path))
-    assert (c.carpeta_ctb, c.estilo_impresion, c.imprimir_transparencia) == (None, None, True)
-    c = leer_config_exportador(config(tmp_path, carpeta_ctb="../Exportador Vectorial/data/input/ctb",
-                                      estilo_impresion="CTB_ERCO_derivada_PRGD.ctb",
+    assert (c.carpeta_ctb, c.estilo_impresion, c.imprimir_transparencia) == (None, "CTB_ERCO_V2.ctb", True)
+    c = leer_config_exportador(config(tmp_path, carpeta_ctb="../otra/ctb", estilo_impresion="CTB_ERCO_V2.ctb",
                                       imprimir_transparencia=False))
-    assert c.carpeta_ctb == tmp_path / "../Exportador Vectorial/data/input/ctb"
-    assert c.estilo_impresion == "CTB_ERCO_derivada_PRGD.ctb" and c.imprimir_transparencia is False
+    assert c.carpeta_ctb == tmp_path / "../otra/ctb"
+    assert c.estilo_impresion == "CTB_ERCO_V2.ctb" and c.imprimir_transparencia is False
+    # null: sin CTB, a propósito.
+    assert leer_config_exportador(config(tmp_path, estilo_impresion=None)).estilo_impresion is None
     with pytest.raises(ConfigInvalida) as e:
         leer_config_exportador(config(tmp_path, carpeta_ctb="ctb", estilo_impresion="../x.ctb",
                                       imprimir_transparencia="no"))
     assert "estilo_impresion: se esperaba el NOMBRE" in str(e.value)
     assert "imprimir_transparencia: se esperaba true o false" in str(e.value)
-    with pytest.raises(ConfigInvalida, match="falta exportador.carpeta_ctb"):
-        leer_config_exportador(config(tmp_path, estilo_impresion="x.ctb"))
+    # Un nombre sin carpeta_ctb ya no es un error: se busca en la carpeta del Exportador.
+    assert leer_config_exportador(config(tmp_path, estilo_impresion="x.ctb")).carpeta_ctb is None

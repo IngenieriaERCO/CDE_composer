@@ -202,7 +202,7 @@
   }
 
   /**
-   * «CTB_ERCO_derivada_PRGD.ctb (b4a909…), sin transparencia» o «sin CTB».
+   * «CTB_ERCO_V2.ctb (7a663f…), sin transparencia» o «sin CTB».
    * estilo: {ctb, sha256?, transparencia} (el de un manifiesto o el elegido); null: «desconocido».
    */
   function textoEstilo(estilo) {

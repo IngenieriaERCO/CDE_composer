@@ -199,7 +199,8 @@ def _config(tmp_path, exportador=True):
              "editor": {"paquetes": "input", "salida": "editor"},
              "componer": {"resultados": "resultados"}}
     if exportador:
-        datos["exportador"] = {"comando": list(comando_falso()), "trabajo": "trabajo"}
+        # El exportador falso no trae CTB: sin tabla de impresión (con V2, el servidor no arrancaría).
+        datos["exportador"] = {"comando": list(comando_falso()), "trabajo": "trabajo", "estilo_impresion": None}
     (tmp_path / "input").mkdir(exist_ok=True)
     ruta = tmp_path / "componedor.json"
     ruta.write_text(json.dumps(datos), encoding="utf-8")

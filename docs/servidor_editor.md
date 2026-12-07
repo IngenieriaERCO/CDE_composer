@@ -78,8 +78,7 @@ menor: el editor escribe «página ≤ …». La caja exacta la dará el manifie
 ```json
 "exportador": {"comando": "cde-exporter", "trabajo": "data/cache_exportador", "margen_mm": 5,
                "anonimos_min_entidades": 100,
-               "carpeta_ctb": "../Exportador Vectorial/data/input/ctb",
-               "estilo_impresion": "CTB_ERCO_derivada_PRGD.ctb", "imprimir_transparencia": false}
+               "estilo_impresion": "CTB_ERCO_V2.ctb", "imprimir_transparencia": false}
 ```
 
 | Clave | Obligatoria | Qué es |
@@ -91,8 +90,8 @@ menor: el editor escribe «página ≤ …». La caja exacta la dará el manifie
 | `paquetes` | no (`data/input/dxf`) | Dónde «Exportar» publica: `<paquetes>/<nombre del DXF>/`. Al generar el editor se miran también las subcarpetas de `editor.paquetes`, así que con el valor por defecto los paquetes exportados aparecen en «Detalles disponibles». |
 | `para_borrar` | no (`_para_borrar`) | Adónde se **mueven** (nunca se borran) los paquetes viejos que «Exportar» reemplaza. |
 | `anonimos_min_entidades` | no (100) | Entero ≥ 1. Los bloques anónimos `*U` del Model Space que dibujan al menos esas entidades visibles se ofrecen en «Anónimos (opcionales)»; los más pequeños solo se cuentan. Se manda en `load` como `anonymous_min_entities`. |
-| `carpeta_ctb` | no | Carpeta de las tablas de estilos de impresión `.ctb` que ofrece el editor (solo ese nivel). Sin ella, solo «sin CTB». |
-| `estilo_impresion` | no (null) | La tabla elegida al abrir el editor: el NOMBRE de un `.ctb` de `carpeta_ctb` (sin carpetas). Pide `carpeta_ctb`. Si no está en la carpeta, el editor empieza con «sin CTB» y lo avisa. |
+| `carpeta_ctb` | no | Carpeta de las tablas de estilos de impresión `.ctb` que ofrece el editor (solo ese nivel). Sin ella, la del **Exportador instalado** (`cde_exporter/cad/ctb/`, que trae `CTB_ERCO_V2.ctb`): se halla desde `comando` (`<python>/Lib/site-packages`, o la carpeta `src` de una instalación `pip install -e`). |
+| `estilo_impresion` | no (`CTB_ERCO_V2.ctb`) | La tabla elegida al abrir el editor: el NOMBRE de un `.ctb` de esa carpeta (sin carpetas). `null`: sin CTB. **Si no está, el editor no se abre**: revisar-instalacion lo marca FALTA y el servidor no arranca, con un mensaje que dice qué archivo falta y dónde ponerlo. |
 | `imprimir_transparencia` | no (true) | Con `false`, el editor empieza sin imprimir los rellenos con transparencia del 80 % o más (`print_transparency: false`). |
 
 Sin la sección, el editor funciona igual, sin «Cargar DXF», y lo dice.

@@ -114,7 +114,7 @@ cantidades y escala de colores de cortes y rellenos, Microsoft Graph/SharePoint.
 ```
 Componedor/   (carpeta raíz, en Documents)
   componedor.json        # configuración única (rutas genéricas)                                    [git]
-  componedor.local.json  # ajustes de ESTE equipo, encima de componedor.json (aquí: carpeta_ctb)    [no]
+  componedor.local.json  # ajustes de ESTE equipo, encima de componedor.json (aquí: ninguno)       [no]
   Abrir editor.bat       # doble clic: revisar-instalacion, genera editor/ y lo abre con el servidor [git]
   Componer.bat           # arrastrar un plano.json: PDF en resultados\<plano>.pdf (CRLF)             [git]
   src/componedor/        # paquete (src/componedor/editor/: HTML, CSS y JS del editor)                [git]

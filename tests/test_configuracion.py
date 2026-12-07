@@ -143,6 +143,8 @@ def test_componedor_json_del_repositorio(monkeypatch, tmp_path):
     import componedor.configuracion as configuracion
 
     monkeypatch.setattr(configuracion, "ruta_local", lambda ruta: tmp_path / "no_hay.json")
+    # La carpeta de la CTB sale del Exportador instalado (aquí, una fija).
+    monkeypatch.setattr(configuracion, "carpeta_ctb_del_exportador", lambda comando: tmp_path / "ctb")
     c = leer_config_editor(RAIZ / "componedor.json", verificar_rutas=False)
     assert c.paquetes == RAIZ / "data" / "input"
     assert c.formato == RAIZ / "formatos" / "A1_ERCO.json" and c.formato.is_file()
@@ -153,8 +155,7 @@ def test_componedor_json_del_repositorio(monkeypatch, tmp_path):
     x = leer_config_exportador(RAIZ / "componedor.json")
     assert x == ConfigExportador(("cde-exporter",), RAIZ / "data" / "cache_exportador", 5.0,
                                  None, RAIZ / "data" / "input" / "dxf", RAIZ / "_para_borrar",
-                                 100, RAIZ / "../CDE_Extractor/data/input/ctb",
-                                 "CTB_ERCO_derivada_PRGD.ctb", False)
+                                 100, tmp_path / "ctb", "CTB_ERCO_V2.ctb", False)
 
 
 # --- sección exportador («Cargar DXF») ----------------------------------------------------------
@@ -166,9 +167,11 @@ def test_exportador_ausente_es_none(entorno):
 def test_exportador_completo_y_por_defecto(entorno):
     ruta = _config(entorno, EDITOR, COMPONER,
                    exportador={"comando": ["py", "-m", "cde"], "trabajo": "w", "margen_mm": 7.5})
-    assert leer_config_exportador(ruta) == ConfigExportador(
+    x = leer_config_exportador(ruta)
+    # Por defecto, la CTB oficial de ERCO (V2), en la carpeta del Exportador (si se encuentra).
+    assert x == ConfigExportador(
         ("py", "-m", "cde"), entorno / "w", 7.5, None, entorno / "data" / "input" / "dxf",
-        entorno / "_para_borrar")
+        entorno / "_para_borrar", carpeta_ctb=x.carpeta_ctb, estilo_impresion="CTB_ERCO_V2.ctb")
     ruta = _config(entorno, EDITOR, COMPONER, exportador={"comando": "cde-exporter",
                                                           "trabajo": "w"})
     assert leer_config_exportador(ruta).margen_mm == 5.0

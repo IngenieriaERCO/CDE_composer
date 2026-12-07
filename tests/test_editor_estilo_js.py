@@ -7,7 +7,7 @@ from test_editor_dxf_js import CARPETA_JS, NODE, js
 
 pytestmark = pytest.mark.skipif(NODE is None, reason="Node no está instalado")
 
-SHA = "b4a909ea7f22" + "0" * 52
+SHA = "7a663fadffe8" + "0" * 52
 
 
 def test_el_cliente_manda_el_estilo_por_nombre():
@@ -16,11 +16,11 @@ def test_el_cliente_manda_el_estilo_por_nombre():
       const fetchFalso = async (ruta, op) => { vistos.push({ruta, op});
         return {ok: true, json: async () => ({ok: 1})}; };
       const c = S.crearCliente({token: "TK"}, fetchFalso);
-      const estilo = {ctb: "CTB_ERCO_derivada_PRGD.ctb", transparencia: false};
+      const estilo = {ctb: "CTB_ERCO_V2.ctb", transparencia: false};
       await c.estilos(); await c.previa("*U76#1", estilo); await c.exportar([{id: "B"}], estilo);
       await c.previa("*U76#1"); await c.exportar([{id: "B"}]);
       return vistos.map((v) => [v.ruta, v.op.method, v.op.body || null]);""")
-    estilo = '"estilo":{"ctb":"CTB_ERCO_derivada_PRGD.ctb","transparencia":false}'
+    estilo = '"estilo":{"ctb":"CTB_ERCO_V2.ctb","transparencia":false}'
     assert r == [
         ["/api/estilos", "GET", None],
         ["/api/previa", "POST", '{"ref":"*U76#1",' + estilo + "}"],
@@ -31,7 +31,7 @@ def test_el_cliente_manda_el_estilo_por_nombre():
 
 def test_textos_clave_y_comparacion():
     r = js("""
-      const ctb = {ctb: "CTB_ERCO_derivada_PRGD.ctb", sha256: entrada.sha, transparencia: false};
+      const ctb = {ctb: "CTB_ERCO_V2.ctb", sha256: entrada.sha, transparencia: false};
       const sin = {ctb: null, sha256: null, transparencia: true};
       return {
         textos: [D.textoEstilo(ctb), D.textoEstilo(sin), D.textoEstilo({ctb: null, transparencia: false}),
@@ -42,9 +42,9 @@ def test_textos_clave_y_comparacion():
                 D.mismoEstilo({...ctb, sha256: "otro"}, ctb), D.mismoEstilo({...ctb, transparencia: true}, ctb),
                 D.mismoEstilo(null, ctb), D.mismoEstilo(ctb, null)],
       };""", {"sha": SHA})
-    assert r["textos"] == ["CTB_ERCO_derivada_PRGD.ctb (b4a909…), sin transparencia", "sin CTB",
+    assert r["textos"] == ["CTB_ERCO_V2.ctb (7a663f…), sin transparencia", "sin CTB",
                            "sin CTB, sin transparencia", "desconocido"]
-    assert r["claves"] == ["CTB_ERCO_derivada_PRGD.ctb|t", "-|", "A.ctb|", ""]
+    assert r["claves"] == ["CTB_ERCO_V2.ctb|t", "-|", "A.ctb|", ""]
     # Por el SHA-256: si la tabla cambió en el disco, ya no es el mismo estilo.
     assert r["mismo"] == [True, False, True, False, False, None, None]
 

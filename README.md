@@ -67,12 +67,11 @@ python -m componedor.cli revisar-instalacion --config componedor.json
 La plantilla del rótulo (`plantillas/rotulo_A1_ERCO_v3.pdf`) sí va en git.
 
 **Ajustes de este equipo**: `componedor.local.json`, al lado de `componedor.json` y fuera de git.
-Lleva solo lo que cambia aquí y se mezcla encima, clave por clave. Por ejemplo, si el exportador
-no está en `..\CDE_Extractor`:
+Lleva solo lo que cambia aquí y se mezcla encima, clave por clave. Por ejemplo, la ruta del
+exportador (su `.venv\Scripts` no suele estar en el PATH):
 
 ```json
-{"exportador": {"carpeta_ctb": "../Exportador Vectorial/data/input/ctb",
-                "comando": "C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe"}}
+{"exportador": {"comando": "C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe"}}
 ```
 
 ## Configuración (`componedor.json`)
@@ -116,10 +115,11 @@ exportará (por defecto 5 mm; en la hoja se recorta a `margen_detalle_mm`); `cac
 del trabajador (por defecto, el suyo: 500 MB); `paquetes` (opcional, `data/input/dxf`), dónde
 publica «Exportar»; `para_borrar` (opcional, `_para_borrar`), adónde se mueven los paquetes viejos;
 `anonimos_min_entidades` (opcional, 100), cuántas entidades visibles debe dibujar un bloque
-anónimo `*U` para ofrecerlo en «Anónimos (opcionales)»; `carpeta_ctb` (opcional), la carpeta de
-las tablas de estilos de impresión `.ctb` (hoy la del Exportador:
-`../Exportador Vectorial/data/input/ctb`), `estilo_impresion` (opcional), la tabla elegida al
-abrir el editor, por nombre (`CTB_ERCO_derivada_PRGD.ctb`), e `imprimir_transparencia`
+anónimo `*U` para ofrecerlo en «Anónimos (opcionales)»; `estilo_impresion` (opcional,
+`CTB_ERCO_V2.ctb`, la CTB oficial de ERCO; `null`: sin CTB), la tabla elegida al abrir el editor;
+viene con el Exportador (`cde_exporter/cad/ctb/`) y el Componedor la toma de ahí sin configurar
+nada; si falta, revisar-instalacion dice qué archivo falta y dónde ponerlo, y el editor no se abre;
+`carpeta_ctb` (opcional), solo para usar tablas de otra carpeta; e `imprimir_transparencia`
 (opcional, `true`; hoy `false`: no se dibujan los rellenos con transparencia del 80 % o más).
 Ver [docs/servidor_editor.md](docs/servidor_editor.md) y
 [docs/editor.md](docs/editor.md#estilo-de-impresión-ctb-y-transparencia).

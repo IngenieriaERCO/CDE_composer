@@ -18,6 +18,7 @@ from componedor.configuracion import (
     leer_config_tablas,
     ruta_local,
 )
+from componedor.ctb_exportador import falta_ctb
 from componedor.formato import FormatoInvalido, PlantillaNoEncontrada, cargar_formato
 from componedor.trabajador import TrabajadorNoDisponible, resolver_comando
 
@@ -123,18 +124,24 @@ def revisar(config: Path | str) -> list[Linea]:
         try:
             anotar(OK, f"Exportador: {resolver_comando(exportador.comando)[0]}")
         except TrabajadorNoDisponible:
+            # Sin Exportador no se exporta: la CTB no hace falta todavía.
             anotar(AVISO, _sin_exportador(exportador.comando[0], local))
-        if exportador.carpeta_ctb is None:
-            pass
-        elif not exportador.carpeta_ctb.is_dir():
-            anotar(AVISO, f"Estilos de impresión: no existe {_rel(exportador.carpeta_ctb, base)}. Solo "
-                          f"habrá «sin CTB». Ponga la carpeta en {local.name} (exportador.carpeta_ctb).")
-        elif exportador.estilo_impresion and not (exportador.carpeta_ctb / exportador.estilo_impresion).is_file():
-            anotar(AVISO, f"Estilos de impresión: no está {exportador.estilo_impresion} en "
-                          f"{_rel(exportador.carpeta_ctb, base)}.")
         else:
-            anotar(OK, f"Estilos de impresión: {_rel(exportador.carpeta_ctb, base)}")
+            _estilo_impresion(exportador, base, anotar)
     return lineas
+
+
+def _estilo_impresion(exportador, base: Path, anotar) -> None:
+    """La tabla de impresión (CTB) por defecto: si falta, el editor no se abre (FALTA)."""
+    if exportador.estilo_impresion is None:
+        anotar(OK, "Estilo de impresión: sin CTB (exportador.estilo_impresion: null)")
+        return
+    falta = falta_ctb(exportador.carpeta_ctb, exportador.estilo_impresion)
+    if falta:
+        anotar(FALTA, f"Estilo de impresión: {falta}")
+    else:
+        anotar(OK, f"Estilo de impresión: {exportador.estilo_impresion} en "
+                   f"{_rel(exportador.carpeta_ctb, base)}")
 
 
 def _parece_ruta(programa: str) -> bool:
@@ -167,10 +174,7 @@ def _sin_exportador(programa: str, local: Path) -> str:
         paso1 = ("1. Busque cde-exporter.exe: está en la carpeta del exportador, en .venv\\Scripts\\ "
                  "(por ejemplo C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe). Si no está, "
                  "instale el exportador (docs\\instalacion_y_uso.md, punto 3).")
-    ctb = exe.parent.parent.parent / "data" / "input" / "ctb"
     contenido = {"comando": exe.as_posix()}
-    if ctb.is_dir() or not hallados:
-        contenido["carpeta_ctb"] = ctb.as_posix()
     return (f"Exportador: {que} Sin él no hay «Agregar bloque» ni «Exportar»; el resto del editor "
             f"funciona. Para conectarlo:\n"
             f"{paso1}\n"

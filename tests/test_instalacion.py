@@ -85,8 +85,8 @@ def test_el_editor_no_cuenta_el_readme_como_contenido(tmp_path):
 
 def test_los_ajustes_locales_se_mezclan_encima(tmp_path):
     ruta = _equipo(tmp_path, exportador={"comando": "cde-exporter", "trabajo": "data/cache",
-                                         "carpeta_ctb": "../CDE_Extractor/data/input/ctb", "margen_mm": 5})
-    assert leer_config_exportador(ruta).carpeta_ctb == tmp_path / "../CDE_Extractor/data/input/ctb"
+                                         "carpeta_ctb": "../mis_ctb", "margen_mm": 5})
+    assert leer_config_exportador(ruta).carpeta_ctb == tmp_path / "../mis_ctb"
     assert ruta_local(ruta) == tmp_path / "componedor.local.json"
     ruta_local(ruta).write_text(json.dumps({"exportador": {"carpeta_ctb": "../Otro/ctb"}}), encoding="utf-8")
     x = leer_config_exportador(ruta)
@@ -106,7 +106,9 @@ def test_ajustes_locales_que_no_valen(tmp_path, contenido, texto):
 
 def test_el_componedor_json_del_repositorio_es_generico():
     datos = json.loads((RAIZ / "componedor.json").read_text(encoding="utf-8"))
-    assert datos["exportador"]["carpeta_ctb"] == "../CDE_Extractor/data/input/ctb"
+    # La CTB sale del Exportador instalado: sin carpeta_ctb y con la oficial de ERCO.
+    assert "carpeta_ctb" not in datos["exportador"]
+    assert datos["exportador"]["estilo_impresion"] == "CTB_ERCO_V2.ctb"
 
 
 # --- revisar-instalacion ---------------------------------------------------------------------
@@ -126,16 +128,49 @@ def test_sin_plantilla_ni_carpetas_dice_que_falta(tmp_path):
     assert "no existe la carpeta notas" in faltas[1]
 
 
-def test_exportador_y_ctb_que_no_estan_son_avisos(tmp_path):
-    ruta = _equipo(tmp_path, exportador={"comando": "no-existe-este-exportador", "trabajo": "t",
-                                         "carpeta_ctb": "ctb", "estilo_impresion": "x.ctb"})
-    avisos = [x.texto for x in revisar(ruta) if x.nivel == AVISO]
-    assert any("no se encontró «no-existe-este-exportador»" in a and "componedor.local.json" in a for a in avisos)
-    assert any("no existe ctb" in a for a in avisos)
-    (tmp_path / "ctb").mkdir()
-    assert any("no está x.ctb" in x.texto for x in revisar(ruta))
-    (tmp_path / "ctb" / "x.ctb").write_bytes(b"x")
-    assert any(x.nivel == OK and x.texto.startswith("Estilos") for x in revisar(ruta))
+def test_sin_exportador_la_ctb_no_se_revisa(tmp_path):
+    ruta = _equipo(tmp_path, exportador={"comando": "no-existe-este-exportador", "trabajo": "t"})
+    lineas = revisar(ruta)
+    assert any(x.nivel == AVISO and "no se encontró «no-existe-este-exportador»" in x.texto
+               and "componedor.local.json" in x.texto for x in lineas)
+    assert not any(x.texto.startswith("Estilo de impresión") for x in lineas)
+
+
+def _exportador_falso(tmp_path):
+    """Un Exportador instalado en su .venv, con la CTB dentro de su paquete."""
+    exe = tmp_path / "CDE_Extractor" / ".venv" / "Scripts" / "cde-exporter.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"x")
+    ctb = tmp_path / "CDE_Extractor" / ".venv" / "Lib" / "site-packages" / "cde_exporter" / "cad" / "ctb"
+    ctb.mkdir(parents=True)
+    return exe, ctb
+
+
+def test_sin_la_ctb_por_defecto_no_se_abre(tmp_path):
+    exe, ctb = _exportador_falso(tmp_path)
+    ruta = _equipo(tmp_path, exportador={"comando": exe.as_posix(), "trabajo": "t"})
+    (falta,) = [x for x in revisar(ruta) if x.texto.startswith("Estilo de impresión")]
+    assert falta.nivel == FALTA
+    assert "Falta la tabla de impresión «CTB_ERCO_V2.ctb»" in falta.texto and str(ctb) in falta.texto
+    (ctb / "CTB_ERCO_V2.ctb").write_bytes(b"x")
+    (ok,) = [x for x in revisar(ruta) if x.texto.startswith("Estilo de impresión")]
+    assert ok.nivel == OK and "CTB_ERCO_V2.ctb" in ok.texto
+    # Con null, sin CTB a propósito: no hace falta ninguna tabla.
+    ruta_local(ruta).write_text(json.dumps({"exportador": {"estilo_impresion": None}}), encoding="utf-8")
+    (ctb / "CTB_ERCO_V2.ctb").unlink()
+    (ok,) = [x for x in revisar(ruta) if x.texto.startswith("Estilo de impresión")]
+    assert ok.nivel == OK and "sin CTB" in ok.texto
+
+
+def test_carpeta_ctb_propia_manda(tmp_path):
+    exe, _ = _exportador_falso(tmp_path)
+    ruta = _equipo(tmp_path, exportador={"comando": exe.as_posix(), "trabajo": "t", "carpeta_ctb": "mis_ctb",
+                                         "estilo_impresion": "x.ctb"})
+    (falta,) = [x for x in revisar(ruta) if x.texto.startswith("Estilo de impresión")]
+    assert falta.nivel == FALTA and "«x.ctb»" in falta.texto and "mis_ctb" in falta.texto
+    (tmp_path / "mis_ctb").mkdir()
+    (tmp_path / "mis_ctb" / "X.CTB").write_bytes(b"x")  # sin importar mayúsculas
+    assert [x.nivel for x in revisar(ruta) if x.texto.startswith("Estilo de impresión")] == [OK]
 
 
 def test_no_crea_ni_toca_nada(tmp_path):
@@ -168,12 +203,10 @@ def test_sin_exportador_dice_como_conectarlo(tmp_path):
     exe = tmp_path / "Mi Exportador" / ".venv" / "Scripts" / "cde-exporter.exe"
     exe.parent.mkdir(parents=True)
     exe.write_bytes(b"x")
-    (tmp_path / "Mi Exportador" / "data" / "input" / "ctb").mkdir(parents=True)
     (aviso,) = [x.texto for x in revisar(ruta) if x.texto.startswith("Exportador")]
     assert f"Lo encontré en {exe}" in aviso
     linea = [r for r in aviso.split("\n") if r.strip().startswith("{")][0]
-    assert json.loads(linea) == {"exportador": {"comando": exe.as_posix(),
-                                                "carpeta_ctb": (exe.parents[2] / "data/input/ctb").as_posix()}}
+    assert json.loads(linea) == {"exportador": {"comando": exe.as_posix()}}
     # Con esa línea en componedor.local.json, queda OK.
     ruta_local(ruta).write_text(linea, encoding="utf-8")
     assert [x.nivel for x in revisar(ruta) if x.texto.startswith("Exportador")] == [OK]

@@ -5,8 +5,8 @@ El Exportador (manifiesto 1.4) acepta en `export` y `preview`:
 - `print_transparency`: con `false` no dibuja los rellenos con transparencia del 80 % o más.
 
 Reglas del Componedor:
-- Las tablas viven en UNA carpeta (`componedor.json` → `exportador.carpeta_ctb`, hoy la del
-  Exportador). El servidor arma la lista; el editor elige por NOMBRE (o «sin CTB») y nunca manda
+- Las tablas viven en UNA carpeta: la del Exportador instalado (`cde_exporter/cad/ctb/`, con
+  `CTB_ERCO_V2.ctb`; ctb_exportador.py) o `exportador.carpeta_ctb` si se indica otra. El servidor arma la lista; el editor elige por NOMBRE (o «sin CTB») y nunca manda
   rutas: `elegir` solo acepta un nombre de esa lista y la ruta la pone el servidor.
 - Valores por defecto en `componedor.json` (`estilo_impresion`, `imprimir_transparencia`). La
   elección no se guarda en el plano.json: cada detalle dice en su manifiesto con qué se exportó.
@@ -45,7 +45,7 @@ class EstiloImpresion:
 
 
 def descripcion_ctb(datos: bytes) -> str:
-    """La descripción guardada en la tabla («Derivada del PDF de AutoCAD…»), o ""."""
+    """La descripción guardada en la tabla («CTB a utilizar para diseños ERCO»), o ""."""
     try:
         texto = zlib.decompress(datos[CABECERA_CTB:]).rstrip(b"\0")
     except zlib.error:
@@ -136,7 +136,7 @@ def leer_estilo_del_manifiesto(ruta: Path) -> dict | None:
 
 
 def texto_estilo(estilo: dict | None) -> str:
-    """«CTB_ERCO_derivada_PRGD.ctb (b4a909…), sin transparencia» o «sin CTB»."""
+    """«CTB_ERCO_V2.ctb (7a663f…), sin transparencia» o «sin CTB»."""
     if not estilo:
         return "desconocido"
     texto = (f"{estilo['ctb']} ({str(estilo.get('sha256') or '')[:LARGO_MARCA]}…)"

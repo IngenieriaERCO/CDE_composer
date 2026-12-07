@@ -52,12 +52,12 @@ def test_avance_lista_y_tiempo():
     assert e["transcurrido_s"] == 12.0
     reloj.t += 8.0
     p.al_evento("preview_ready", {"session": "s-1", "seconds": 49.9, "print_transparency": False,
-                                  "plot_style": {"name": "CTB_ERCO_derivada_PRGD.ctb", "sha256": "b4"}})
+                                  "plot_style": {"name": "CTB_ERCO_V2.ctb", "sha256": "b4"}})
     reloj.t += 100.0  # lista: el tiempo ya no corre
     e = p.estado("s-1")
     assert e["estado"] == LISTA and e["porcentaje"] == 100.0 and e["segundos"] == 49.9
     assert e["transcurrido_s"] == 20.0
-    assert e["estilo"] == {"ctb": "CTB_ERCO_derivada_PRGD.ctb", "transparencia": False}
+    assert e["estilo"] == {"ctb": "CTB_ERCO_V2.ctb", "transparencia": False}
 
 
 def test_eventos_de_otra_sesion_y_desconocidos():

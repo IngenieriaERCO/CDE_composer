@@ -16,7 +16,7 @@ from componedor.aplicacion_editor import AplicacionEditor, ErrorAplicacion
 from componedor.configuracion import ConfigExportador
 from componedor.servidor import ServidorEditor
 
-NOMBRE = "CTB_ERCO_derivada_PRGD.ctb"
+NOMBRE = "CTB_ERCO_V2.ctb"
 
 
 def cuerpo(datos: dict) -> bytes:
@@ -26,8 +26,8 @@ def cuerpo(datos: dict) -> bytes:
 @pytest.fixture
 def armar(tmp_path):
     creadas = []
-    tabla = ctb(tmp_path / "Exportador" / "ctb" / NOMBRE, "Derivada del PDF de AutoCAD")
-    ctb(tmp_path / "Exportador" / "ctb" / "CTB_ERCO_V2.ctb", "CTB a utilizar para diseños ERCO")
+    tabla = ctb(tmp_path / "Exportador" / "ctb" / NOMBRE, "CTB a utilizar para diseños ERCO")
+    ctb(tmp_path / "Exportador" / "ctb" / "zeta_prueba.ctb", "Otra tabla de prueba")
 
     def armar(estilo_impresion=NOMBRE, imprimir_transparencia=False, carpeta="ctb", **spec):
         spec.setdefault("blocks", BLOQUES)
@@ -53,9 +53,9 @@ def armar(tmp_path):
 def test_la_lista_de_estilos_y_los_valores_por_defecto(armar, tmp_path):
     app, _ = armar()
     r = app.estilos()
-    assert [e["nombre"] for e in r["estilos"]] == ["CTB_ERCO_derivada_PRGD.ctb", "CTB_ERCO_V2.ctb"]
+    assert [e["nombre"] for e in r["estilos"]] == ["CTB_ERCO_V2.ctb", "zeta_prueba.ctb"]
     assert r["estilos"][0]["sha256"] == armar.sha
-    assert r["estilos"][0]["descripcion"] == "Derivada del PDF de AutoCAD"
+    assert r["estilos"][0]["descripcion"] == "CTB a utilizar para diseños ERCO"
     assert "ruta" not in r["estilos"][0] and str(tmp_path) not in str(r["estilos"])  # sin rutas
     assert r["por_defecto"] == {"ctb": NOMBRE, "transparencia": False} and r["aviso"] is None
     app2, _ = armar(estilo_impresion="no_esta.ctb")
@@ -111,7 +111,7 @@ def test_si_la_ctb_cambia_sale_otro_paquete(armar):
     app, carpeta = armar()
     estilo = {"ctb": NOMBRE, "transparencia": False}
     antes = esperar(app, app.exportar([pedido(carpeta)], estilo)["tareas"][0]["id"])["resultado"]
-    ctb(armar.tabla, "Derivada otra vez", relleno="aci 35 cambiado\n")
+    ctb(armar.tabla, "V2 cambiada", relleno="aci 35 cambiado\n")
     despues = esperar(app, app.exportar([pedido(carpeta)], estilo)["tareas"][0]["id"])
     assert despues["estado"] == "terminada", despues["error"]
     assert despues["resultado"]["paquete"] != antes["paquete"]

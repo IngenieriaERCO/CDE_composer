@@ -2683,12 +2683,16 @@
     return r.entradas;
   }
 
+  // Lo que se corrige sin avisar al poner un exportado: el redondeo de las posiciones (0,01 mm).
+  const MOVIDO_SIN_AVISO_MM = 0.01;
+
   /**
    * Un bloque exportado pasa a ser un detalle normal: su paquete, con la página donde la pone el
-   * centro CAD (centro − desde_centro_mm). Si por redondeo se saliera del área, se acomoda.
-   * Devuelve true si cambió algo.
+   * centro CAD (centro − desde_centro_mm). Si su dibujo se saliera del área, se corre lo mínimo
+   * para que quepa. `hoja`: el índice de la hoja del borrador («Exportar todas las hojas», 8c); sin
+   * él, la activa. Devuelve false si no encontró el bloque; si no, {movido: [dx, dy] (mm) o null
+   * (no se movió, o solo por redondeo, hasta 0,01 mm), texto: «se movió … para que quepa» o null}.
    */
-  /** `hoja`: el índice de la hoja del borrador («Exportar todas las hojas», 8c); sin él, la activa. */
   function aplicarExportado(idPlano, resultado, hoja) {
     const lista = hoja === undefined || hoja === estado.activa ? estado.colocaciones : estado.hojas[hoja].colocaciones;
     const i = lista.findIndex((c) => c.id === idPlano && (esBloque(c)
@@ -2704,6 +2708,8 @@
     const pos = B.posicionExportada(centroDe, resultado.desde_centro_mm);
     const limitada = L.clampDetalle(pos, L.detalleRecortado(detalle, c.ortofoto === true && !!estado.ortofoto),
       margenDe(c), ZONA) || pos;
+    const movido = [limitada[0] - pos[0], limitada[1] - pos[1]];
+    const seMovio = Math.max(Math.abs(movido[0]), Math.abs(movido[1])) > MOVIDO_SIN_AVISO_MM;
     const nueva = { id: c.id, detalle, pos: limitada };
     if (typeof c.margen === "number") nueva.margen = c.margen; // volver a exportar: su margen
     if (c.etiqueta_escala === false) nueva.etiqueta_escala = false;
@@ -2719,7 +2725,7 @@
     lista[i] = nueva;
     marcarCambios();
     actualizar();
-    return true;
+    return { movido: seMovio ? movido : null, texto: seMovio ? B.textoMovido(movido) : null };
   }
 
   /** Las hojas del proyecto para «Exportar todas las hojas» (8c): [{indice, nombre, colocaciones}]. */

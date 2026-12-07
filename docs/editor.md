@@ -549,12 +549,12 @@ en la hoja.
 Entre la carpeta del DXF y «Exportar», el recuadro **Estilo de impresión**:
 
 - **Tabla (CTB)**: «Sin CTB» o una de las tablas `.ctb` de la carpeta de `componedor.json`
-  (`exportador.carpeta_ctb`, hoy la del Exportador). Debajo, su descripción (p. ej. «Derivada del
-  PDF de AutoCAD…») y su SHA-256. Con la tabla, el dibujo sale con sus colores, grises y grosores,
+  (la del Exportador instalado, `cde_exporter/cad/ctb/`, o `exportador.carpeta_ctb` si se
+  indica otra). Debajo, su descripción (p. ej. «CTB a utilizar para diseños ERCO») y su SHA-256. Con la tabla, el dibujo sale con sus colores, grises y grosores,
   como al imprimir en AutoCAD.
 - **Imprimir transparencia**: sin marcar, no se dibujan los rellenos con transparencia del 80 % o
   más (las veladuras casi invisibles de los paneles de PVcase, que el PDF de AutoCAD tampoco lleva).
-- Al abrir el editor salen los valores de `componedor.json` (hoy `CTB_ERCO_derivada_PRGD.ctb` y sin
+- Al abrir el editor salen los valores de `componedor.json` (hoy `CTB_ERCO_V2.ctb`, la oficial de ERCO, y sin
   transparencia). Lo que se elija **no se guarda en el plano.json**.
 - Vale para las **vistas previas** (cada estilo tiene la suya) y para **Exportar**; la sección
   «Exportar» dice con qué estilo va a exportar.
@@ -562,13 +562,13 @@ Entre la carpeta del DXF y «Exportar», el recuadro **Estilo de impresión**:
   una ruta, la rechaza).
 
 El nombre del paquete lleva la marca del estilo: `_p` y 6 cifras del SHA-256 de la tabla, y `_t`
-si no imprime transparencia. Por ejemplo `I1.M1.PV1_12900_1-75_pb4a909_t`. Así **no choca** con el
+si no imprime transparencia. Por ejemplo `I1.M1.PV1_12900_1-75_p7a663f_t`. Así **no choca** con el
 paquete viejo sin CTB del mismo bloque y escala (`I1.M1.PV1_12900_1-75`, que se queda donde está), y
 si la tabla cambia en el disco sale otro paquete. Un paquete ya publicado se reutiliza solo si su
 manifiesto trae el mismo estilo; si el exportador publicara uno con otro estilo, no se usa.
 
 Cada detalle dice con qué estilo se exportó (en «Detalles disponibles» y en el panel Selección:
-«Estilo: CTB_ERCO_derivada_PRGD.ctb (b4a909…), sin transparencia» o «sin CTB»). Si es distinto del
+«Estilo: CTB_ERCO_V2.ctb (7a663f…), sin transparencia» o «sin CTB»). Si es distinto del
 elegido, **se queda como está**, con un aviso en Selección y en las advertencias; para cambiarlo,
 hay que volver a exportarlo.
 
@@ -938,6 +938,13 @@ arriba, una **pestaña por hoja** (con cuántas advertencias tiene) y «+»:
   queda como borrador. No guarda solo: avisa que hay cambios.
 - **«Volver a exportar zonas de todas las hojas (N)»**: lo mismo que «Volver a exportar zonas»,
   para las zonas de todas las hojas (cuando cambió el DXF).
+- **Al volver a exportar**, cada detalle vuelve **donde estaba**. Lo que cuenta es lo que se ve en
+  la hoja: su dibujo más el margen, como al moverlo. Si con el paquete nuevo su dibujo no cupiera
+  ahí, el editor lo **corre lo mínimo** para que quede dentro del área y lo dice en una línea del
+  panel del DXF («'Zona_03': se movió 5,8 mm para que quepa (4,99 mm a la derecha y 3,00 mm hacia
+  abajo).»). Un detalle ya exportado no se omite porque su zona entera (con la franja vacía
+  alrededor del dibujo) toque o pase el borde del área; solo se omite si no cabe en el área a esa
+  escala («no cabe a 1:N: cambie la escala»).
 - **Copia automática** (con el servidor local): cada minuto, si hay cambios sin guardar, el editor
   escribe `editor/<proyecto>.autoguardado.json` (sin nombre todavía: `sin_nombre.autoguardado.json`).
   Nunca pisa el archivo real y **se borra sola al guardar**. Si el editor se cierra o se cae, al

@@ -757,7 +757,7 @@ plano guarda todas las zonas, exportadas o no, en la entrada de su DXF:
             "capas": ["0", "_001_*"], "excluir": null, "escala": "1:10",
             "centro_mm": [520.0, 180.0], "tamano_m": [0.67, 0.65]}]}],
 "detalles": [
-  {"id": "Zona_01", "manifiesto": "../data/input/dxf/PRGD/Zona_01_1-20_pb4a909_t.manifest.json",
+  {"id": "Zona_01", "manifiesto": "../data/input/dxf/PRGD/Zona_01_1-20_p7a663f_t.manifest.json",
    "posicion_mm": [320.8, 275.75], "origen": {"zona": "Zona_01"}}]
 ```
 

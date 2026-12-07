@@ -182,6 +182,17 @@
     return centroLimitado(centro, pagina, zona);
   }
 
+  /** «se movió 13,4 mm para que quepa (11,80 mm a la derecha y 6,41 mm hacia abajo)». */
+  function textoMovido(movido) {
+    const mm2 = (v) => Math.abs(v).toFixed(2).replace(".", ",");
+    const partes = [];
+    if (Math.abs(movido[0]) >= 0.005) partes.push(mm2(movido[0]) + " mm " + (movido[0] > 0 ? "a la derecha" : "a la izquierda"));
+    if (Math.abs(movido[1]) >= 0.005) partes.push(mm2(movido[1]) + " mm " + (movido[1] > 0 ? "hacia arriba" : "hacia abajo"));
+    const total = Math.hypot(movido[0], movido[1]);
+    return "se movió " + (total < 0.1 ? mm2(total) : total.toFixed(1).replace(".", ",")) + " mm para que quepa" +
+      (partes.length ? " (" + partes.join(" y ") + ")" : "");
+  }
+
   /** Centro del área (donde aparece un bloque nuevo). */
   const centroZona = (zona) => [(zona[0] + zona[2]) / 2, (zona[1] + zona[3]) / 2];
 
@@ -525,7 +536,7 @@
   return {
     margenHoja,
     fijarMargenHoja, EPS_MM, ESCALAS, ESCALA_MAXIMA, esNormalizada, leerEscalaEscrita, escalaAjustada, pedidosExportar, posicionExportada, paginaMm, excesoDeTamano, cabePorTamano, escalaSugerida, escalaVecina, textoEscala,
-    leerEscala, rectCentrado, rectDibujo, centroLimitado, centroAdentro, REDONDEO_MM, centroZona, estadoCaja, escalaPorTirador,
+    leerEscala, rectCentrado, rectDibujo, centroLimitado, centroAdentro, textoMovido, REDONDEO_MM, centroZona, estadoCaja, escalaPorTirador,
     mmPorUnidadCad, centroCaja, cadAPapel, pxACad, imagenEnPapel, entradaDxf, nombreArchivo,
     leerListaDxf, leerPendiente, asignarIdsDxf, listaDxf, pendienteParaGuardar, leerZonas, zonaParaGuardar };
 });

@@ -234,6 +234,52 @@ def test_pedidos_de_las_zonas_borrador():
     assert "vuelva a cargar" in otro[2]["omitidos"][0]["motivo"]
 
 
+def _exportada(id_, escala, pos, pagina_mm, rect):
+    """Un detalle ya exportado de una zona (como el que deja «Exportar»), con su página."""
+    z = _zona(id_, escala, (0, 0), rect=rect)["bloque"]
+    return {"id": id_, "pos": list(pos), "detalle": {"escala": escala, "tamano_pagina_mm": list(pagina_mm)},
+            "zona": dict(z["zona"], nombre=id_, tamano_m=z["tamano_m"], dxf=z["dxf"])}
+
+
+def test_volver_a_exportar_no_omite_al_que_se_sale_por_su_zona():
+    """Caso real (Hoja 7, Zona_03 a 1:20): su dibujo toca el borde del área, pero su zona tiene
+    11,8 mm vacíos a la izquierda y 6,41 arriba. Antes se omitía («se sale del área»); ahora se
+    exporta (al volver se deja donde estaba). Uno que no cabe a esa escala se sigue omitiendo, y un
+    borrador que se sale también, como siempre."""
+    catalogo = {"dxf": {"sha256": "ab", "nombre": "PRGD.dxf"}, "sesion_activa": True}
+    zona_03 = (4695981.59, 2229977.58, 4695994.341, 2229987.066)  # 12,751 × 9,486 m
+    colocaciones = [
+        _exportada("Zona_03", 20, (6.9, 97.41), (647.55, 484.3), zona_03),
+        _exportada("Ruido", 20, (18.7, 18.7), (647.55, 484.3), zona_03),  # pegado al borde
+        _exportada("Grande", 10, (18.7, 18.7), (1285.1, 958.6), zona_03),  # a 1:10 no cabe
+        _zona("Borrador", 50, (30, 30)),
+    ]
+    r = js("const [c, cat, a] = entrada; return E.pedidosZonas(c, cat, a, null, true);",
+           [colocaciones, catalogo, AREA])
+    assert [p["id"] for p in r["pedidos"]] == ["Zona_03", "Ruido"]
+    # El pedido lleva el centro de la página de hoy (el detalle queda donde estaba).
+    assert r["pedidos"][0]["cuerpo"]["centro_mm"] == [round(6.9 + 647.55 / 2, 2), round(97.41 + 484.3 / 2, 2)]
+    assert {o["id"]: o["motivo"] for o in r["omitidos"]} == {
+        "Grande": "no cabe a 1:10: cambie la escala", "Borrador": "se sale del área de dibujo: muévala"}
+    # Sin «todas» (Exportar normal), los exportados no se tocan.
+    solo = js("const [c, cat, a] = entrada; return E.pedidosZonas(c, cat, a, null, false);",
+              [colocaciones, catalogo, AREA])
+    assert [p["id"] for p in solo["pedidos"]] == [] and [o["id"] for o in solo["omitidos"]] == ["Borrador"]
+
+
+def test_texto_del_movimiento():
+    script = (f"const B = require({json.dumps(str(CARPETA_JS / 'editor_bloques.js'))});"
+              "const m = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+              "process.stdout.write(JSON.stringify(m.map(B.textoMovido)));")
+    r = subprocess.run([NODE, "-e", script], input=json.dumps([[11.8, -6.41], [0, 0.53], [-2.7, 0], [0.004, -0.03]]),
+                       capture_output=True, text=True, encoding="utf-8", check=False)
+    assert json.loads(r.stdout) == [
+        "se movió 13,4 mm para que quepa (11,80 mm a la derecha y 6,41 mm hacia abajo)",
+        "se movió 0,5 mm para que quepa (0,53 mm hacia arriba)",
+        "se movió 2,7 mm para que quepa (2,70 mm a la izquierda)",
+        "se movió 0,03 mm para que quepa (0,03 mm hacia abajo)"]
+
+
 def test_zonas_repetidas_mismo_nombre_y_escala():
     colocaciones = [_zona("A", 50, (0, 0), nombre="Seccion"), _zona("B", 20, (0, 0), nombre="Seccion"),
                     _zona("C", 50, (0, 0), nombre="SECCION"), _zona("D", 50, (0, 0), nombre="Otra")]
