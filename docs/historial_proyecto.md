@@ -3675,3 +3675,26 @@ UBICACIÓN - SUBESTACIÓN.
 ajustar el recuadro y volver a exportar sin cerrar el editor: mismo manifiesto, el editor usa la página nueva
 (451,74 mm, antes 501,74), ocupa el recuadro, sin traslape, el PDF igual: TODO OK. Planos guardados (PLANO-PILOTO-FINAL,
 planoprueba2, planopruebatablas, TABLAS, TABLAS2, PGRD): idénticos a antes del cambio.
+
+### Ventanas con pan y giro — R1: modelo v10 y `componer` (2026-12-07, en prueba)
+
+Pedido: armar en el Componedor el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original: ventanas
+anchas y bajas (635 × 132 mm), varias del mismo DXF, escalas distintas y giro libre (59,4° en la hoja 02). Plan
+R1–R5 aprobado; opción C (el paquete cubre cualquier ángulo: girar nunca obliga a volver a exportar).
+
+- `ventana_detalle.py`: `"ventana": {"centro_mm", "tamano_mm", "centro_cad", "giro_grados"}` en cada detalle
+  exportado (proyecto versión 10). El recuadro no gira; `centro_cad` es el pan; el sentido del giro está en
+  `SIGNO_GIRO` (+1 = antihorario; se confirma en R5).
+- `ventana_pdf.py`: `show_pdf_page` sin girar y el contenido corto que agrega se envuelve con «re W n» (recorte al
+  recuadro) y «cm» (giro alrededor de su centro). Sigue siendo vector. Verificación por los PUNTOS de los trazos
+  (la caja de un trazo girado no es la caja girada).
+- Sin giro, la ventana es «posición + recorte» y la ortofoto y la cuadrícula siguen igual (hoja 01). Con giro y
+  ortofoto: error claro hasta R4.
+- `colocar.insertar_pagina` ya no copia el paquete a un documento temporal si la página no tiene /Rotate: PyMuPDF
+  guarda el dibujo una vez por documento. Medido con `via_tunez_1-500` (1,31 MB): 1 detalle, 1 ventana, 4 franjas
+  o 3 ventanas (una girada) dan 2,43 MB; 4 franjas como antes, 6,29 MB.
+- `plano.py` / `plano_proyecto.py`: versión 10 (la 9 más «ventana»); con ventana no van `posicion_mm`, `centrar`
+  ni `margen_mm`. Dos pruebas viejas usaban «versión 10» como inexistente: ahora la 11.
+
+**Pruebas**: **1891 pasan** y 1 se salta (antes 1868): `test_ventana_detalle.py` (15) y `test_componer_ventana.py`
+(8). ruff: los mismos 197 hallazgos.

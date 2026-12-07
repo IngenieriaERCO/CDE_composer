@@ -60,6 +60,7 @@ from componedor.plano_ortofoto import OrtofotoPlano, leer_ortofoto
 from componedor.plano_zonas import ZonaPlano, leer_origen_zona, leer_zonas
 from componedor.recorte_detalle import MARGEN_MAXIMO_MM, margen_valido
 from componedor.titulo_detalle import TituloDetalle, leer_titulo
+from componedor.ventana_detalle import VentanaPlano, leer_ventana
 
 VERSIONES_SOPORTADAS = (1, 2, 3, 4, 5, 6, 7)
 CLAVES_PLANO = {"version", "formato", "plantilla", "detalles"}
@@ -90,6 +91,9 @@ class DetallePlano:
     zona: str | None = None  # versión 6: exportado desde esa zona (su nombre)
     margen_mm: float | None = None  # versión 2: margen del recorte; None: el de componedor.json
     titulo: TituloDetalle | None = None  # versión 2: cuadro de título (titulo_detalle.py)
+    # Proyecto versión 10: recuadro fijo con pan y giro (ventana_detalle.py). Con ventana,
+    # posicion_mm es None y centrar es False: el recuadro decide dónde va y qué se ve.
+    ventana: VentanaPlano | None = None
 
 
 @dataclass(frozen=True)
@@ -154,15 +158,16 @@ def leer_plano(ruta: Path | str) -> Plano:
         ) from e
     if not isinstance(datos, dict):
         raise PlanoInvalido(f"El plano '{ruta}' debe ser un objeto JSON {{...}}.")
-    if datos.get("version") in (8, 9):
+    if datos.get("version") in (8, 9, 10):
         raise PlanoInvalido(f"'{ruta.name}' es un proyecto de varias hojas (versión {datos.get('version')}): se lee con "
                             f"plano_proyecto.leer_proyecto (componer lo reconoce solo).")
     return plano_desde_datos(datos, ruta)
 
 
-def plano_desde_datos(datos: dict, ruta: Path) -> Plano:
+def plano_desde_datos(datos: dict, ruta: Path, ventanas: bool = False) -> Plano:
     """Valida los datos de un plano (versiones 1 a 7) como si vinieran del archivo `ruta` (las
-    rutas relativas son relativas a su carpeta). Lanza `PlanoInvalido`."""
+    rutas relativas son relativas a su carpeta). Lanza `PlanoInvalido`. `ventanas`: la hoja es de
+    un proyecto versión 10 y sus detalles pueden llevar "ventana" (ventana_detalle.py)."""
     errores: list[str] = []
     carpeta = ruta.parent
     v7 = datos.get("version") == 7  # varias hojas: detalles vacíos y "copiado_de"
@@ -219,7 +224,7 @@ def plano_desde_datos(datos: dict, ruta: Path) -> Plano:
                 detalle = leer_pendiente(item, f"detalles[{i}]", dxfs, errores, v5)
             else:
                 detalle = _detalle(item, f"detalles[{i}]", carpeta, errores, v2, v5,
-                                   nombres_zonas if v6 else None)
+                                   nombres_zonas if v6 else None, ventanas)
             # El id repetido se informa aunque el detalle tenga otros problemas.
             ident = item.get("id") if isinstance(item, dict) else None
             if isinstance(ident, str) and ident.strip():
@@ -336,17 +341,22 @@ def _rosa(valor, errores: list[str]) -> RosaPlano | None:
 
 def _detalle(item, donde: str, carpeta: Path, errores: list[str],
              v2: bool = False, v5: bool = False,
-             zonas: set[str] | None = None) -> DetallePlano | None:
+             zonas: set[str] | None = None, ventanas: bool = False) -> DetallePlano | None:
     """Un detalle exportado. `zonas`: los nombres de las zonas del plano (versión 6; con ellas
-    se admite "origen": {"zona": nombre})."""
+    se admite "origen": {"zona": nombre}). `ventanas`: proyecto versión 10 ("ventana")."""
     if not isinstance(item, dict):
         errores.append(f"{donde}: se esperaba un objeto {{...}}; tiene {_tipo(item)}")
         return None
     n_errores = len(errores)
     validas = (CLAVES_DETALLE_V6 if zonas is not None else CLAVES_DETALLE_V5 if v5
                else CLAVES_DETALLE_V2 if v2 else CLAVES_DETALLE)
+    if ventanas:
+        validas = validas | {"ventana"}
     for clave in sorted(set(item) - validas):
-        if clave == "ortofoto":
+        if clave == "ventana":
+            errores.append(f"{donde}.ventana: solo existe en la versión 10 del proyecto "
+                           f"(use \"version\": 10)")
+        elif clave == "ortofoto":
             errores.append(f"{donde}.ortofoto: solo existe en la versión 5 del plano "
                            f"(use \"version\": 5)")
         elif clave in CLAVES_DETALLE_V2:
@@ -369,7 +379,14 @@ def _detalle(item, donde: str, carpeta: Path, errores: list[str],
     if "centrar" in item and not isinstance(centrar, bool):
         errores.append(f"{donde}.centrar: se esperaba true o false; tiene {_tipo(centrar)}")
         centrar = False
-    if tiene_posicion and centrar:
+    ventana = None
+    if ventanas and "ventana" in item:
+        ventana = leer_ventana(item["ventana"], donde, errores)
+        sobran = [c for c in ("posicion_mm", "centrar", "margen_mm") if c in item]
+        if sobran:
+            errores.append(f"{donde}: con \"ventana\" no van {', '.join(sobran)} (el recuadro de "
+                           f"la ventana decide dónde va y qué se ve)")
+    elif tiene_posicion and centrar:
         errores.append(f"{donde}: lleva posicion_mm y centrar: true a la vez; use solo uno")
     elif not tiene_posicion and not centrar:
         errores.append(f"{donde}: falta posicion_mm [x, y] o centrar: true (uno de los dos)")
@@ -405,8 +422,10 @@ def _detalle(item, donde: str, carpeta: Path, errores: list[str],
 
     if len(errores) > n_errores:
         return None
+    if ventana is not None:
+        posicion, centrar = None, False
     return DetallePlano(ident, manifiesto, posicion, bool(centrar), etiqueta, usa, zona,
-                        float(margen) if margen is not None else None, titulo)
+                        float(margen) if margen is not None else None, titulo, ventana)
 
 
 def _ruta(datos: dict, clave: str, carpeta: Path, errores: list[str], obligatoria: bool,

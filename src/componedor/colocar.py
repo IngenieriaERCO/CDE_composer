@@ -109,15 +109,20 @@ def insertar_pagina(hoja: pymupdf.Page, formato: Formato, doc_origen: pymupdf.Do
     ocupado = (x, y, x + ancho, y + alto)
 
     rotacion = pagina_origen.rotation
-    temporal = pymupdf.open()
-    temporal.insert_pdf(doc_origen, from_page=pagina, to_page=pagina)
-    temporal[0].set_rotation(0)
     clip = None
     if recorte_mm is not None and rotacion == 0:
         rx0, ry0, rx1, ry1 = recorte_mm
         ocupado = (x + rx0, y + alto - ry1, x + rx1, y + alto - ry0)
         clip = pymupdf.Rect(*(mm_a_pt(v) for v in recorte_mm))
     destino = rect_papel_a_pdf(ocupado, formato.alto_mm)
+    if rotacion == 0:
+        # Sin /Rotate no hace falta la copia: así PyMuPDF guarda el dibujo UNA vez por documento
+        # aunque el mismo paquete vaya en varios detalles (varias ventanas, versión 10).
+        hoja.show_pdf_page(destino, doc_origen, pagina, clip=clip)
+        return ocupado
+    temporal = pymupdf.open()
+    temporal.insert_pdf(doc_origen, from_page=pagina, to_page=pagina)
+    temporal[0].set_rotation(0)
     hoja.show_pdf_page(destino, temporal, 0, rotate=-rotacion, clip=clip)
     temporal.close()
     return ocupado

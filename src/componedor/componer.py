@@ -151,10 +151,18 @@ from componedor.simbolos import (
 )
 from componedor.tablas_hoja import TablaColocada, preparar_tablas
 from componedor.tablas_pdf import verificar_tabla
-from componedor.titulos_pdf import dibujar_marcos, peso_marcos, verificar_marcos
 from componedor.textos_pdf import corregir_tounicode, escribir_textos, verificar_textos
+from componedor.titulos_pdf import dibujar_marcos, peso_marcos, verificar_marcos
 from componedor.transformaciones import rect_papel_a_pdf
 from componedor.unidades import mm_a_pt
+from componedor.ventana_detalle import (
+    angulo_papel,
+    origen_pagina,
+    pagina_a_papel,
+    pagina_cubre_ventana,
+    recorte_en_pagina,
+)
+from componedor.ventana_pdf import insertar_girado, limites_por_puntos
 
 ZONA = "area_dibujo"
 TOL_VERIFICACION_MM = 0.1
@@ -187,6 +195,11 @@ class DetalleColocado:
     pagina: RectMM | None = None
     recorte: RectMM | None = None  # mm de la página del detalle (Y abajo); None: sin recorte
     margen_mm: float | None = None  # el margen con que se recortó
+    # Ventana girada (versión 10, ventana_detalle.py): ángulo en radianes (antihorario positivo en
+    # el papel) alrededor de `centro_giro`; `ocupado` es el recuadro y `pagina` la página sin girar.
+    # `trazos` son entonces los PUNTOS de sus trazos ya girados (ventana_pdf.limites_por_puntos).
+    giro: float = 0.0
+    centro_giro: tuple[float, float] | None = None
 
     @property
     def pagina_completa(self) -> RectMM:
@@ -489,6 +502,12 @@ def _posiciones(plano: Plano, formato: Formato, aceptados: dict[Path, PaqueteAce
         ancho, alto = tamano_visible_mm(doc[0])
         margen = detalle.margen_mm if detalle.margen_mm is not None else margen_mm
         limites = aceptado.manifiesto.pdf.dibujo.limites_pagina_mm
+        if detalle.ventana is not None:
+            colocado = _colocar_ventana(detalle, aceptado, doc, formato, con_fondo[ruta_pdf],
+                                        trazos_pdf, errores)
+            if colocado is not None:
+                colocados.append((detalle, aceptado, doc, colocado))
+            continue
         # Una página girada (nunca del Exportador) va entera: el recorte supone /Rotate 0.
         recorte = (recorte_pagina((ancho, alto), limites, margen)
                    if margen is not None and doc[0].rotation == 0 else None)
@@ -536,6 +555,58 @@ def _posiciones(plano: Plano, formato: Formato, aceptados: dict[Path, PaqueteAce
             f"({zona[0]:.1f}, {zona[1]:.1f}, {zona[2]:.1f}, {zona[3]:.1f} mm).\n"
             + "\n".join(f"- {e}" for e in errores))
     return colocados
+
+
+def _colocar_ventana(detalle, aceptado: PaqueteAceptado, doc: pymupdf.Document, formato: Formato,
+                     con_fondo: bool, trazos_pdf: dict, errores: list[str]) -> DetalleColocado | None:
+    """Un detalle con ventana (versión 10): el recuadro es lo que ocupa; la página va con el pan y,
+    sin giro, recortada al recuadro (así la ortofoto y la cuadrícula siguen igual); con giro, la
+    pone `ventana_pdf`. Los problemas van a `errores` (y devuelve None)."""
+    v, zona = detalle.ventana, formato.zonas[ZONA]
+    ancho, alto = tamano_visible_mm(doc[0])
+    if doc[0].rotation != 0:
+        errores.append(f"detalle '{detalle.id}': su página tiene /Rotate {doc[0].rotation}; una "
+                       f"ventana necesita una página sin girar (las del Exportador)")
+        return None
+    dibujo = aceptado.manifiesto.pdf.dibujo
+    x, y = origen_pagina(v, dibujo.matriz, alto)
+    ocupado = v.rect
+    motivo = motivo_fuera_de_zona(ocupado, ZONA, zona)
+    if motivo:
+        errores.append(f"detalle '{detalle.id}': el recuadro de su ventana: {motivo}")
+        return None
+    pagina = (x, y, x + ancho, y + alto)
+    if not v.girada:
+        recorte = recorte_en_pagina(v, (x, y), (ancho, alto))
+        if recorte is None:
+            errores.append(f"detalle '{detalle.id}': el recuadro de su ventana no muestra nada del "
+                           f"dibujo (revise centro_cad: el pan)")
+            return None
+        mascara = dibujo.mascara_mm
+        ruta_pdf = aceptado.paquete.ruta_pdf
+        if ruta_pdf not in trazos_pdf:
+            trazos_pdf[ruta_pdf] = medir_limites_trazos(doc[0], mascara)
+        trazos = trazos_pdf[ruta_pdf]
+        return DetalleColocado(detalle.id, aceptado.paquete.prefijo, ocupado, ocupado, con_fondo,
+                               aceptado.manifiesto.escala.denominador,
+                               limites_dibujo_en_papel(mascara, alto, (x, y))
+                               if mascara is not None else None,
+                               limites_dibujo_en_papel(trazos, alto, (x, y))
+                               if trazos is not None else None,
+                               pagina, recorte, None)
+    if detalle.ortofoto:
+        errores.append(f"detalle '{detalle.id}': lleva ortofoto y su ventana está girada "
+                       f"({v.giro_grados:g}°): la ortofoto en ventanas giradas todavía no está "
+                       f"(llega en la subfase R4)")
+        return None
+    if not pagina_cubre_ventana(v, (x, y), (ancho, alto)):
+        errores.append(f"detalle '{detalle.id}': el recuadro de su ventana no muestra nada del "
+                       f"dibujo (revise centro_cad: el pan)")
+        return None
+    trazos = limites_por_puntos(doc[0].get_drawings(), pagina_a_papel(v, (x, y), alto))
+    return DetalleColocado(detalle.id, aceptado.paquete.prefijo, ocupado, ocupado, con_fondo,
+                           aceptado.manifiesto.escala.denominador, None, trazos, pagina, None,
+                           None, angulo_papel(v), v.centro_mm)
 
 
 # --- 5. traslapes (advertencias) ---------------------------------------------------------
@@ -673,10 +744,18 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                                   - len(informe_orto.mosaicos))
                 trazos_base = peso_trazos(base.get_drawings())
             trazos_por_detalle = []
+            pesos: dict[int, int] = {}  # por documento: varias ventanas del mismo paquete, una vez
             for _, _, doc_detalle, colocado in colocados:
-                trazos_por_detalle.append(peso_trazos(doc_detalle[0].get_drawings()))
-                insertar_pagina(base, formato, doc_detalle, 0, colocado.pagina_completa[:2],
-                                colocado.recorte)
+                if id(doc_detalle) not in pesos:
+                    pesos[id(doc_detalle)] = peso_trazos(doc_detalle[0].get_drawings())
+                trazos_por_detalle.append(pesos[id(doc_detalle)])
+                if colocado.giro:
+                    x0, y0, x1, y1 = colocado.pagina_completa
+                    insertar_girado(base, formato.alto_mm, doc_detalle, (x0, y0), (x1 - x0, y1 - y0),
+                                    colocado.centro_giro, colocado.giro, colocado.ocupado)
+                else:
+                    insertar_pagina(base, formato, doc_detalle, 0, colocado.pagina_completa[:2],
+                                    colocado.recorte)
             # Tablas de Excel (versión 9): encima de los detalles, debajo de los textos del rótulo.
             trazos_tablas = []
             for t in tablas:
@@ -801,6 +880,9 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
         for t, propios in zip(tablas, grupos[1 + len(colocados):]):
             problemas += _verificar_tabla(page, t, propios, formato.alto_mm)
         for colocado, propios in zip(colocados, grupos[1:1 + len(colocados)]):
+            if colocado.giro:
+                problemas += _verificar_girado(colocado, propios, formato.alto_mm)
+                continue
             # Su fondo blanco se reconoce por el TAMAÑO de la página (no por la posición
             # esperada): así, si el detalle quedó corrido, se mide su dibujo y no su fondo.
             # Con recorte, get_drawings() da los trazos sin recortar: la página entera.
@@ -849,6 +931,20 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                              f"rasterizar ningún detalle")
         problemas += textos_mal
     return problemas
+
+
+def _verificar_girado(colocado: DetalleColocado, propios: list[dict], alto_hoja_mm: float) -> list[str]:
+    """Un detalle en una ventana girada: los puntos de sus trazos (girados, sin recortar) donde
+    los lleva la ventana (±0,1 mm)."""
+    medido = limites_por_puntos(propios, lambda x, y: (x, alto_hoja_mm - y))
+    if medido is None or colocado.trazos is None:
+        return [f"detalle '{colocado.id}': no tiene trazos que medir"]
+    diferencia = max(abs(a - b) for a, b in zip(medido, colocado.trazos))
+    if diferencia <= TOL_VERIFICACION_MM:
+        return []
+    return [f"detalle '{colocado.id}' (ventana girada): sus trazos quedaron en {_rect(medido)} y, "
+            f"según el plano, debían quedar en {_rect(colocado.trazos)} (diferencia máx. "
+            f"{diferencia:.3f} mm, tolerancia ±{TOL_VERIFICACION_MM} mm)"]
 
 
 def _verificar_tabla(page: pymupdf.Page, t: TablaColocada, trazos: list[dict], alto_hoja_mm: float) -> list[str]:

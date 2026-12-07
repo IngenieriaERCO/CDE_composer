@@ -1,4 +1,4 @@
-# Formato de plano.json (versiones 1 a 6)
+# Formato de plano.json (versiones 1 a 10)
 
 Un `plano.json` dice **qué detalles van en una hoja y dónde** y, desde la versión 2, **qué
 se escribe en el rótulo** y **dónde va la rosa de los vientos**. Lo lee el comando
@@ -890,6 +890,36 @@ La versión 9 es la 8 más, en cada hoja, la lista `tablas`:
   guardado: sus trazos en su sitio y cada texto dentro de su celda.
 
 El editor escribe la versión 9 solo si alguna hoja tiene tablas.
+
+## Ventana de un detalle: pan y giro (versión 10)
+
+La versión 10 es la 9 más, en cada detalle exportado, la `ventana`: como una ventana gráfica de
+AutoCAD, el **recuadro queda quieto** en la hoja y el dibujo se mueve (pan) y gira dentro de él; lo que
+cae fuera del recuadro no se ve.
+
+```json
+{"id": "via_1", "manifiesto": "../data/input/dxf/VIA/via_1-200_p7a663f_t.manifest.json",
+ "ventana": {"centro_mm": [342.5, 420.0], "tamano_mm": [635.0, 132.0],
+             "centro_cad": [4705900.0, 2050800.0], "giro_grados": 59.4}}
+```
+
+- `centro_mm`: el centro del recuadro en la hoja (mm de papel). `tamano_mm`: ancho y alto en el papel
+  (hasta 2000 mm). El recuadro nunca gira y debe quedar entero en el área de dibujo.
+- `centro_cad`: el punto del dibujo (unidades del DXF) que queda en el centro del recuadro: el pan.
+- `giro_grados` (opcional, 0 si no está; de −360 a 360): cuánto gira el dibujo alrededor del centro del
+  recuadro. Positivo = antihorario en el papel; el sentido está en una sola constante
+  (`ventana_detalle.SIGNO_GIRO`) y se confirma contra el plano original en R5.
+- La escala es la del paquete (1:N): la ventana no reescala. Con ventana no van `posicion_mm`,
+  `centrar` ni `margen_mm`.
+- El **mismo paquete puede ir en varios detalles**, cada uno con su ventana (p. ej. 4 franjas de una
+  vía a 1:100): en el PDF el dibujo del paquete va **una sola vez**.
+- Sin giro, la ortofoto y la cuadrícula funcionan como siempre (detrás del recuadro). Con giro, todavía
+  no (subfase R4): si el detalle lleva `"ortofoto": true`, no se compone y se dice por qué.
+- Si el recuadro no muestra nada del dibujo (pan muy lejos), no se compone y se dice.
+- En el PDF el detalle sigue siendo vector: se recorta al recuadro y se gira en el propio contenido.
+  `componer` verifica que los puntos de sus trazos quedaron donde los lleva la ventana (±0,1 mm).
+
+El editor todavía no abre la versión 10 (subfase R2).
 
 ## Qué hace `componer` con el plano
 

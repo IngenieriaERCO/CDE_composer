@@ -41,6 +41,24 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Títulos | Parte 2 (editor): casilleros, nombre, arrastre, «Volver a su sitio», aviso de ancho | 9e34fa6 |
 | CTB V2 y Re-exportar | `CTB_ERCO_V2.ctb` por defecto, tomada del Exportador; «Volver a exportar» no omite un detalle por su zona entera (si su dibujo no cabe, lo corre lo mínimo y avisa) | 63145f5 |
 | Copia automática | Acepta planos de hasta 5 MB (antes 64 KB: error 413 en silencio) y avisa en pantalla si falla | commit «Copia automática: planos de hasta 5 MB…» |
+| R1 (ventanas) | Proyecto v10: «ventana» por detalle (recuadro fijo, pan y giro) en `componer` | (sin commit, en prueba) |
+
+## Ventanas con pan y giro — R1 (en prueba, 2026-12-07)
+
+Meta: armar el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original. Plan aprobado: R1
+modelo y `componer`; R2 editor; R3 rosa de 8 puntas (geometría que dará el usuario) por detalle y
+suelta; R4 ortofoto y cuadrícula giradas; R5 armar la vía y comparar (allí se confirma el sentido del
+giro, `SIGNO_GIRO`). Opción C: el paquete cubre cualquier ángulo (un bloque ya trae el DXF entero), así
+que girar nunca obliga a volver a exportar.
+
+- R1 hecha: `ventana_detalle.py` (modelo, pan y giro), `ventana_pdf.py` (giro y recorte en el PDF,
+  verificación por puntos), proyecto versión 10 (docs/formato_plano.md). `colocar.insertar_pagina` ya no
+  copia el paquete en cada detalle: el mismo paquete en varios detalles va una sola vez en el PDF.
+- Peso medido con el paquete real `via_tunez_1-500` (1,31 MB) en la hoja A1 real: un detalle, una
+  ventana, 4 franjas o 3 ventanas (una girada 59,4°): **2,43 MB las cuatro**. Las 4 franjas como antes
+  de R1 (paquete repetido): 6,29 MB. Tiempo de `componer`: ~8 s con uno, ~16 s con 3 o 4 ventanas (lo
+  que más tarda es la verificación final, que lee todos los trazos de la hoja).
+- Pruebas: 1891 pasan y 1 se salta (antes 1868). Pendiente de R1: nada; el editor no abre la versión 10 hasta R2.
 
 ## Copia automática de planos grandes (2026-12-07)
 

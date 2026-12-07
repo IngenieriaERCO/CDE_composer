@@ -38,7 +38,10 @@ from componedor.plano_tablas import leer_tablas
 VERSION = 8
 # Versión 9 = la 8 más "tablas" (tablas de Excel) en cada hoja (plano_tablas.py). El editor escribe
 # la 9 solo si alguna hoja tiene tablas; un proyecto sin tablas sigue siendo versión 8.
-VERSIONES = (8, 9)
+# Versión 10 = la 9 más "ventana" en los detalles (ventana_detalle.py: recuadro fijo con pan y
+# giro). El editor la escribe solo si algún detalle tiene ventana.
+VERSION_VENTANAS = 10
+VERSIONES = (8, 9, 10)
 CLAVES_PROYECTO = {"version", "formato", "plantilla", "dxf", "ortofoto", "hojas"}
 CLAVES_HOJA = {"nombre", "detalles", "zonas", "rosa_vientos", "rotulo", "copiado_de",
               "cuadricula", "tablas"}
@@ -89,7 +92,7 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
         raise ProyectoInvalido(f"El proyecto '{ruta}' no es un JSON válido: {e}.") from None
     errores = []
     if not isinstance(datos, dict) or datos.get("version") not in VERSIONES:
-        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8 o 9).")
+        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8, 9 o 10).")
     for clave in sorted(set(datos) - CLAVES_PROYECTO):
         errores.append(f"{clave}: campo no reconocido en un proyecto (campos válidos: "
                        f"{', '.join(sorted(CLAVES_PROYECTO))}); lo de cada hoja va en «hojas»")
@@ -124,7 +127,7 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
             leer_cuadricula(h["cuadricula"], problemas, "cuadricula")
         tablas = ()
         if "tablas" in h:
-            if datos.get("version") != 9:
+            if datos.get("version") not in (9, VERSION_VENTANAS):
                 problemas.append("tablas: solo existe en la versión 9 del proyecto (use \"version\": 9)")
             else:
                 tablas = leer_tablas(h["tablas"], ruta.parent, problemas)
@@ -146,7 +149,8 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
                 zonas_vistas[nombre_zona] = i + 1
         if not problemas:
             try:
-                plano = plano_desde_datos(_datos_de_hoja(datos, h, zonas), ruta)
+                plano = plano_desde_datos(_datos_de_hoja(datos, h, zonas), ruta,
+                                          ventanas=datos.get("version") == VERSION_VENTANAS)
             except PlanoInvalido as e:
                 problemas += _lineas(str(e))
             else:
