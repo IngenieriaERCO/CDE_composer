@@ -1,5 +1,5 @@
 /*
- * Proyecto de varias hojas en UN archivo (plano versión 8, subfase 8b): lógica sin pantalla,
+ * Proyecto de varias hojas en UN archivo (plano versión 8, subfase 8b; 9 con tablas, 10 con ventanas): lógica sin pantalla,
  * la misma en el navegador y en las pruebas de Node. Igual que plano_proyecto.py:
  *
  *   {"version": 8, "formato", "plantilla", "dxf": [...], "ortofoto": {...},
@@ -29,6 +29,9 @@
   const VERSION = 8;
   // Versión 9 = la 8 más "tablas" (tablas de Excel) en cada hoja; solo si alguna hoja las tiene.
   const VERSION_TABLAS = 9;
+  // Versión 10 = la 9 más "ventana" (recuadro fijo con pan y giro) en los detalles; solo si alguno la tiene.
+  const VERSION_VENTANAS = 10;
+  const VERSIONES = [VERSION, VERSION_TABLAS, VERSION_VENTANAS];
   const T = enNode ? require("./editor_tablas.js") : self.EditorTablas;
   const clonar = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -74,7 +77,7 @@
     } catch (e) {
       return { version: null, hojas: [], errores: ["El archivo no es un JSON válido: " + e.message] };
     }
-    if (!esObjeto(proyecto) || (proyecto.version !== VERSION && proyecto.version !== VERSION_TABLAS)) {
+    if (!esObjeto(proyecto) || !VERSIONES.includes(proyecto.version)) {
       const r = L.leerPlano(texto, datos);
       return { version: esObjeto(proyecto) ? proyecto.version : null, hojas: r.errores.length ? []
         : [{ nombre: "Hoja 1", resultado: r, cuadricula: cuadriculaLeida(r) }], ortofoto: r.ortofoto, errores: r.errores };
@@ -102,13 +105,14 @@
         if (zonas.has(z.nombre)) errores.push(donde + ": la zona «" + z.nombre + "» ya es de la hoja " + zonas.get(z.nombre) + " (cada zona da un paquete).");
         else zonas.set(z.nombre, i + 1);
       }
-      const r = L.leerPlano(JSON.stringify(planoDeHoja(proyecto, h)), datos);
+      const r = L.leerPlano(JSON.stringify(planoDeHoja(proyecto, h)), datos,
+        { ventanas: proyecto.version === VERSION_VENTANAS });
       for (const e of r.errores) errores.push(donde + ": " + e);
       // Lo del proyecto queda sin la cuadrícula de la hoja: así se guarda igual si no se toca.
       if (esObjeto(r.original) && proyecto.ortofoto !== undefined) r.original.ortofoto = clonar(proyecto.ortofoto);
       const t = T.leer(esObjeto(h) ? h.tablas : undefined);
-      if (esObjeto(h) && h.tablas !== undefined && proyecto.version !== VERSION_TABLAS) {
-        errores.push(donde + ": «tablas» solo existe en la versión 9 del proyecto.");
+      if (esObjeto(h) && h.tablas !== undefined && proyecto.version === VERSION) {
+        errores.push(donde + ": «tablas» solo existe en la versión 9 (o 10) del proyecto.");
       }
       for (const e of t.errores) errores.push(donde + ": " + e);
       hojas.push({ nombre, resultado: r, tablas: t.tablas, cuadricula: cuadriculaLeida(r, esObjeto(h) ? h.cuadricula : undefined) });
@@ -178,6 +182,7 @@
     if (lista.size) salida.dxf = [...lista.values()];
     salida.hojas = hojasSalida;
     if (hojasSalida.some((h) => h.tablas)) salida.version = VERSION_TABLAS;
+    if (hojasSalida.some((h) => h.detalles.some((d) => esObjeto(d) && d.ventana !== undefined))) salida.version = VERSION_VENTANAS;
     return salida;
   }
 
@@ -238,6 +243,6 @@
     return L.idUnico(nombre, usados);
   }
 
-  return { VERSION, VERSION_TABLAS, planoDeHoja, leerProyecto, objetoProyecto, serializarProyecto, nombreHojaNueva,
+  return { VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSIONES, planoDeHoja, leerProyecto, objetoProyecto, serializarProyecto, nombreHojaNueva,
     siguienteNumero, automaticosDeLista, nombreParaGuardar, nombreZonaLibre };
 });

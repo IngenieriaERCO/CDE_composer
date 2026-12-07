@@ -40,6 +40,9 @@
   // Cuadro de título de cada detalle (editor_titulo.js).
   const TT = typeof module === "object" && module.exports
     ? require("./editor_titulo.js") : self.EditorTitulo;
+  // Ventana de un detalle: pan y giro (proyecto versión 10, editor_ventana.js).
+  const V = typeof module === "object" && module.exports
+    ? require("./editor_ventana.js") : self.EditorVentana;
 
   const EPS_MM = 1e-6; // igual que formato.EPS_MM: solo ruido numérico
   const ZONA_EDITABLE = "area_dibujo";
@@ -431,6 +434,18 @@
         }
         return B.pendienteParaGuardar(c, conOrtofoto);
       }
+      if (c.ventana) { // versión 10: recuadro fijo con pan y giro (sin posicion_mm ni margen)
+        if (c.original && c.ventanaLeida && V.igual(c.ventana, c.ventanaLeida) && etiqueta === etiquetaOriginal &&
+            igualOrtofoto(c) && igualTitulo(c)) {
+          return JSON.parse(JSON.stringify(c.original));
+        }
+        const d = { id: c.id, manifiesto: c.detalle.manifiesto, ventana: V.paraGuardar(c.ventana, zona) };
+        if (etiqueta === false) d.etiqueta_escala = false;
+        if (usaOrtofoto(c)) d.ortofoto = true;
+        if (c.zona) d.origen = { zona: c.zona.nombre };
+        if (c.titulo) d.titulo = TT.paraGuardar(c.titulo);
+        return d;
+      }
       const margen = typeof c.margen === "number" ? c.margen : undefined;
       if (c.original && mismaPos(c.pos, c.posOriginal) && etiqueta === etiquetaOriginal &&
           igualOrtofoto(c) && margen === c.original.margen_mm && igualTitulo(c)) {
@@ -600,7 +615,9 @@
    * null (sin "rosa_vientos"); rotulo: el objeto "rotulo" tal cual, o null; ortofoto: la
    * sección "ortofoto" de un plano versión 4 ({archivo, bytes, crs, crs_dibujo, opacidad}) o null.
    */
-  function leerPlano(texto, datos) {
+  function leerPlano(texto, datos, opciones) {
+    // opciones.ventanas: la hoja es de un proyecto versión 10 (sus detalles pueden llevar "ventana").
+    const conVentanas = !!(opciones && opciones.ventanas);
     const errores = [];
     const avisos = [];
     let plano;
@@ -703,27 +720,35 @@
           : "el manifiesto '" + item.manifiesto + "' no está en el catálogo del editor."));
         return;
       }
-      if (item.margen_mm !== undefined && (!v2 || !margenValido(item.margen_mm))) {
-        errores.push(donde + ".margen_mm: " + (v2 ? "se esperaba un número de 0 a " + MARGEN_MAXIMO_MM + " mm."
-          : "solo existe en la versión 2 del plano (use \"version\": 2)."));
-        return;
+      let colocacion = null;
+      if (item.ventana !== undefined) { // versión 10: recuadro fijo con pan y giro
+        colocacion = colocacionConVentana(item, donde, detalle, zona, conVentanas, errores, avisos);
+        if (!colocacion) return;
       }
-      const margen = item.margen_mm !== undefined ? item.margen_mm : margenDe(null, datos);
-      if (!cabeDetalle(detalle, margen, zona)) {
-        errores.push(donde + " ('" + item.id + "'): el detalle '" + detalle.id +
-          "' no cabe en el área de dibujo (su dibujo y " + margen + " mm de margen).");
-        return;
-      }
-      let pos;
-      const tienePos = Array.isArray(item.posicion_mm) && item.posicion_mm.length === 2 &&
-        item.posicion_mm.every((v) => typeof v === "number" && isFinite(v));
-      if (item.centrar === true && item.posicion_mm === undefined) {
-        pos = centrarDetalle(detalle, margen, zona);
-      } else if (tienePos && item.centrar !== true) {
-        pos = item.posicion_mm.slice();
-      } else {
-        errores.push(donde + " ('" + item.id + "'): lleva posicion_mm [x, y] o centrar: true (uno de los dos).");
-        return;
+      let margen = null;
+      let pos = null;
+      if (!colocacion) {
+        if (item.margen_mm !== undefined && (!v2 || !margenValido(item.margen_mm))) {
+          errores.push(donde + ".margen_mm: " + (v2 ? "se esperaba un número de 0 a " + MARGEN_MAXIMO_MM + " mm."
+            : "solo existe en la versión 2 del plano (use \"version\": 2)."));
+          return;
+        }
+        margen = item.margen_mm !== undefined ? item.margen_mm : margenDe(null, datos);
+        if (!cabeDetalle(detalle, margen, zona)) {
+          errores.push(donde + " ('" + item.id + "'): el detalle '" + detalle.id +
+            "' no cabe en el área de dibujo (su dibujo y " + margen + " mm de margen).");
+          return;
+        }
+        const tienePos = Array.isArray(item.posicion_mm) && item.posicion_mm.length === 2 &&
+          item.posicion_mm.every((v) => typeof v === "number" && isFinite(v));
+        if (item.centrar === true && item.posicion_mm === undefined) {
+          pos = centrarDetalle(detalle, margen, zona);
+        } else if (tienePos && item.centrar !== true) {
+          pos = item.posicion_mm.slice();
+        } else {
+          errores.push(donde + " ('" + item.id + "'): lleva posicion_mm [x, y] o centrar: true (uno de los dos).");
+          return;
+        }
       }
       if (item.etiqueta_escala !== undefined &&
           (!v2 || typeof item.etiqueta_escala !== "boolean")) {
@@ -740,14 +765,16 @@
         titulo = TT.leer(item.titulo, donde, errores);
         if (!titulo) return;
       }
-      const ajustada = clampDetalle(pos, detalle, margen, zona);
-      if (ajustada[0] !== pos[0] || ajustada[1] !== pos[1]) {
-        avisos.push("'" + item.id + "' se salía del área de dibujo: se movió a (" +
-          ajustada[0].toFixed(2) + ", " + ajustada[1].toFixed(2) + ") mm.");
+      if (!colocacion) {
+        const ajustada = clampDetalle(pos, detalle, margen, zona);
+        if (ajustada[0] !== pos[0] || ajustada[1] !== pos[1]) {
+          avisos.push("'" + item.id + "' se salía del área de dibujo: se movió a (" +
+            ajustada[0].toFixed(2) + ", " + ajustada[1].toFixed(2) + ") mm.");
+        }
+        // original / posOriginal: para guardar el detalle tal como vino si no se mueve (4.3a).
+        colocacion = { id: item.id, detalle: detalle, pos: ajustada, original: item,
+          posOriginal: ajustada[0] === pos[0] && ajustada[1] === pos[1] ? ajustada.slice() : null };
       }
-      // original / posOriginal: para guardar el detalle tal como vino si no se mueve (4.3a).
-      const colocacion = { id: item.id, detalle: detalle, pos: ajustada, original: item,
-        posOriginal: ajustada[0] === pos[0] && ajustada[1] === pos[1] ? ajustada.slice() : null };
       if (item.origen !== undefined) { // versión 6: exportado desde una zona del Model Space
         const z = v6 && esObjeto(item.origen) ? zonas.find((x) => x.nombre === item.origen.zona) : null;
         if (!z) {
@@ -806,6 +833,44 @@
         "detalle («Usar ortofoto»): quedan todos marcados. Se guardará en versión 5.");
     }
     return { colocaciones, errores, avisos, rosa, rotulo, ortofoto, original: plano, copiado };
+  }
+
+  /**
+   * Un detalle con "ventana" (versión 10) → su colocación {id, detalle, ventana, ventanaLeida, pos,
+   * original}, o null (los problemas van a `errores`). `pos` es la esquina de la página SIN girar
+   * (sale de la ventana; la ortofoto de una ventana sin giro la usa). Si el recuadro se salía del área
+   * de dibujo, se corre lo mínimo y se avisa (como los demás detalles).
+   */
+  function colocacionConVentana(item, donde, detalle, zona, conVentanas, errores, avisos) {
+    if (!conVentanas) {
+      errores.push(donde + ".ventana: solo existe en la versión 10 del proyecto.");
+      return null;
+    }
+    const sobran = ["posicion_mm", "centrar", "margen_mm"].filter((k) => item[k] !== undefined);
+    if (sobran.length) {
+      errores.push(donde + ": con \"ventana\" no van " + sobran.join(", ") + " (el recuadro de la ventana decide dónde va y qué se ve).");
+      return null;
+    }
+    const v = V.leer(item.ventana, donde, errores);
+    if (!v) return null;
+    if (!V.puedeVentana(detalle)) {
+      errores.push(donde + " ('" + item.id + "'): el catálogo del editor no trae la matriz CAD de su paquete " +
+        "(vuelva a generar el editor con «Abrir editor.bat»).");
+      return null;
+    }
+    const dentro = V.dentroDe(v, zona);
+    if (!dentro) {
+      errores.push(donde + " ('" + item.id + "'): el recuadro de su ventana (" + v.tamano[0] + " × " + v.tamano[1] +
+        " mm) no cabe en el área de dibujo.");
+      return null;
+    }
+    const movida = !V.igual(dentro, v);
+    if (movida) {
+      avisos.push("'" + item.id + "': el recuadro de su ventana se salía del área de dibujo: su centro se movió a (" +
+        dentro.centro[0].toFixed(2) + ", " + dentro.centro[1].toFixed(2) + ") mm.");
+    }
+    return { id: item.id, detalle, ventana: dentro, ventanaLeida: movida ? null : V.clonar(dentro),
+      pos: V.origenPagina(dentro, detalle), original: item, posOriginal: null };
   }
 
   /**

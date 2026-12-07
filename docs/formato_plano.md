@@ -919,7 +919,8 @@ cae fuera del recuadro no se ve.
 - En el PDF el detalle sigue siendo vector: se recorta al recuadro y se gira en el propio contenido.
   `componer` verifica que los puntos de sus trazos quedaron donde los lleva la ventana (±0,1 mm).
 
-El editor todavía no abre la versión 10 (subfase R2).
+El editor abre y guarda la versión 10 (subfase R2; ver docs/editor.md, «Ventana de un detalle»). Un
+proyecto se guarda como 10 solo si algún detalle tiene ventana; si no, sigue en la 8 o la 9.
 
 ## Qué hace `componer` con el plano
 

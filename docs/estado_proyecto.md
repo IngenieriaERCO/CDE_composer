@@ -41,9 +41,10 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Títulos | Parte 2 (editor): casilleros, nombre, arrastre, «Volver a su sitio», aviso de ancho | 9e34fa6 |
 | CTB V2 y Re-exportar | `CTB_ERCO_V2.ctb` por defecto, tomada del Exportador; «Volver a exportar» no omite un detalle por su zona entera (si su dibujo no cabe, lo corre lo mínimo y avisa) | 63145f5 |
 | Copia automática | Acepta planos de hasta 5 MB (antes 64 KB: error 413 en silencio) y avisa en pantalla si falla | commit «Copia automática: planos de hasta 5 MB…» |
-| R1 (ventanas) | Proyecto v10: «ventana» por detalle (recuadro fijo, pan y giro) en `componer` | (sin commit, en prueba) |
+| R1 (ventanas) | Proyecto v10: «ventana» por detalle (recuadro fijo, pan y giro) en `componer` | a3ae1fc |
+| R2 (ventanas) | El editor abre y guarda la v10: giro (casillero y manija), pan (números y Ctrl + arrastrar), varias ventanas del mismo paquete | (sin commit, en prueba) |
 
-## Ventanas con pan y giro — R1 (en prueba, 2026-12-07)
+## Ventanas con pan y giro — R1 (a3ae1fc) y R2 (en prueba, 2026-12-07)
 
 Meta: armar el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original. Plan aprobado: R1
 modelo y `componer`; R2 editor; R3 rosa de 8 puntas (geometría que dará el usuario) por detalle y
@@ -58,7 +59,18 @@ que girar nunca obliga a volver a exportar.
   ventana, 4 franjas o 3 ventanas (una girada 59,4°): **2,43 MB las cuatro**. Las 4 franjas como antes
   de R1 (paquete repetido): 6,29 MB. Tiempo de `componer`: ~8 s con uno, ~16 s con 3 o 4 ventanas (lo
   que más tarda es la verificación final, que lee todos los trazos de la hoja).
-- Pruebas: 1891 pasan y 1 se salta (antes 1868). Pendiente de R1: nada; el editor no abre la versión 10 hasta R2.
+- R1: 1891 pruebas pasan y 1 se salta (antes 1868).
+- R2 hecha (sin commit, en prueba): `editor_ventana.js` (lo mismo que `ventana_detalle.py`, más pan y giro
+  con el ratón y los avisos de cobertura); el editor abre y guarda la versión 10 (la 8 y la 9 siguen igual; un
+  proyecto pasa a 10 solo si algún detalle tiene ventana). En el panel Selección: «Giro (°)» con decimales y
+  botón «0°»; manija redonda (Shift: de 5 en 5°); Ctrl + arrastrar = pan; recuadro (centro y tamaño) y pan
+  (centro CAD) con números; «Usar ventana», «Otra ventana de este detalle» y «Quitar ventana». Avisos: «no
+  muestra nada del dibujo» (componer no lo acepta), «pide dibujo que no está en el paquete» (sale en blanco) y
+  girada con ortofoto (hasta R4). Título y «ESC» horizontales, pegados al recuadro (como `componer`).
+- Pruebas R2: **1904 pasan** y 1 se salta (antes 1891). En Edge (`data/verificacion/verificar_ventanas.mjs`, con el paquete
+  `via_tunez_1-500_p7a663f_t`): 32 comprobaciones, todo bien; el PDF gira igual que el editor.
+- Pendiente: R3 (rosa de 8 puntas, con la geometría que dará el usuario), R4 (ortofoto y cuadrícula giradas),
+  R5 (armar la vía y confirmar `SIGNO_GIRO` contra la hoja 02).
 
 ## Copia automática de planos grandes (2026-12-07)
 

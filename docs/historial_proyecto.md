@@ -3676,7 +3676,7 @@ ajustar el recuadro y volver a exportar sin cerrar el editor: mismo manifiesto, 
 (451,74 mm, antes 501,74), ocupa el recuadro, sin traslape, el PDF igual: TODO OK. Planos guardados (PLANO-PILOTO-FINAL,
 planoprueba2, planopruebatablas, TABLAS, TABLAS2, PGRD): idénticos a antes del cambio.
 
-### Ventanas con pan y giro — R1: modelo v10 y `componer` (2026-12-07, en prueba)
+### Ventanas con pan y giro — R1: modelo v10 y `componer` (2026-12-07, commit a3ae1fc)
 
 Pedido: armar en el Componedor el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original: ventanas
 anchas y bajas (635 × 132 mm), varias del mismo DXF, escalas distintas y giro libre (59,4° en la hoja 02). Plan
@@ -3698,3 +3698,30 @@ R1–R5 aprobado; opción C (el paquete cubre cualquier ángulo: girar nunca obl
 
 **Pruebas**: **1891 pasan** y 1 se salta (antes 1868): `test_ventana_detalle.py` (15) y `test_componer_ventana.py`
 (8). ruff: los mismos 197 hallazgos.
+
+### Ventanas con pan y giro — R2: el editor (2026-12-07, en prueba)
+
+Pedido: en el editor, para cada detalle, giro con casillero (decimales y «0°») y con manija (Shift: de 5 en 5°),
+pan con números y arrastrando, miniatura girada y recortada con la ventana quieta, aviso si la ventana pide
+dibujo que no está en el paquete, abrir y guardar la versión 10 sin romper la 8 y la 9, varias ventanas del
+mismo bloque, y título y «ESC» horizontales pegados a la ventana.
+
+- `editor_ventana.js` (nuevo, va antes de la lógica en editor.html): la geometría de `ventana_detalle.py`
+  (mismo `SIGNO_GIRO`; una prueba lo compara), su inversa (papel → página → CAD), pan arrastrado, giro por
+  manija, cobertura del recuadro (`toca` como `componer`; `completa`: las 4 esquinas dentro de la página) y el
+  redondeo al guardar (recuadro hacia dentro del área, a 0,01 mm).
+- `editor_logica.js`: `leerPlano(texto, datos, {ventanas})` lee «ventana» (con los mismos errores que Python;
+  un recuadro fuera del área se corre con aviso); `objetoPlano` la escribe (sin `posicion_mm` ni margen) o deja
+  el detalle tal como vino si no cambió. `editor_proyecto.js`: versiones 8, 9 y 10; guarda 10 solo si algún
+  detalle tiene ventana.
+- `editor_ui.js`: la miniatura en un `<g rotate>` dentro del `<svg>` del recuadro; contorno de la página girada
+  y manija al seleccionar; Ctrl + arrastrar = pan; arrastrar y flechas mueven el recuadro con su dibujo; panel
+  con recuadro, pan y giro; «Usar ventana», «Otra ventana de este detalle», «Quitar ventana»; avisos; «Volver a
+  exportar» conserva la ventana (el pan es un punto CAD); «Duplicar hoja» la copia. `c.pos` sigue siendo la
+  esquina de la página sin girar (sale de la ventana en cada `actualizar`).
+- Ortofoto: una ventana sin giro la usa como siempre; girada, sin foto en el editor y aviso rojo (R4).
+
+**Pruebas**: **1904 pasan** y 1 se salta (antes 1891) (`test_editor_ventana_js.py`, 13). En Edge, `data/verificacion/verificar_ventanas.mjs`:
+32 comprobaciones con el paquete `via_tunez_1-500_p7a663f_t` (giro escrito y con manija, Shift, pan con Ctrl,
+recuadro con números, avisos, otra ventana, títulos, guardar 10, abrir igual y componer): todo bien; el PDF gira
+igual que el editor.

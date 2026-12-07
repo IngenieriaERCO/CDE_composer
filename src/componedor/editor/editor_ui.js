@@ -150,10 +150,17 @@
   // salir del área: como componer (recorte_detalle.recorte_ventana).
   const conFoto = (c) => c.ortofoto === true && !!estado.ortofoto;
   const vistoDe = (c) => L.detalleRecortado(c.detalle, conFoto(c));
-  const paginaDe = (c) => esBloque(c) ? B.rectCentrado(c.centro, paginaBloque(c))
+  // Ventana (proyecto versión 10, R2): el recuadro fijo es lo que ocupa y lo que se ve; el dibujo se
+  // mueve (pan) y gira dentro. c.pos sigue siendo la esquina de la página SIN girar (sale de la ventana).
+  const VV = window.EditorVentana;
+  const conVentana = (c) => !esBloque(c) && !!c.ventana;
+  const puedeVentana = (c) => !esBloque(c) && VV.puedeVentana(c.detalle);
+  const paginaDe = (c) => esBloque(c) ? B.rectCentrado(c.centro, paginaBloque(c)) : conVentana(c) ? VV.rect(c.ventana)
     : conFoto(c) ? L.visibleConFoto(c.detalle, c.pos, margenDe(c), ZONA) : L.visibleEnPapel(c.detalle, c.pos, margenDe(c));
   const dibujoDe = (c) => esBloque(c) ? B.rectDibujo(c.centro, paginaBloque(c), B.margenHoja())
-    : L.dibujoEnPapel(c.detalle, c.pos);
+    : conVentana(c) ? VV.rect(c.ventana) : L.dibujoEnPapel(c.detalle, c.pos);
+  /** La ventana de un detalle; uno normal, la que muestra lo mismo que hoy (sin giro). */
+  const ventanaDe = (c) => c.ventana ? VV.clonar(c.ventana) : VV.desdeColocacion(c.detalle, c.pos, paginaDe(c));
   const escalaDe = (c) => esBloque(c) ? c.escala : c.detalle.escala;
   const estadoBloque = (c) => B.estadoCaja(c.centro, paginaBloque(c), ZONA);
   const sugeridaDe = (c) => esDeArchivo(c) && c.bloque.zona.escala_dibujo ? c.bloque.zona.escala_dibujo
@@ -423,6 +430,10 @@
         r.mm_por_unidad = p.mm_por_unidad;
         return r;
       }
+      if (conVentana(c) && VV.girada(c.ventana)) {
+        r.motivo = "su ventana está girada: la ortofoto en ventanas giradas llega en la subfase R4";
+        return r;
+      }
       const d = c.detalle;
       if (!d.cad_a_pagina || !d.mm_por_unidad) {
         r.motivo = "el catálogo no trae su matriz CAD (vuelva a generar el editor)";
@@ -533,6 +544,34 @@
     nodoSvg("title", {}, t).textContent = a.largo;
   }
 
+  /** Lo que muestra el recuadro de una ventana: {nivel, texto} o null si todo está en el paquete. */
+  function avisoVentana(c) {
+    const k = VV.cobertura(c.ventana, c.detalle);
+    if (!k.toca) {
+      return { nivel: "muy_fuerte", texto: "el recuadro de su ventana no muestra nada del dibujo: componer no lo " +
+        "acepta. Mueva el dibujo dentro (Ctrl + arrastrar) o cambie el centro CAD." };
+    }
+    if (!k.completa) {
+      return { nivel: "fuerte", texto: "la ventana pide dibujo que no está en el paquete: esa parte del recuadro " +
+        "saldrá en blanco. Ajuste el pan, el giro o el recuadro, o vuelva a exportar el bloque con más área." };
+    }
+    return null;
+  }
+
+  /** Advertencias de las ventanas: lo que no muestran y lo que componer todavía no acepta. */
+  function advertenciasVentanas() {
+    const lista = [];
+    for (const c of estado.colocaciones.filter(conVentana)) {
+      const a = avisoVentana(c);
+      if (a) lista.push({ nivel: a.nivel, ids: [c.id], texto: "'" + c.id + "': " + a.texto });
+      if (VV.girada(c.ventana) && c.ortofoto === true && estado.ortofoto) {
+        lista.push({ nivel: "muy_fuerte", ids: [c.id], texto: "'" + c.id + "': lleva ortofoto y su ventana está " +
+          "girada: componer no lo acepta todavía (llega en la subfase R4). Desmarque «Usar ortofoto» o deje el giro en 0°." });
+      }
+    }
+    return lista;
+  }
+
   /** Advertencias: un detalle con «Usar ortofoto» que la foto no cubre (o cubre en parte). */
   function advertenciasOrtofoto() {
     const lista = [];
@@ -569,6 +608,10 @@
         dibujarBloque(c, clases);
         continue;
       }
+      if (conVentana(c)) {
+        dibujarVentana(c, clases);
+        continue;
+      }
       const g = nodoSvg("g", { class: clases.join(" "), "data-id": c.id }, capaDetalles);
       const pagina = paginaDe(c); // lo que se ve: el dibujo y el margen
       const r = L.rectPapelAPantalla(pagina, ESCALA);
@@ -586,10 +629,57 @@
       etiqueta.textContent = c.id;
       pintarAvisoOrtofoto(g, c, pagina);
       g.addEventListener("pointerdown", (ev) => empezarArrastre(ev, c));
+      if (c.id === estado.seleccion && puedeVentana(c)) dibujarManija(g, c);
     }
   }
 
   const TIRADOR_PX = 12;
+
+  /**
+   * Un detalle con ventana: la miniatura (página entera del paquete) puesta con el pan, girada alrededor
+   * del centro del recuadro y recortada a él (un <svg> anidado corta lo que sale de su caja). El
+   * recuadro no gira. Seleccionado: el contorno de la página girada (lo que trae el paquete) y la manija.
+   */
+  function dibujarVentana(c, clases) {
+    const v = c.ventana;
+    const g = nodoSvg("g", { class: clases.concat("con-ventana").join(" "), "data-id": c.id }, capaDetalles);
+    const recuadro = VV.rect(v);
+    const r = L.rectPapelAPantalla(recuadro, ESCALA);
+    const entera = L.rectPapelAPantalla(L.paginaEnPapel(c.detalle, c.pos), ESCALA);
+    const centro = L.papelAPantalla(v.centro[0], v.centro[1], ESCALA);
+    const caja = nodoSvg("svg", { x: r.x, y: r.y, width: r.ancho, height: r.alto, class: "recorte-detalle" }, g);
+    // En la pantalla la Y va hacia abajo: un giro antihorario en el papel es negativo en el SVG.
+    const grados = -VV.SIGNO_GIRO * v.giro;
+    const girado = nodoSvg("g", { transform: "rotate(" + grados + " " + (centro.x - r.x) + " " + (centro.y - r.y) + ")" }, caja);
+    const imagen = nodoSvg("image", { x: entera.x - r.x, y: entera.y - r.y, width: entera.ancho, height: entera.alto,
+      preserveAspectRatio: "none" }, girado);
+    imagen.setAttribute("href", c.detalle.miniatura.data_url);
+    rectSvg(nodoSvg("rect", { class: "pagina" }, g), recuadro);
+    const etiqueta = nodoSvg("text", { class: "etiqueta", x: r.x + 3, y: r.y + 11 }, g);
+    etiqueta.textContent = c.id + (VV.girada(v) ? " · " + textoGiro(v.giro) + "°" : "");
+    pintarAvisoOrtofoto(g, c, recuadro);
+    g.addEventListener("pointerdown", (ev) => empezarArrastre(ev, c));
+    if (c.id !== estado.seleccion) return;
+    const puntos = VV.esquinasPagina(v, c.detalle).map(([x, y]) => L.papelAPantalla(x, y, ESCALA))
+      .map((q) => q.x + "," + q.y).join(" ");
+    nodoSvg("polygon", { points: puntos, class: "pagina-girada" }, g);
+    dibujarManija(g, c);
+  }
+
+  /** La manija redonda para girar el dibujo: fuera del recuadro, arriba, girada con el dibujo. */
+  function dibujarManija(g, c) {
+    const v = ventanaDe(c);
+    const centro = L.papelAPantalla(v.centro[0], v.centro[1], ESCALA);
+    const m = VV.posicionManija(v, 2.5 * TIRADOR_PX / ESCALA.pxPorMmY);
+    const pm = L.papelAPantalla(m[0], m[1], ESCALA);
+    nodoSvg("line", { x1: centro.x, y1: centro.y, x2: pm.x, y2: pm.y, class: "manija-giro-linea" }, g);
+    const manija = nodoSvg("circle", { cx: pm.x, cy: pm.y, r: TIRADOR_PX * 0.6, class: "manija-giro" }, g);
+    nodoSvg("title", {}, manija).textContent = "Arrastre para girar el dibujo dentro del recuadro (Shift: de 5 en 5°). " +
+      "Giro: " + textoGiro(v.giro) + "°";
+    manija.addEventListener("pointerdown", (ev) => empezarGiro(ev, c));
+  }
+
+  const textoGiro = (g) => String(Math.round(g * 10000) / 10000).replace(".", ",");
 
   // ---------------------------------------------------------------------------------------
   // Tablas de Excel (T3): su caja, la vista previa encima (la dibuja el servidor igual que
@@ -990,10 +1080,12 @@
   }
 
   function actualizar() {
+    // La página de cada ventana sale de su pan (la matriz cambia si se vuelve a exportar el paquete).
+    for (const c of estado.colocaciones) if (conVentana(c)) c.pos = VV.origenPagina(c.ventana, c.detalle);
     // Mismos elementos que usa componer: la rosa en su posición actual (oculta: no cuenta).
     const elementos = L.elementosVisibles(DATOS.elementos_plantilla, rosaParaLogica());
     const lista = L.advertencias(colocadosParaAdvertencias(), elementos, DATOS.advertencias)
-      .concat(advertenciasBloques(), advertenciasEstilo(), advertenciasOrtofoto(), advertenciasHoja(),
+      .concat(advertenciasBloques(), advertenciasVentanas(), advertenciasEstilo(), advertenciasOrtofoto(), advertenciasHoja(),
         T.advertencias(estado.tablas, colocadosParaAdvertencias().map((c) => ({ id: c.id, pagina: c.pagina })), ZONA));
     // Etiquetas «ESC: 1:N» (4.3f): las mismas que pondría componer, con sus avisos al final.
     etiquetasActuales = calcularEtiquetas(elementos);
@@ -1206,6 +1298,10 @@
       pintarPropiedadesBloque(panel, c);
       return;
     }
+    if (conVentana(c)) {
+      pintarPropiedadesVentana(panel, c);
+      return;
+    }
     const pagina = L.paginaEnPapel(c.detalle, c.pos);
     const visible = paginaDe(c);
     const dibujo = L.dibujoEnPapel(c.detalle, c.pos);
@@ -1245,7 +1341,180 @@
       b.addEventListener("click", accion);
       botones.appendChild(b);
     }
+    panel.replaceChildren(...filas, seccionVentana(c), casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Ventana de un detalle (proyecto versión 10, R2): recuadro fijo, pan y giro del dibujo.
+  // ---------------------------------------------------------------------------------------
+
+  const AYUDA_VENTANA = "Arrastrar: mueve el recuadro con su dibujo. Ctrl + arrastrar: mueve el dibujo dentro " +
+    "del recuadro (pan). Manija redonda: gira el dibujo (Shift: de 5 en 5°).";
+
+  /** Cambia la ventana de un detalle (uno normal pasa a ser ventana: con ventana no hay margen). */
+  function fijarVentana(c, v) {
+    if (c.ventana && VV.igual(c.ventana, v)) {
+      actualizar();
+      return;
+    }
+    if (!c.ventana) delete c.margen;
+    c.ventana = v;
+    marcarCambios();
+    actualizar();
+  }
+
+  /** Para un detalle normal: su giro (escribirlo lo vuelve ventana) y cómo pasar a ventana. */
+  function seccionVentana(c) {
+    const caja = nodo("div", { class: "seccion-ventana" });
+    caja.appendChild(nodo("div", { class: "subtitulo" }, "Ventana (pan y giro)"));
+    if (!puedeVentana(c)) {
+      caja.appendChild(nodo("div", { class: "medida" }, "El catálogo no trae la matriz CAD de este paquete: " +
+        "vuelva a generar el editor («Abrir editor.bat»)."));
+      return caja;
+    }
+    caja.appendChild(filaGiro(c));
+    caja.appendChild(nodo("div", { class: "medida" }, "Al girarlo o moverlo por dentro pasa a ser una ventana: el " +
+      "recuadro queda fijo y el dibujo se mueve y gira dentro (proyecto versión 10). " + AYUDA_VENTANA));
+    const botones = nodo("div", { class: "botones" });
+    const convertir = nodo("button", { type: "button", id: "usar-ventana" }, "Usar ventana");
+    convertir.title = "El recuadro muestra lo mismo que ahora; después puede cambiar su tamaño, el pan y el giro.";
+    convertir.addEventListener("click", () => fijarVentana(c, ventanaDe(c)));
+    const otra = nodo("button", { type: "button", id: "otra-ventana" }, "Otra ventana de este detalle");
+    otra.title = "Agrega otro detalle del MISMO paquete con su propia ventana (en el PDF el paquete va una sola vez).";
+    otra.addEventListener("click", () => otraVentana(c));
+    botones.append(convertir, otra);
+    caja.appendChild(botones);
+    return caja;
+  }
+
+  /** «Giro (°)» con decimales y el botón para volver a 0°. */
+  function filaGiro(c) {
+    const fila = nodo("div", { class: "fila fila-giro" });
+    fila.appendChild(nodo("label", { for: "giro-detalle" }, "Giro (°)"));
+    const input = nodo("input", { type: "text", inputmode: "decimal", id: "giro-detalle" });
+    input.value = textoGiro(c.ventana ? c.ventana.giro : 0);
+    input.title = "Cuánto gira el dibujo dentro del recuadro, en grados con decimales (positivo: antihorario), de " +
+      -VV.GIRO_MAXIMO + " a " + VV.GIRO_MAXIMO + ". El recuadro no gira.";
+    input.addEventListener("change", () => {
+      const n = VV.leerNumero(input.value);
+      if (n === null || Math.abs(n) > VV.GIRO_MAXIMO) {
+        mensaje("El giro va de " + -VV.GIRO_MAXIMO + " a " + VV.GIRO_MAXIMO + " grados (con coma o punto decimal).", "error");
+        pintarPropiedades();
+        return;
+      }
+      if (!c.ventana && Math.abs(n) <= VV.SIN_GIRO) {
+        pintarPropiedades();
+        return;
+      }
+      fijarVentana(c, Object.assign(ventanaDe(c), { giro: n }));
+    });
+    const cero = nodo("button", { type: "button", id: "giro-cero" }, "0°");
+    cero.title = "Vuelve el dibujo a 0° (sin giro).";
+    cero.disabled = !(c.ventana && VV.girada(c.ventana));
+    cero.addEventListener("click", () => fijarVentana(c, Object.assign(ventanaDe(c), { giro: 0 })));
+    fila.append(input, cero);
+    return fila;
+  }
+
+  /** Un casillero de la ventana: `aplicar(n)` da la ventana nueva o null (entonces, `error`). */
+  function campoVentana(c, etiqueta, id, texto, aplicar, error) {
+    const fila = nodo("div", { class: "fila" });
+    fila.appendChild(nodo("label", { for: id }, etiqueta));
+    const input = nodo("input", { type: "text", inputmode: "decimal", id });
+    input.value = texto;
+    input.addEventListener("change", () => {
+      const n = VV.leerNumero(input.value);
+      const v = n === null ? null : aplicar(n);
+      if (!v) {
+        if (n !== null && error) mensaje(error, "error");
+        pintarPropiedades();
+        return;
+      }
+      fijarVentana(c, v);
+    });
+    fila.appendChild(input);
+    return fila;
+  }
+
+  /** Propiedades de un detalle con ventana: recuadro (centro y tamaño), pan (centro CAD) y giro. */
+  function pintarPropiedadesVentana(panel, c) {
+    const v = c.ventana;
+    const r = VV.rect(v);
+    const g = VV.paraGuardar(v, ZONA); // se muestra lo que se guardará
+    const cad = (n) => n.toFixed(3).replace(".", ",");
+    const noCabe = "Así el recuadro no cabe en el área de dibujo.";
+    const titulo = nodo("div", { class: "fila" }, "");
+    titulo.appendChild(nodo("strong", {}, c.id));
+    titulo.appendChild(nodo("span", { class: "medida" }, " · " + c.detalle.id + " · 1:" + c.detalle.escala + " · ventana"));
+    const filas = [titulo,
+      ...(c.zona ? [nodo("div", { class: "medida" }, (esDeArchivo(c) ? "Exportado desde el bloque «" + c.zona.dxf.nombre
+        : "Exportado desde la zona «" + c.zona.nombre) + "».")] : []),
+      nodo("div", { class: "subtitulo" }, "Recuadro (queda fijo, no gira)"),
+      campoVentana(c, "Centro X (mm)", "ventana-x", mm(g.centro_mm[0]), (n) => VV.mover(v, [n - v.tamano[0] / 2, r[1]], ZONA), noCabe),
+      campoVentana(c, "Centro Y (mm)", "ventana-y", mm(g.centro_mm[1]), (n) => VV.mover(v, [r[0], n - v.tamano[1] / 2], ZONA), noCabe),
+      campoVentana(c, "Ancho (mm)", "ventana-ancho", mm(g.tamano_mm[0]), (n) => VV.conTamano(v, [n, v.tamano[1]], ZONA),
+        "El ancho va de más de 0 hasta lo que cabe en el área de dibujo."),
+      campoVentana(c, "Alto (mm)", "ventana-alto", mm(g.tamano_mm[1]), (n) => VV.conTamano(v, [v.tamano[0], n], ZONA),
+        "El alto va de más de 0 hasta lo que cabe en el área de dibujo."),
+      nodo("div", { class: "subtitulo" }, "Pan: el punto del dibujo en el centro del recuadro (unidades del DXF)"),
+      campoVentana(c, "Centro X (CAD)", "pan-x", cad(g.centro_cad[0]),
+        (n) => Object.assign(VV.clonar(v), { centro_cad: [n, v.centro_cad[1]] })),
+      campoVentana(c, "Centro Y (CAD)", "pan-y", cad(g.centro_cad[1]),
+        (n) => Object.assign(VV.clonar(v), { centro_cad: [v.centro_cad[0], n] })),
+      nodo("div", { class: "subtitulo" }, "Giro del dibujo"),
+      filaGiro(c),
+      nodo("div", { class: "medida" }, AYUDA_VENTANA),
+    ];
+    const a = avisoVentana(c);
+    if (a) filas.push(nodo("div", { class: "medida aviso-escala aviso-ventana" }, a.texto.charAt(0).toUpperCase() + a.texto.slice(1)));
+    filas.push(...filasEstilo(c));
+    const botones = nodo("div", { class: "botones" });
+    const acciones = [
+      ["Centrar", () => fijarVentana(c, VV.mover(v, L.posicionCentrada(v.tamano, ZONA), ZONA) || v)],
+      ["Otra ventana de este detalle", () => otraVentana(c)],
+      ["Quitar ventana", () => quitarVentana(c)],
+      ["Traer al frente", () => reordenar(c, +Infinity)],
+      ["Enviar atrás", () => reordenar(c, -Infinity)],
+      ["Quitar", () => quitar(c)],
+    ];
+    for (const [texto, accion] of acciones) {
+      const b = nodo("button", { type: "button" }, texto);
+      if (texto === "Quitar ventana") b.title = "Vuelve a colocarlo normal: el dibujo entero, sin giro, en el mismo sitio.";
+      b.addEventListener("click", accion);
+      botones.appendChild(b);
+    }
     panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
+  }
+
+  /** Otro detalle del MISMO paquete con su propia ventana (10 mm al lado). En el PDF el paquete va una
+   *  sola vez. No hereda la zona de origen: esa es del primero (el que se vuelve a exportar). */
+  function otraVentana(c) {
+    const base = ventanaDe(c);
+    const r = VV.rect(base);
+    const v = VV.mover(base, [r[0] + 10, r[1] - 10], ZONA) || base;
+    const nueva = { id: L.idUnico(c.id, new Set(estado.colocaciones.map((x) => x.id))), detalle: c.detalle, ventana: v,
+      pos: VV.origenPagina(v, c.detalle) };
+    if (c.etiqueta_escala === false) nueva.etiqueta_escala = false;
+    if (c.ortofoto === true) nueva.ortofoto = true;
+    if (c.titulo) nueva.titulo = TT.conDesplazamiento(c.titulo, null);
+    estado.colocaciones.push(nueva);
+    estado.seleccion = nueva.id;
+    marcarCambios();
+    actualizar();
+    mensaje("'" + nueva.id + "': otra ventana del paquete de '" + c.id + "'. Muévala, ajuste su recuadro y su pan " +
+      "(Ctrl + arrastrar); en el PDF el paquete va una sola vez.", "ok");
+  }
+
+  /** «Quitar ventana»: vuelve a ser un detalle normal, con el dibujo donde estaba (sin giro). */
+  function quitarVentana(c) {
+    const girada = VV.girada(c.ventana);
+    const pos = VV.origenPagina(c.ventana, c.detalle);
+    delete c.ventana;
+    delete c.ventanaLeida;
+    c.pos = L.clampDetalle(pos, vistoDe(c), margenDe(c), ZONA) || L.centrarDetalle(vistoDe(c), margenDe(c), ZONA);
+    marcarCambios();
+    actualizar();
+    if (girada) mensaje("'" + c.id + "' ya no es ventana: el dibujo quedó sin giro.", "aviso");
   }
 
   // Estilo de impresión con que se exportó cada detalle (de su manifiesto) frente al elegido en
@@ -2004,6 +2273,11 @@
       moverCentro(c, [pos[0] + p[0] / 2, pos[1] + p[1] / 2]);
       return;
     }
+    if (conVentana(c)) { // pos: la esquina del recuadro; el dibujo va con él
+      const v = VV.mover(c.ventana, pos, ZONA);
+      if (v) fijarVentana(c, v);
+      return;
+    }
     const limitada = L.clampDetalle(pos, vistoDe(c), margenDe(c), ZONA);
     if (!limitada) return;
     if (limitada[0] !== c.pos[0] || limitada[1] !== c.pos[1]) {
@@ -2060,10 +2334,41 @@
       c = pila[(actual + 1) % pila.length] || c;
     }
     if (estado.seleccion !== c.id) seleccionar(c.id);
+    if (ev.ctrlKey && puedeVentana(c)) { // Ctrl: pan, el dibujo se mueve dentro del recuadro
+      ev.preventDefault();
+      arrastre = { c, pan: true, inicio: [p.x, p.y], ventana: ventanaDe(c) };
+      svg.setPointerCapture(ev.pointerId);
+      return;
+    }
     // Un bloque se arrastra por su centro (ajustado al paso); un detalle, por su esquina.
-    const ref = esBloque(c) ? c.centro : c.pos;
+    const ref = referenciaDe(c);
     arrastre = { c, dx: p.x - ref[0], dy: p.y - ref[1] };
     svg.setPointerCapture(ev.pointerId);
+  }
+
+  /** El punto por el que se mueve: el centro de un bloque, la esquina del recuadro de una ventana o
+   *  la de la página de un detalle. */
+  const referenciaDe = (c) => esBloque(c) ? c.centro : conVentana(c) ? VV.rect(c.ventana).slice(0, 2) : c.pos;
+
+  /** La manija: gira el dibujo alrededor del centro del recuadro. */
+  function empezarGiro(ev, c) {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    const p = puntoPapel(ev);
+    arrastre = { c, giro: true, inicio: [p.x, p.y], ventana: ventanaDe(c) };
+    svg.setPointerCapture(ev.pointerId);
+  }
+
+  function panear(a, p) {
+    const d = [p.x - a.inicio[0], p.y - a.inicio[1]];
+    if (!a.c.ventana && Math.hypot(d[0], d[1]) < 0.05) return; // un clic con Ctrl no lo vuelve ventana
+    fijarVentana(a.c, VV.panArrastrado(a.ventana, a.c.detalle, d));
+  }
+
+  function girarConManija(a, p, deCinco) {
+    const giro = VV.giroPorManija(a.ventana.giro, a.ventana.centro, a.inicio, [p.x, p.y], deCinco);
+    if (!a.c.ventana && Math.abs(giro) <= VV.SIN_GIRO) return;
+    fijarVentana(a.c, Object.assign(VV.clonar(a.ventana), { giro }));
   }
 
   /** El tirador de la esquina: la escala estándar que deja la esquina más cerca del puntero. */
@@ -2097,6 +2402,10 @@
     document.getElementById("cursor").textContent = "Cursor: X " + mm(p.x) + "  Y " + mm(p.y) + " mm";
     if (arrastre && arrastre.titulo) {
       moverTitulo(p);
+    } else if (arrastre && arrastre.pan) {
+      panear(arrastre, p);
+    } else if (arrastre && arrastre.giro) {
+      girarConManija(arrastre, p, ev.shiftKey);
     } else if (arrastre && arrastre.tabla) {
       if (arrastre.tirador) cambiarAnchoTabla(arrastre.tabla, T.anchoPorTirador(arrastre.tabla, [p.x, p.y]));
       else moverTabla(arrastre.tabla, [L.ajustarAPaso(p.x - arrastre.dx, estado.paso), L.ajustarAPaso(p.y - arrastre.dy, estado.paso)]);
@@ -2225,7 +2534,7 @@
       ev.preventDefault();
       const [dx, dy] = movimientos[ev.key]; // en papel, Y hacia arriba: flecha arriba = +Y
       if (esBloque(c)) moverCentro(c, [c.centro[0] + dx, c.centro[1] + dy]);
-      else mover(c, [c.pos[0] + dx, c.pos[1] + dy]);
+      else mover(c, [referenciaDe(c)[0] + dx, referenciaDe(c)[1] + dy]);
     } else if (ev.key === "Delete") {
       quitar(c);
     }
@@ -2329,7 +2638,7 @@
       mensaje("No se pudo abrir el plano:\n- " + l.errores.join("\n- "), "error");
       return false; // el plano de antes sigue abierto, con su nombre
     }
-    return abrirHojas(l.hojas, archivo, l.version !== P8.VERSION && l.version !== P8.VERSION_TABLAS, l.ortofoto || null);
+    return abrirHojas(l.hojas, archivo, !P8.VERSIONES.includes(l.version), l.ortofoto || null);
   }
 
   /** Varias hojas ya leídas ([{nombre, resultado}] de EditorLogica.leerPlano) como el proyecto
@@ -2477,6 +2786,10 @@
       const copia = Object.assign({}, c, { original: null, posOriginal: null, centroOriginal: null });
       if (c.pos) copia.pos = c.pos.slice();
       if (c.centro) copia.centro = c.centro.slice();
+      if (c.ventana) {
+        copia.ventana = VV.clonar(c.ventana);
+        copia.ventanaLeida = null;
+      }
       if (esZona(c)) {
         const nombre = P8.nombreZonaLibre(c.bloque.nombre, usados);
         usados.add(nombre);
@@ -2709,8 +3022,13 @@
     const limitada = L.clampDetalle(pos, L.detalleRecortado(detalle, c.ortofoto === true && !!estado.ortofoto),
       margenDe(c), ZONA) || pos;
     const movido = [limitada[0] - pos[0], limitada[1] - pos[1]];
-    const seMovio = Math.max(Math.abs(movido[0]), Math.abs(movido[1])) > MOVIDO_SIN_AVISO_MM;
+    // Una ventana se queda igual: su pan es un punto CAD, el dibujo nuevo cae en el mismo sitio.
+    const seMovio = !c.ventana && Math.max(Math.abs(movido[0]), Math.abs(movido[1])) > MOVIDO_SIN_AVISO_MM;
     const nueva = { id: c.id, detalle, pos: limitada };
+    if (c.ventana) {
+      nueva.ventana = c.ventana;
+      nueva.pos = VV.origenPagina(c.ventana, detalle);
+    }
     if (typeof c.margen === "number") nueva.margen = c.margen; // volver a exportar: su margen
     if (c.etiqueta_escala === false) nueva.etiqueta_escala = false;
     if (c.ortofoto === true) nueva.ortofoto = true; // exportado: sigue con su ortofoto

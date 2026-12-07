@@ -46,6 +46,7 @@ MARCADORES = {
     "/*@@JS_AMBITO@@*/": "editor_ambito.js",  # antes de hojas: la usa (Fase 14)
     "/*@@JS_PERSONAS@@*/": "editor_personas.js",
     "/*@@JS_HOJAS@@*/": "editor_hojas.js",  # antes de la lógica: la usa (plano versión 7)
+    "/*@@JS_VENTANA@@*/": "editor_ventana.js",  # pan y giro de un detalle (versión 10; la usa la lógica)
     "/*@@JS_LOGICA@@*/": "editor_logica.js",
     "/*@@JS_ROTULO@@*/": "editor_rotulo.js",
     "/*@@JS_MAQUETACION@@*/": "editor_maquetacion.js",

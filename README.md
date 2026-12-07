@@ -425,6 +425,12 @@ falla no sale nada, y el mensaje dice todas las que fallaron. Ver
 
 **Mostrar escala**: en el panel Selección, cada detalle tiene el casillero «Mostrar escala»; desmarcado, no se escribe su «ESC: 1:N» (ni en el editor ni en el PDF), para los dibujos que ya traen su escala escrita. Una zona con su «ESC 1:N» leído, exportada a esa escala, empieza desmarcada.
 
+**Ventana de un detalle (pan y giro)**: en el panel Selección, «Giro (°)» con decimales y la manija
+redonda (Shift: de 5 en 5°) giran el dibujo dentro de un recuadro fijo; Ctrl + arrastrar mueve el dibujo
+dentro (pan); «Otra ventana de este detalle» usa el mismo paquete otra vez (en el PDF va una sola vez). El
+título y el «ESC» siguen horizontales. Un proyecto con ventanas se guarda como versión 10. Ver
+[docs/editor.md](docs/editor.md).
+
 **Agregar tabla** (con `Abrir editor.bat`): una tabla de Excel de `carpeta_tablas` (`data/input/tablas`,
 sin los `000_`), con vista previa, otra hoja u otro rango (arrastrando sobre la hoja con sus letras y
 números, o escribiéndolo; «Cambiar rango…» después); en la hoja se mueve y se agranda o achica

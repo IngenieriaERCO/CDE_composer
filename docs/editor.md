@@ -423,6 +423,32 @@ En el PDF la tabla es **vector**: rellenos, bordes y texto real en Arial Narrow,
 bordes tienen grosor fijo (fino 0,13 mm, medio 0,25 mm, grueso 0,5 mm). Un plano con tablas se guarda
 como **versión 9** (`tablas` en cada hoja); uno sin tablas sigue en la 8.
 
+## 2e-quinquies. Ventana de un detalle: pan y giro (proyecto versión 10)
+
+Como una ventana gráfica del Layout de AutoCAD: el **recuadro queda fijo** en la hoja y el dibujo se
+mueve (**pan**) y **gira** dentro de él; lo que cae fuera del recuadro no se ve. Sirve, por ejemplo, para
+una vía larga partida en franjas o un tramo girado. Solo para detalles **exportados** (un bloque se exporta
+primero).
+
+- **Giro (°)**: en el panel Selección, con decimales (coma o punto), de −360 a 360; positivo = antihorario.
+  El botón **0°** lo devuelve a cero.
+- **Manija redonda**: el círculo que sale arriba del detalle seleccionado. Arrastrarla gira el dibujo
+  alrededor del centro del recuadro, de 0,1 en 0,1°; con **Shift**, de 5 en 5°.
+- **Pan**: **Ctrl + arrastrar** el detalle mueve el dibujo dentro del recuadro (el recuadro no se mueve). O
+  con números: «Centro X / Y (CAD)», el punto del dibujo (unidades del DXF) que queda en el centro del recuadro.
+- **Recuadro**: arrastrar el detalle (sin Ctrl) o las flechas lo mueven **con su dibujo**. «Centro X / Y (mm)»,
+  «Ancho» y «Alto» lo ponen exacto; siempre queda dentro del área de dibujo.
+- Un detalle normal pasa a ser ventana al escribir un giro, mover la manija, hacer Ctrl + arrastrar o con
+  **Usar ventana** (muestra lo mismo que antes). **Quitar ventana** lo vuelve normal (sin giro).
+- **Otra ventana de este detalle**: otro detalle del **mismo paquete**, con su propio recuadro, pan y giro (p.
+  ej. las 4 franjas de la vía). En el PDF el paquete va una sola vez.
+- El cuadro de título y la etiqueta «ESC: 1:N» siguen **horizontales**, pegados al recuadro.
+- Con el detalle seleccionado se ve, punteado, el contorno de la página del paquete (girada): lo que trae.
+- **Avisos**: «no muestra nada del dibujo» (rojo: `componer` no lo acepta); «pide dibujo que no está en el
+  paquete» (naranja: esa parte sale en blanco; ajuste pan, giro o recuadro, o exporte con más área). Una
+  ventana **girada con ortofoto** todavía no se compone (llega en la subfase R4).
+- Un proyecto con alguna ventana se guarda como **versión 10**; sin ventanas, sigue en la 8 o la 9.
+
 ## 2e-ter. Nombre y matrícula, título y copiar el rótulo entre hojas
 
 - **Nombre y matrícula** (con `Abrir editor.bat`): al hacer clic en «Nombre» se abre la lista de
@@ -796,6 +822,8 @@ La barra superior muestra la posición del **cursor** sobre la hoja, en mm de pa
 | Acción | Cómo |
 |---|---|
 | Mover un detalle | Arrastrarlo con el botón izquierdo. |
+| Pan (dibujo dentro de su ventana) | **Ctrl + arrastrar** el detalle. |
+| Girar el dibujo | Arrastrar la **manija redonda**; con **Shift**, de 5 en 5°. |
 | Seleccionar el detalle de debajo | **Alt + clic** (repetido: recorre la pila), o clic en la lista **En el plano**. |
 | Vista limpia | Botón **Vista limpia** (fija) o mantener la tecla **V** (momentánea). |
 | Mover la hoja | Arrastrar el fondo. |

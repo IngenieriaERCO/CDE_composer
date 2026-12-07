@@ -483,3 +483,16 @@ main { flex: 1; display: flex; min-height: 0; }
 .casillas-titulo .fila-titulo { display: flex; gap: 6px; align-items: center; margin: 4px 0; width: 100%; box-sizing: border-box; }
 .casillas-titulo .fila-titulo input { flex: 1; min-width: 0; }
 .casillas-titulo button { margin: 2px 0 4px; }
+/* Ventana de un detalle (versión 10, R2): el recuadro fijo; seleccionada, el contorno de la página
+   del paquete (girada) y la manija redonda para girar el dibujo. */
+.detalle .pagina-girada { fill: none; stroke: #0ea5e9; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none;
+  vector-effect: non-scaling-stroke; }
+.detalle .manija-giro { fill: #fff; stroke: var(--acento); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
+.detalle .manija-giro-linea { stroke: var(--acento); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none;
+  vector-effect: non-scaling-stroke; }
+#hoja.vista-limpia .detalle .pagina-girada,
+#hoja.vista-limpia .detalle .manija-giro,
+#hoja.vista-limpia .detalle .manija-giro-linea { display: none; }
+.propiedades .subtitulo { font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
+.propiedades .fila-giro input { width: 6em; }
+.propiedades .fila-giro button { margin-left: 4px; }
