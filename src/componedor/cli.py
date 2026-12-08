@@ -81,6 +81,7 @@ from componedor.plantilla_v3 import ORIGEN as PLANTILLA_V2
 from componedor.plantilla_v3 import crear_plantilla_v3
 from componedor.plantilla_v3 import texto_informe as texto_informe_v3
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
+from componedor.rosa_dxf import FUENTE_ROSA, convertir_archivo
 from componedor.rotulo_formato import CampoConvenciones
 from componedor.servidor import ServidorEditor
 from componedor.simbolos import InformeExtraccion, extraer_simbolos
@@ -1033,6 +1034,14 @@ def main(argv: list[str] | None = None) -> int:
     p_tp.add_argument("--config", type=Path, help="componedor.json (letra y separadores).")
     p_tp.add_argument("--sobrescribir", action="store_true", help="Reemplaza el PDF si ya existe.")
 
+    p_rosa = sub.add_parser("convertir-rosa",
+                            help="Convierte el DXF de la rosa de 8 puntas a su geometría en JSON (formatos/).")
+    p_rosa.add_argument("dxf", type=Path, help="El DXF de la rosa (p. ej. data/input/ROSA_VIENTOS.dxf).")
+    p_rosa.add_argument("--salida", type=Path, required=True, help="El JSON que se escribe (formatos/rosa_8_puntas.json).")
+    p_rosa.add_argument("--fuente", type=Path, default=Path(FUENTE_ROSA),
+                        help=f"La fuente de las letras N, S, E, W (por defecto {FUENTE_ROSA}).")
+    p_rosa.add_argument("--sobrescribir", action="store_true", help="Reemplaza el JSON si ya existe.")
+
     p_inv = sub.add_parser("inventario",
                            help="Inventario de detalles: aceptados, rechazados y si caben.")
     p_inv.add_argument("carpeta", type=Path, help="Carpeta con los paquetes del exportador.")
@@ -1195,6 +1204,13 @@ def main(argv: list[str] | None = None) -> int:
                   f"{m.letra_min_mm or 0:.2f} mm → {args.salida}")
             for a in m.avisos:
                 print(f"  Aviso: {a}")
+        elif args.subcomando == "convertir-rosa":
+            _exigir_que_no_exista(args.salida, args.sobrescribir)
+            geo = convertir_archivo(args.dxf, args.salida, args.fuente)
+            print(f"Rosa convertida: {len(geo['lineas'])} líneas, {len(geo['arcos'])} arcos, "
+                  f"{len(geo['rellenos'])} rellenos y {len(geo['letras'])} letras (enderezada "
+                  f"{geo['origen']['enderezada_grados']:+.4f}°; diámetro por defecto "
+                  f"{geo['diametro_por_defecto_mm']:g} mm) → {args.salida}")
         elif args.subcomando == "inventario":
             formato = (cargar_formato(args.formato, usar_plantilla=False)
                        if args.formato else None)

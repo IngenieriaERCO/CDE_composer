@@ -34,6 +34,7 @@ from pathlib import Path
 from componedor.plano import Plano, PlanoInvalido, plano_desde_datos
 from componedor.plano_ortofoto import leer_cuadricula
 from componedor.plano_tablas import leer_tablas
+from componedor.rosa_detalle import leer_rosas, problemas_de_detalles
 
 VERSION = 8
 # Versión 9 = la 8 más "tablas" (tablas de Excel) en cada hoja (plano_tablas.py). El editor escribe
@@ -44,7 +45,7 @@ VERSION_VENTANAS = 10
 VERSIONES = (8, 9, 10)
 CLAVES_PROYECTO = {"version", "formato", "plantilla", "dxf", "ortofoto", "hojas"}
 CLAVES_HOJA = {"nombre", "detalles", "zonas", "rosa_vientos", "rotulo", "copiado_de",
-              "cuadricula", "tablas"}
+              "cuadricula", "tablas", "rosas"}
 
 
 class ProyectoInvalido(PlanoInvalido):
@@ -131,6 +132,12 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
                 problemas.append("tablas: solo existe en la versión 9 del proyecto (use \"version\": 9)")
             else:
                 tablas = leer_tablas(h["tablas"], ruta.parent, problemas)
+        rosas = ()
+        if "rosas" in h:
+            if datos.get("version") != VERSION_VENTANAS:
+                problemas.append("rosas: solo existe en la versión 10 del proyecto (use \"version\": 10)")
+            else:
+                rosas = leer_rosas(h["rosas"], problemas)
         zonas = h.get("zonas", [])
         if not isinstance(zonas, list):
             problemas.append("zonas: se esperaba una lista de zonas del Model Space")
@@ -154,9 +161,12 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
             except PlanoInvalido as e:
                 problemas += _lineas(str(e))
             else:
-                leidas.append(HojaLeida(i + 1, nombres[i], replace(
-                    plano, hoja=nombres[i], posicion=i, rotulos_proyecto=tuple(rotulos), tablas=tablas)))
-                continue
+                problemas += problemas_de_detalles(rosas, {d.id for d in plano.detalles})
+                if not problemas:
+                    leidas.append(HojaLeida(i + 1, nombres[i], replace(
+                        plano, hoja=nombres[i], posicion=i, rotulos_proyecto=tuple(rotulos), tablas=tablas,
+                        rosas=rosas)))
+                    continue
         leidas.append(HojaLeida(i + 1, nombres[i], None, problemas))
     return Proyecto(ruta, leidas)
 

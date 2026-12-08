@@ -43,6 +43,7 @@ from componedor.proyecto import leer_proyecto
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 from componedor.rosa import NOMBRE as ROSA
 from componedor.rosa import documento_rosa_sola
+from componedor.rosa_detalle import cargar_geometria
 from componedor.rotulo_formato import aviso_campos_retirados
 from componedor.transformaciones import rect_papel_a_pdf
 
@@ -130,6 +131,9 @@ def construir_datos_editor(carpeta_paquetes: Path | str, ruta_formato: Path | st
         # Subfase 4.1 (aditivo): la rosa se puede mover u ocultar. rect_mm es su sitio original
         # en la plantilla; "imagen" solo si hay plantilla de donde sacarla.
         "rosa_vientos": _datos_rosa(formato),
+        # R3 (aditivo): la geometría de las rosas de 8 puntas que se ponen en la hoja (formato →
+        # "rosa_detalle"); null si el formato no la trae.
+        "rosa_detalle": _geometria_rosa_detalle(formato),
         "detalles": detalles,
         "rechazados": rechazados,
         # El borde que se deja alrededor del dibujo de cada detalle (componedor.json →
@@ -170,6 +174,15 @@ def _datos_rosa(formato: Formato) -> dict | None:
         return None
     imagen = {"archivo": ARCHIVO_ROSA} if formato.plantilla is not None else None
     return {"nombre": ROSA, "rect_mm": list(elemento.rect), "imagen": imagen}
+
+
+def _geometria_rosa_detalle(formato: Formato) -> dict | None:
+    """La geometría de la rosa de 8 puntas para dibujarla en el editor (sin «origen» ni «descripcion»)."""
+    if formato.rosa_detalle is None:
+        return None
+    geo = cargar_geometria(formato.rosa_detalle)
+    return {k: geo[k] for k in ("lineas", "arcos", "rellenos", "letras", "caja", "diametro_por_defecto_mm",
+                                "grosor_mm")}
 
 
 def preparar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,

@@ -148,6 +148,32 @@ def pagina_cubre_ventana(v: VentanaPlano, origen: PuntoMM, tamano_pagina_mm: tup
     return min(xs) < x1 and max(xs) > x0 and min(ys) < y1 and max(ys) > y0
 
 
+TOL_EN_BLANCO_MM = 0.01  # lo que el recuadro puede pasarse de la página sin avisar (como el editor)
+
+
+def parte_en_blanco(v: VentanaPlano, origen: PuntoMM, tamano_pagina_mm: tuple[float, float],
+                    pasos: int = 40) -> float:
+    """Qué parte del recuadro (0 a 1) cae fuera de la página del paquete, con pan y giro: allí el paquete no
+    tiene dibujo y sale en blanco. 0 si las 4 esquinas caen dentro (±0,01 mm, el criterio del editor:
+    `EditorVentana.cobertura().completa`); si no, la fracción de una rejilla de `pasos` × `pasos` puntos
+    (al menos 0,001: algo sale en blanco aunque sea muy poco)."""
+    ancho, alto = tamano_pagina_mm
+    angulo = angulo_papel(v)
+    arriba = origen[1] + alto
+    t = TOL_EN_BLANCO_MM
+
+    def dentro(px: float, py: float) -> bool:
+        x, y = girar((px, py), v.centro_mm, -angulo)  # el papel sin girar
+        xp, yp = x - origen[0], arriba - y  # la página (Y abajo)
+        return -t <= xp <= ancho + t and -t <= yp <= alto + t
+    x0, y0, x1, y1 = v.rect
+    if all(dentro(px, py) for px in (x0, x1) for py in (y0, y1)):
+        return 0.0
+    fuera = sum(not dentro(x0 + (x1 - x0) * (i + 0.5) / pasos, y0 + (y1 - y0) * (j + 0.5) / pasos)
+                for i in range(pasos) for j in range(pasos))
+    return max(fuera / pasos ** 2, 0.001)
+
+
 def _par(valor: dict, clave: str, donde: str, errores: list[str], que: str):
     p = valor.get(clave)
     if not (isinstance(p, list) and len(p) == 2 and all(_numero(x) for x in p)):

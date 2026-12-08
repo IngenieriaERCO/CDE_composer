@@ -123,6 +123,7 @@ class Plano:
     posicion: int | None = None
     rotulos_proyecto: tuple = ()
     tablas: tuple = ()  # versión 9: las tablas de Excel de la hoja (plano_tablas.TablaPlano)
+    rosas: tuple = ()  # versión 10: las rosas de 8 puntas de la hoja (rosa_detalle.RosaDetalle)
 
     @property
     def ruta_copia(self) -> Path:

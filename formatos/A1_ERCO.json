@@ -15,6 +15,7 @@
     "convenciones": [672.4, 137.7, 828.3, 270.5],
     "cajetin": [672.4, 12.7, 828.3, 137.7]
   },
+  "rosa_detalle": "rosa_8_puntas.json",
   "elementos_plantilla": [
     {"nombre": "rosa_vientos", "rect_mm": [615.94, 25.21, 654.92, 64.21]}
   ],

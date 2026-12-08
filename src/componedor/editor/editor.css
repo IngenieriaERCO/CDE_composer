@@ -496,3 +496,10 @@ main { flex: 1; display: flex; min-height: 0; }
 .propiedades .subtitulo { font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
 .propiedades .fila-giro input { width: 6em; }
 .propiedades .fila-giro button { margin-left: 4px; }
+
+/* Rosas de 8 puntas (R3): el dibujo en negro, como en el PDF; la caja solo marca selección y avisos. */
+.rosa8 { cursor: move; }
+.rosa8 .caja-rosa8 { fill: transparent; stroke: none; }
+.rosa8.aviso .caja-rosa8, .rosa8.fuerte .caja-rosa8, .rosa8.muy_fuerte .caja-rosa8, .rosa8.sel .caja-rosa8 { stroke-dasharray: 4 3; }
+.rosa8 .trazo-rosa8 { fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; }
+.rosa8 .relleno-rosa8 { fill: #000; stroke: none; }

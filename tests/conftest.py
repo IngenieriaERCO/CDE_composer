@@ -30,14 +30,20 @@ def rotulo_a1(**cambios) -> dict:
 def escribir_formato(destino: Path, plantilla: Path | None = None, **cambios) -> Path:
     """Copia de A1_ERCO.json sin la plantilla real, sin sus elementos medidos (la rosa: es del
     rótulo real) y sin los campos de texto del rótulo; opcionalmente con otra plantilla. Para
-    probar elementos o campos, páselos en `cambios` (elementos_plantilla=[...], rotulo={...})."""
+    probar elementos o campos, páselos en `cambios` (elementos_plantilla=[...], rotulo={...}).
+    La geometría de la rosa de 8 puntas (R3) queda con su ruta absoluta (la de formatos/); con
+    `rosa_detalle=None`, sin ella."""
     datos = json.loads(RUTA_A1.read_text(encoding="utf-8"))
     datos.pop("plantilla", None)
     datos.pop("elementos_plantilla", None)
     datos.pop("rotulo", None)
     if plantilla is not None:
         datos["plantilla"] = str(plantilla)
+    if "rosa_detalle" in datos:
+        datos["rosa_detalle"] = str(RUTA_A1.parent / datos["rosa_detalle"])
     datos.update(cambios)
+    if datos.get("rosa_detalle", "") is None:
+        del datos["rosa_detalle"]
     destino.write_text(json.dumps(datos), encoding="utf-8")
     return destino
 

@@ -3699,7 +3699,7 @@ R1–R5 aprobado; opción C (el paquete cubre cualquier ángulo: girar nunca obl
 **Pruebas**: **1891 pasan** y 1 se salta (antes 1868): `test_ventana_detalle.py` (15) y `test_componer_ventana.py`
 (8). ruff: los mismos 197 hallazgos.
 
-### Ventanas con pan y giro — R2: el editor (2026-12-07, en prueba)
+### Ventanas con pan y giro — R2: el editor (2026-12-07, commit b9d6fe1)
 
 Pedido: en el editor, para cada detalle, giro con casillero (decimales y «0°») y con manija (Shift: de 5 en 5°),
 pan con números y arrastrando, miniatura girada y recortada con la ventana quieta, aviso si la ventana pide
@@ -3725,3 +3725,58 @@ mismo bloque, y título y «ESC» horizontales pegados a la ventana.
 32 comprobaciones con el paquete `via_tunez_1-500_p7a663f_t` (giro escrito y con manija, Shift, pan con Ctrl,
 recuadro con números, avisos, otra ventana, títulos, guardar 10, abrir igual y componer): todo bien; el PDF gira
 igual que el editor.
+
+### Ventanas con pan y giro — R3: rosas de 8 puntas (2026-12-07, en prueba)
+
+Pedido: la rosa de 8 puntas de ERCO (`data/input/ROSA_VIENTOS.dxf`, no va a git) en la hoja, una por detalle y
+sueltas; en git solo la geometría convertida. Decisiones del usuario: enderezarla a 0°; un tamaño por defecto
+(todo, con letras, en ~39 × 39 mm) y editable; giro = el de la ventana + un ajuste propio de cada rosa
+(editable; en el original una rosa difiere ~1° de su ventana y otras dos 0°); letras como contornos de Bodoni.
+
+- `rosa_dxf.py` (nuevo): lee el DXF con un lector propio de códigos de grupo (sin dependencias nuevas): LWPOLYLINE,
+  LINE, ARC, HATCH sólido de contornos poligonales y TEXT; lo demás es error. Las letras: contorno de cada glifo
+  con PyMuPDF (`get_svg_image(text_as_path=True)`), colocado como AutoCAD (centrado por el avance del glifo; las
+  4 letras dan la misma «em», 385,951). Normaliza: centro de los arcos, radio de la estrella 1, punta norte
+  exacta arriba (giro de +0,3623°). Las diagonales quedan a 43,2° como en el original. Comando `convertir-rosa`.
+- `formatos/rosa_8_puntas.json` (nuevo, 8 KB): 38 líneas, 8 arcos, 8 rellenos y 4 letras; `A1_ERCO.json` lo
+  nombra (`"rosa_detalle"`, `Formato.rosa_detalle`).
+- `rosa_detalle.py` (nuevo): «rosas» de la hoja (validación igual que el editor), giro (ventana + ajuste),
+  geometría, transformación y caja en el papel. `plano.py` / `plano_proyecto.py`: `Plano.rosas`, solo en la 10;
+  una rosa de un detalle que no está en la hoja es problema de la hoja.
+- `rosa_pdf.py` (nuevo): dibujo vector (arcos como Béziers de hasta 90°), un trazo y un relleno por rosa, y
+  verificación por puntos (±0,1 mm). `componer.py`: valida que cada rosa quede entera en el área, las dibuja
+  encima de detalles y tablas, las agrega a los obstáculos de «ESC»/títulos y de la ortofoto, y las verifica en
+  su propio grupo de trazos. `ResultadoComposicion.rosas`.
+- Editor: `editor_rosas.js` (nuevo: leer/guardar, giro, caja igual que Python, rutas SVG, avisos, «que entre»
+  redondeando hacia dentro); `editor_proyecto.js` lee y guarda «rosas» (guarda 10 si alguna hoja tiene);
+  `datos_editor.py` incrusta la geometría (`rosa_detalle`); `editor_ui.js`: capa, arrastre, panel, teclado,
+  lista, botones, duplicar hoja, quitar/renombrar detalle; `editor.css`.
+- Pruebas: `conftest.escribir_formato` pone la ruta absoluta de la geometría (o la quita con `rosa_detalle=None`).
+
+**Pruebas**: **1962 pasan** y 1 se salta (antes 1904): `test_rosas.py` (38) y `test_editor_rosas_js.py` (20). ruff:
+los mismos 197. En Edge, `data/verificacion/verificar_rosas.mjs`: 36 comprobaciones (rosa del detalle con la ventana a
+59,4° y a 30°, ajuste 1,3, suelta, arrastre, flechas, +, giro escrito, aviso fuera del área y «Que entre», pasar a
+suelta y volver, guardar 10, abrir igual, duplicar y Supr, componer): todo bien. En el editor se encontraron y
+arreglaron dos fallas: la escala del SVG (`ESCALA` es un objeto) y el redondeo de «Que entre» (ahora hacia dentro).
+
+Arreglo en la prueba de R3 (plano del usuario «Rosa de vientos.json»: un detalle con ventana girada 59,4°, una
+rosa del detalle y la rosa del rótulo oculta): `componer` fallaba con «show_pdf_page dejó 3 contenidos nuevos (se
+esperaba 1)». Causa: al ocultar la rosa del rótulo, `apply_redactions` reescribe el contenido de la hoja en un solo
+«/Fm1 Do» sin q/Q; el siguiente `show_pdf_page` (el del detalle girado) primero envuelve ese contenido agregando
+«q» y «Q» como dos contenidos más, y `insertar_girado` no sabía cuál girar. Con la rosa del rótulo visible no
+pasaba: su propio `show_pdf_page` ya había envuelto la hoja. No tenía que ver con la rosa de 8 puntas (va después).
+Las pruebas de R1 usaban un formato sin la rosa del rótulo, así que nunca se borraba nada de la hoja. Arreglo:
+`ventana_pdf.insertar_girado` envuelve la hoja (`wrap_contents`) antes si no está envuelta. Pruebas nuevas en
+`test_componer_ventana.py`: girado con la rosa del rótulo oculta y visible, e `insertar_girado` en una hoja sin q/Q.
+
+Comprobado con datos (simulando el código de antes en variantes del plano): fallaba con la rosa del rótulo oculta,
+con o sin rosa de 8 puntas, a 30° y a 59,4°, y también con un recuadro chico entero dentro de la página; no fallaba
+con la rosa del rótulo visible ni sin giro. El recuadro del plano sí se sale de la página del paquete (~9 % a 30°,
+~10 % a 59,4°; 455,7 × 556,6 mm a 1:500), pero eso no era la causa.
+
+Pedido del usuario en el mismo arreglo: si la ventana pide dibujo que no está en el paquete, componer y avisar (no
+detenerse); si el recuadro no muestra nada, detenerse con un mensaje claro. `ventana_detalle.parte_en_blanco`
+(fracción del recuadro fuera de la página, criterio de esquinas ±0,01 mm como el editor) y
+`componer._avisos_ventanas`: aviso «la ventana pide dibujo que no está en el paquete: ~N % del recuadro sale en
+blanco». El recuadro vacío ya no sale bajo «detalle(s) fuera de 'area_dibujo'»: tiene su propio mensaje («no
+muestra NADA de su dibujo… mueva el pan o vuelva a exportar el paquete más grande»).

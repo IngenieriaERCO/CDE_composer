@@ -915,12 +915,49 @@ cae fuera del recuadro no se ve.
   vía a 1:100): en el PDF el dibujo del paquete va **una sola vez**.
 - Sin giro, la ortofoto y la cuadrícula funcionan como siempre (detrás del recuadro). Con giro, todavía
   no (subfase R4): si el detalle lleva `"ortofoto": true`, no se compone y se dice por qué.
-- Si el recuadro no muestra nada del dibujo (pan muy lejos), no se compone y se dice.
+- Si el recuadro no muestra nada del dibujo (pan muy lejos), no se compone y se dice. Si muestra una parte
+  (el recuadro, con el pan y el giro, se sale de la página del paquete), se compone: lo de fuera sale en blanco
+  y se avisa cuánto («~N % del recuadro sale en blanco»), igual que el aviso naranja del editor.
 - En el PDF el detalle sigue siendo vector: se recorta al recuadro y se gira en el propio contenido.
   `componer` verifica que los puntos de sus trazos quedaron donde los lleva la ventana (±0,1 mm).
 
 El editor abre y guarda la versión 10 (subfase R2; ver docs/editor.md, «Ventana de un detalle»). Un
-proyecto se guarda como 10 solo si algún detalle tiene ventana; si no, sigue en la 8 o la 9.
+proyecto se guarda como 10 solo si algún detalle tiene ventana o alguna hoja tiene rosas de 8 puntas; si no,
+sigue en la 8 o la 9.
+
+## Rosas de 8 puntas en la hoja (`rosas`, versión 10)
+
+Además de la rosa del rótulo (`rosa_vientos`, que se puede ocultar), cada hoja de un proyecto versión 10
+puede llevar sus propias rosas de los vientos de 8 puntas: **sueltas** o **de un detalle**.
+
+```json
+"rosas": [
+  {"centro_mm": [80.0, 500.0], "giro_grados": 0},
+  {"centro_mm": [550.0, 480.0], "detalle": "via_2", "ajuste_grados": 1.3, "diametro_mm": 30}
+]
+```
+
+| Campo | Qué es |
+|---|---|
+| `centro_mm` | El centro de la estrella en la hoja (mm de papel, Y hacia arriba). Obligatorio. |
+| `diametro_mm` | Opcional (mayor que 0, hasta 300): de punta a punta de la estrella, sin las letras. Sin él, el de la geometría (26,4 mm: toda la rosa, con las letras, en unos 39 × 39 mm). |
+| `giro_grados` | Solo en una rosa **suelta** (opcional, 0; de −360 a 360): cuánto gira. |
+| `detalle` | El `id` de un detalle **de esta hoja**: la rosa gira con la ventana de ese detalle. |
+| `ajuste_grados` | Solo en una rosa **de un detalle** (opcional, 0; de −360 a 360): lo que gira además de la ventana. |
+
+- Giro de una rosa de un detalle = `giro_grados` de la ventana de su detalle (0 si no tiene ventana) +
+  `ajuste_grados`. Si se gira la ventana, la rosa gira sola. Positivo = antihorario, como las ventanas
+  (`ventana_detalle.SIGNO_GIRO`).
+- La rosa entera, con las letras, debe quedar dentro del área de dibujo; si no, no se compone y se dice cuál.
+- Una rosa de un detalle que no está en la hoja es error al leer el plano.
+- La geometría es la de ERCO, convertida una vez del DXF a `formatos/rosa_8_puntas.json` (comando
+  `convertir-rosa`): centro (0, 0), radio de la estrella 1, el norte exacto hacia arriba (el DXF venía girado
+  −0,3623°), líneas, arcos, triángulos rellenos y las letras N, S, E y W como **contornos** de la Bodoni
+  (`BOD_R.TTF`), no como texto. El formato la nombra con `"rosa_detalle": "rosa_8_puntas.json"`. El DXF no
+  va a git; el JSON sí.
+- En el PDF es vector: un trazo negro de 0,18 mm (líneas y arcos como curvas) y un relleno negro (triángulos y
+  letras). Va encima de los detalles y las tablas, debajo de títulos y textos; las etiquetas «ESC» y los cuadros
+  de título la esquivan. `componer` verifica que sus trazos quedaron donde debían (±0,1 mm).
 
 ## Qué hace `componer` con el plano
 

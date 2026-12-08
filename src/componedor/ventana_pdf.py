@@ -39,6 +39,11 @@ def insertar_girado(hoja: pymupdf.Page, alto_hoja_mm: float, doc: pymupdf.Docume
         raise HojaNoApta("la hoja tiene /Rotate u origen corrido: no se puede girar un detalle en ella")
     ancho, alto = tamano_pagina_mm
     x, y = origen_mm
+    # Si el contenido de la hoja no está entre q/Q (p. ej. tras `apply_redactions`, al ocultar la rosa del
+    # rótulo), `show_pdf_page` lo envuelve primero con dos contenidos más («q» y «Q»). Se envuelve aquí,
+    # antes: así `show_pdf_page` deja solo el suyo y es ése el que se gira.
+    if not hoja.is_wrapped:
+        hoja.wrap_contents()
     antes = set(hoja.get_contents())
     hoja.show_pdf_page(rect_papel_a_pdf((x, y, x + ancho, y + alto), alto_hoja_mm), doc, 0)
     nuevos = [xref for xref in hoja.get_contents() if xref not in antes]

@@ -142,6 +142,18 @@ from componedor.rosa import (
     redibujar_rosa,
     verificar_rosa,
 )
+from componedor.rosa_detalle import (
+    GeometriaRosaInvalida,
+    RosaColocada,
+    caja_en_papel,
+    cargar_geometria,
+    colocar_rosas,
+)
+from componedor.rosa_pdf import (
+    dibujar_rosa_detalle,
+    peso_rosa_detalle,
+    verificar_rosa_detalle,
+)
 from componedor.rotulo import RotuloInvalido, preparar_rotulo
 from componedor.simbolos import (
     Biblioteca,
@@ -160,6 +172,7 @@ from componedor.ventana_detalle import (
     origen_pagina,
     pagina_a_papel,
     pagina_cubre_ventana,
+    parte_en_blanco,
     recorte_en_pagina,
 )
 from componedor.ventana_pdf import insertar_girado, limites_por_puntos
@@ -226,6 +239,7 @@ class ResultadoComposicion:
     localizacion: ImagenLocalizacion | None = None  # la imagen de localización del rótulo
     extendida: bool = False  # versión 5: la ortofoto cubre toda el área de dibujo
     tablas: list = field(default_factory=list)  # versión 9: [(id, rect mm, letra mín. mm)]
+    rosas: list = field(default_factory=list)  # versión 10: [(número, caja mm)] de las rosas de 8 puntas
 
 
 @dataclass
@@ -297,14 +311,17 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
     try:
         colocados = _posiciones(plano, formato, aceptados, documentos, margen_mm)
         advertencias = (avisos_de_hoja(plano) + _traslapes(colocados)
-                        + _sobre_elementos(colocados, elementos))
+                        + _sobre_elementos(colocados, elementos) + _avisos_ventanas(colocados))
         tablas, errores_tablas, avisos_tablas = preparar_tablas(
             plano, formato.zonas[ZONA], [(c.id, c.ocupado) for *_, c in colocados], config_tablas)
         if errores_tablas:
             raise PlanoNoComponible(f"No se compone el plano: {len(errores_tablas)} problema(s) con las tablas.\n"
                                     + "\n".join(f"- {e}" for e in errores_tablas))
         advertencias += avisos_tablas
-        textos, valores, avisos = _textos(plano, formato, colocados, elementos)
+        geo_rosas, rosas = _rosas(plano, formato)
+        # Las etiquetas «ESC» y los cuadros de título esquivan las rosas de la hoja.
+        textos, valores, avisos = _textos(plano, formato, colocados, elementos + [
+            ElementoPlantilla(f"rosa_{r.indice + 1}", caja) for r, caja in rosas])
         advertencias += avisos
         localizacion = _localizacion(plano, formato)
         if localizacion is not None:
@@ -320,9 +337,9 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
                                        config_ortofoto or ConfigOrtofoto(), destino_rosa, textos,
                                        advertencias)
             # Las etiquetas de la cuadrícula esquivan las tablas (que tapan con su fondo blanco).
-            ortofoto.obstaculos += [t.rect for t in tablas]
+            ortofoto.obstaculos += [t.rect for t in tablas] + [caja for _, caja in rosas]
         resultado = _componer_y_verificar(formato, colocados, salida, guias, destino_rosa,
-                                          textos, ortofoto, localizacion, tablas)
+                                          textos, ortofoto, localizacion, tablas, (geo_rosas, rosas))
     finally:
         for doc in documentos.values():
             doc.close()
@@ -349,6 +366,31 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
     resultado.muestras = textos.muestras
     resultado.firmas = textos.firmas
     return resultado
+
+
+def _rosas(plano: Plano, formato: Formato) -> tuple[dict | None, list[tuple[RosaColocada, RectMM]]]:
+    """Las rosas de 8 puntas de la hoja (versión 10): la geometría del formato y, por rosa, dónde va y lo
+    que ocupa. Una rosa de un detalle gira con su ventana. Todas deben quedar dentro del área de dibujo."""
+    if not plano.rosas:
+        return None, []
+    if formato.rosa_detalle is None:
+        raise PlanoNoComponible("No se compone el plano: la hoja tiene «rosas», pero el formato no dice dónde "
+                                "está su geometría (clave «rosa_detalle»).")
+    try:
+        geo = cargar_geometria(formato.rosa_detalle)
+    except GeometriaRosaInvalida as e:
+        raise PlanoNoComponible(f"No se compone el plano: {e}") from None
+    giros = {d.id: d.ventana.giro_grados for d in plano.detalles if d.ventana is not None}
+    errores, salida = [], []
+    for r in colocar_rosas(plano.rosas, geo, giros):
+        caja = caja_en_papel(geo, r)
+        motivo = motivo_fuera_de_zona(caja, ZONA, formato.zonas[ZONA], que=f"La rosa {r.indice + 1}")
+        if motivo:
+            errores.append(motivo)
+        salida.append((r, caja))
+    if errores:
+        raise PlanoNoComponible("No se compone el plano:\n" + "\n".join(f"- {e}" for e in errores))
+    return geo, salida
 
 
 def _localizacion(plano: Plano, formato: Formato) -> ImagenLocalizacion | None:
@@ -489,7 +531,7 @@ def _posiciones(plano: Plano, formato: Formato, aceptados: dict[Path, PaqueteAce
     Lo que debe caber en el área es lo que se ve: el dibujo más el margen (recorte_detalle)."""
     zona = formato.zonas[ZONA]
     con_foto = plano.ortofoto is not None
-    colocados, errores = [], []
+    colocados, errores, sin_dibujo = [], [], []
     con_fondo: dict[Path, bool] = {}  # por PDF: se mira una sola vez
     trazos_pdf: dict[Path, RectMM | None] = {}  # por PDF: sus trazos, en mm de su página
     for detalle in plano.detalles:
@@ -504,7 +546,7 @@ def _posiciones(plano: Plano, formato: Formato, aceptados: dict[Path, PaqueteAce
         limites = aceptado.manifiesto.pdf.dibujo.limites_pagina_mm
         if detalle.ventana is not None:
             colocado = _colocar_ventana(detalle, aceptado, doc, formato, con_fondo[ruta_pdf],
-                                        trazos_pdf, errores)
+                                        trazos_pdf, errores, sin_dibujo)
             if colocado is not None:
                 colocados.append((detalle, aceptado, doc, colocado))
             continue
@@ -549,19 +591,29 @@ def _posiciones(plano: Plano, formato: Formato, aceptados: dict[Path, PaqueteAce
                                           if trazos is not None else None,
                                           pagina, recorte,
                                           margen if recorte is not None else None)))
+    partes = []
     if errores:
-        raise PlanoNoComponible(
-            f"No se compone el plano: {len(errores)} detalle(s) fuera de '{ZONA}' "
-            f"({zona[0]:.1f}, {zona[1]:.1f}, {zona[2]:.1f}, {zona[3]:.1f} mm).\n"
-            + "\n".join(f"- {e}" for e in errores))
+        partes.append(f"{len(errores)} detalle(s) fuera de '{ZONA}' "
+                      f"({zona[0]:.1f}, {zona[1]:.1f}, {zona[2]:.1f}, {zona[3]:.1f} mm).\n"
+                      + "\n".join(f"- {e}" for e in errores))
+    if sin_dibujo:
+        partes.append(f"{len(sin_dibujo)} detalle(s) con una ventana que no muestra NADA de su dibujo: el "
+                      f"recuadro cae entero fuera de la página del paquete. Mueva el dibujo dentro del "
+                      f"recuadro (pan, «centro_cad») o vuelva a exportar el paquete más grande.\n"
+                      + "\n".join(f"- detalle '{i}'" for i in sin_dibujo))
+    if partes:
+        raise PlanoNoComponible("No se compone el plano: " + "\n".join(partes))
     return colocados
 
 
 def _colocar_ventana(detalle, aceptado: PaqueteAceptado, doc: pymupdf.Document, formato: Formato,
-                     con_fondo: bool, trazos_pdf: dict, errores: list[str]) -> DetalleColocado | None:
+                     con_fondo: bool, trazos_pdf: dict, errores: list[str],
+                     sin_dibujo: list[str]) -> DetalleColocado | None:
     """Un detalle con ventana (versión 10): el recuadro es lo que ocupa; la página va con el pan y,
     sin giro, recortada al recuadro (así la ortofoto y la cuadrícula siguen igual); con giro, la
-    pone `ventana_pdf`. Los problemas van a `errores` (y devuelve None)."""
+    pone `ventana_pdf`. Los problemas van a `errores` (y devuelve None); si el recuadro no muestra
+    nada del dibujo, su id va a `sin_dibujo`. Si muestra una parte, se compone (lo demás en blanco)
+    y `_avisos_ventanas` lo avisa."""
     v, zona = detalle.ventana, formato.zonas[ZONA]
     ancho, alto = tamano_visible_mm(doc[0])
     if doc[0].rotation != 0:
@@ -579,8 +631,7 @@ def _colocar_ventana(detalle, aceptado: PaqueteAceptado, doc: pymupdf.Document, 
     if not v.girada:
         recorte = recorte_en_pagina(v, (x, y), (ancho, alto))
         if recorte is None:
-            errores.append(f"detalle '{detalle.id}': el recuadro de su ventana no muestra nada del "
-                           f"dibujo (revise centro_cad: el pan)")
+            sin_dibujo.append(detalle.id)
             return None
         mascara = dibujo.mascara_mm
         ruta_pdf = aceptado.paquete.ruta_pdf
@@ -600,13 +651,28 @@ def _colocar_ventana(detalle, aceptado: PaqueteAceptado, doc: pymupdf.Document, 
                        f"(llega en la subfase R4)")
         return None
     if not pagina_cubre_ventana(v, (x, y), (ancho, alto)):
-        errores.append(f"detalle '{detalle.id}': el recuadro de su ventana no muestra nada del "
-                       f"dibujo (revise centro_cad: el pan)")
+        sin_dibujo.append(detalle.id)
         return None
     trazos = limites_por_puntos(doc[0].get_drawings(), pagina_a_papel(v, (x, y), alto))
     return DetalleColocado(detalle.id, aceptado.paquete.prefijo, ocupado, ocupado, con_fondo,
                            aceptado.manifiesto.escala.denominador, None, trazos, pagina, None,
                            None, angulo_papel(v), v.centro_mm)
+
+
+def _avisos_ventanas(colocados: list[tuple]) -> list[str]:
+    """Las ventanas que piden dibujo que no está en el paquete: esa parte del recuadro sale en blanco (se
+    compone igual; el editor avisa lo mismo)."""
+    avisos = []
+    for detalle, _, _, c in colocados:
+        if detalle.ventana is None:
+            continue
+        x0, y0, x1, y1 = c.pagina
+        blanco = parte_en_blanco(detalle.ventana, (x0, y0), (x1 - x0, y1 - y0))
+        if blanco > 0:
+            avisos.append(f"detalle '{detalle.id}': la ventana pide dibujo que no está en el paquete: "
+                          f"~{blanco * 100:.1f} % del recuadro sale en blanco (mueva el pan o achique el "
+                          f"recuadro; o vuelva a exportar el paquete más grande).")
+    return avisos
 
 
 # --- 5. traslapes (advertencias) ---------------------------------------------------------
@@ -702,8 +768,12 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                           textos: _Textos | None = None,
                           ortofoto: _Ortofoto | None = None,
                           localizacion: ImagenLocalizacion | None = None,
-                          tablas: list[TablaColocada] = ()) -> ResultadoComposicion:
+                          tablas: list[TablaColocada] = (),
+                          rosas: tuple = (None, [])) -> ResultadoComposicion:
     textos = textos or _Textos()
+    geo_rosas, rosas_hoja = rosas
+    cajas_rosas: list[RectMM] = []
+    trazos_rosas: list[int] = []
     informe_orto = None
     cuadriculas: list[InformeCuadricula] = []
     salida.parent.mkdir(parents=True, exist_ok=True)
@@ -761,6 +831,10 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
             for t in tablas:
                 trazos_tablas.append(peso_trazos(t.documento[0].get_drawings()))
                 base.show_pdf_page(rect_papel_a_pdf(t.rect, formato.alto_mm), t.documento, 0)
+            # Rosas de 8 puntas (versión 10): encima de detalles y tablas, debajo de títulos y textos.
+            for r, _ in rosas_hoja:
+                trazos_rosas.append(peso_rosa_detalle(geo_rosas, r, formato.ancho_mm, formato.alto_mm))
+                cajas_rosas.append(dibujar_rosa_detalle(base, geo_rosas, r, formato.alto_mm))
             # Cuadros de título: el marco con fondo blanco, encima de detalles y tablas y debajo
             # de los textos (su nombre y su escala van con los demás textos).
             dibujar_marcos(base, textos.cuadros, formato.alto_mm)
@@ -784,7 +858,7 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                                trazos_base, trazos_por_detalle, imagenes_base, todos,
                                textos.notas, textos.simbolos, textos.firmas, informe_orto,
                                cuadriculas, localizacion, textos.muestras, list(tablas), trazos_tablas,
-                               textos.cuadros)
+                               textos.cuadros, list(zip([r for r, _ in rosas_hoja], cajas_rosas)), trazos_rosas)
         if problemas:
             raise PlanoNoComponible(
                 "La verificación del PDF compuesto falló; no se generó el plano:\n"
@@ -796,7 +870,8 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
     return ResultadoComposicion(salida, informe, [c for *_, c in colocados], rosa=informe_rosa,
                                 ortofoto=informe_orto, cuadriculas=cuadriculas,
                                 localizacion=localizacion,
-                                tablas=[(t.id, t.rect, t.maquetada.letra_min_mm) for t in tablas])
+                                tablas=[(t.id, t.rect, t.maquetada.letra_min_mm) for t in tablas],
+                                rosas=[(r.indice + 1, caja) for r, caja in rosas_hoja])
 
 
 def _cuadricula_rosa_y_fondos(base: pymupdf.Page, formato: Formato, o: "_Ortofoto",
@@ -846,7 +921,8 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                cuadriculas: list[InformeCuadricula] = (),
                localizacion: ImagenLocalizacion | None = None,
                muestras: list[ColocacionMuestra] = (), tablas: list[TablaColocada] = (),
-               trazos_tablas: list[int] = (), cuadros: list[CuadroPuesto] = ()) -> list[str]:
+               trazos_tablas: list[int] = (), cuadros: list[CuadroPuesto] = (),
+               rosas: list[tuple] = (), trazos_rosas: list[int] = ()) -> list[str]:
     """Mide el PDF guardado. Devuelve la lista de problemas (vacía si todo está bien)."""
     with pymupdf.open(ruta) as final:
         page = final[0]
@@ -861,10 +937,10 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
         textos_mal += verificar_localizacion(page, localizacion, formato.alto_mm)
         trazos = page.get_drawings()
         marcos = peso_marcos(list(cuadros))
-        esperados = trazos_base + sum(trazos_por_detalle) + sum(trazos_tablas) + marcos
+        esperados = trazos_base + sum(trazos_por_detalle) + sum(trazos_tablas) + sum(trazos_rosas) + marcos
         # Por peso (relleno y borde por separado: comprobacion_dibujo.peso_trazo), así no
         # importa si get_drawings() junta un relleno y un borde del mismo camino al insertar.
-        grupos = cortar_por_peso(trazos, [trazos_base, *trazos_por_detalle, *trazos_tablas]
+        grupos = cortar_por_peso(trazos, [trazos_base, *trazos_por_detalle, *trazos_tablas, *trazos_rosas]
                                  + ([marcos] if marcos else []))
         if grupos is None:
             # Los trazos de cada detalle se separan por su orden de dibujo; si el conteo no
@@ -873,12 +949,15 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                     f"{peso_trazos(trazos)} trazos (relleno y borde por separado) y se esperaban "
                     f"{esperados} (hoja base {trazos_base} + detalles "
                     f"{' + '.join(map(str, trazos_por_detalle))} + tablas {sum(trazos_tablas)}"
+                    + (f" + rosas {sum(trazos_rosas)}" if trazos_rosas else "")
                     + (f" + marcos de título {marcos}" if marcos else "") + ")"]
         problemas = []
         if marcos:
             problemas += verificar_marcos(list(cuadros), grupos[-1], formato.alto_mm)
         for t, propios in zip(tablas, grupos[1 + len(colocados):]):
             problemas += _verificar_tabla(page, t, propios, formato.alto_mm)
+        for (rosa, caja), propios in zip(rosas, grupos[1 + len(colocados) + len(tablas):]):
+            problemas += verificar_rosa_detalle(rosa, caja, propios, formato.alto_mm)
         for colocado, propios in zip(colocados, grupos[1:1 + len(colocados)]):
             if colocado.giro:
                 problemas += _verificar_girado(colocado, propios, formato.alto_mm)

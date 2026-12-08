@@ -449,6 +449,35 @@ primero).
   ventana **girada con ortofoto** todavía no se compone (llega en la subfase R4).
 - Un proyecto con alguna ventana se guarda como **versión 10**; sin ventanas, sigue en la 8 o la 9.
 
+## 2e-sexies. Rosas de 8 puntas (proyecto versión 10)
+
+Además de la rosa del rótulo (panel «Rosa de los vientos», que se puede ocultar con su casilla), se pueden
+poner rosas de 8 puntas en el área de dibujo, todas las que haga falta:
+
+- **Suelta**: panel «Rosa de los vientos» → «Agregar rosa suelta». Queda en el centro del área.
+- **De un detalle**: seleccione el detalle → «Rosa de este detalle». Queda junto a su recuadro (arriba a la
+  derecha) y **gira con su ventana**: si cambia el giro de la ventana, la rosa gira sola.
+
+Con una rosa seleccionada, el panel Selección tiene:
+
+- **Detalle**: «(suelta)» o el detalle con el que gira. Al cambiarlo, el giro que se ve no cambia (se
+  recalcula el ajuste o el giro).
+- **Centro X / Y (mm)**, **Diámetro (mm)** (de punta a punta de la estrella; por defecto 26,4 mm = toda la
+  rosa con letras en unos 39 × 39 mm).
+- **Giro (°)** (suelta) o **Ajuste (°)** (de un detalle: lo que gira además de la ventana; abajo dice el giro
+  total, p. ej. «60,7° = ventana 59,4° + ajuste 1,3°»). Positivo = antihorario.
+- Botones «Que entre en el área», «Tamaño por defecto», «Giro 0°» / «Ajuste 0°» y «Quitar».
+
+Ratón: arrastrar mueve la rosa. Teclado: flechas (Shift ×10), **+** y **−** cambian el tamaño, **Supr** la
+quita. La lista «En el plano» muestra las rosas.
+
+Avisos (rojos: `componer` no compone el plano): «se sale del área de dibujo» (todo cuenta, con las letras) y
+«no es un detalle de esta hoja». Al quitar un detalle, sus rosas quedan sueltas con el giro que tenían; al
+renombrar una zona, sus rosas la siguen. «Duplicar hoja» copia las rosas; una hoja nueva empieza sin ninguna.
+
+El proyecto se guarda como versión 10 si alguna hoja tiene rosas (docs/formato_plano.md, «Rosas de 8
+puntas»). El editor las dibuja con la misma geometría que el PDF.
+
 ## 2e-ter. Nombre y matrícula, título y copiar el rótulo entre hojas
 
 - **Nombre y matrícula** (con `Abrir editor.bat`): al hacer clic en «Nombre» se abre la lista de

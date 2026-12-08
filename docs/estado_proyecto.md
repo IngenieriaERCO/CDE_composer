@@ -42,9 +42,10 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | CTB V2 y Re-exportar | `CTB_ERCO_V2.ctb` por defecto, tomada del Exportador; «Volver a exportar» no omite un detalle por su zona entera (si su dibujo no cabe, lo corre lo mínimo y avisa) | 63145f5 |
 | Copia automática | Acepta planos de hasta 5 MB (antes 64 KB: error 413 en silencio) y avisa en pantalla si falla | commit «Copia automática: planos de hasta 5 MB…» |
 | R1 (ventanas) | Proyecto v10: «ventana» por detalle (recuadro fijo, pan y giro) en `componer` | a3ae1fc |
-| R2 (ventanas) | El editor abre y guarda la v10: giro (casillero y manija), pan (números y Ctrl + arrastrar), varias ventanas del mismo paquete | (sin commit, en prueba) |
+| R2 (ventanas) | El editor abre y guarda la v10: giro (casillero y manija), pan (números y Ctrl + arrastrar), varias ventanas del mismo paquete | b9d6fe1 |
+| R3 (ventanas) | Rosas de 8 puntas en la hoja: sueltas o de un detalle (giran con su ventana + ajuste), en `componer` y en el editor | (sin commit, en prueba) |
 
-## Ventanas con pan y giro — R1 (a3ae1fc) y R2 (en prueba, 2026-12-07)
+## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1) y R3 (en prueba, 2026-12-07)
 
 Meta: armar el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original. Plan aprobado: R1
 modelo y `componer`; R2 editor; R3 rosa de 8 puntas (geometría que dará el usuario) por detalle y
@@ -60,7 +61,7 @@ que girar nunca obliga a volver a exportar.
   de R1 (paquete repetido): 6,29 MB. Tiempo de `componer`: ~8 s con uno, ~16 s con 3 o 4 ventanas (lo
   que más tarda es la verificación final, que lee todos los trazos de la hoja).
 - R1: 1891 pruebas pasan y 1 se salta (antes 1868).
-- R2 hecha (sin commit, en prueba): `editor_ventana.js` (lo mismo que `ventana_detalle.py`, más pan y giro
+- R2 hecha (b9d6fe1): `editor_ventana.js` (lo mismo que `ventana_detalle.py`, más pan y giro
   con el ratón y los avisos de cobertura); el editor abre y guarda la versión 10 (la 8 y la 9 siguen igual; un
   proyecto pasa a 10 solo si algún detalle tiene ventana). En el panel Selección: «Giro (°)» con decimales y
   botón «0°»; manija redonda (Shift: de 5 en 5°); Ctrl + arrastrar = pan; recuadro (centro y tamaño) y pan
@@ -69,8 +70,23 @@ que girar nunca obliga a volver a exportar.
   girada con ortofoto (hasta R4). Título y «ESC» horizontales, pegados al recuadro (como `componer`).
 - Pruebas R2: **1904 pasan** y 1 se salta (antes 1891). En Edge (`data/verificacion/verificar_ventanas.mjs`, con el paquete
   `via_tunez_1-500_p7a663f_t`): 32 comprobaciones, todo bien; el PDF gira igual que el editor.
-- Pendiente: R3 (rosa de 8 puntas, con la geometría que dará el usuario), R4 (ortofoto y cuadrícula giradas),
-  R5 (armar la vía y confirmar `SIGNO_GIRO` contra la hoja 02).
+- R3 hecha (sin commit, en prueba): rosas de 8 puntas («rosas» de la hoja, versión 10). El DXF del usuario
+  (`data/input/ROSA_VIENTOS.dxf`, no va a git) se convirtió una vez con `convertir-rosa` a
+  `formatos/rosa_8_puntas.json` (sí va): enderezada a 0° (venía a −0,3623°), centrada, radio 1, letras N/S/E/W
+  como contornos de la Bodoni. Suelta (con su giro) o de un detalle (giro de su ventana + un ajuste propio).
+  Tamaño por defecto: toda la rosa con letras en ~39 × 39 mm (diámetro 26,4 mm), editable. Vector en el PDF,
+  verificada a ±0,1 mm; entera dentro del área. En el editor: «Agregar rosa suelta» (panel de la rosa), «Rosa de
+  este detalle» (panel del detalle), arrastre, panel (detalle, centro, diámetro, giro o ajuste), flechas, + y −,
+  Supr. La rosa del rótulo se oculta con su casilla, como antes.
+- Pruebas R3: **1962 pasan** y 1 se salta (antes 1904): `test_rosas.py` (38) y `test_editor_rosas_js.py` (20).
+  En Edge (`data/verificacion/verificar_rosas.mjs`, con la vía): 36 comprobaciones, todo bien; el PDF compuesto
+  sale con las dos rosas en vector y con el mismo giro que el editor.
+- Arreglo en prueba: un detalle girado con la rosa del rótulo oculta fallaba («show_pdf_page dejó 3 contenidos
+  nuevos»); `insertar_girado` ahora envuelve la hoja antes (detalle en historial_proyecto.md). Además, una ventana
+  que pide dibujo que no está en el paquete se compone con aviso («~N % del recuadro sale en blanco») y un recuadro
+  que no muestra nada se detiene con su propio mensaje.
+- Pendiente: R4 (ortofoto y cuadrícula giradas), R5 (armar la vía —la hoja 02 con una rosa a 60,7° junto a la
+  ventana de 59,4° y otra a 0°— y confirmar `SIGNO_GIRO` contra el original).
 
 ## Copia automática de planos grandes (2026-12-07)
 

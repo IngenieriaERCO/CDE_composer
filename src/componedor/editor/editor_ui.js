@@ -43,6 +43,7 @@
   const estado = {
     colocaciones: [], // [{id, detalle, pos: [x, y]}], en orden de apilado
     tablas: [], // tablas de Excel de la hoja (editor_tablas.js), encima de los detalles
+    rosas: [], // rosas de 8 puntas de la hoja (editor_rosas.js, R3), encima de las tablas
     seleccion: null, // id
     rosa: ROSA ? { visible: true, pos: ROSA_ORIGEN.slice() } : null,
     rosaSeleccionada: false,
@@ -75,8 +76,10 @@
   R.prellenar(estado.rotulo, PRELLENADO); // plano nuevo: los datos del proyecto quedan copiados
   const P8 = window.EditorProyecto;
   const CAMPOS_HOJA = ["colocaciones", "seleccion", "rosa", "rosaSeleccionada", "rotulo", "original", "copiado",
-    "cuadricula", "tablas"];
+    "cuadricula", "tablas", "rosas"];
   const T = window.EditorTablas; // tablas de Excel (T3)
+  const RS = window.EditorRosas; // rosas de 8 puntas (R3)
+  const GEO_ROSA = DATOS.rosa_detalle || null; // su geometría (formato → "rosa_detalle"), o null
   const PT = () => window.EditorPanelTablas || null;
   function hojaDesdeEstado(nombre) {
     const h = { nombre, avisos: 0 };
@@ -254,6 +257,7 @@
   const capasVistaPrevia = { simbolos: nodoSvg("g", { class: "vp-capa" }, svg) };
   const capaDetalles = nodoSvg("g", {}, svg);
   const capaTablas = nodoSvg("g", {}, svg); // las tablas van encima de los detalles (como en componer)
+  const capaRosas = nodoSvg("g", {}, svg); // y las rosas de 8 puntas, encima de las tablas
   capasVistaPrevia.titulos = nodoSvg("g", { class: "capa-titulos" }, svg); // cuadros de título (marco y texto)
   capasVistaPrevia.textos = nodoSvg("g", { class: "vp-capa" }, svg);
   capasVistaPrevia.etiquetas = nodoSvg("g", { class: "vp-capa" }, svg);
@@ -688,6 +692,200 @@
 
   const tablaSeleccionada = () => estado.tablas.find((t) => t.id === estado.seleccion) || null;
 
+  // ---------------------------------------------------------------------------------------
+  // Rosas de 8 puntas (R3): sueltas o de un detalle (giran con la ventana de su detalle, más su
+  // ajuste). Vector, como en componer: un trazo (líneas y arcos) y un relleno (triángulos y letras).
+  // ---------------------------------------------------------------------------------------
+
+  const rosa8Seleccionada = () => estado.rosas.find((r) => r.uid === estado.seleccion) || null;
+
+  /** {id del detalle: giro de su ventana} de la hoja activa. */
+  function girosVentanas() {
+    const giros = {};
+    for (const c of estado.colocaciones) if (conVentana(c)) giros[c.id] = c.ventana.giro;
+    return giros;
+  }
+
+  function dibujarRosas(niveles) {
+    capaRosas.replaceChildren();
+    if (!GEO_ROSA) return;
+    const rutas = RS.rutasSvg(GEO_ROSA);
+    const giros = girosVentanas();
+    const aPantalla = (x, y) => {
+      const q = L.papelAPantalla(x, y, ESCALA);
+      return [q.x, q.y];
+    };
+    estado.rosas.forEach((r, i) => {
+      const clases = ["detalle", "rosa8"];
+      if (niveles.has(r.uid)) clases.push(niveles.get(r.uid));
+      if (r.uid === estado.seleccion) clases.push("sel");
+      const g = nodoSvg("g", { class: clases.join(" "), "data-id": r.uid }, capaRosas);
+      const caja = RS.caja(r, GEO_ROSA, giros);
+      rectSvg(nodoSvg("rect", { class: "pagina caja-rosa8" }, g), caja);
+      const dibujo = nodoSvg("g", { transform: RS.transformSvg(r, GEO_ROSA, giros, aPantalla, ESCALA.pxPorMmX) }, g);
+      nodoSvg("path", { d: rutas.trazo, class: "trazo-rosa8", "vector-effect": "non-scaling-stroke",
+        "stroke-width": Math.max(0.5, GEO_ROSA.grosor_mm * ESCALA.pxPorMmX) }, dibujo);
+      nodoSvg("path", { d: rutas.relleno, class: "relleno-rosa8" }, dibujo);
+      const q = L.rectPapelAPantalla(caja, ESCALA);
+      nodoSvg("text", { class: "etiqueta", x: q.x, y: q.y - 4 }, g).textContent = RS.nombre(r, i);
+      g.addEventListener("pointerdown", (ev) => empezarArrastreRosa8(ev, r));
+    });
+  }
+
+  function empezarArrastreRosa8(ev, r) {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    const p = puntoPapel(ev);
+    if (estado.seleccion !== r.uid) seleccionar(r.uid);
+    arrastre = { rosa8: r, dx: p.x - r.centro[0], dy: p.y - r.centro[1] };
+    svg.setPointerCapture(ev.pointerId);
+  }
+
+  /** Cambia una rosa (`cambios`: centro, diametro, giro, detalle, ajuste) y repinta. */
+  function cambiarRosa8(r, cambios) {
+    if (cambios.centro) cambios.centro = [Math.round(cambios.centro[0] * 100) / 100, Math.round(cambios.centro[1] * 100) / 100];
+    Object.assign(r, cambios);
+    marcarCambios();
+    actualizar();
+  }
+
+  function quitarRosa8(r) {
+    estado.rosas = estado.rosas.filter((x) => x !== r);
+    estado.seleccion = null;
+    marcarCambios();
+    actualizar();
+  }
+
+  /** Pone una rosa: suelta, en el centro del área; de un detalle, junto a su recuadro (arriba a la
+   *  derecha) y siempre entera dentro del área. */
+  function agregarRosa8(c) {
+    if (!GEO_ROSA) {
+      mensaje("El formato no trae la geometría de la rosa de 8 puntas (clave «rosa_detalle»).", "error");
+      return null;
+    }
+    const r = { uid: RS.nuevoUid(), centro: [(ZONA[0] + ZONA[2]) / 2, (ZONA[1] + ZONA[3]) / 2], diametro: null, giro: 0,
+      detalle: c ? c.id : null, ajuste: 0 };
+    if (c) {
+      const caja = RS.caja(r, GEO_ROSA, girosVentanas());
+      const lado = Math.max(caja[2] - caja[0], caja[3] - caja[1]);
+      const p = paginaDe(c);
+      r.centro = [p[2] + lado / 2 + 5, p[3] - lado / 2];
+    }
+    r.centro = RS.centroLimitado(r, GEO_ROSA, girosVentanas(), r.centro, ZONA);
+    estado.rosas.push(r);
+    estado.seleccion = r.uid;
+    estado.rosaSeleccionada = false;
+    marcarCambios();
+    actualizar();
+    mensaje(RS.nombre(r, estado.rosas.length - 1) + " en la hoja" + (c ? ": gira con la ventana de «" + c.id + "»" : "") +
+      ". Muévala con el ratón o las flechas; + y − cambian su tamaño.", "ok");
+    return r.uid;
+  }
+
+  /** Al quitar un detalle: sus rosas quedan sueltas, con el giro que tenían. */
+  function soltarRosasDe(id) {
+    const giros = girosVentanas();
+    let n = 0;
+    for (const r of estado.rosas) {
+      if (r.detalle !== id) continue;
+      r.giro = Math.round(RS.giroDe(r, giros) * 10000) / 10000;
+      r.detalle = null;
+      r.ajuste = 0;
+      n += 1;
+    }
+    return n;
+  }
+
+  function campoNumeroRosa8(etiqueta, valor, id, alCambiar, titulo) {
+    const f = nodo("div", { class: "fila" });
+    const input = nodo("input", { type: "text", inputmode: "decimal", id, value: valor });
+    if (titulo) input.title = titulo;
+    input.addEventListener("change", () => {
+      const v = VV.leerNumero(input.value);
+      if (v === null || !alCambiar(v)) pintarPropiedades();
+    });
+    f.append(nodo("label", { for: id }, etiqueta), input);
+    return f;
+  }
+
+  function pintarPropiedadesRosa8(panel, r) {
+    const i = estado.rosas.indexOf(r);
+    const giros = girosVentanas();
+    const filas = [nodo("div", { class: "nombre" }, RS.nombre(r, i) + " · rosa de 8 puntas")];
+    // De qué detalle es (o suelta): al cambiarlo, el giro que se ve no cambia.
+    const f = nodo("div", { class: "fila" });
+    const lista = nodo("select", { id: "detalle-rosa8" });
+    lista.appendChild(nodo("option", { value: "" }, "(suelta)"));
+    const ids = estado.colocaciones.map((c) => c.id);
+    if (r.detalle && !ids.includes(r.detalle)) ids.push(r.detalle);
+    for (const id of ids) lista.appendChild(nodo("option", { value: id }, id));
+    lista.value = r.detalle || "";
+    lista.title = "Una rosa de un detalle gira con la ventana de ese detalle (más su ajuste).";
+    lista.addEventListener("change", () => {
+      const actual = RS.giroDe(r, giros);
+      const detalle = lista.value || null;
+      const base = detalle && typeof giros[detalle] === "number" ? giros[detalle] : 0;
+      const n4 = (v) => Math.round(v * 10000) / 10000;
+      cambiarRosa8(r, detalle ? { detalle, ajuste: n4(actual - base), giro: 0 } : { detalle: null, giro: n4(actual), ajuste: 0 });
+    });
+    f.append(nodo("label", { for: "detalle-rosa8" }, "Detalle"), lista);
+    filas.push(f);
+    for (const [etiqueta, k] of [["Centro X (mm)", 0], ["Centro Y (mm)", 1]]) {
+      filas.push(campoNumeroRosa8(etiqueta, mm(r.centro[k]), "centro-rosa8-" + k, (v) => {
+        const centro = r.centro.slice();
+        centro[k] = v;
+        cambiarRosa8(r, { centro });
+        return true;
+      }));
+    }
+    filas.push(campoNumeroRosa8("Diámetro (mm)", mm(RS.diametroDe(r, GEO_ROSA)), "diametro-rosa8", (v) => {
+      if (!(v >= RS.DIAMETRO_MINIMO_MM && v <= RS.DIAMETRO_MAXIMO_MM)) {
+        mensaje("El diámetro va de " + RS.DIAMETRO_MINIMO_MM + " a " + RS.DIAMETRO_MAXIMO_MM + " mm.", "error");
+        return false;
+      }
+      cambiarRosa8(r, { diametro: Math.round(v * 100) / 100 });
+      return true;
+    }, "De punta a punta de la estrella (sin las letras). Por defecto " + mm(GEO_ROSA.diametro_por_defecto_mm) +
+      " mm: toda la rosa, con las letras, en unos 39 × 39 mm."));
+    const enRango = (v) => {
+      if (Math.abs(v) <= RS.GIRO_MAXIMO) return true;
+      mensaje("El giro va de " + -RS.GIRO_MAXIMO + " a " + RS.GIRO_MAXIMO + "°.", "error");
+      return false;
+    };
+    if (r.detalle) {
+      filas.push(campoNumeroRosa8("Ajuste (°)", textoGiro(r.ajuste), "ajuste-rosa8", (v) => {
+        if (!enRango(v)) return false;
+        cambiarRosa8(r, { ajuste: Math.round(v * 10000) / 10000 });
+        return true;
+      }, "Lo que gira la rosa además de la ventana de su detalle (positivo: antihorario)."));
+      const base = typeof giros[r.detalle] === "number" ? giros[r.detalle] : 0;
+      filas.push(nodo("div", { class: "medida" }, "Giro en la hoja: " + textoGiro(RS.giroDe(r, giros)) + "° = ventana de «" +
+        r.detalle + "» " + textoGiro(base) + "° + ajuste " + textoGiro(r.ajuste) + "°. Si gira la ventana, la rosa gira con ella."));
+    } else {
+      filas.push(campoNumeroRosa8("Giro (°)", textoGiro(r.giro), "giro-rosa8", (v) => {
+        if (!enRango(v)) return false;
+        cambiarRosa8(r, { giro: Math.round(v * 10000) / 10000 });
+        return true;
+      }, "Cuánto gira la rosa (positivo: antihorario). 0° = el norte hacia arriba de la hoja."));
+    }
+    const c = RS.caja(r, GEO_ROSA, giros);
+    filas.push(nodo("div", { class: "medida" }, "Ocupa " + mm(c[2] - c[0]) + " × " + mm(c[3] - c[1]) + " mm con las letras."));
+    const botones = nodo("div", { class: "botones" });
+    const acciones = [
+      ["Que entre en el área", () => cambiarRosa8(r, { centro: RS.centroLimitado(r, GEO_ROSA, giros, r.centro, ZONA) })],
+      ["Tamaño por defecto", () => cambiarRosa8(r, { diametro: null })],
+      [r.detalle ? "Ajuste 0°" : "Giro 0°", () => cambiarRosa8(r, r.detalle ? { ajuste: 0 } : { giro: 0 })],
+      ["Quitar", () => quitarRosa8(r)]];
+    for (const [texto, accion] of acciones) {
+      const b = nodo("button", { type: "button" }, texto);
+      b.addEventListener("click", accion);
+      botones.appendChild(b);
+    }
+    filas.push(botones);
+    filas.push(nodo("div", { class: "medida" }, "Flechas: mover (Shift: ×10) · + y −: tamaño · Supr: quitar."));
+    panel.replaceChildren(...filas);
+  }
+
   function dibujarTablas(niveles) {
     capaTablas.replaceChildren();
     for (const t of estado.tablas) {
@@ -1086,9 +1284,12 @@
     const elementos = L.elementosVisibles(DATOS.elementos_plantilla, rosaParaLogica());
     const lista = L.advertencias(colocadosParaAdvertencias(), elementos, DATOS.advertencias)
       .concat(advertenciasBloques(), advertenciasVentanas(), advertenciasEstilo(), advertenciasOrtofoto(), advertenciasHoja(),
-        T.advertencias(estado.tablas, colocadosParaAdvertencias().map((c) => ({ id: c.id, pagina: c.pagina })), ZONA));
-    // Etiquetas «ESC: 1:N» (4.3f): las mismas que pondría componer, con sus avisos al final.
-    etiquetasActuales = calcularEtiquetas(elementos);
+        T.advertencias(estado.tablas, colocadosParaAdvertencias().map((c) => ({ id: c.id, pagina: c.pagina })), ZONA),
+        RS.advertencias(estado.rosas, GEO_ROSA, girosVentanas(), ZONA, estado.colocaciones.map((c) => c.id)));
+    // Etiquetas «ESC: 1:N» (4.3f): las mismas que pondría componer, con sus avisos al final. Esquivan
+    // las rosas de 8 puntas, como en componer.
+    etiquetasActuales = calcularEtiquetas(elementos.concat(GEO_ROSA ? estado.rosas.map((r, i) => (
+      { nombre: "rosa_" + (i + 1), rect_mm: RS.caja(r, GEO_ROSA, girosVentanas()) })) : []));
     for (const aviso of etiquetasActuales.avisos) lista.push({ nivel: "aviso", texto: aviso, ids: [] });
     for (const q of etiquetasActuales.cuadros) {
       const a = avisoAnchoTitulo(q);
@@ -1115,6 +1316,7 @@
     dibujarLocalizacion();
     dibujarDetalles(niveles);
     dibujarTablas(niveles);
+    dibujarRosas(niveles);
     dibujarTitulos();
     pintarRosa();
     pintarPropiedades();
@@ -1283,6 +1485,11 @@
   function pintarPropiedades() {
     const panel = document.getElementById("propiedades");
     const c = seleccionada();
+    const rosa8 = c ? null : rosa8Seleccionada();
+    if (rosa8) {
+      pintarPropiedadesRosa8(panel, rosa8);
+      return;
+    }
     const tabla = c ? null : tablaSeleccionada();
     if (tabla) {
       pintarPropiedadesTabla(panel, tabla);
@@ -1382,7 +1589,11 @@
     const otra = nodo("button", { type: "button", id: "otra-ventana" }, "Otra ventana de este detalle");
     otra.title = "Agrega otro detalle del MISMO paquete con su propia ventana (en el PDF el paquete va una sola vez).";
     otra.addEventListener("click", () => otraVentana(c));
-    botones.append(convertir, otra);
+    const rosa = nodo("button", { type: "button", id: "rosa-del-detalle" }, "Rosa de este detalle");
+    rosa.title = "Pone una rosa de 8 puntas junto a este detalle: gira con su ventana (más un ajuste propio).";
+    rosa.disabled = !GEO_ROSA;
+    rosa.addEventListener("click", () => agregarRosa8(c));
+    botones.append(convertir, otra, rosa);
     caja.appendChild(botones);
     return caja;
   }
@@ -1472,6 +1683,7 @@
     const acciones = [
       ["Centrar", () => fijarVentana(c, VV.mover(v, L.posicionCentrada(v.tamano, ZONA), ZONA) || v)],
       ["Otra ventana de este detalle", () => otraVentana(c)],
+      ["Rosa de este detalle", () => agregarRosa8(c)],
       ["Quitar ventana", () => quitarVentana(c)],
       ["Traer al frente", () => reordenar(c, +Infinity)],
       ["Enviar atrás", () => reordenar(c, -Infinity)],
@@ -1480,6 +1692,11 @@
     for (const [texto, accion] of acciones) {
       const b = nodo("button", { type: "button" }, texto);
       if (texto === "Quitar ventana") b.title = "Vuelve a colocarlo normal: el dibujo entero, sin giro, en el mismo sitio.";
+      if (texto === "Rosa de este detalle") {
+        b.id = "rosa-del-detalle";
+        b.title = "Pone una rosa de 8 puntas junto a este detalle: gira con su ventana (más un ajuste propio).";
+        b.disabled = !GEO_ROSA;
+      }
       b.addEventListener("click", accion);
       botones.appendChild(b);
     }
@@ -1861,6 +2078,7 @@
       c.bloque.nombre = r.nombre;
       c.bloque.etiqueta = r.nombre;
       c.id = r.nombre;
+      for (const rosa of estado.rosas) if (rosa.detalle === antes) rosa.detalle = c.id;
       if (estado.seleccion === antes) estado.seleccion = c.id;
       marcarCambios();
     }
@@ -1998,7 +2216,13 @@
       li.addEventListener("click", () => seleccionar(t.id));
       lista.appendChild(li);
     }
-    if (!estado.colocaciones.length && !estado.tablas.length) {
+    estado.rosas.forEach((r, i) => {
+      const li = nodo("li", { class: r.uid === estado.seleccion ? "sel" : "" }, RS.nombre(r, i) + " · rosa (centro " +
+        mm1(r.centro[0]) + "; " + mm1(r.centro[1]) + ")");
+      li.addEventListener("click", () => seleccionar(r.uid));
+      lista.appendChild(li);
+    });
+    if (!estado.colocaciones.length && !estado.tablas.length && !estado.rosas.length) {
       lista.appendChild(nodo("li", { class: "vacio" }, "Vacío: agregue detalles desde el panel izquierdo."));
     }
   }
@@ -2061,7 +2285,7 @@
   function pintarRosa() {
     const panel = document.getElementById("panel-rosa");
     if (!estado.rosa) {
-      panel.replaceChildren(nodo("div", { class: "vacio" }, "El formato no tiene rosa de los vientos."));
+      panel.replaceChildren(nodo("div", { class: "vacio" }, "El formato no tiene rosa de los vientos."), ...filasRosas8());
       return;
     }
     const casilla = nodo("input", { type: "checkbox", id: "mostrar-rosa" });
@@ -2085,7 +2309,23 @@
     const botones = nodo("div", { class: "botones" });
     botones.appendChild(restaurar);
     filas.push(botones);
+    filas.push(...filasRosas8());
     panel.replaceChildren(...filas);
+  }
+
+  /** Lo de las rosas de 8 puntas en el panel «Rosa de los vientos»: cuántas hay y «Agregar rosa». */
+  function filasRosas8() {
+    if (!GEO_ROSA) return [];
+    const n = estado.rosas.length;
+    const sueltas = estado.rosas.filter((r) => !r.detalle).length;
+    const agregar = nodo("button", { type: "button", id: "agregar-rosa8" }, "Agregar rosa suelta");
+    agregar.title = "Pone una rosa de 8 puntas en el centro del área de dibujo (la de un detalle: en su panel, «Rosa de este detalle»).";
+    agregar.addEventListener("click", () => agregarRosa8(null));
+    const botones = nodo("div", { class: "botones" });
+    botones.appendChild(agregar);
+    return [nodo("div", { class: "subtitulo" }, "Rosas de 8 puntas en la hoja"),
+      nodo("div", { class: "medida" }, n ? n + " en esta hoja (" + sueltas + " suelta(s), " + (n - sueltas) + " de detalles)."
+        : "Ninguna. Una suelta: este botón; una que gire con un detalle: en el panel del detalle."), botones];
   }
 
   function campoRosa(etiqueta, valor, indice) {
@@ -2298,6 +2538,9 @@
 
   function quitar(c) {
     if (ajuste && ajuste.id === c.id) ajuste = null;
+    // Sus rosas quedan sueltas (si no hay otro detalle con el mismo id), con el giro que tenían.
+    const sueltas = estado.colocaciones.some((x) => x !== c && x.id === c.id) ? 0 : soltarRosasDe(c.id);
+    if (sueltas) mensaje(sueltas + " rosa(s) de «" + c.id + "» quedaron sueltas, con el giro que tenían.", "aviso");
     estado.colocaciones = estado.colocaciones.filter((x) => x !== c);
     // La vista previa que esperaba turno ya no hace falta (si ningún otro usa ese bloque).
     if (esBloque(c) && P() && !estado.colocaciones.some((x) => esBloque(x) &&
@@ -2406,6 +2649,8 @@
       panear(arrastre, p);
     } else if (arrastre && arrastre.giro) {
       girarConManija(arrastre, p, ev.shiftKey);
+    } else if (arrastre && arrastre.rosa8) {
+      cambiarRosa8(arrastre.rosa8, { centro: [L.ajustarAPaso(p.x - arrastre.dx, estado.paso), L.ajustarAPaso(p.y - arrastre.dy, estado.paso)] });
     } else if (arrastre && arrastre.tabla) {
       if (arrastre.tirador) cambiarAnchoTabla(arrastre.tabla, T.anchoPorTirador(arrastre.tabla, [p.x, p.y]));
       else moverTabla(arrastre.tabla, [L.ajustarAPaso(p.x - arrastre.dx, estado.paso), L.ajustarAPaso(p.y - arrastre.dy, estado.paso)]);
@@ -2509,6 +2754,21 @@
       }
       return; // Supr no quita la rosa: se oculta con la casilla
     }
+    const rosa8 = rosa8Seleccionada();
+    if (rosa8) {
+      if ((ev.key === "+" || ev.key === "-") && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+        ev.preventDefault();
+        const d = RS.diametroDe(rosa8, GEO_ROSA) * (ev.key === "+" ? 1.1 : 1 / 1.1);
+        if (d >= RS.DIAMETRO_MINIMO_MM && d <= RS.DIAMETRO_MAXIMO_MM) cambiarRosa8(rosa8, { diametro: Math.round(d * 100) / 100 });
+      } else if (movimientos[ev.key]) {
+        ev.preventDefault();
+        const [dx, dy] = movimientos[ev.key];
+        cambiarRosa8(rosa8, { centro: [rosa8.centro[0] + dx, rosa8.centro[1] + dy] });
+      } else if (ev.key === "Delete") {
+        quitarRosa8(rosa8);
+      }
+      return;
+    }
     const tabla = tablaSeleccionada();
     if (tabla) {
       if ((ev.key === "+" || ev.key === "-") && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
@@ -2610,7 +2870,7 @@
     // Versión 8: todas las hojas en un archivo; cada una se escribe como siempre (objetoPlano).
     guardarActiva();
     return P8.serializarProyecto(estado.hojas.map((h) => ({ nombre: h.nombre, colocaciones: h.colocaciones,
-      cuadricula: h.cuadricula, tablas: (h.tablas || []).map(T.paraGuardar),
+      cuadricula: h.cuadricula, tablas: (h.tablas || []).map(T.paraGuardar), rosas: (h.rosas || []).map(RS.paraGuardar),
       extra: { rosa: h.rosa, rotulo: R.paraGuardar(h.rotulo), original: h.original, copiado: h.copiado } })),
     DATOS, { ortofoto: estado.ortofoto });
   }
@@ -2645,7 +2905,7 @@
    *  abierto. `viejo`: no venían de un archivo versión 8 (al guardar, otro nombre). */
   function abrirHojas(hojas, archivo, viejo, ortofoto) {
     const avisos = [];
-    estado.hojas = hojas.map(({ nombre, resultado, cuadricula, tablas }) => {
+    estado.hojas = hojas.map(({ nombre, resultado, cuadricula, tablas, rosas }) => {
       for (const c of resultado.colocaciones) { // un DXF = una entrada (por sha256), como al agregar
         const dueño = esBloque(c) ? c.bloque : c.zona || null; // c.zona: exportado desde una zona
         if (!dueño) continue;
@@ -2661,7 +2921,7 @@
         // Sin "rosa_vientos" en el plano: visible y en su sitio (lo mismo que hace componer).
         rosa: ROSA ? resultado.rosa || { visible: true, pos: ROSA_ORIGEN.slice() } : null,
         rosaSeleccionada: false, rotulo, original: resultado.original, copiado,
-        cuadricula: cuadricula || O.cuadriculaDe(resultado.ortofoto), tablas: tablas || [] };
+        cuadricula: cuadricula || O.cuadriculaDe(resultado.ortofoto), tablas: tablas || [], rosas: rosas || [] };
     });
     // La ficha de cada tabla (tamaño, vista previa, si su Excel cambió) la da el servidor.
     for (const h of estado.hojas) for (const t of h.tablas) if (PT()) PT().cargarInfo(t);
@@ -2750,7 +3010,7 @@
     const { plano, revisar } = window.EditorHojas.planoNuevaHoja({ formato: "", rotulo: R.serializar(fuente.rotulo) || {} },
       fuente.nombre, DEFINICION_ROTULO, proyectosDeOtras(estado.activa));
     const rotulo = R.crearModelo(plano.rotulo, DEFINICION_ROTULO);
-    const hoja = { nombre: P8.nombreHojaNueva(nombresHojas()), avisos: 0, colocaciones: [], tablas: [], seleccion: null,
+    const hoja = { nombre: P8.nombreHojaNueva(nombresHojas()), avisos: 0, colocaciones: [], tablas: [], rosas: [], seleccion: null,
       rosa: fuente.rosa ? JSON.parse(JSON.stringify(fuente.rosa)) : null, rosaSeleccionada: false, rotulo, original: null,
       cuadricula: copiaCuadricula(fuente), copiado: revisar.length ? { hoja: fuente.nombre, revisar: revisar.slice(),
         valores: Object.fromEntries(revisar.map((c) => [c, R.valor(rotulo, c)])) } : null };
@@ -2806,7 +3066,8 @@
     const otros = new Set(nombresHojas().map((n) => n.toLowerCase()));
     for (let n = 2; otros.has(nombre.toLowerCase()); n++) nombre = fuente.nombre + " (copia " + n + ")";
     const tablas = (fuente.tablas || []).map((t) => Object.assign({}, t, { centro: t.centro.slice() }));
-    const hoja = { nombre, avisos: 0, colocaciones, tablas, seleccion: null,
+    const rosas = (fuente.rosas || []).map(RS.clonar);
+    const hoja = { nombre, avisos: 0, colocaciones, tablas, rosas, seleccion: null,
       rosa: fuente.rosa ? JSON.parse(JSON.stringify(fuente.rosa)) : null, rosaSeleccionada: false,
       // Todo el rótulo menos los automáticos: el número de plano no se repite.
       rotulo: R.crearModelo(window.EditorAmbito.rotuloDuplicado(R.serializar(fuente.rotulo), DEFINICION_ROTULO),
@@ -3083,7 +3344,8 @@
     return n;
   }
 
-  window.EditorUI = { agregarBloque, agregarTabla, cambiarRangoTabla, tablas: () => estado.tablas,
+  window.EditorUI = { agregarBloque, agregarTabla, cambiarRangoTabla, tablas: () => estado.tablas, rosas: () => estado.rosas,
+    agregarRosa8,
     repintarRotulo: () => panelRotulo.pintar(), copiarRotulo,
     hojasRotulo: () => {
       guardarActiva();

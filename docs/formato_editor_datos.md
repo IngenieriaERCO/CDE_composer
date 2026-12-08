@@ -66,6 +66,8 @@ en ese caso reemplaza solo lo que genera (`editor_datos.json`, `plantilla.png`,
     "rect_mm": [615.94, 25.21, 654.92, 64.21],
     "imagen": {"archivo": "rosa.png", "ancho_px": 600, "alto_px": 601}
   },
+  "rosa_detalle": {"lineas": [...], "arcos": [...], "rellenos": [...], "letras": [...],
+                   "caja": [-1.54, -1.40, 1.41, 1.40], "diametro_por_defecto_mm": 26.4, "grosor_mm": 0.18},
   "detalles": [
     {
       "id": "perfil_k0010",

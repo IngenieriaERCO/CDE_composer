@@ -150,6 +150,7 @@ papel (origen en la esquina inferior izquierda de la hoja, Y hacia arriba).
 | `componer` | Compone un plano con varios detalles a partir de un `plano.json` (o, con el índice `<proyecto>.hojas.json`, todas las hojas en un PDF): detalles, textos del rótulo, etiquetas «ESC: 1:N» y rosa de los vientos (ver [docs/formato_plano.md](docs/formato_plano.md)). Con `--config componedor.json`, usa ese formato y deja el PDF en `resultados/`; con `--codigo-avisos`, termina con código 3 si hubo advertencias. |
 | `leer-tabla` | Lee una tabla de Excel como la pondría en el plano: rango, tamaño, celdas y avisos. `--hoja`, `--rango`. |
 | `tabla-pdf` | Dibuja una tabla de Excel en un PDF (`--ancho-mm`), igual que saldrá en el plano. |
+| `convertir-rosa` | Convierte el DXF de la rosa de 8 puntas en la geometría que usa el plano (`--salida formatos/rosa_8_puntas.json`): enderezada, centrada, con las letras como contornos de la Bodoni (`--fuente`). Se hace una vez; el DXF no va a git. |
 | `revisar-instalacion` | Dice qué le falta a este equipo para abrir el editor y componer (solo lee). Lo usa `Abrir editor.bat`. |
 | `editor` | Genera `editor.html`, un editor visual de planos de un solo archivo (arrastrar detalles y la rosa, y guardar el plano.json). Con `--config componedor.json` toma todas las rutas del archivo. Ver [docs/editor.md](docs/editor.md). |
 | `servidor` | Abre ese `editor.html` desde un servidor local (solo `127.0.0.1`, con token) que habilita «Cargar DXF» con el trabajador del exportador (`cde-exporter worker`). Solo `--config componedor.json`; `--no-abrir`, `--puerto`, `--inactividad-min`. Lo usa `Abrir editor.bat`. Ver [docs/servidor_editor.md](docs/servidor_editor.md). |
@@ -178,6 +179,7 @@ python -m componedor.cli preparar-editor data/input --formato formatos/A1_ERCO.j
 python -m componedor.cli detectar-elementos --formato formatos/A1_ERCO.json --salida resultados/elementos_plantilla.pdf
 python -m componedor.cli extraer-simbolos "C:\...\plano_con_leyenda.pdf" --formato formatos/A1_ERCO.json
 python -m componedor.cli migrar-simbolos --config componedor.json
+python -m componedor.cli convertir-rosa data/input/ROSA_VIENTOS.dxf --salida formatos/rosa_8_puntas.json --sobrescribir
 ```
 
 El contrato del paquete del exportador (PDF + TXT + manifiesto) está en
@@ -470,6 +472,8 @@ línea (marco 0,5 mm, guías 0,13 mm) y, opcionalmente:
 - `"plantilla"`: ruta del PDF del rótulo, relativa a la carpeta del JSON
   (`"../plantillas/rotulo_A1_ERCO_v3.pdf"`, generada con `crear-plantilla-v3`);
 - `"elementos_plantilla"`: elementos fijos medidos dentro del área de dibujo (la rosa);
+- `"rosa_detalle"`: la geometría de las rosas de 8 puntas que se ponen en la hoja (proyecto versión 10,
+  `"rosas"`), relativa a la carpeta del JSON (`"rosa_8_puntas.json"`, generada con `convertir-rosa`);
 - `"rotulo"`: los campos de texto del rótulo (celda en mm, alineación, altura de texto,
   líneas, valor por defecto o calculado), las notas, la rejilla de convenciones con la ruta de
   la biblioteca de símbolos (`../simbolos/indice.json`), los `campos_retirados` (campos que

@@ -29,10 +29,12 @@
   const VERSION = 8;
   // Versión 9 = la 8 más "tablas" (tablas de Excel) en cada hoja; solo si alguna hoja las tiene.
   const VERSION_TABLAS = 9;
-  // Versión 10 = la 9 más "ventana" (recuadro fijo con pan y giro) en los detalles; solo si alguno la tiene.
+  // Versión 10 = la 9 más "ventana" (recuadro fijo con pan y giro) en los detalles y "rosas" (de 8 puntas)
+  // en las hojas; solo si alguna hoja usa una de las dos.
   const VERSION_VENTANAS = 10;
   const VERSIONES = [VERSION, VERSION_TABLAS, VERSION_VENTANAS];
   const T = enNode ? require("./editor_tablas.js") : self.EditorTablas;
+  const RS = enNode ? require("./editor_rosas.js") : self.EditorRosas; // rosas de 8 puntas (R3, versión 10)
   const clonar = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -115,7 +117,13 @@
         errores.push(donde + ": «tablas» solo existe en la versión 9 (o 10) del proyecto.");
       }
       for (const e of t.errores) errores.push(donde + ": " + e);
-      hojas.push({ nombre, resultado: r, tablas: t.tablas, cuadricula: cuadriculaLeida(r, esObjeto(h) ? h.cuadricula : undefined) });
+      const rs = RS.leer(esObjeto(h) ? h.rosas : undefined);
+      if (esObjeto(h) && h.rosas !== undefined && proyecto.version !== VERSION_VENTANAS) {
+        errores.push(donde + ": «rosas» solo existe en la versión 10 del proyecto.");
+      }
+      for (const e of rs.errores) errores.push(donde + ": " + e);
+      hojas.push({ nombre, resultado: r, tablas: t.tablas, rosas: rs.rosas,
+        cuadricula: cuadriculaLeida(r, esObjeto(h) ? h.cuadricula : undefined) });
     });
     const ortofoto = proyecto.ortofoto === undefined ? null : O.leerOrtofoto(proyecto.ortofoto, []);
     return { version: proyecto.version, hojas: errores.length ? [] : hojas, ortofoto, errores };
@@ -176,13 +184,16 @@
       if (o.rotulo !== undefined) hoja.rotulo = o.rotulo;
       if (o.copiado_de !== undefined) hoja.copiado_de = o.copiado_de;
       if (h.tablas && h.tablas.length) hoja.tablas = h.tablas;
+      if (h.rosas && h.rosas.length) hoja.rosas = h.rosas; // ya como para guardar (RS.paraGuardar)
       if (comun.ortofoto && o.ortofoto && salida.ortofoto === undefined) salida.ortofoto = o.ortofoto;
       hojasSalida.push(hoja);
     });
     if (lista.size) salida.dxf = [...lista.values()];
     salida.hojas = hojasSalida;
     if (hojasSalida.some((h) => h.tablas)) salida.version = VERSION_TABLAS;
-    if (hojasSalida.some((h) => h.detalles.some((d) => esObjeto(d) && d.ventana !== undefined))) salida.version = VERSION_VENTANAS;
+    if (hojasSalida.some((h) => h.rosas || h.detalles.some((d) => esObjeto(d) && d.ventana !== undefined))) {
+      salida.version = VERSION_VENTANAS;
+    }
     return salida;
   }
 
