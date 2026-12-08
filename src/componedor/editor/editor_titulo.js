@@ -21,6 +21,8 @@
   const LARGO_MAXIMO = 120;
   const DESPLAZAMIENTO_MAXIMO_MM = 2000;
   const PREFIJO = /^\d+_\d+_/;
+  // Lo que agrega el nombre del paquete (titulo_detalle._SUFIJO_PAQUETE): hash, `_1-N`, `_p<6>`, `_t`, `_2`.
+  const SUFIJO_PAQUETE = /(?:_[0-9a-f]{6})?_1-\d+(?:\.\d+)?(?:_p[0-9a-f]{6})?(?:_t)?(?:_\d+)?$/;
 
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const esNumero = (v) => typeof v === "number" && isFinite(v);
@@ -72,12 +74,13 @@
   }
 
   /**
-   * El nombre que se propone (titulo_detalle.nombre_por_defecto): sin .dxf, sin «NNN_NN_», con
+   * El nombre que se propone (titulo_detalle.nombre_por_defecto): sin .dxf, sin «NNN_NN_», sin el sufijo
+   * del paquete («_1-500_pb4a909_t»), con
    * espacios en vez de «_», en mayúsculas y con las correcciones de palabras enteras
    * (`correcciones`: {"CIMENTACION": "CIMENTACIÓN", ...}).
    */
   function nombrePorDefecto(nombre, correcciones) {
-    const base = String(nombre).trim().replace(/\.dxf$/i, "").replace(PREFIJO, "");
+    const base = String(nombre).trim().replace(/\.dxf$/i, "").replace(SUFIJO_PAQUETE, "").replace(PREFIJO, "");
     const arreglo = {};
     for (const [k, v] of Object.entries(correcciones || {})) arreglo[k.toUpperCase()] = v.toUpperCase();
     const palabras = base.replace(/_/g, " ").toUpperCase().split(/\s+/).filter(Boolean);

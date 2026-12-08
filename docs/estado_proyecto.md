@@ -43,7 +43,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Copia automática | Acepta planos de hasta 5 MB (antes 64 KB: error 413 en silencio) y avisa en pantalla si falla | commit «Copia automática: planos de hasta 5 MB…» |
 | R1 (ventanas) | Proyecto v10: «ventana» por detalle (recuadro fijo, pan y giro) en `componer` | a3ae1fc |
 | R2 (ventanas) | El editor abre y guarda la v10: giro (casillero y manija), pan (números y Ctrl + arrastrar), varias ventanas del mismo paquete | b9d6fe1 |
-| R3 (ventanas) | Rosas de 8 puntas en la hoja: sueltas o de un detalle (giran con su ventana + ajuste), en `componer` y en el editor | (sin commit, en prueba) |
+| R3 (ventanas) | Rosas de 8 puntas en la hoja: sueltas o de un detalle (giran con su ventana + ajuste), en `componer` y en el editor | commit afdd157 |
 
 ## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1) y R3 (en prueba, 2026-12-07)
 
@@ -70,7 +70,7 @@ que girar nunca obliga a volver a exportar.
   girada con ortofoto (hasta R4). Título y «ESC» horizontales, pegados al recuadro (como `componer`).
 - Pruebas R2: **1904 pasan** y 1 se salta (antes 1891). En Edge (`data/verificacion/verificar_ventanas.mjs`, con el paquete
   `via_tunez_1-500_p7a663f_t`): 32 comprobaciones, todo bien; el PDF gira igual que el editor.
-- R3 hecha (sin commit, en prueba): rosas de 8 puntas («rosas» de la hoja, versión 10). El DXF del usuario
+- R3 hecha (commit afdd157): rosas de 8 puntas («rosas» de la hoja, versión 10). El DXF del usuario
   (`data/input/ROSA_VIENTOS.dxf`, no va a git) se convirtió una vez con `convertir-rosa` a
   `formatos/rosa_8_puntas.json` (sí va): enderezada a 0° (venía a −0,3623°), centrada, radio 1, letras N/S/E/W
   como contornos de la Bodoni. Suelta (con su giro) o de un detalle (giro de su ventana + un ajuste propio).
@@ -81,10 +81,13 @@ que girar nunca obliga a volver a exportar.
 - Pruebas R3: **1962 pasan** y 1 se salta (antes 1904): `test_rosas.py` (38) y `test_editor_rosas_js.py` (20).
   En Edge (`data/verificacion/verificar_rosas.mjs`, con la vía): 36 comprobaciones, todo bien; el PDF compuesto
   sale con las dos rosas en vector y con el mismo giro que el editor.
-- Arreglo en prueba: un detalle girado con la rosa del rótulo oculta fallaba («show_pdf_page dejó 3 contenidos
+- Arreglo (en el mismo commit afdd157): un detalle girado con la rosa del rótulo oculta fallaba («show_pdf_page dejó 3 contenidos
   nuevos»); `insertar_girado` ahora envuelve la hoja antes (detalle en historial_proyecto.md). Además, una ventana
   que pide dibujo que no está en el paquete se compone con aviso («~N % del recuadro sale en blanco») y un recuadro
   que no muestra nada se detiene con su propio mensaje.
+- Ajustes después de R3 (sin commit, en prueba): la rosa de un detalle se mueve con su recuadro (arrastrar,
+  flechas, «Centro X/Y», «Centrar»), no con el pan (Ctrl + arrastrar) ni con el giro; y el título por defecto
+  ya no lleva el sufijo del paquete (`_1-500_pb4a909_t` → «PLANTA GENERAL»).
 - Pendiente: R4 (ortofoto y cuadrícula giradas), R5 (armar la vía —la hoja 02 con una rosa a 60,7° junto a la
   ventana de 59,4° y otra a 0°— y confirmar `SIGNO_GIRO` contra el original).
 

@@ -38,6 +38,9 @@ LARGO_MAXIMO = 120  # caracteres del nombre
 DESPLAZAMIENTO_MAXIMO_MM = 2000.0
 
 _PREFIJO = re.compile(r"^\d+_\d+_")
+# Lo que el nombre del paquete agrega al del bloque (nombres_paquete.nombre_paquete): el hash si se
+# recortó, la escala `_1-N`, la marca del estilo de impresión (`_p<6>`, `_t`) y el `_2` de un id repetido.
+_SUFIJO_PAQUETE = re.compile(r"(?:_[0-9a-f]{6})?_1-\d+(?:\.\d+)?(?:_p[0-9a-f]{6})?(?:_t)?(?:_\d+)?$")
 
 
 @dataclass(frozen=True)
@@ -88,11 +91,12 @@ def titulo_para_guardar(t: TituloDetalle) -> dict:
 
 
 def nombre_por_defecto(nombre: str, correcciones: dict[str, str] | None = None) -> str:
-    """El nombre limpio de un bloque: sin la extensión .dxf, sin el prefijo «NNN_NN_», con
-    espacios en vez de «_» y en mayúsculas; los sufijos («01», «PARTE 1», «GD 02») se dejan.
+    """El nombre limpio de un bloque o paquete: sin la extensión .dxf, sin el prefijo «NNN_NN_»,
+    sin lo que agrega el paquete («_1-500_pb4a909_t»), con espacios en vez de «_» y en
+    mayúsculas; los sufijos del nombre («01», «PARTE 1», «GD 02») se dejan.
     `correcciones`: palabras enteras que se cambian (p. ej. CIMENTACION → CIMENTACIÓN)."""
     base = re.sub(r"\.dxf$", "", nombre.strip(), flags=re.IGNORECASE)
-    base = _PREFIJO.sub("", base)
+    base = _PREFIJO.sub("", _SUFIJO_PAQUETE.sub("", base))
     palabras = base.replace("_", " ").upper().split()
     arreglo = {k.upper(): v.upper() for k, v in (correcciones or {}).items()}
     return " ".join(arreglo.get(p, p) for p in palabras) or base.upper()

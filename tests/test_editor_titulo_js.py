@@ -42,7 +42,10 @@ def js(codigo: str, entrada=None):
 NOMBRES = ["001_01_PLANTA_GENERAL.dxf", "004_05_PLANTA_DE_CIMENTACION_01.dxf",
            "003_04_PLANTA_UBICACION_SUBESTACION_GD_02.dxf", "012_11_PLANTA_REJILLAS_PARTE_1.DXF",
            "013_11_ISOMETRICO_REJILLAS_PARTE_2", "UBICACION_-_SUBESTACION", "Corte_a-a.dxf", "7_VISTA.dxf",
-           "001_01_CIMENTACIONES", "  002_02__VISTA__LATERAL  "]
+           "001_01_CIMENTACIONES", "  002_02__VISTA__LATERAL  ",
+           "001_01_PLANTA_GENERAL_1-500_pb4a909_t", "001_01_PLANTA_GENERAL_1-500_p7a663f_t",
+           "001_01_PLANTA_GENERAL_1-12.5_t", "001_01_PLANTA_GENERAL_3fa9c2_1-500_pb4a909_t_2",
+           "010_02_CORTE_A-A_1-50", "010_02_TIPO_pb4a909_t"]
 
 
 def test_nombre_por_defecto_igual_que_python():
@@ -52,6 +55,9 @@ def test_nombre_por_defecto_igual_que_python():
         assert sin == nombre_por_defecto(nombre), nombre
         assert con == nombre_por_defecto(nombre, TILDES), nombre
     assert r[1][1] == "PLANTA DE CIMENTACIÓN 01" and r[2][1] == "PLANTA UBICACIÓN SUBESTACIÓN GD 02"
+    # Los dos sufijos de paquete (CTB derivada y V2) se quitan; sin «_1-N» se dejan.
+    assert [x[0] for x in r[10:14]] == ["PLANTA GENERAL"] * 4
+    assert r[14][0] == "CORTE A-A" and r[15][0] == "TIPO PB4A909 T"
 
 
 def test_valor_inicial():

@@ -40,6 +40,29 @@ def test_nombre_sin_prefijo_con_espacios_y_sufijos():
     assert nombre_por_defecto("7_VISTA.dxf") == "7 VISTA"
 
 
+@pytest.mark.parametrize("nombre", [
+    "001_01_PLANTA_GENERAL_1-500_pb4a909_t",      # CTB derivada, sin transparencia
+    "001_01_PLANTA_GENERAL_1-500_p7a663f_t",      # CTB V2
+    "001_01_PLANTA_GENERAL_1-500_pb4a909",        # con transparencia
+    "001_01_PLANTA_GENERAL_1-500_t",              # sin CTB
+    "001_01_PLANTA_GENERAL_1-500",
+    "001_01_PLANTA_GENERAL_1-12.5_p7a663f_t",     # escala con decimales
+    "001_01_PLANTA_GENERAL_1-500_pb4a909_t_2",    # id repetido (otra ventana)
+    "001_01_PLANTA_GENERAL_3fa9c2_1-500_pb4a909_t",  # nombre recortado: hash antes de la escala
+])
+def test_nombre_sin_el_sufijo_del_paquete(nombre):
+    assert nombre_por_defecto(nombre) == "PLANTA GENERAL"
+
+
+def test_el_sufijo_del_nombre_se_deja():
+    # Sin «_1-N» no es sufijo de paquete: se deja («GD 02», una palabra «T» o «PB4A909»); la escala
+    # sola sí se quita («A-A» queda).
+    assert nombre_por_defecto("003_04_SUBESTACION_GD_02") == "SUBESTACION GD 02"
+    assert nombre_por_defecto("010_02_CORTE_A-A_1-50") == "CORTE A-A"
+    assert nombre_por_defecto("010_02_VIGA_T") == "VIGA T"
+    assert nombre_por_defecto("010_02_TIPO_pb4a909_t") == "TIPO PB4A909 T"
+
+
 def test_nombre_con_correcciones_de_tildes():
     assert nombre_por_defecto("004_05_PLANTA_DE_CIMENTACION_01.dxf", TILDES) == \
         "PLANTA DE CIMENTACIÓN 01"

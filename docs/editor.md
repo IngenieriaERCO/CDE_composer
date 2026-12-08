@@ -456,7 +456,9 @@ poner rosas de 8 puntas en el área de dibujo, todas las que haga falta:
 
 - **Suelta**: panel «Rosa de los vientos» → «Agregar rosa suelta». Queda en el centro del área.
 - **De un detalle**: seleccione el detalle → «Rosa de este detalle». Queda junto a su recuadro (arriba a la
-  derecha) y **gira con su ventana**: si cambia el giro de la ventana, la rosa gira sola.
+  derecha) y **gira con su ventana**: si cambia el giro de la ventana, la rosa gira sola. También **se mueve
+  con su recuadro** (arrastrar el detalle, flechas, «Centro X/Y», «Centrar»), sin salirse del área; mover solo
+  el dibujo (Ctrl + arrastrar, el pan) no la mueve.
 
 Con una rosa seleccionada, el panel Selección tiene:
 
@@ -896,7 +898,8 @@ líneas centradas, de 2,0 mm, dentro de un marco de 0,254 mm con fondo blanco, c
 del DWG. Con el cuadro prendido, la etiqueta «ESC» suelta no se dibuja (va dentro del cuadro).
 
 - **Valor inicial**: un bloque o detalle nuevo empieza con el cuadro prendido y el nombre del archivo
-  sin «NNN_NN_», con espacios y con las tildes de `componedor.json` (`titulos.correcciones`), por ejemplo
+  sin «NNN_NN_», sin lo que agrega el paquete (la escala y la marca del estilo: «_1-500_pb4a909_t»,
+  «_1-500_p7a663f_t»), con espacios y con las tildes de `componedor.json` (`titulos.correcciones`), por ejemplo
   «004_05_PLANTA_DE_CIMENTACION_01» → «PLANTA DE CIMENTACIÓN 01». Si el dibujo ya trae su nombre y escala
   (la misma regla de «Mostrar escala»), empieza apagado. Los detalles de planos viejos abren sin cuadro.
 - **Nombre**: se escribe en el campo «Nombre» y se aplica con Enter o al salir del campo; sale en

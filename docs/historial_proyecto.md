@@ -3726,7 +3726,7 @@ mismo bloque, y título y «ESC» horizontales pegados a la ventana.
 recuadro con números, avisos, otra ventana, títulos, guardar 10, abrir igual y componer): todo bien; el PDF gira
 igual que el editor.
 
-### Ventanas con pan y giro — R3: rosas de 8 puntas (2026-12-07, en prueba)
+### Ventanas con pan y giro — R3: rosas de 8 puntas (2026-12-07, commit afdd157)
 
 Pedido: la rosa de 8 puntas de ERCO (`data/input/ROSA_VIENTOS.dxf`, no va a git) en la hoja, una por detalle y
 sueltas; en git solo la geometría convertida. Decisiones del usuario: enderezarla a 0°; un tamaño por defecto
@@ -3780,3 +3780,14 @@ detenerse); si el recuadro no muestra nada, detenerse con un mensaje claro. `ven
 `componer._avisos_ventanas`: aviso «la ventana pide dibujo que no está en el paquete: ~N % del recuadro sale en
 blanco». El recuadro vacío ya no sale bajo «detalle(s) fuera de 'area_dibujo'»: tiene su propio mensaje («no
 muestra NADA de su dibujo… mueva el pan o vuelva a exportar el paquete más grande»).
+
+### Después de R3: la rosa sigue al recuadro y el título sin sufijo de paquete (2026-12-08, en prueba)
+
+- La rosa de un detalle se corre lo mismo que su recuadro: `EditorRosas.llevarConDetalle` (solo las rosas de ese
+  detalle, empujadas dentro del área), llamado desde `mover` (detalle sin ventana), `moverCentro` (bloque) y
+  `fijarVentana` (con la diferencia del CENTRO del recuadro: el pan y el giro no lo cambian, así que no la mueven;
+  cambiar el tamaño del recuadro tampoco, porque crece alrededor del centro).
+- Título por defecto: el id de un detalle de paquete es el nombre del paquete («001_01_PLANTA_GENERAL_1-500_pb4a909_t»)
+  y salía «PLANTA GENERAL 1-500 PB4A909 T». `titulo_detalle.nombre_por_defecto` (y `nombrePorDefecto` en JS) quitan
+  ahora lo que agrega `nombres_paquete.nombre_paquete`: el hash de un nombre recortado, `_1-N`, `_p<6>`, `_t` y el
+  `_2` de un id repetido. Sin `_1-N` no se toca nada. Los títulos ya guardados no cambian: se corrigen a mano.

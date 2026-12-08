@@ -782,6 +782,11 @@
     return r.uid;
   }
 
+  /** Al mover el recuadro de `c` (no su dibujo): sus rosas se corren lo mismo, `d` en mm. */
+  function llevarRosas(c, d) {
+    RS.llevarConDetalle(estado.rosas, c.id, d, GEO_ROSA, girosVentanas(), ZONA);
+  }
+
   /** Al quitar un detalle: sus rosas quedan sueltas, con el giro que tenían. */
   function soltarRosasDe(id) {
     const giros = girosVentanas();
@@ -1565,6 +1570,8 @@
       return;
     }
     if (!c.ventana) delete c.margen;
+    // Sus rosas van con el RECUADRO: lo corren arrastrar, las flechas o «Centro X/Y»; el pan y el giro no.
+    if (c.ventana) llevarRosas(c, [v.centro[0] - c.ventana.centro[0], v.centro[1] - c.ventana.centro[1]]);
     c.ventana = v;
     marcarCambios();
     actualizar();
@@ -2463,6 +2470,7 @@
   function moverCentro(c, centro) {
     const limitado = B.centroLimitado(centro, paginaBloque(c), ZONA);
     if (limitado[0] !== c.centro[0] || limitado[1] !== c.centro[1]) {
+      llevarRosas(c, [limitado[0] - c.centro[0], limitado[1] - c.centro[1]]);
       c.centro = limitado;
       marcarCambios();
     }
@@ -2521,6 +2529,7 @@
     const limitada = L.clampDetalle(pos, vistoDe(c), margenDe(c), ZONA);
     if (!limitada) return;
     if (limitada[0] !== c.pos[0] || limitada[1] !== c.pos[1]) {
+      llevarRosas(c, [limitada[0] - c.pos[0], limitada[1] - c.pos[1]]);
       c.pos = limitada;
       marcarCambios();
     }

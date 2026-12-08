@@ -115,6 +115,22 @@ def test_centro_limitado_y_advertencias():
     assert "clave «rosa_detalle»" in r["sinGeo"][0]["texto"]
 
 
+def test_llevar_con_detalle_solo_las_suyas_y_dentro_del_area():
+    r = _r("""const geo = entrada.geo; const z = entrada.zona;
+      const rosas = [{uid: "u1", centro: [300, 300], diametro: null, giro: 0, detalle: "via", ajuste: 0},
+                     {uid: "u2", centro: [300, 300], diametro: null, giro: 0, detalle: null, ajuste: 0},
+                     {uid: "u3", centro: [300, 300], diametro: null, giro: 0, detalle: "otro", ajuste: 0},
+                     {uid: "u4", centro: [40, 300], diametro: null, giro: 0, detalle: "via", ajuste: 0}];
+      const n = R.llevarConDetalle(rosas, "via", [12.5, -7], geo, {via: 30}, z);
+      const quieto = R.llevarConDetalle(rosas, "via", [0, 0], geo, {}, z);
+      R.llevarConDetalle(rosas, "via", [-100, 0], geo, {via: 30}, z);
+      return {n, quieto, centros: rosas.map((x) => x.centro), cajaFinal: R.caja(rosas[3], geo, {via: 30})};""",
+           {"geo": _geo(), "zona": ZONA})
+    assert r["n"] == 2 and r["quieto"] == 0
+    assert r["centros"][0] == [212.5, 293] and r["centros"][1] == [300, 300] and r["centros"][2] == [300, 300]
+    assert ZONA[0] <= r["cajaFinal"][0] < ZONA[0] + 0.011  # la empuja dentro del área, no la saca
+
+
 def test_clonar_da_otro_uid():
     r = _r("""const a = {uid: R.nuevoUid(), centro: [1, 2], diametro: null, giro: 0, detalle: null, ajuste: 0};
       const b = R.clonar(a); b.centro[0] = 9; return [a.uid !== b.uid, a.centro[0]];""")

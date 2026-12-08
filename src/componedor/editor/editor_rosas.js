@@ -228,6 +228,22 @@
     return [hacia(centro[0] + dx, dx), hacia(centro[1] + dy, dy)];
   }
 
+  /**
+   * Al mover el recuadro del detalle `id` (no su dibujo): sus rosas se corren lo mismo, `d` = [dx, dy] en mm,
+   * y quedan enteras dentro del área. Cambia `rosas` por dentro; devuelve cuántas movió.
+   */
+  function llevarConDetalle(rosas, id, d, geo, giros, zona) {
+    if (!id || (!d[0] && !d[1])) return 0;
+    let n = 0;
+    for (const r of rosas) {
+      if (r.detalle !== id) continue;
+      const centro = [r.centro[0] + d[0], r.centro[1] + d[1]];
+      r.centro = geo ? centroLimitado(r, geo, giros, centro, zona) : [r2(centro[0]), r2(centro[1])];
+      n += 1;
+    }
+    return n;
+  }
+
   /** Nombre para la pantalla: «Rosa 2» o «Rosa 2 (de «via»)». */
   function nombre(r, i) {
     return "Rosa " + (i + 1) + (r.detalle ? " (de «" + r.detalle + "»)" : "");
@@ -255,5 +271,5 @@
 
   return { CLAVES, DIAMETRO_MAXIMO_MM, DIAMETRO_MINIMO_MM, GIRO_MAXIMO, SIGNO_GIRO, PREFIJO_UID, nuevoUid, esUid, leer,
     paraGuardar, clonar, giroDe, diametroDe, transformacion, puntosArco, caja, rutasSvg, transformSvg, centroLimitado,
-    nombre, advertencias };
+    llevarConDetalle, nombre, advertencias };
 });
