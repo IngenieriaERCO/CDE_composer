@@ -126,9 +126,14 @@
     // Secciones.
     // -------------------------------------------------------------------------------------
 
+    // Secciones que el usuario dejó abiertas: al volver a dibujar el panel siguen así. Solo en
+    // memoria (no van al plano).
+    const abiertas = new Set();
+
     function seccion(titulo, abierta) {
       const d = nodo("details", { class: "seccion" });
-      if (abierta) d.open = true;
+      if (abierta || abiertas.has(titulo)) d.open = true;
+      d.addEventListener("toggle", () => { if (d.open) abiertas.add(titulo); else abiertas.delete(titulo); });
       d.appendChild(nodo("summary", {}, titulo));
       return d;
     }
@@ -242,7 +247,7 @@
       const tabla = DEF.campos[F.TABLA_REVISIONES];
       if (!tabla) return null;
       const lista = valor(F.TABLA_REVISIONES);
-      const s = seccion("Revisiones", true);
+      const s = seccion("Revisiones", false);
       if (!F.revisionesRepresentables(lista)) {
         s.appendChild(nodo("div", { class: "medida" }, "Las revisiones del plano tienen una forma que el formulario no sabe mostrar: se conservan sin editar."));
         return s;
@@ -318,7 +323,7 @@
       const tabla = DEF.campos[F.TABLA_FIRMAS];
       if (!tabla) return null;
       const firmas = valor(F.TABLA_FIRMAS);
-      const s = seccion("Firmas", true);
+      const s = seccion("Firmas", false);
       if (!F.firmasRepresentables(firmas, DEF)) {
         s.appendChild(nodo("div", { class: "medida" }, "Las firmas del plano tienen una forma que el formulario no sabe mostrar: se conservan sin editar."));
         return s;
@@ -616,6 +621,9 @@
     }
 
     function pintar() {
+      // El panel derecho no se desplaza al volver a dibujar (se devuelve al final).
+      const desplazable = panel.closest(".panel");
+      const arriba = desplazable ? desplazable.scrollTop : 0;
       marcables = [];
       cajasJunto = new Map();
       calculados = {};
@@ -647,6 +655,7 @@
       panel.replaceChildren(...partes);
       for (const caja of crecientes) crecer(caja, 6);
       refrescar();
+      if (desplazable) desplazable.scrollTop = arriba;
     }
 
     return { pintar, refrescar, validacion };
