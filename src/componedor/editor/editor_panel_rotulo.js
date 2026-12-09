@@ -37,7 +37,7 @@
     const FORMATO_FECHA = DEF ? DEF.formato_fecha : "dd/mm/aa";
     let marcables = []; // [{nodo, claves}]: rojo si tiene error, ámbar si se reduce
     let calculados = {}; // campo -> input de solo lectura
-    let aMano = {}; // calculado que se puede escribir (ESCALA) -> su input; vacío: el calculado
+    let calculadosAMano = {}; // calculado que se puede escribir (ESCALA) -> su input; vacío: el calculado
     let crecientes = []; // cajas que crecen con el texto (Título)
     let cajaProblemas = null;
     let cajasJunto = new Map(); // contenedor -> <ul> de mensajes junto al campo
@@ -188,7 +188,7 @@
         const entrada = entradaTexto(valor(nombre), F.celdaTexto(nombre, campo),
           ["rotulo." + nombre, "campo '" + nombre + "'"], (v) => cambiar(nombre, v), "");
         entrada.title = "Vacía: se calcula al componer (la de los detalles, o INDICADAS). Lo que escriba aquí manda.";
-        aMano[nombre] = entrada;
+        calculadosAMano[nombre] = entrada;
         return fila((F.ETIQUETAS[nombre] || nombre) + " (vacía: calculada)", entrada);
       }
       const entrada = nodo("input", { type: "text", readonly: "", class: "calculado",
@@ -574,7 +574,7 @@
         }
         entrada.placeholder = "(vacía)";
       }
-      for (const [nombre, entrada] of Object.entries(aMano)) {
+      for (const [nombre, entrada] of Object.entries(calculadosAMano)) {
         if (DEF.campos[nombre].calculado === "escala_comun") {
           const calculada = F.escalaComun(opciones.escalas());
           entrada.placeholder = calculada ? calculada + " (calculada)" : "(vacía)";
@@ -619,7 +619,7 @@
       marcables = [];
       cajasJunto = new Map();
       calculados = {};
-      aMano = {};
+      calculadosAMano = {};
       crecientes = [];
       if (!DATOS || !DEF) {
         panel.replaceChildren(nodo("div", { class: "vacio" }, "El formato no tiene sección de rótulo."));
