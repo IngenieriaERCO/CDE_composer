@@ -430,7 +430,8 @@ falla no sale nada, y el mensaje dice todas las que fallaron. Ver
 **Ventana de un detalle (pan y giro)**: en el panel Selección, «Giro (°)» con decimales y la manija
 redonda (Shift: de 5 en 5°) giran el dibujo dentro de un recuadro fijo; Ctrl + arrastrar mueve el dibujo
 dentro (pan); «Otra ventana de este detalle» usa el mismo paquete otra vez (en el PDF va una sola vez). El
-título y el «ESC» siguen horizontales. Un proyecto con ventanas se guarda como versión 10. Ver
+título y el «ESC» siguen horizontales. Con «Usar ortofoto», la foto y la cuadrícula giran con el dibujo y se
+recortan al recuadro (las etiquetas de coordenadas, horizontales, por fuera). Un proyecto con ventanas se guarda como versión 10. Ver
 [docs/editor.md](docs/editor.md).
 
 **Agregar tabla** (con `Abrir editor.bat`): una tabla de Excel de `carpeta_tablas` (`data/input/tablas`,

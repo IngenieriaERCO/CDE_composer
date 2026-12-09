@@ -3781,7 +3781,7 @@ detenerse); si el recuadro no muestra nada, detenerse con un mensaje claro. `ven
 blanco». El recuadro vacío ya no sale bajo «detalle(s) fuera de 'area_dibujo'»: tiene su propio mensaje («no
 muestra NADA de su dibujo… mueva el pan o vuelva a exportar el paquete más grande»).
 
-### Después de R3: la rosa sigue al recuadro y el título sin sufijo de paquete (2026-12-08, en prueba)
+### Después de R3: la rosa sigue al recuadro y el título sin sufijo de paquete (2026-12-08, commit 3a3dd2a)
 
 - La rosa de un detalle se corre lo mismo que su recuadro: `EditorRosas.llevarConDetalle` (solo las rosas de ese
   detalle, empujadas dentro del área), llamado desde `mover` (detalle sin ventana), `moverCentro` (bloque) y
@@ -3791,3 +3791,31 @@ muestra NADA de su dibujo… mueva el pan o vuelva a exportar el paquete más gr
   y salía «PLANTA GENERAL 1-500 PB4A909 T». `titulo_detalle.nombre_por_defecto` (y `nombrePorDefecto` en JS) quitan
   ahora lo que agrega `nombres_paquete.nombre_paquete`: el hash de un nombre recortado, `_1-N`, `_p<6>`, `_t` y el
   `_2` de un id repetido. Sin `_1-N` no se toca nada. Los títulos ya guardados no cambian: se corrigen a mano.
+
+### Ventanas con pan y giro — R4: ortofoto y cuadrícula giradas (2026-12-08, en prueba)
+
+Pedido: que un detalle con ventana girada lleve ortofoto y cuadrícula (antes, error «llega en R4»). Decisión del
+usuario: en los lados, las etiquetas horizontales van por fuera a 1 mm del recuadro aunque pasen la franja de
+10 mm; si se salen del marco o chocan, se omiten y se avisa.
+
+- `ortofoto_girada.py` (nuevo): `poner_girada` arma los mosaicos de `ortofoto_pdf.cuadricula` en la caja SIN
+  girar que cubre el recuadro (`ventana_detalle.region_sin_girar`), pinta solo los que lo tocan (`toca`: ejes
+  separadores contra el recuadro llevado al marco sin girar) y los pone en una página auxiliar que
+  `ventana_pdf.insertar_girado` mete girada y recortada (los JPEG quedan dentro de un Form XObject, DCTDecode).
+  La cobertura se cuenta en el recuadro (`dentro_del_recuadro`, por píxel). `verificar_girados`: cada mosaico,
+  por la matriz de `get_image_info`, con sus esquinas donde deben quedar girados (±0,1 mm).
+- `ortofoto_pdf.py`: `GiroOrtofoto`, `DetalleOrtofoto.giro` y `.visible`, `MosaicoPuesto.giro`; `poner_ortofoto`
+  desvía al girado; `verificar_ortofoto` verifica los dos tipos.
+- `cuadricula_girada.py` (nuevo): `armar_girada` (caja CAD de las 4 esquinas del recuadro, cada línea llevada al
+  papel por pan y giro y recortada con Liang–Barsky; `etiqueta_en_borde` según el lado). `cuadricula.py`: la
+  elección de etiquetas y los avisos finales salen a `elegir_etiquetas`, `cerrar` y `caja_en_metros` (sin giro,
+  igual que antes).
+- `componer.py`: sin el error de R4; `_detalle_ortofoto` arma la región y el giro; «extender» con ventana girada
+  avisa y no extiende; la cuadrícula girada; la rosa del rótulo se redibuja si la foto girada la toca.
+- Editor: `editor_ortofoto.js` (`cuadriculaGirada`, `recortar`, `etiquetaEnBorde`, `fraccionDentro`, `cajaDe`);
+  `editor_ui.js` (`cajaGirada`: la vista previa para el cuadrado de lado = la diagonal del recuadro; la foto en un
+  `<svg>` que recorta al recuadro con el mismo `rotate` del dibujo; la cuadrícula girada; cobertura del recuadro
+  con la huella de la foto; aviso de «extender»; sin el aviso rojo de R4); `editor_panel_ortofoto.js` (cobertura
+  del recuadro); `editor.css`.
+- Sin giro: mismo PDF que antes (plano real de la vía, hoja 01, comparado imagen por imagen, trazo por trazo y
+  texto por texto).

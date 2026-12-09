@@ -108,6 +108,26 @@ def girar(punto: PuntoMM, centro: PuntoMM, angulo: float) -> PuntoMM:
     return centro[0] + c * dx - s * dy, centro[1] + s * dx + c * dy
 
 
+def esquinas(rect: RectMM) -> list[PuntoMM]:
+    """Las 4 esquinas de un rectángulo, en orden (abajo-izquierda, abajo-derecha, arriba-derecha, arriba-izquierda)."""
+    x0, y0, x1, y1 = rect
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def poligono_sin_girar(recuadro: RectMM, centro: PuntoMM, angulo: float) -> list[PuntoMM]:
+    """Las esquinas del recuadro llevadas al marco del dibujo SIN girar (giradas `-angulo` alrededor de
+    `centro`): ahí la página del paquete y el CAD van derechos."""
+    return [girar(p, centro, -angulo) for p in esquinas(recuadro)]
+
+
+def region_sin_girar(recuadro: RectMM, centro: PuntoMM, angulo: float) -> RectMM:
+    """La caja (mm de papel, sin girar) que cubre el recuadro: lo que hay que tener del dibujo (o de la
+    ortofoto) para llenar el recuadro con cualquier esquina."""
+    puntos = poligono_sin_girar(recuadro, centro, angulo)
+    xs, ys = [p[0] for p in puntos], [p[1] for p in puntos]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
 def pagina_a_papel(v: VentanaPlano, origen: PuntoMM, alto_pagina_mm: float):
     """Función (x, y) mm de la página del paquete (Y abajo) → mm de papel, con pan y giro."""
     angulo = angulo_papel(v)

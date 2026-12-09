@@ -39,6 +39,10 @@ cuadrícula de coordenadas (cuadricula.py) va sobre la foto y debajo de los deta
 siempre queda encima de la foto (se vuelve a dibujar si la tapa). Orden: plantilla → ortofoto →
 cuadrícula → rosa → fondos blancos → detalles → imagen de localización → textos.
 
+Versión 10 (R4): en un detalle con ventana girada, la ortofoto y la cuadrícula giran con el dibujo y
+se recortan al recuadro (ortofoto_girada.py, cuadricula_girada.py). «Extender» no vale con él: la
+foto queda en su recuadro (con aviso).
+
 Imagen de localización (localizacion.py): un campo "imagen" del rótulo; el original si existe y
 coincide (y deja la copia `<plano>_localizacion.<ext>`), si no la copia (con aviso); ajustada al
 recuadro sin deformar, ~300 ppp, debajo de los textos del rótulo y verificada en el PDF.
@@ -81,6 +85,7 @@ from componedor.cuadricula import InformeCuadricula
 from componedor.cuadricula import armar as armar_cuadricula
 from componedor.cuadricula import dibujar as dibujar_cuadricula
 from componedor.cuadricula import verificar as verificar_cuadricula
+from componedor.cuadricula_girada import armar_girada
 from componedor.etiquetas_escala import CuadroPuesto, DetalleParaEtiqueta, colocar
 from componedor.firmas import FirmaPedida, insertar_firmas, verificar_firmas
 from componedor.formato import (
@@ -115,6 +120,7 @@ from componedor.ortofoto_fuente import (
 )
 from componedor.ortofoto_pdf import (
     DetalleOrtofoto,
+    GiroOrtofoto,
     InformeOrtofoto,
     poner_ortofoto,
     verificar_ortofoto,
@@ -174,6 +180,7 @@ from componedor.ventana_detalle import (
     pagina_cubre_ventana,
     parte_en_blanco,
     recorte_en_pagina,
+    region_sin_girar,
 )
 from componedor.ventana_pdf import insertar_girado, limites_por_puntos
 
@@ -420,8 +427,14 @@ def _localizacion(plano: Plano, formato: Formato) -> ImagenLocalizacion | None:
 def _detalle_ortofoto(aceptado: PaqueteAceptado, colocado: DetalleColocado,
                       region: RectMM | None = None) -> DetalleOrtofoto:
     """La ortofoto va detrás de lo que se ve del detalle (el mismo recorte que su dibujo) o,
-    extendida, de `region`; el mapeo CAD → papel es el de su página entera."""
+    extendida, de `region`; el mapeo CAD → papel es el de su página entera. Con ventana girada: la
+    caja sin girar que cubre el recuadro, girada con el dibujo (nunca extendida)."""
     m = aceptado.manifiesto
+    if colocado.giro:
+        giro = GiroOrtofoto(colocado.giro, colocado.centro_giro, colocado.ocupado)
+        return DetalleOrtofoto(colocado.id, colocado.pagina_completa, m.pdf.dibujo.matriz,
+                               m.unidades.milimetros_por_unidad, colocado.tiene_fondo,
+                               region_sin_girar(colocado.ocupado, colocado.centro_giro, colocado.giro), giro)
     return DetalleOrtofoto(colocado.id, colocado.pagina_completa, m.pdf.dibujo.matriz,
                            m.unidades.milimetros_por_unidad, colocado.tiene_fondo,
                            region if region is not None else colocado.ocupado)
@@ -438,6 +451,10 @@ def _armar_ortofoto(plano: Plano, formato: Formato, colocados: list[tuple], elec
     if extender and len(marcados) != 1:
         advertencias.append(f"«Extender a todo el layout» solo vale con UN detalle con ortofoto "
                             f"y hay {len(marcados)}: cada una va recortada a su página.")
+        extender = False
+    if extender and marcados[0][1].giro:
+        advertencias.append(f"«Extender a todo el layout» no se puede con una ventana girada: la ortofoto de "
+                            f"'{marcados[0][1].id}' queda dentro de su recuadro.")
         extender = False
     region = formato.zonas[ZONA] if extender else None
     rosa = destino_rosa if isinstance(destino_rosa, tuple) else None
@@ -645,11 +662,6 @@ def _colocar_ventana(detalle, aceptado: PaqueteAceptado, doc: pymupdf.Document, 
                                limites_dibujo_en_papel(trazos, alto, (x, y))
                                if trazos is not None else None,
                                pagina, recorte, None)
-    if detalle.ortofoto:
-        errores.append(f"detalle '{detalle.id}': lleva ortofoto y su ventana está girada "
-                       f"({v.giro_grados:g}°): la ortofoto en ventanas giradas todavía no está "
-                       f"(llega en la subfase R4)")
-        return None
     if not pagina_cubre_ventana(v, (x, y), (ancho, alto)):
         sin_dibujo.append(detalle.id)
         return None
@@ -882,11 +894,16 @@ def _cuadricula_rosa_y_fondos(base: pymupdf.Page, formato: Formato, o: "_Ortofot
     if o.intervalo_m is not None:
         for d in o.detalles:
             otras = [r for ident, r in o.paginas.items() if ident != d.id]
-            c = armar_cuadricula(d.id, d.recorte, d.ocupado, d.matriz, d.mm_por_unidad,
-                                 o.intervalo_m, o.obstaculos + otras, formato.marco, fuente)
+            if d.giro is not None:
+                c = armar_girada(d.id, d.giro.recuadro_mm, d.giro.centro_mm, d.giro.angulo, d.ocupado,
+                                 d.matriz, d.mm_por_unidad, o.intervalo_m, o.obstaculos + otras,
+                                 formato.marco, fuente)
+            else:
+                c = armar_cuadricula(d.id, d.recorte, d.ocupado, d.matriz, d.mm_por_unidad,
+                                     o.intervalo_m, o.obstaculos + otras, formato.marco, fuente)
             dibujar_cuadricula(base, formato.alto_mm, c, fuente)
             cuadriculas.append(c)
-    if o.rosa is not None and any(_interseccion(o.rosa, d.recorte) for d in o.detalles):
+    if o.rosa is not None and any(_interseccion(o.rosa, d.visible) for d in o.detalles):
         redibujar_rosa(base, formato, o.rosa)
     for pagina in o.fondos:
         base.draw_rect(rect_papel_a_pdf(pagina, formato.alto_mm), color=None, fill=(1, 1, 1),

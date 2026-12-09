@@ -44,8 +44,9 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | R1 (ventanas) | Proyecto v10: «ventana» por detalle (recuadro fijo, pan y giro) en `componer` | a3ae1fc |
 | R2 (ventanas) | El editor abre y guarda la v10: giro (casillero y manija), pan (números y Ctrl + arrastrar), varias ventanas del mismo paquete | b9d6fe1 |
 | R3 (ventanas) | Rosas de 8 puntas en la hoja: sueltas o de un detalle (giran con su ventana + ajuste), en `componer` y en el editor | commit afdd157 |
+| R4 (ventanas) | Ortofoto y cuadrícula en ventanas giradas (`componer` y editor) | (sin commit, en prueba) |
 
-## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1) y R3 (en prueba, 2026-12-07)
+## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1), R3 (afdd157) y R4 (en prueba, 2026-12-08)
 
 Meta: armar el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original. Plan aprobado: R1
 modelo y `componer`; R2 editor; R3 rosa de 8 puntas (geometría que dará el usuario) por detalle y
@@ -85,11 +86,32 @@ que girar nunca obliga a volver a exportar.
   nuevos»); `insertar_girado` ahora envuelve la hoja antes (detalle en historial_proyecto.md). Además, una ventana
   que pide dibujo que no está en el paquete se compone con aviso («~N % del recuadro sale en blanco») y un recuadro
   que no muestra nada se detiene con su propio mensaje.
-- Ajustes después de R3 (sin commit, en prueba): la rosa de un detalle se mueve con su recuadro (arrastrar,
+- Ajustes después de R3 (commit 3a3dd2a): la rosa de un detalle se mueve con su recuadro (arrastrar,
   flechas, «Centro X/Y», «Centrar»), no con el pan (Ctrl + arrastrar) ni con el giro; y el título por defecto
   ya no lleva el sufijo del paquete (`_1-500_pb4a909_t` → «PLANTA GENERAL»).
-- Pendiente: R4 (ortofoto y cuadrícula giradas), R5 (armar la vía —la hoja 02 con una rosa a 60,7° junto a la
-  ventana de 59,4° y otra a 0°— y confirmar `SIGNO_GIRO` contra el original).
+- R4 hecha (sin commit, en prueba): ortofoto y cuadrícula en un detalle con ventana girada.
+  - Foto (`ortofoto_girada.py`): los mosaicos se arman en el marco del dibujo sin girar (la caja que cubre el
+    recuadro con cualquier esquina), a los mismos ppp; solo los que tocan el recuadro se leen y se ponen. Van en
+    una página auxiliar que se pone girada y recortada al recuadro (como el dibujo): los JPEG siguen tal cual.
+    La parte del recuadro sin GeoTIFF sale en blanco con aviso («~N % del recuadro sale sin foto»).
+  - Cuadrícula (`cuadricula_girada.py`): líneas oblicuas recortadas al recuadro; etiquetas horizontales por
+    fuera, donde cada línea cruza el borde (arriba y abajo en la franja de 10 mm; a los lados a 1 mm; se omiten
+    si se salen del marco o chocan). El intervalo sigue siendo por hoja.
+  - «Extender a todo el layout» con una ventana girada: no se extiende; la foto queda en el recuadro (aviso).
+  - Editor: la foto girada y recortada como el dibujo (la vista previa se pide para un cuadrado que cubre el
+    recuadro con cualquier giro: girar no pide otra; 3,7 ms por cambio de giro en Edge); la cuadrícula es la de
+    Python; el aviso rojo «llega en R4» ya no existe; cobertura y avisos, del recuadro.
+  - Sin giro, nada cambia: el plano real de la vía (hoja 01, foto extendida y cuadrícula) compuesto con el código
+    anterior y con el nuevo da las mismas 57 imágenes (mismos bytes y lugar), 9126 trazos y 136 textos.
+  - Verificación en el PDF: cada mosaico girado es JPEG con sus esquinas en su sitio (±0,1 mm). Las pruebas miden,
+    con giro 0, 30° y 59,4°, que la foto y la cuadrícula caen donde el dibujo pone cada punto CAD (±0,1 mm) en
+    las esquinas y el centro del recuadro.
+  - Plano de prueba: `editor/PRUEBA-R4.json` (la vía con `foto_google_sat.tif`; hoja «Girada 59,4» y hoja «Sin
+    giro»). En Edge (`data/verificacion/verificar_r4.mjs`): 22 comprobaciones, todo bien.
+- Pruebas R4: **2010 pasan** y 1 se salta (antes 1979): `test_componer_ortofoto_girada.py` (14),
+  `test_cuadricula_girada.py` (9) y `test_editor_ortofoto_girada_js.py` (8).
+- Pendiente: R5 (armar la vía —la hoja 02 con una rosa a 60,7° junto a la ventana de 59,4° y otra a 0°— y
+  confirmar `SIGNO_GIRO` contra el original).
 
 ## Copia automática de planos grandes (2026-12-07)
 

@@ -413,8 +413,11 @@
    * {id, pagina, caja, mm_por_unidad, motivo} (motivo: por qué no hay caja, o null).
    */
   const marcados = () => estado.colocaciones.filter((c) => c.ortofoto === true);
-  /** «Extender a todo el layout»: vale solo con UN detalle con ortofoto (si no, recortadas). */
-  const extendida = () => !!(estado.ortofoto && estado.ortofoto.extender && marcados().length === 1);
+  /** «Extender a todo el layout»: vale solo con UN detalle con ortofoto (si no, recortadas), y no si su
+   *  ventana está girada (la foto queda en su recuadro, como en componer). */
+  const extendidaPedida = () => !!(estado.ortofoto && estado.ortofoto.extender && marcados().length === 1);
+  const girada = (c) => conVentana(c) && VV.girada(c.ventana);
+  const extendida = () => extendidaPedida() && !girada(marcados()[0]);
 
   function cajasOrtofoto() {
     const extender = extendida();
@@ -434,10 +437,7 @@
         r.mm_por_unidad = p.mm_por_unidad;
         return r;
       }
-      if (conVentana(c) && VV.girada(c.ventana)) {
-        r.motivo = "su ventana está girada: la ortofoto en ventanas giradas llega en la subfase R4";
-        return r;
-      }
+      if (girada(c)) return cajaGirada(c, r);
       const d = c.detalle;
       if (!d.cad_a_pagina || !d.mm_por_unidad) {
         r.motivo = "el catálogo no trae su matriz CAD (vuelva a generar el editor)";
@@ -448,6 +448,42 @@
       if (!r.caja) r.motivo = "su dibujo está girado en la página: sin ortofoto en el editor";
       return r;
     });
+  }
+
+  /**
+   * Ventana girada (R4): la foto se pide para el CUADRADO (sin girar) que cubre el recuadro con cualquier giro
+   * (lado = su diagonal, centrado en él): así girar no pide otra vista previa, solo gira la imagen.
+   * r.pagina: ese cuadrado (donde va la imagen, sin girar); r.girada: {centro, grados (SVG), recuadro}.
+   */
+  function cajaGirada(c, r) {
+    const d = c.detalle;
+    const v = c.ventana;
+    if (!VV.puedeVentana(d) || !d.mm_por_unidad) {
+      r.motivo = "el catálogo no trae su matriz CAD (vuelva a generar el editor)";
+      return r;
+    }
+    const o = VV.origenPagina(v, d);
+    r.paginaDetalle = [o[0], o[1], o[0] + d.tamano_pagina_mm[0], o[1] + d.tamano_pagina_mm[1]];
+    const radio = Math.hypot(v.tamano[0], v.tamano[1]) / 2;
+    r.pagina = [v.centro[0] - radio, v.centro[1] - radio, v.centro[0] + radio, v.centro[1] + radio];
+    r.caja = O.cajaCadDetalle(r.paginaDetalle, d.cad_a_pagina, r.pagina);
+    r.mm_por_unidad = d.mm_por_unidad;
+    r.girada = { centro: v.centro.slice(), grados: -VV.SIGNO_GIRO * v.giro, recuadro: VV.rect(v) };
+    if (!r.caja) r.motivo = "su dibujo está girado en la página: sin ortofoto en el editor";
+    return r;
+  }
+
+  /** Puntos CAD de una rejilla de n × n en el recuadro de una ventana (para su cobertura). */
+  function rejillaCad(c, n) {
+    const v = c.ventana;
+    const [x0, y0, x1, y1] = VV.rect(v);
+    const puntos = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        puntos.push(VV.papelACad(v, c.detalle, x0 + (x1 - x0) * (i + 0.5) / n, y0 + (y1 - y0) * (j + 0.5) / n));
+      }
+    }
+    return puntos;
   }
 
   const LO = window.EditorLocalizacion;
@@ -497,8 +533,9 @@
       if (!r.caja) continue;
       const otras = estado.colocaciones.filter((c) => c.id !== r.id).map(paginaDe);
       const k = r.mm_por_unidad / 1000;
-      const g = O.cuadricula(r.pagina, r.caja.map((v) => v * k), intervalo, fijos.concat(otras),
-        DATOS.marco_mm || null, medir, altura);
+      const g = r.girada ? cuadriculaGirada(r, k, intervalo, fijos.concat(otras), medir, altura)
+        : O.cuadricula(r.pagina, r.caja.map((v) => v * k), intervalo, fijos.concat(otras),
+          DATOS.marco_mm || null, medir, altura);
       g.id = r.id;
       g.intervalo_m = intervalo;
       ultimasCuadriculas.push(g);
@@ -518,6 +555,36 @@
     }
   }
 
+  /** La cuadrícula de una ventana girada: la caja CAD de las 4 esquinas del recuadro (como componer) y las
+   *  líneas llevadas al papel por la ventana (pan y giro). */
+  function cuadriculaGirada(r, k, intervalo, obstaculos, medir, altura) {
+    const c = estado.colocaciones.find((x) => x.id === r.id);
+    const v = c.ventana;
+    const [x0, y0, x1, y1] = VV.rect(v);
+    const cajaM = O.cajaDe([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => VV.papelACad(v, c.detalle, x, y)))
+      .map((valor) => valor * k);
+    const m = c.detalle.cad_a_pagina;
+    const aPapel = (e, n) => VV.paginaAPapel(v, c.detalle, ...VV.cadAPagina(m, e / k, n / k));
+    return O.cuadriculaGirada(r.girada.recuadro, aPapel, cajaM, intervalo, obstaculos, DATOS.marco_mm || null, medir, altura);
+  }
+
+  /** Qué parte de lo que se ve del detalle tiene foto (0 a 1). Con giro la vista previa cubre un cuadrado más
+   *  grande que el recuadro: cuenta el recuadro, con la huella de la foto en el dibujo (sin ella, la de la
+   *  vista previa). */
+  function coberturaDe(c, r, p) {
+    return r.girada && p.foto ? O.fraccionDentro(rejillaCad(c, 24), p.foto) : p.cobertura;
+  }
+
+  /** Para el panel de la ortofoto: la cobertura de un detalle, o null si su vista previa no llegó. */
+  function coberturaOrtofoto(id) {
+    const panel = PO();
+    const c = estado.colocaciones.find((x) => x.id === id);
+    const r = cajasOrtofoto().find((x) => x.id === id);
+    if (!panel || !c || !r || !r.caja) return null;
+    const p = panel.previa(r.caja, r.mm_por_unidad, r.id);
+    return p.estado === "lista" ? coberturaDe(c, r, p) : null;
+  }
+
   /**
    * El aviso de cobertura de la ortofoto de un detalle con «Usar ortofoto» (null si la foto lo
    * cubre entero, si no la usa o si su vista previa no llegó todavía).
@@ -529,7 +596,7 @@
     if (!r || !r.caja) return null;
     const p = panel.previa(r.caja, r.mm_por_unidad, r.id);
     if (p.estado !== "lista") return null;
-    return O.avisoCobertura(p.cobertura, r.caja, p.foto || null, r.mm_por_unidad);
+    return O.avisoCobertura(coberturaDe(c, r, p), r.caja, p.foto || null, r.mm_por_unidad);
   }
 
   /** Sobre la página del detalle, en el centro: el aviso corto, en ámbar (visible aunque no haya foto). */
@@ -568,10 +635,11 @@
     for (const c of estado.colocaciones.filter(conVentana)) {
       const a = avisoVentana(c);
       if (a) lista.push({ nivel: a.nivel, ids: [c.id], texto: "'" + c.id + "': " + a.texto });
-      if (VV.girada(c.ventana) && c.ortofoto === true && estado.ortofoto) {
-        lista.push({ nivel: "muy_fuerte", ids: [c.id], texto: "'" + c.id + "': lleva ortofoto y su ventana está " +
-          "girada: componer no lo acepta todavía (llega en la subfase R4). Desmarque «Usar ortofoto» o deje el giro en 0°." });
-      }
+    }
+    if (extendidaPedida() && girada(marcados()[0])) {
+      const c = marcados()[0];
+      lista.push({ nivel: "aviso", ids: [c.id], texto: "«Extender a todo el layout» no se puede con una ventana " +
+        "girada: la ortofoto de '" + c.id + "' queda dentro de su recuadro." });
     }
     return lista;
   }
@@ -595,11 +663,30 @@
       if (!r.caja) continue;
       const p = panel.previa(r.caja, r.mm_por_unidad, r.id);
       if (p.estado !== "lista" || !p.url || !(p.cobertura > 0)) continue; // sin foto: nada
+      if (r.girada) {
+        ponerFotoGirada(r, p.url);
+        continue;
+      }
       const pantalla = L.rectPapelAPantalla(r.pagina, ESCALA);
       const imagen = nodoSvg("image", { x: pantalla.x, y: pantalla.y, width: pantalla.ancho, height: pantalla.alto,
         preserveAspectRatio: "none", class: "ortofoto", "data-id": r.id }, capaOrtofoto);
       imagen.setAttribute("href", p.url);
     }
+  }
+
+  /** La foto de una ventana girada: el cuadrado sin girar, girado como el dibujo (dibujarVentana) y
+   *  recortado al recuadro (un <svg> anidado corta lo que sale de su caja). */
+  function ponerFotoGirada(r, url) {
+    const caja = L.rectPapelAPantalla(r.girada.recuadro, ESCALA);
+    const centro = L.papelAPantalla(r.girada.centro[0], r.girada.centro[1], ESCALA);
+    const cuadro = L.rectPapelAPantalla(r.pagina, ESCALA);
+    const recorte = nodoSvg("svg", { x: caja.x, y: caja.y, width: caja.ancho, height: caja.alto, class: "recorte-ortofoto" },
+      capaOrtofoto);
+    const g = nodoSvg("g", { transform: "rotate(" + r.girada.grados + " " + (centro.x - caja.x) + " " + (centro.y - caja.y) + ")" },
+      recorte);
+    const imagen = nodoSvg("image", { x: cuadro.x - caja.x, y: cuadro.y - caja.y, width: cuadro.ancho, height: cuadro.alto,
+      preserveAspectRatio: "none", class: "ortofoto", "data-id": r.id }, g);
+    imagen.setAttribute("href", url);
   }
 
   function dibujarDetalles(niveles) {
@@ -3398,7 +3485,7 @@
       .concat([...zonasDelProyecto()]))],
     ortofoto: () => estado.ortofoto, fijarOrtofoto, cajasOrtofoto,
     cuadriculaHoja: () => estado.cuadricula, fijarCuadricula, nombreHoja: () => estado.hojas[estado.activa].nombre,
-    marcadosOrtofoto: () => marcados().length, extendida, cuadriculas: () => ultimasCuadriculas,
+    marcadosOrtofoto: () => marcados().length, extendida, coberturaOrtofoto, cuadriculas: () => ultimasCuadriculas,
     // Imagen de localización (y su escala): valores del rótulo que no edita el formulario.
     rotuloValor: (campo) => R.valor(estado.rotulo, campo),
     cambiarRotulo: (campo, valor) => {

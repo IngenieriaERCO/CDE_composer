@@ -913,8 +913,13 @@ cae fuera del recuadro no se ve.
   `centrar` ni `margen_mm`.
 - El **mismo paquete puede ir en varios detalles**, cada uno con su ventana (p. ej. 4 franjas de una
   vía a 1:100): en el PDF el dibujo del paquete va **una sola vez**.
-- Sin giro, la ortofoto y la cuadrícula funcionan como siempre (detrás del recuadro). Con giro, todavía
-  no (subfase R4): si el detalle lleva `"ortofoto": true`, no se compone y se dice por qué.
+- Sin giro, la ortofoto y la cuadrícula funcionan como siempre (detrás del recuadro). Con giro (subfase R4),
+  la ortofoto gira con el dibujo y se recorta al recuadro, cubriéndolo entero (esquinas incluidas), a los
+  mismos ppp: solo se leen y se ponen los mosaicos que tocan el recuadro. La parte del recuadro que el
+  GeoTIFF no cubre sale en blanco y se avisa cuánto. La cuadrícula (el intervalo de la hoja) queda oblicua,
+  recortada al recuadro, con etiquetas horizontales por fuera, donde cada línea cruza el borde: arriba y abajo
+  en la franja de 10 mm; a los lados, a 1 mm del recuadro (si se salen del marco o chocan, se omiten y se
+  avisa). «Extender a todo el layout» no vale con una ventana girada: la foto queda en su recuadro (aviso).
 - Si el recuadro no muestra nada del dibujo (pan muy lejos), no se compone y se dice. Si muestra una parte
   (el recuadro, con el pan y el giro, se sale de la página del paquete), se compone: lo de fuera sale en blanco
   y se avisa cuánto («~N % del recuadro sale en blanco»), igual que el aviso naranja del editor.

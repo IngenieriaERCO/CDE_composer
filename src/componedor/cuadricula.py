@@ -118,19 +118,10 @@ def armar(ident: str, region: RectMM, ocupado: RectMM, matriz: MatrizCad, mm_por
         return ancho_texto_mm(texto, fuente)
 
     informe = InformeCuadricula(ident, region, intervalo_m)
-    caja = caja_cad(region, ocupado, matriz)
-    if caja is None:
-        informe.avisos.append(f"Detalle '{ident}': su dibujo está girado en la página: sin "
-                              f"cuadrícula.")
+    caja_m = caja_en_metros(informe, caja_cad(region, ocupado, matriz), mm_por_unidad)
+    if caja_m is None:
         return informe
     k = mm_por_unidad / 1000.0  # unidades CAD → m
-    caja_m = tuple(v * k for v in caja)
-    total = contar(caja_m[0], caja_m[2], intervalo_m) + contar(caja_m[1], caja_m[3], intervalo_m)
-    if total > MAX_LINEAS:
-        informe.avisos.append(f"Cuadrícula de '{ident}': cada {intervalo_m:g} m saldrían "
-                              f"{total} líneas: no se dibuja "
-                              f"(aumente el intervalo).")
-        return informe
     informe.este = valores(caja_m[0], caja_m[2], intervalo_m)
     informe.norte = valores(caja_m[1], caja_m[3], intervalo_m)
     alto = ocupado[3] - ocupado[1]
@@ -155,6 +146,35 @@ def armar(ident: str, region: RectMM, ocupado: RectMM, matriz: MatrizCad, mm_por
         for xb in (x0 - mitad + h / 2, x1 + mitad + h / 2):  # base: las cifras, a su izquierda
             candidatas.append(Etiqueta("N", t, (xb - h, y - w / 2, xb, y + w / 2), (xb, y - w / 2),
                                        90))
+    elegir_etiquetas(informe, candidatas, obstaculos, limite)
+    cerrar(informe, intervalo_m / k * abs(matriz.a))  # intervalo en unidades CAD × mm de papel por unidad
+    return informe
+
+
+def caja_en_metros(informe: InformeCuadricula, caja_cad: tuple[float, ...] | None,
+                   mm_por_unidad: float) -> tuple[float, ...] | None:
+    """La caja CAD en m, o None (con el aviso en `informe`) si no hay caja (dibujo girado en la página) o si
+    saldrían demasiadas líneas."""
+    ident, intervalo_m = informe.detalle, informe.intervalo_m
+    if caja_cad is None:
+        informe.avisos.append(f"Detalle '{ident}': su dibujo está girado en la página: sin "
+                              f"cuadrícula.")
+        return None
+    k = mm_por_unidad / 1000.0  # unidades CAD → m
+    caja_m = tuple(v * k for v in caja_cad)
+    total = contar(caja_m[0], caja_m[2], intervalo_m) + contar(caja_m[1], caja_m[3], intervalo_m)
+    if total > MAX_LINEAS:
+        informe.avisos.append(f"Cuadrícula de '{ident}': cada {intervalo_m:g} m saldrían "
+                              f"{total} líneas: no se dibuja "
+                              f"(aumente el intervalo).")
+        return None
+    return caja_m
+
+
+def elegir_etiquetas(informe: InformeCuadricula, candidatas: list[Etiqueta], obstaculos: list[RectMM],
+                     limite: RectMM | None) -> None:
+    """Pone las candidatas que no se salen de `limite` ni chocan con un obstáculo u otra etiqueta; las
+    demás se cuentan como omitidas."""
     puestas: list[RectMM] = []
     for et in candidatas:
         if ((limite is not None and not _dentro(et.rect_mm, limite))
@@ -164,7 +184,11 @@ def armar(ident: str, region: RectMM, ocupado: RectMM, matriz: MatrizCad, mm_por
             continue
         informe.etiquetas.append(et)
         puestas.append(et.rect_mm)
-    paso_mm = intervalo_m / k * abs(matriz.a)  # intervalo en unidades CAD × mm de papel por unidad
+
+
+def cerrar(informe: InformeCuadricula, paso_mm: float) -> None:
+    """Los avisos finales: ninguna línea, líneas muy apretadas, etiquetas omitidas."""
+    ident, intervalo_m = informe.detalle, informe.intervalo_m
     if not informe.lineas_mm:
         informe.avisos.append(f"Cuadrícula de '{ident}': cada {intervalo_m:g} m no cae ninguna "
                               f"línea en la caja (reduzca el intervalo).")
@@ -175,7 +199,6 @@ def armar(ident: str, region: RectMM, ocupado: RectMM, matriz: MatrizCad, mm_por
         informe.avisos.append(f"Cuadrícula de '{ident}': se omitieron {informe.omitidas} "
                               f"etiqueta(s) que se salían del marco o chocaban con el rótulo, "
                               f"otro detalle, la rosa, una etiqueta de escala u otra etiqueta.")
-    return informe
 
 
 def dibujar(page: pymupdf.Page, alto_hoja_mm: float, informe: InformeCuadricula,

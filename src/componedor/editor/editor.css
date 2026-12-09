@@ -328,7 +328,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .campo-opacidad { display: flex; align-items: center; gap: 6px; }
 .campo-opacidad input { flex: 1; }
 .ortofoto-detalles { margin: 0; padding-left: 16px; color: var(--suave); }
-.capa-ortofoto image { pointer-events: none; }
+.capa-ortofoto image, .capa-ortofoto .recorte-ortofoto { pointer-events: none; }
 .casilla-ortofoto { display: flex; align-items: center; gap: 4px; margin: 6px 0; font-size: 13px; white-space: nowrap; }
 /* Cuadrícula de coordenadas (como el plano de AutoCAD de PRGD) y fondo blanco de los detalles sin
    ortofoto cuando la foto se extiende a toda el área de dibujo. */

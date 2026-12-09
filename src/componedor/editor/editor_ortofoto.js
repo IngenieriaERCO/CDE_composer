@@ -385,6 +385,98 @@
     return r;
   }
 
+  // ---------------------------------------------------------------------------------------
+  // Ventana girada (R4, cuadricula_girada.py): líneas oblicuas recortadas al recuadro y etiquetas
+  // horizontales donde cada una cruza su borde, por fuera.
+  // ---------------------------------------------------------------------------------------
+
+  const SEPARACION_LADO_MM = 1; // cuadricula_girada.SEPARACION_LADO_MM
+
+  /** El trozo del segmento p–q dentro de `rect` (Liang–Barsky), o null (cuadricula_girada.recortar). */
+  function recortar(p, q, rect) {
+    const [x0, y0, x1, y1] = rect;
+    const dx = q[0] - p[0];
+    const dy = q[1] - p[1];
+    let t0 = 0;
+    let t1 = 1;
+    for (const [d, dist] of [[-dx, p[0] - x0], [dx, x1 - p[0]], [-dy, p[1] - y0], [dy, y1 - p[1]]]) {
+      if (Math.abs(d) < 1e-15) {
+        if (dist < 0) return null;
+        continue;
+      }
+      const t = dist / d;
+      if (d < 0) t0 = Math.max(t0, t);
+      else t1 = Math.min(t1, t);
+      if (t0 > t1) return null;
+    }
+    const a = [p[0] + t0 * dx, p[1] + t0 * dy];
+    const b = [p[0] + t1 * dx, p[1] + t1 * dy];
+    return Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) < 1e-9 ? null : [a, b];
+  }
+
+  /** La etiqueta horizontal junto al cruce `p` de una línea con el borde de `rect`, por fuera. */
+  function etiquetaEnBorde(eje, texto, p, rect, ancho, alto) {
+    const d = { izquierda: Math.abs(p[0] - rect[0]), derecha: Math.abs(p[0] - rect[2]),
+      abajo: Math.abs(p[1] - rect[1]), arriba: Math.abs(p[1] - rect[3]) };
+    const lado = Object.keys(d).reduce((a, b) => (d[b] < d[a] ? b : a));
+    if (lado === "abajo" || lado === "arriba") {
+      const y0 = (lado === "abajo" ? rect[1] - CUADRICULA.banda_mm / 2 : rect[3] + CUADRICULA.banda_mm / 2) - alto / 2;
+      return { eje, texto, rect: [p[0] - ancho / 2, y0, p[0] + ancho / 2, y0 + alto], base: [p[0] - ancho / 2, y0], giro: 0 };
+    }
+    const x0 = lado === "izquierda" ? rect[0] - SEPARACION_LADO_MM - ancho : rect[2] + SEPARACION_LADO_MM;
+    return { eje, texto, rect: [x0, p[1] - alto / 2, x0 + ancho, p[1] + alto / 2], base: [x0, p[1] - alto / 2], giro: 0 };
+  }
+
+  /**
+   * La cuadrícula de una ventana girada (cuadricula_girada.armar_girada). recuadro: [x0, y0, x1, y1] (mm);
+   * aPapel(este_m, norte_m) → [x, y] mm de papel (pan y giro); cajaM: la caja CAD en m que cubre el recuadro.
+   * Lo mismo que `cuadricula`: {este, norte, lineas, etiquetas, omitidas, paso_mm, demasiadas?}.
+   */
+  function cuadriculaGirada(recuadro, aPapel, cajaM, intervalo, obstaculos, limite, medir, altura) {
+    const total = contarCuadricula(cajaM[0], cajaM[2], intervalo) + contarCuadricula(cajaM[1], cajaM[3], intervalo);
+    const r = { este: [], norte: [], lineas: [], etiquetas: [], omitidas: 0, paso_mm: 0 };
+    if (total > CUADRICULA.max_lineas) {
+      r.demasiadas = total;
+      return r;
+    }
+    const a = aPapel(cajaM[0], cajaM[1]);
+    const b = aPapel(cajaM[0] + intervalo, cajaM[1]);
+    r.paso_mm = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const h = altura || alturaCuadricula(null);
+    const candidatas = [];
+    const ejes = [["E", valoresCuadricula(cajaM[0], cajaM[2], intervalo), (e) => [aPapel(e, cajaM[1]), aPapel(e, cajaM[3])], r.este],
+      ["N", valoresCuadricula(cajaM[1], cajaM[3], intervalo), (n) => [aPapel(cajaM[0], n), aPapel(cajaM[2], n)], r.norte]];
+    for (const [eje, lista, linea, puestos] of ejes) {
+      for (const valor of lista) {
+        const trozo = recortar(...linea(valor), recuadro);
+        if (!trozo) continue;
+        puestos.push(valor);
+        r.lineas.push([trozo[0][0], trozo[0][1], trozo[1][0], trozo[1][1]]);
+        const t = textoCoordenada(valor);
+        const w = medir(t);
+        for (const p of trozo) candidatas.push(etiquetaEnBorde(eje, t, p, recuadro, w, h));
+      }
+    }
+    const puestas = [];
+    for (const et of candidatas) {
+      if ((limite && !dentro(et.rect, limite)) || obstaculos.some((o) => cruza(et.rect, o)) ||
+          puestas.some((p) => cruza(et.rect, p))) {
+        r.omitidas++;
+        continue;
+      }
+      r.etiquetas.push(et);
+      puestas.push(et.rect);
+    }
+    return r;
+  }
+
+  /** Qué parte de los puntos (n × [x, y]) cae dentro de `caja` [x0, y0, x1, y1] (0 a 1). */
+  function fraccionDentro(puntos, caja) {
+    if (!puntos.length) return 0;
+    const n = puntos.filter(([x, y]) => x >= caja[0] && x <= caja[2] && y >= caja[1] && y <= caja[3]).length;
+    return n / puntos.length;
+  }
+
   /** Ancho de avance (mm) de un texto a 10 pt con la fuente del rótulo ({anchos_em}) o, sin
    *  ella, Helvetica (como cuadricula.ancho_texto_mm). */
   function medidorCuadricula(fuente) {
@@ -398,5 +490,6 @@
 
   return { LADO_PX, avisoCobertura, leerSistema, cajaCadDetalle, cajaCadBloque, clavePrevia, textoBytes, lineasFicha,
     avisos, listaParaPrevias, textoCobertura, diferencias, esLaDelPlano, leerOrtofoto, ortofotoParaGuardar,
-    CUADRICULA, textoCoordenada, cuadriculaDe, igualCuadricula, valoresCuadricula, cuadricula, medidorCuadricula, alturaCuadricula };
+    CUADRICULA, textoCoordenada, cuadriculaDe, igualCuadricula, valoresCuadricula, cuadricula, medidorCuadricula, alturaCuadricula,
+    SEPARACION_LADO_MM, cajaDe, recortar, etiquetaEnBorde, cuadriculaGirada, fraccionDentro };
 });

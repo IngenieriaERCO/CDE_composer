@@ -217,7 +217,8 @@
       } else {
         const k = porDetalle.get(r.id);
         const p = k ? previas.get(k) : null;
-        texto = !p ? "pidiendo la ortofoto…" : p.estado === "lista" ? O.textoCobertura(p.cobertura)
+        const propia = p && p.estado === "lista" && UI() && UI().coberturaOrtofoto ? UI().coberturaOrtofoto(r.id) : null;
+        texto = !p ? "pidiendo la ortofoto…" : p.estado === "lista" ? O.textoCobertura(propia !== null ? propia : p.cobertura)
           : p.estado === "error" ? "error: " + p.mensaje : "pidiendo la ortofoto…";
       }
       estadoDetalles.appendChild(nodo("li", {}, r.id + ": " + texto));

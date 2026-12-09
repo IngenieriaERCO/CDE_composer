@@ -194,7 +194,9 @@ def test_parte_en_blanco_cuanto():
     assert parte_en_blanco(g, (0.0, 0.0), (100.0, 50.0)) == pytest.approx(0.5)
 
 
-def test_giro_con_ortofoto_espera_a_r4(carpeta):
+def test_giro_con_ortofoto_ya_se_coloca(carpeta):
+    """R4: un detalle girado con ortofoto ya no se rechaza al colocarlo (la foto la ponen ortofoto_girada y
+    test_componer_ortofoto_girada.py)."""
     from componedor.componer import _colocar_ventana
     from componedor.importador import importar_paquete
 
@@ -204,9 +206,8 @@ def test_giro_con_ortofoto_espera_a_r4(carpeta):
     errores = []
     with pymupdf.open(aceptado.paquete.ruta_pdf) as doc:
         from componedor.formato import cargar_formato
-        assert _colocar_ventana(detalle, aceptado, doc, cargar_formato(plano.formato), False, {},
-                                errores, []) is None
-    assert "subfase R4" in errores[0]
+        c = _colocar_ventana(detalle, aceptado, doc, cargar_formato(plano.formato), False, {}, errores, [])
+    assert errores == [] and c is not None and c.giro
 
 
 # --- la hoja sin envolver (la rosa del rótulo oculta) ------------------------------------------------------

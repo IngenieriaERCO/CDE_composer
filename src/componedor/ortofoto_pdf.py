@@ -18,6 +18,9 @@ Por cada detalle:
    máscara (SMask) con alfa = cubierto × opacidad. Un mosaico sin nada de foto no se pone.
 
 Los detalles siguen siendo vectores: la ortofoto son imágenes aparte, debajo de ellos.
+
+Un detalle con ventana GIRADA (versión 10) lo pone `ortofoto_girada.py`: los mismos mosaicos, en el
+marco del dibujo sin girar, girados con él y recortados al recuadro.
 """
 
 from dataclasses import dataclass, field
@@ -30,6 +33,7 @@ from componedor.cad_a_papel import MatrizCad, MatrizNoInvertible
 from componedor.formato import RectMM
 from componedor.ortofoto_render import Fuente, pintar
 from componedor.transformaciones import (
+    PuntoMM,
     punto_papel_a_pagina,
     rect_papel_a_pdf,
     rect_pdf_a_papel,
@@ -37,6 +41,14 @@ from componedor.transformaciones import (
 
 LADO_MOSAICO_PX = 1024
 MM_POR_PULGADA = 25.4
+
+
+@dataclass(frozen=True)
+class GiroOrtofoto:
+    """El giro de un detalle con ventana girada: la foto gira con el dibujo y se recorta al recuadro."""
+    angulo: float  # radianes, antihorario positivo en el papel
+    centro_mm: PuntoMM  # alrededor de qué gira (el centro del recuadro)
+    recuadro_mm: RectMM  # el recuadro de la ventana (no gira)
 
 
 @dataclass(frozen=True)
@@ -50,10 +62,17 @@ class DetalleOrtofoto:
     # Dónde va la ortofoto (mm de papel): None = su página; en modo extendido, el área de dibujo
     # (el mapeo CAD → papel sigue siendo el de su página: solo cambia el recorte).
     region: RectMM | None = None
+    # Ventana girada: `ocupado` es la página SIN girar y `region` la caja (sin girar) que cubre el recuadro.
+    giro: GiroOrtofoto | None = None
 
     @property
     def recorte(self) -> RectMM:
         return self.region if self.region is not None else self.ocupado
+
+    @property
+    def visible(self) -> RectMM:
+        """Lo que la foto ocupa en la hoja (mm de papel): el recuadro si gira; si no, su recorte."""
+        return self.giro.recuadro_mm if self.giro is not None else self.recorte
 
 
 @dataclass(frozen=True)
@@ -70,6 +89,7 @@ class MosaicoPuesto:
     px: tuple[int, int]
     bytes_jpeg: int
     con_mascara: bool
+    giro: GiroOrtofoto | None = None  # rect_mm va sin girar; en la hoja, girado con esto
 
 
 @dataclass
@@ -158,6 +178,12 @@ def poner_ortofoto(page: pymupdf.Page, alto_hoja_mm: float, detalles: list[Detal
         fuente = fuentes.get(det.id)
         if fuente is None:
             continue
+        if det.giro is not None:
+            from componedor.ortofoto_girada import (
+                poner_girada,  # (ortofoto_girada usa este módulo)
+            )
+            poner_girada(page, alto_hoja_mm, det, fuente, crs_dibujo, informe, lado)
+            continue
         caja = caja_cad(det.recorte, det.ocupado, det.matriz)
         if caja is None:
             informe.avisos.append(f"Detalle '{det.id}': su dibujo está girado en la página "
@@ -197,17 +223,24 @@ TOL_MM = 0.1
 def verificar_ortofoto(page: pymupdf.Page, informe: InformeOrtofoto | None,
                        alto_hoja_mm: float) -> list[str]:
     """En el PDF guardado: cada mosaico es una imagen JPEG (DCTDecode) justo en su rectángulo
-    (±0,1 mm). Devuelve los problemas."""
+    (±0,1 mm; uno girado, en sus esquinas). Devuelve los problemas."""
     if informe is None or not informe.mosaicos:
         return []
+    problemas = []
+    girados = [m for m in informe.mosaicos if m.giro is not None]
+    if girados:
+        from componedor.ortofoto_girada import verificar_girados
+        problemas += verificar_girados(page, girados, alto_hoja_mm)
+    rectos = [m for m in informe.mosaicos if m.giro is None]
+    if not rectos:
+        return problemas
     doc = page.parent
     imagenes = []
     for img in page.get_images(full=True):
         filtro = doc.xref_get_key(img[0], "Filter")[1]
         for r in page.get_image_rects(img[0]):
             imagenes.append((rect_pdf_a_papel(r, alto_hoja_mm), filtro))
-    problemas = []
-    for m in informe.mosaicos:
+    for m in rectos:
         cerca = [f for r, f in imagenes if max(abs(a - b) for a, b in zip(r, m.rect_mm)) <= TOL_MM]
         if not cerca:
             problemas.append(f"ortofoto del detalle '{m.detalle}': falta el mosaico en "

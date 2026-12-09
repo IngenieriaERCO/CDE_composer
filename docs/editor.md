@@ -445,8 +445,13 @@ primero).
 - El cuadro de título y la etiqueta «ESC: 1:N» siguen **horizontales**, pegados al recuadro.
 - Con el detalle seleccionado se ve, punteado, el contorno de la página del paquete (girada): lo que trae.
 - **Avisos**: «no muestra nada del dibujo» (rojo: `componer` no lo acepta); «pide dibujo que no está en el
-  paquete» (naranja: esa parte sale en blanco; ajuste pan, giro o recuadro, o exporte con más área). Una
-  ventana **girada con ortofoto** todavía no se compone (llega en la subfase R4).
+  paquete» (naranja: esa parte sale en blanco; ajuste pan, giro o recuadro, o exporte con más área).
+- **Ortofoto y cuadrícula con giro** (subfase R4): la foto gira con el dibujo y se recorta al recuadro; las
+  líneas de la cuadrícula quedan oblicuas y sus etiquetas, horizontales, por fuera del recuadro donde cada
+  línea cruza su borde (a los lados, a 1 mm; si se salen del marco o chocan, se omiten). La vista previa de la
+  foto se pide una vez para un cuadrado que cubre el recuadro con cualquier giro: girar no pide otra (no se
+  siente lento). Si la foto no cubre todo el recuadro, el aviso ámbar dice qué parte. «Extender a todo el
+  layout» no vale con una ventana girada: la foto queda en su recuadro y se avisa.
 - Un proyecto con alguna ventana se guarda como **versión 10**; sin ventanas, sigue en la 8 o la 9.
 
 ## 2e-sexies. Rosas de 8 puntas (proyecto versión 10)
