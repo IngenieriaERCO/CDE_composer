@@ -94,6 +94,9 @@ class DetallePlano:
     # Proyecto versión 10: recuadro fijo con pan y giro (ventana_detalle.py). Con ventana,
     # posicion_mm es None y centrar es False: el recuadro decide dónde va y qué se ve.
     ventana: VentanaPlano | None = None
+    # Proyecto versión 10, solo con ventana: lleva la cuadrícula de su hoja aunque no use la
+    # ortofoto (sin foto: solo líneas y etiquetas, sin imágenes).
+    cuadricula: bool = False
 
 
 @dataclass(frozen=True)
@@ -124,6 +127,9 @@ class Plano:
     rotulos_proyecto: tuple = ()
     tablas: tuple = ()  # versión 9: las tablas de Excel de la hoja (plano_tablas.TablaPlano)
     rosas: tuple = ()  # versión 10: las rosas de 8 puntas de la hoja (rosa_detalle.RosaDetalle)
+    # Versión 8 en adelante: la "cuadricula" de la hoja, (visible, intervalo_m o None); None: la
+    # hoja no la trae. La usan los detalles con "cuadricula": true (sin ortofoto).
+    cuadricula_hoja: tuple[bool, float | None] | None = None
 
     @property
     def ruta_copia(self) -> Path:
@@ -352,10 +358,10 @@ def _detalle(item, donde: str, carpeta: Path, errores: list[str],
     validas = (CLAVES_DETALLE_V6 if zonas is not None else CLAVES_DETALLE_V5 if v5
                else CLAVES_DETALLE_V2 if v2 else CLAVES_DETALLE)
     if ventanas:
-        validas = validas | {"ventana"}
+        validas = validas | {"ventana", "cuadricula"}
     for clave in sorted(set(item) - validas):
-        if clave == "ventana":
-            errores.append(f"{donde}.ventana: solo existe en la versión 10 del proyecto "
+        if clave in ("ventana", "cuadricula"):
+            errores.append(f"{donde}.{clave}: solo existe en la versión 10 del proyecto "
                            f"(use \"version\": 10)")
         elif clave == "ortofoto":
             errores.append(f"{donde}.ortofoto: solo existe en la versión 5 del plano "
@@ -417,6 +423,13 @@ def _detalle(item, donde: str, carpeta: Path, errores: list[str],
 
     titulo = leer_titulo(item["titulo"], donde, errores) if "titulo" in item else None
 
+    cuadricula = item.get("cuadricula", False) if ventanas else False
+    if not isinstance(cuadricula, bool):
+        errores.append(f"{donde}.cuadricula: se esperaba true o false; tiene {_tipo(cuadricula)}")
+    elif cuadricula and ventana is None and "ventana" not in item:
+        errores.append(f"{donde}.cuadricula: solo va en un detalle con \"ventana\" (la cuadrícula "
+                       f"se recorta a su recuadro)")
+
     zona = None
     if zonas is not None and "origen" in item:
         zona = leer_origen_zona(item["origen"], f"{donde}.origen", zonas, errores)
@@ -426,7 +439,8 @@ def _detalle(item, donde: str, carpeta: Path, errores: list[str],
     if ventana is not None:
         posicion, centrar = None, False
     return DetallePlano(ident, manifiesto, posicion, bool(centrar), etiqueta, usa, zona,
-                        float(margen) if margen is not None else None, titulo, ventana)
+                        float(margen) if margen is not None else None, titulo, ventana,
+                        cuadricula is True)
 
 
 def _ruta(datos: dict, clave: str, carpeta: Path, errores: list[str], obligatoria: bool,

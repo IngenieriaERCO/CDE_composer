@@ -17,7 +17,8 @@ DWG). Lo que es del proyecto va una vez; lo de cada hoja, en su entrada de "hoja
   proyecto (cada zona da un paquete).
 - "ortofoto" es una sola para todas las hojas; la cuadrícula de coordenadas es de cada hoja
   (Fase 13): su "cuadricula" opcional {"visible", "intervalo_m"}. Una hoja que no la trae usa la
-  de "ortofoto" (como los proyectos anteriores). Sin ortofoto no cuenta.
+  de "ortofoto" (como los proyectos anteriores). Sin ortofoto solo cuenta para los detalles con
+  ventana y "cuadricula": true (versión 10): ellos la llevan sin foto.
 - «Hoja», «de» y el número de plano salen solos de la posición de la hoja en la lista
   (hojas_proyecto.automaticos_de_lista), si la hoja no los escribe.
 
@@ -124,8 +125,7 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
     for i, h in enumerate(hojas):
         problemas = [f"{clave}: campo no reconocido en una hoja (campos válidos: "
                      f"{', '.join(sorted(CLAVES_HOJA))})" for clave in sorted(set(h) - CLAVES_HOJA)]
-        if "cuadricula" in h:
-            leer_cuadricula(h["cuadricula"], problemas, "cuadricula")
+        cuadricula = leer_cuadricula(h["cuadricula"], problemas, "cuadricula") if "cuadricula" in h else None
         tablas = ()
         if "tablas" in h:
             if datos.get("version") not in (9, VERSION_VENTANAS):
@@ -165,7 +165,7 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
                 if not problemas:
                     leidas.append(HojaLeida(i + 1, nombres[i], replace(
                         plano, hoja=nombres[i], posicion=i, rotulos_proyecto=tuple(rotulos), tablas=tablas,
-                        rosas=rosas)))
+                        rosas=rosas, cuadricula_hoja=cuadricula)))
                     continue
         leidas.append(HojaLeida(i + 1, nombres[i], None, problemas))
     return Proyecto(ruta, leidas)

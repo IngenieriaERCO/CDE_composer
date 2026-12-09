@@ -179,6 +179,8 @@ def test_plano_completo_igual_que_componer(entorno):
     ({"notas": {"adicionales": [LARGO] * 3}}, (50.0,)),
     ({"notas": {"archivos": ["../notas/generales.txt"]}}, (50.0,)),
     ({"firmas": {"aprobo": {"nombre": "PERSONA FICTICIA", "firma": {"imagen": "Persona Ficticia"}}}}, (50.0,)),
+    ({"escala": "INDICADA"}, (200.0,)),  # escrita a mano: manda sobre la calculada (1:200)
+    ({"escala": ""}, (50.0, 100.0)),  # vacía: la calculada (INDICADAS)
 ])
 def test_variaciones_iguales_que_componer(entorno, valores, escalas):
     comparar_todo(entorno, _validos(entorno, valores), escalas)

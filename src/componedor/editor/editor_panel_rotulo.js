@@ -37,6 +37,7 @@
     const FORMATO_FECHA = DEF ? DEF.formato_fecha : "dd/mm/aa";
     let marcables = []; // [{nodo, claves}]: rojo si tiene error, ámbar si se reduce
     let calculados = {}; // campo -> input de solo lectura
+    let aMano = {}; // calculado que se puede escribir (ESCALA) -> su input; vacío: el calculado
     let crecientes = []; // cajas que crecen con el texto (Título)
     let cajaProblemas = null;
     let cajasJunto = new Map(); // contenedor -> <ul> de mensajes junto al campo
@@ -179,8 +180,17 @@
       return fila(c.etiqueta, entrada);
     }
 
-    /** Un campo calculado (ESCALA, REV.): de solo lectura; refrescar() pone su valor. */
+    /** Un campo calculado (ESCALA, REV.): de solo lectura; refrescar() pone su valor. La ESCALA se puede
+     *  escribir a mano (p. ej. «INDICADA»): lo escrito manda; vacía, la calculada (se ve de ejemplo). */
     function campoCalculado(nombre) {
+      const campo = DEF.campos[nombre];
+      if (F.CALCULADOS_A_MANO.includes(campo.calculado) && F.representable(valor(nombre))) {
+        const entrada = entradaTexto(valor(nombre), F.celdaTexto(nombre, campo),
+          ["rotulo." + nombre, "campo '" + nombre + "'"], (v) => cambiar(nombre, v), "");
+        entrada.title = "Vacía: se calcula al componer (la de los detalles, o INDICADAS). Lo que escriba aquí manda.";
+        aMano[nombre] = entrada;
+        return fila((F.ETIQUETAS[nombre] || nombre) + " (vacía: calculada)", entrada);
+      }
       const entrada = nodo("input", { type: "text", readonly: "", class: "calculado",
         title: "Se calcula al componer; no se escribe en el plano" });
       calculados[nombre] = entrada;
@@ -564,6 +574,12 @@
         }
         entrada.placeholder = "(vacía)";
       }
+      for (const [nombre, entrada] of Object.entries(aMano)) {
+        if (DEF.campos[nombre].calculado === "escala_comun") {
+          const calculada = F.escalaComun(opciones.escalas());
+          entrada.placeholder = calculada ? calculada + " (calculada)" : "(vacía)";
+        }
+      }
       const v = validacion();
       // Mensajes junto al campo: debajo de la fila, o al pie de la tarjeta (revisiones, firmas).
       const junto = new Map(); // contenedor -> {errores, avisos} sin repetir
@@ -603,6 +619,7 @@
       marcables = [];
       cajasJunto = new Map();
       calculados = {};
+      aMano = {};
       crecientes = [];
       if (!DATOS || !DEF) {
         panel.replaceChildren(nodo("div", { class: "vacio" }, "El formato no tiene sección de rótulo."));

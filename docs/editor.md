@@ -143,7 +143,7 @@ hacia abajo**, como se lee la columna del rótulo en la hoja:
 6. **Título**.
 7. **Firmas** (sección: DIBUJÓ, DISEÑÓ, REVISÓ, APROBÓ).
 8. **HOJA** y **DE**.
-9. **ESCALA** (calculada).
+9. **ESCALA** (calculada; se puede escribir a mano).
 10. **No. PLANO** y **REV.** (calculada).
 
 El orden sale de las celdas del formato (`formatos/A1_ERCO.json`): cada campo, tabla o panel por
@@ -155,8 +155,10 @@ cada panel funcionan igual que antes.
 
 - Las celdas de varias líneas (Título 3, REVISÓ 2) usan una caja de varios renglones: **una línea
   por renglón**.
-- **ESCALA** y **REV.** son calculadas, de solo lectura, con la misma regla que `componer` (REV.:
-  «0» si existe la emisión 0; si no, la letra más alta entre C, B y A; vacía sin revisiones).
+- **ESCALA** y **REV.** son calculadas, con la misma regla que `componer` (REV.: «0» si existe la
+  emisión 0; si no, la letra más alta entre C, B y A; vacía sin revisiones). REV. es de solo lectura.
+  **ESCALA** se puede escribir (p. ej. «INDICADA»): escrita, sale tal cual; vacía, vuelve a la calculada,
+  que se ve en gris dentro de la caja.
 - **Diseñador y Revisor ya no existen**: la franja del logo de ERCO solo lleva el logo
   (plantilla v3). Un plano.json o proyecto.json viejo que los traiga se abre sin error: se
   ignoran y el panel avisa **una vez** («Aviso: rotulo.disenador, rotulo.revisor: campo(s) que
@@ -452,6 +454,10 @@ primero).
   foto se pide una vez para un cuadrado que cubre el recuadro con cualquier giro: girar no pide otra (no se
   siente lento). Si la foto no cubre todo el recuadro, el aviso ámbar dice qué parte. «Extender a todo el
   layout» no vale con una ventana girada: la foto queda en su recuadro y se avisa.
+- **Cuadrícula (aunque no use la ortofoto)**: casilla del panel Selección de un detalle con ventana. Marcada,
+  el detalle lleva la cuadrícula de la hoja sin la foto (también si el proyecto no tiene ortofoto); en el PDF
+  no entra ninguna imagen. El intervalo y «visible» se cambian en el panel Ortofoto («Cuadrícula de esta
+  hoja»), que aparece aunque no haya ortofoto. Se guarda como `"cuadricula": true` en el detalle.
 - Un proyecto con alguna ventana se guarda como **versión 10**; sin ventanas, sigue en la 8 o la 9.
 
 ## 2e-sexies. Rosas de 8 puntas (proyecto versión 10)

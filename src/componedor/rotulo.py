@@ -3,7 +3,7 @@
 Une tres cosas: la definición de los campos (formato, `rotulo_formato`), los valores del
 plano (texto que escribe el usuario) y los campos calculados:
   - ESCALA ("escala_comun"): la de los detalles si todos tienen la misma ("1:1.000"); si no,
-    "INDICADAS".
+    "INDICADAS". Se puede escribir a mano (p. ej. "INDICADA"): lo escrito manda, como en HOJA.
   - REV. ("ultima_revision"): la letra de mayor `orden` con revisión llena. En A1 ERCO el orden
     es A < B < C < 0: la «0» es la emisión final (para construcción) y A, B, C son emisiones
     previas; con «0», REV. = 0; sin ella, la mayor letra llena entre C, B y A; si
@@ -15,7 +15,7 @@ Valores del plano (todos opcionales; un campo que falta queda vacío, salvo su `
   - tabla con columna_clave (revisiones): [{"ver": "A", "fecha": ..., ...}, ...]; cada
     revisión va en la fila de SU letra (no por orden de llegada); letras repetidas: error.
   - tabla sin columna_clave (firmas): {"<fila>": {"<columna>": ...}}.
-Campos desconocidos, calculados escritos a mano y textos que no caben: error, con TODOS los
+Campos desconocidos, REV. escrita a mano y textos que no caben: error, con TODOS los
 problemas juntos. Los campos retirados del formato ("campos_retirados", p. ej. disenador y
 revisor) no son error: se ignoran con una sola advertencia.
 """
@@ -54,6 +54,8 @@ from componedor.simbolos import (
 from componedor.texto_escala import texto_escala
 
 ESCALAS_DISTINTAS = "INDICADAS"
+# Calculados que se pueden escribir a mano (lo escrito manda; vacío o null: el calculado).
+CALCULADOS_A_MANO = ("escala_comun",)
 
 
 class RotuloInvalido(ValueError):
@@ -121,8 +123,10 @@ def preparar_rotulo(definicion: DefinicionRotulo, valores: dict | None,
         if not isinstance(campo, CampoTexto):
             continue
         donde = f"rotulo.{campo.nombre}"
-        if campo.calculado:
-            if campo.nombre in valores:
+        if campo.calculado and escrito_a_mano(campo, valores):
+            contenido = _contenido(valores[campo.nombre], donde, campo.celda.lineas_max, problemas)
+        elif campo.calculado:
+            if campo.nombre in valores and campo.calculado not in CALCULADOS_A_MANO:
                 problemas.append(f"{donde}: se calcula automáticamente "
                                  f"({_explicar(campo.calculado)}); no se escribe en el plano")
             contenido = _calcular(campo, definicion, escalas, letras)
@@ -302,6 +306,12 @@ def ultima_revision(letras: list[str], orden: tuple[str, ...]) -> str:
     (A1 ERCO: A, B, C, 0: la emisión final «0» manda sobre las previas)."""
     presentes = [l for l in orden if l in letras]
     return presentes[-1] if presentes else ""
+
+
+def escrito_a_mano(campo: CampoTexto, valores: dict) -> bool:
+    """El calculado `campo` (solo los de CALCULADOS_A_MANO, hoy ESCALA) trae un texto escrito a mano."""
+    v = valores.get(campo.nombre)
+    return campo.calculado in CALCULADOS_A_MANO and v is not None and v != ""
 
 
 def escala_comun(escalas: list[float]) -> str:

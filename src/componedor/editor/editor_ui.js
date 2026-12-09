@@ -419,9 +419,17 @@
   const girada = (c) => conVentana(c) && VV.girada(c.ventana);
   const extendida = () => extendidaPedida() && !girada(marcados()[0]);
 
+  /** Los detalles con ventana y «Cuadrícula» que no llevan la ortofoto: su cuadrícula va sin foto. */
+  const soloCuadricula = () => estado.colocaciones.filter((c) => c.cuadricula === true && conVentana(c) &&
+    !(estado.ortofoto && c.ortofoto === true));
+
   function cajasOrtofoto() {
-    const extender = extendida();
-    return marcados().map((c) => {
+    return cajasDe(marcados(), extendida());
+  }
+
+  /** Por cada colocación de `lista`: su página en la hoja y la caja CAD que la cubre (ver cajasOrtofoto). */
+  function cajasDe(lista, extender) {
+    return lista.map((c) => {
       // El mapeo CAD → papel es el de la página ENTERA del paquete; la foto va detrás de lo
       // que se ve (el mismo recorte que el dibujo) o, extendida, de toda el área de dibujo.
       const paginaDetalle = esBloque(c) ? paginaDe(c) : L.paginaEnPapel(c.detalle, c.pos);
@@ -519,7 +527,7 @@
     capaCuadricula.replaceChildren();
     ultimasCuadriculas = [];
     const o = estado.ortofoto;
-    if (!o || !estado.cuadricula.visible) return;
+    if (!estado.cuadricula.visible || (!o && !soloCuadricula().length)) return;
     const panel = PO();
     const intervalo = estado.cuadricula.intervalo_m || (panel && panel.intervalo ? panel.intervalo() : null) || 50;
     const medir = O.medidorCuadricula(FUENTE_ROTULO);
@@ -529,7 +537,8 @@
       .concat(rosa && rosa.visible ? [rosa.rect] : [])
       .concat((etiquetasActuales.textos || []).map((x) => x.celda_mm).filter(Boolean));
     const C = O.CUADRICULA;
-    for (const r of cajasOrtofoto()) {
+    // Las de la ortofoto y, sin foto, las de los detalles con «Cuadrícula» (como componer).
+    for (const r of (o ? cajasOrtofoto() : []).concat(cajasDe(soloCuadricula(), false))) {
       if (!r.caja) continue;
       const otras = estado.colocaciones.filter((c) => c.id !== r.id).map(paginaDe);
       const k = r.mm_por_unidad / 1000;
@@ -1640,7 +1649,8 @@
       b.addEventListener("click", accion);
       botones.appendChild(b);
     }
-    panel.replaceChildren(...filas, seccionVentana(c), casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
+    panel.replaceChildren(...filas, seccionVentana(c), casillaOrtofoto(c), ...casillaCuadricula(c), casillaEscala(c),
+      casillasTitulo(c), botones);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1887,6 +1897,30 @@
     const caja = nodo("div");
     caja.append(fila, nodo("div", { class: "aviso-ortofoto-seleccion " + a.nivel }, a.largo));
     return caja;
+  }
+
+  /** «Cuadrícula» de un detalle con ventana (versión 10): la cuadrícula de la hoja va en su recuadro aunque
+   *  no lleve la ortofoto (solo líneas y coordenadas). [] si no tiene ventana. */
+  function casillaCuadricula(c) {
+    if (!conVentana(c)) return [];
+    const fila = nodo("label", { class: "casilla-ortofoto casilla-cuadricula" });
+    const casilla = nodo("input", { type: "checkbox", id: "usar-cuadricula" });
+    casilla.checked = c.cuadricula === true;
+    fila.title = "La cuadrícula de coordenadas de la hoja va en este recuadro aunque no use la ortofoto. " +
+      "El intervalo es el de la hoja (panel Ortofoto, «De esta hoja»).";
+    casilla.addEventListener("change", () => usarCuadricula(c, casilla.checked));
+    fila.append(casilla, " Cuadrícula (aunque no use la ortofoto)");
+    return [fila];
+  }
+
+  /** Marca o desmarca «Cuadrícula»; al marcarla, prende la cuadrícula de la hoja si estaba apagada. */
+  function usarCuadricula(c, si) {
+    if ((c.cuadricula === true) === !!si) return;
+    if (si) c.cuadricula = true;
+    else delete c.cuadricula;
+    if (si && !estado.cuadricula.visible) estado.cuadricula = Object.assign({}, estado.cuadricula, { visible: true });
+    marcarCambios();
+    actualizar();
   }
 
   /** «Mostrar escala»: la etiqueta «ESC: 1:N» debajo del detalle (en la hoja y en el PDF). */
@@ -3486,6 +3520,7 @@
     ortofoto: () => estado.ortofoto, fijarOrtofoto, cajasOrtofoto,
     cuadriculaHoja: () => estado.cuadricula, fijarCuadricula, nombreHoja: () => estado.hojas[estado.activa].nombre,
     marcadosOrtofoto: () => marcados().length, extendida, coberturaOrtofoto, cuadriculas: () => ultimasCuadriculas,
+    hayCuadriculaSinFoto: () => soloCuadricula().length > 0,
     // Imagen de localización (y su escala): valores del rótulo que no edita el formulario.
     rotuloValor: (campo) => R.valor(estado.rotulo, campo),
     cambiarRotulo: (campo, valor) => {

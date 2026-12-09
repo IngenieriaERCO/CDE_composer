@@ -51,6 +51,8 @@
   const TABLA_FIRMAS = "firmas";
   const COLUMNA_FECHA = "fecha";
   const ESCALAS_DISTINTAS = "INDICADAS";
+  // Como rotulo.CALCULADOS_A_MANO: calculados que se pueden escribir a mano (lo escrito manda).
+  const CALCULADOS_A_MANO = ["escala_comun"];
   // Como firmas.NOMBRE_VALIDO (\w de Python: letras con tildes y ñ, números, «_»).
   const NOMBRE_VALIDO = /^[\p{L}\p{M}\p{N}_-](?:[\p{L}\p{M}\p{N}_ -]*[\p{L}\p{M}\p{N}_-])?$/u;
 
@@ -648,8 +650,8 @@
     for (const [nombre, campo] of Object.entries(definicion.campos)) {
       if (campo.tipo !== "texto") continue;
       const v = valorDe(nombre);
-      if (campo.calculado) {
-        if (v !== undefined) {
+      if (campo.calculado && !escritoAMano(campo, v)) {
+        if (v !== undefined && !CALCULADOS_A_MANO.includes(campo.calculado)) {
           errores.push("rotulo." + nombre + ": se calcula automáticamente (" +
             (EXPLICACIONES[campo.calculado] || campo.calculado) + "); no se escribe en el plano");
         }
@@ -667,6 +669,11 @@
       avisos.push(...r.avisos);
     }
     return { errores, avisos };
+  }
+
+  /** Como rotulo.escrito_a_mano: el calculado (hoy solo ESCALA) trae un valor escrito a mano. */
+  function escritoAMano(campo, v) {
+    return !!campo && CALCULADOS_A_MANO.includes(campo.calculado) && v !== undefined && v !== null && v !== "";
   }
 
   /** El aviso de campos retirados presentes en `valores` (uno para todos), o null. */
@@ -737,6 +744,8 @@
     ultimaRevision,
     numeroConMiles,
     escalaComun,
+    CALCULADOS_A_MANO,
+    escritoAMano,
     revisionesRepresentables,
     letrasLibres,
     ordenRotulo,

@@ -89,7 +89,7 @@ def _python(entorno, valores) -> list[str]:
 
 MALOS = {
     "titulos": "x",
-    "escala": "1:50",
+    "escala": True,
     "rev": "A",
     "hoja": True,
     "de": 2.5,
@@ -120,10 +120,23 @@ def test_los_mismos_problemas_que_python(entorno):
     {"revisiones": [{"ver": 0, "fecha": "06/11/26"}, {"ver": "C"}]},
     {"firmas": {"reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR)"], "firma": "AG"}}},
     {"titulo": "VÍA SUÁREZ – LA GLORIA “TRAMO 1” … €"},
+    {"escala": "INDICADA"},  # la ESCALA se puede escribir a mano (R5)
+    {"escala": ""},  # vacía: la calculada
 ])
 def test_valores_validos_sin_problemas_en_los_dos(entorno, valores):
     assert _python(entorno, valores) == []
     assert js(VALIDAR, {"datos": entorno["datos"], "rotulo": valores})["errores"] == []
+
+
+def test_rev_escrita_sigue_siendo_error_y_escala_no(entorno):
+    """Solo la ESCALA se puede escribir a mano; REV. sigue calculándose siempre (como Python)."""
+    valores = {"escala": "INDICADA", "rev": "B"}
+    r = js(VALIDAR, {"datos": entorno["datos"], "rotulo": valores})
+    assert r["errores"] == _python(entorno, valores)
+    assert len(r["errores"]) == 1 and r["errores"][0].startswith("rotulo.rev: se calcula automáticamente")
+    assert js("return [F.escritoAMano({calculado: 'escala_comun'}, 'INDICADA'), "
+              "F.escritoAMano({calculado: 'escala_comun'}, ''), F.escritoAMano({calculado: 'escala_comun'}, null), "
+              "F.escritoAMano({calculado: 'ultima_revision'}, 'A')];", {}) == [True, False, False, False]
 
 
 def test_caracteres_faltantes_con_los_rangos_de_la_fuente(entorno):

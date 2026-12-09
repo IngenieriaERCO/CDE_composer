@@ -249,7 +249,9 @@
     for (const campo of camposDeTipo(definicion, "texto")) {
       const celda = F.celdaTexto(campo.nombre, campo);
       let c;
-      if (campo.calculado === "escala_comun") c = { contenido: F.escalaComun(entrada.escalas || []) };
+      if (F.escritoAMano(campo, valores[campo.nombre])) {
+        c = contenido(valores[campo.nombre], "rotulo." + campo.nombre, campo.lineas_max); // ESCALA escrita
+      } else if (campo.calculado === "escala_comun") c = { contenido: F.escalaComun(entrada.escalas || []) };
       else if (campo.calculado) c = { contenido: F.ultimaRevision(letras, (definicion.campos.revisiones || { orden: [] }).orden) };
       else if (campo.nombre in valores && !(campo.automatico && vacioTexto(valores[campo.nombre]) &&
         entrada.automaticos && entrada.automaticos[campo.nombre])) {

@@ -225,6 +225,9 @@
     }
   }
 
+  /** La hoja tiene detalles con ventana y «Cuadrícula» sin ortofoto: su cuadrícula se ajusta aquí igual. */
+  const sinFoto = () => !!(UI() && UI().hayCuadriculaSinFoto && UI().hayCuadriculaSinFoto());
+
   /** «De esta hoja»: la cuadrícula de la hoja activa (Fase 13). No cambia la de las otras. */
   function seccionHoja() {
     const c = UI().cuadriculaHoja();
@@ -262,7 +265,7 @@
         ? "El plano usa la ortofoto «" + o.archivo + "» (opacidad " + Math.round(o.opacidad * 100) +
           " %). " + SIN_SERVIDOR
         : SIN_SERVIDOR));
-      if (o) hijos.push(seccionHoja());
+      if (o || sinFoto()) hijos.push(seccionHoja());
       panel.replaceChildren(...hijos);
       return;
     }
@@ -272,6 +275,7 @@
         ? "El plano usa la ortofoto «" + o.archivo + "»: cárguela con «Cargar ortofoto» para verla."
         : "Sin ortofoto. «Cargar ortofoto» elige un GeoTIFF: va detrás de los detalles, recortada a cada uno."));
       if (o) hijos.push(seccionHoja(), botonQuitar("Quitar la ortofoto del proyecto"));
+      else if (sinFoto()) hijos.push(seccionHoja());
       panel.replaceChildren(...hijos);
       return;
     }
@@ -284,6 +288,7 @@
       usar.addEventListener("click", () => cambiarPlano(nuevaParaPlano(null)));
       aviso.appendChild(usar);
       hijos.push(aviso);
+      if (sinFoto()) hijos.push(seccionHoja());
       panel.replaceChildren(...hijos);
       return;
     }

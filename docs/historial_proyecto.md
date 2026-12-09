@@ -3792,7 +3792,7 @@ muestra NADA de su dibujo… mueva el pan o vuelva a exportar el paquete más gr
   ahora lo que agrega `nombres_paquete.nombre_paquete`: el hash de un nombre recortado, `_1-N`, `_p<6>`, `_t` y el
   `_2` de un id repetido. Sin `_1-N` no se toca nada. Los títulos ya guardados no cambian: se corrigen a mano.
 
-### Ventanas con pan y giro — R4: ortofoto y cuadrícula giradas (2026-12-08, en prueba)
+### Ventanas con pan y giro — R4: ortofoto y cuadrícula giradas (2026-12-08, commit ed4e6e2)
 
 Pedido: que un detalle con ventana girada lleve ortofoto y cuadrícula (antes, error «llega en R4»). Decisión del
 usuario: en los lados, las etiquetas horizontales van por fuera a 1 mm del recuadro aunque pasen la franja de
@@ -3819,3 +3819,34 @@ usuario: en los lados, las etiquetas horizontales van por fuera a 1 mm del recua
   del recuadro); `editor.css`.
 - Sin giro: mismo PDF que antes (plano real de la vía, hoja 01, comparado imagen por imagen, trazo por trazo y
   texto por texto).
+
+### R5 (en curso): cuadrícula sin ortofoto y ESCALA escrita a mano (2026-12-09, sin commit)
+
+Al armar el plano de la vía (PRGD-26-1377_CIV-PL-107-A, `editor/VIA_PRGD_107.json`, 4 hojas) salieron dos
+faltantes. Decisiones del usuario:
+
+- **Cuadrícula sin ortofoto**: las plantas de la vía llevan cuadrícula de coordenadas pero no foto. Hasta hoy la
+  cuadrícula solo salía con la ortofoto, y el plano usaba el truco de una ortofoto con opacidad 0 (que metía
+  imágenes invisibles). Ahora un detalle con ventana puede llevar `"cuadricula": true` (solo versión 10):
+  - `plano.py`: `DetallePlano.cuadricula` y `Plano.cuadricula_hoja` (la de la hoja, leída aunque no haya
+    ortofoto, en `plano_proyecto.py`). Errores: fuera de la 10, sin ventana o no booleano.
+  - `componer.py`: `cuadricula_de_hoja` (la de la hoja; si no, la de la ortofoto; si no, la de componedor.json),
+    `_armar_cuadricula_sola` y `_dibujar_cuadriculas` (lo que antes estaba dentro de `_cuadricula_rosa_y_fondos`,
+    ahora compartido; mismos obstáculos con `_obstaculos_cuadricula`). Sin imágenes; misma verificación de trazos.
+    Un plano con ortofoto que ningún detalle usa ya no avisa «ningún detalle la usa» si alguno tiene la casilla.
+    Cuadrícula de la hoja apagada: sale sin ella, con aviso.
+  - Editor: casilla «Cuadrícula (aunque no use la ortofoto)» en el panel Selección de un detalle con ventana
+    (`editor_ui.js`); la sección «Cuadrícula de esta hoja» del panel Ortofoto aparece sin ortofoto
+    (`editor_panel_ortofoto.js`); leer/guardar la casilla y la cuadrícula de la hoja sin ortofoto
+    (`editor_logica.js`, `editor_proyecto.js`; sin ortofoto, la cuadrícula de la hoja solo se guarda si algún
+    detalle de la hoja tiene la casilla, como antes).
+- **ESCALA a mano**: el original dice «INDICADA» (singular) y el cálculo da «INDICADAS». `escala` ahora se puede
+  escribir: escrita, sale tal cual; vacía o sin escribir, la calculada (`rotulo.CALCULADOS_A_MANO`). REV. escrita
+  sigue siendo error. Editor: la caja ESCALA es editable, con la calculada en gris (`editor_panel_rotulo.js`,
+  `editor_formularios.js`, `editor_vista_previa.js`).
+- Plano de la vía: sin ortofoto, `"cuadricula": true` en las 3 plantas (50 m en la hoja 01, 20 m en la 02) y
+  `"escala": "INDICADA"` en las 4 hojas. En el PDF: solo la imagen de localización y el logo por hoja.
+- Pruebas: **2029 pasan** y 1 se salta (antes 2010). Nuevas: `test_cuadricula_sin_ortofoto.py` (7), 2 en `test_editor_ventana_js.py`, y casos en
+  `test_rotulo.py`, `test_editor_formularios_js.py` y `test_editor_vista_previa_js.py`.
+- Pendiente para CDE_Extractor (no se hizo): que el Exportador calcule la caja de lo dibujado (la sección típica
+  se rechazaba por 2,2 mm de un sombreado EARTH; el usuario corrigió el DXF).

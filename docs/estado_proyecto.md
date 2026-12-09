@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-07)
+# Estado del proyecto (2026-12-09)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -44,9 +44,10 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | R1 (ventanas) | Proyecto v10: «ventana» por detalle (recuadro fijo, pan y giro) en `componer` | a3ae1fc |
 | R2 (ventanas) | El editor abre y guarda la v10: giro (casillero y manija), pan (números y Ctrl + arrastrar), varias ventanas del mismo paquete | b9d6fe1 |
 | R3 (ventanas) | Rosas de 8 puntas en la hoja: sueltas o de un detalle (giran con su ventana + ajuste), en `componer` y en el editor | commit afdd157 |
-| R4 (ventanas) | Ortofoto y cuadrícula en ventanas giradas (`componer` y editor) | (sin commit, en prueba) |
+| R4 (ventanas) | Ortofoto y cuadrícula en ventanas giradas (`componer` y editor) | ed4e6e2 |
+| R5 (ventanas) | Cuadrícula sin ortofoto (`"cuadricula": true`) y ESCALA escrita a mano; plano de la vía | commit en dev (2026-12-09, sin push) |
 
-## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1), R3 (afdd157) y R4 (en prueba, 2026-12-08)
+## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1), R3 (afdd157), R4 (ed4e6e2) y R5 (2026-12-09)
 
 Meta: armar el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original. Plan aprobado: R1
 modelo y `componer`; R2 editor; R3 rosa de 8 puntas (geometría que dará el usuario) por detalle y
@@ -89,7 +90,7 @@ que girar nunca obliga a volver a exportar.
 - Ajustes después de R3 (commit 3a3dd2a): la rosa de un detalle se mueve con su recuadro (arrastrar,
   flechas, «Centro X/Y», «Centrar»), no con el pan (Ctrl + arrastrar) ni con el giro; y el título por defecto
   ya no lleva el sufijo del paquete (`_1-500_pb4a909_t` → «PLANTA GENERAL»).
-- R4 hecha (sin commit, en prueba): ortofoto y cuadrícula en un detalle con ventana girada.
+- R4 hecha (commit ed4e6e2): ortofoto y cuadrícula en un detalle con ventana girada.
   - Foto (`ortofoto_girada.py`): los mosaicos se arman en el marco del dibujo sin girar (la caja que cubre el
     recuadro con cualquier esquina), a los mismos ppp; solo los que tocan el recuadro se leen y se ponen. Van en
     una página auxiliar que se pone girada y recortada al recuadro (como el dibujo): los JPEG siguen tal cual.
@@ -110,8 +111,27 @@ que girar nunca obliga a volver a exportar.
     giro»). En Edge (`data/verificacion/verificar_r4.mjs`): 22 comprobaciones, todo bien.
 - Pruebas R4: **2010 pasan** y 1 se salta (antes 1979): `test_componer_ortofoto_girada.py` (14),
   `test_cuadricula_girada.py` (9) y `test_editor_ortofoto_girada_js.py` (8).
-- Pendiente: R5 (armar la vía —la hoja 02 con una rosa a 60,7° junto a la ventana de 59,4° y otra a 0°— y
-  confirmar `SIGNO_GIRO` contra el original).
+- R5 hecha (commit en dev, 2026-12-09): el plano de la vía armado en `editor/VIA_PRGD_107.json` (4 hojas, fuera de git);
+  `SIGNO_GIRO` = +1 confirmado contra el original. Dos agregados pedidos por el usuario:
+  - **Cuadrícula sin ortofoto**: `"cuadricula": true` en un detalle con ventana (v10) lleva la cuadrícula de la
+    hoja sin foto (sin imágenes en el PDF). En el editor, casilla «Cuadrícula (aunque no use la ortofoto)». El
+    plano de la vía ya no usa el truco de la ortofoto con opacidad 0.
+  - **ESCALA a mano**: escrita (p. ej. «INDICADA», como el original), sale tal cual; vacía, la calculada.
+  - Compuesto: 4 páginas, 6 avisos (traslape planta/tabla de curvas y tabla de volúmenes sobre la planta, como
+    en el original; etiquetas de cuadrícula omitidas en la hoja 02; ~7,5 % en blanco en `seccion_k0_208` y
+    `seccion_tipica`).
+  - Hoja 02 con el perfil longitudinal (`VIA_PERFIL_1-380`, ventana 606,15 × 173,4 mm, sin «ESC»: no cabe) y las
+    plantas con el eje y las abscisas dentro del paquete (`VIA_PLANTA_EJE_*`). Los paquetes `VIA_EJE_*` sueltos
+    se descartaron: el Exportador no garantizaba su escala (1:500,05 y 1:200,007).
+- Pruebas R5: **2028 pasan**, 1 se salta y **1 intermitente** (antes 2010):
+  `test_componer_ortofoto_girada.py::test_la_foto_queda_donde_el_dibujo_pone_cada_punto[0]` (de R4) falla a
+  veces porque no se puede escribir la copia reducida de la ortofoto en la carpeta temporal de Windows (probable
+  bloqueo del archivo por el antivirus o Netskope). Falló en la suite completa y una vez sola; después pasó en 7
+  corridas seguidas. Fuera de pytest no se reproduce, ni con una ruta igual de larga.
+- Pendientes: sin símbolo para «CENTRO DE TRANSFORMACIÓN» y el de módulos distinto (se dejan así);
+  CDE_Extractor: que el Exportador calcule la caja de lo dibujado (la caja que informa del perfil no coincide
+  con su matriz); mostrar el error completo de Windows en la advertencia «No se pudo escribir la copia
+  reducida de la ortofoto» (hoy pytest lo corta y no se ve la causa).
 
 ## Copia automática de planos grandes (2026-12-07)
 

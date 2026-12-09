@@ -436,12 +436,13 @@
       }
       if (c.ventana) { // versión 10: recuadro fijo con pan y giro (sin posicion_mm ni margen)
         if (c.original && c.ventanaLeida && V.igual(c.ventana, c.ventanaLeida) && etiqueta === etiquetaOriginal &&
-            igualOrtofoto(c) && igualTitulo(c)) {
+            igualOrtofoto(c) && igualTitulo(c) && (c.cuadricula === true) === (c.original.cuadricula === true)) {
           return JSON.parse(JSON.stringify(c.original));
         }
         const d = { id: c.id, manifiesto: c.detalle.manifiesto, ventana: V.paraGuardar(c.ventana, zona) };
         if (etiqueta === false) d.etiqueta_escala = false;
         if (usaOrtofoto(c)) d.ortofoto = true;
+        if (c.cuadricula === true) d.cuadricula = true; // la cuadrícula de la hoja, aunque no use la ortofoto
         if (c.zona) d.origen = { zona: c.zona.nombre };
         if (c.titulo) d.titulo = TT.paraGuardar(c.titulo);
         return d;
@@ -721,6 +722,20 @@
         return;
       }
       let colocacion = null;
+      if (item.cuadricula !== undefined) { // versión 10, solo con ventana (como plano._detalle)
+        if (!conVentanas) {
+          errores.push(donde + ".cuadricula: solo existe en la versión 10 del proyecto.");
+          return;
+        }
+        if (typeof item.cuadricula !== "boolean") {
+          errores.push(donde + ".cuadricula: se esperaba true o false.");
+          return;
+        }
+        if (item.cuadricula && item.ventana === undefined) {
+          errores.push(donde + ".cuadricula: solo va en un detalle con \"ventana\" (la cuadrícula se recorta a su recuadro).");
+          return;
+        }
+      }
       if (item.ventana !== undefined) { // versión 10: recuadro fijo con pan y giro
         colocacion = colocacionConVentana(item, donde, detalle, zona, conVentanas, errores, avisos);
         if (!colocacion) return;
@@ -869,8 +884,10 @@
       avisos.push("'" + item.id + "': el recuadro de su ventana se salía del área de dibujo: su centro se movió a (" +
         dentro.centro[0].toFixed(2) + ", " + dentro.centro[1].toFixed(2) + ") mm.");
     }
-    return { id: item.id, detalle, ventana: dentro, ventanaLeida: movida ? null : V.clonar(dentro),
+    const c = { id: item.id, detalle, ventana: dentro, ventanaLeida: movida ? null : V.clonar(dentro),
       pos: V.origenPagina(dentro, detalle), original: item, posOriginal: null };
+    if (item.cuadricula === true) c.cuadricula = true; // «Cuadrícula» (aunque no use la ortofoto)
+    return c;
   }
 
   /**

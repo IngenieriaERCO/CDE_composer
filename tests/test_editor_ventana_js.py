@@ -240,3 +240,40 @@ def test_planos_8_y_9_no_cambian_y_pasar_a_ventana_da_la_10(entorno_editor):  # 
     salida = json.loads(r["cambiado"])
     assert salida["version"] == 10 and "posicion_mm" not in salida["hojas"][0]["detalles"][0]
 
+
+
+# --- «Cuadrícula» de un detalle sin ortofoto -------------------------------------------------------
+
+def test_cuadricula_del_detalle_sin_ortofoto_ida_y_vuelta(entorno_editor):  # noqa: F811
+    carpeta, datos = entorno_editor
+    con = dict(_detalle(datos), cuadricula=True)
+    proyecto = _proyecto(datos, [con, _detalle(datos, "a_2", centro=(300.0, 450.0))],
+                         cuadricula={"visible": True, "intervalo_m": 20})
+    r = _p("""
+      const l = P.leerProyecto(JSON.stringify(entrada.proyecto), entrada.datos);
+      if (l.errores.length) return {errores: l.errores};
+      const hojas = l.hojas.map((h) => ({nombre: h.nombre, colocaciones: h.resultado.colocaciones, tablas: h.tablas,
+        cuadricula: h.cuadricula, extra: {original: h.resultado.original, rotulo: h.resultado.rotulo}}));
+      return {errores: l.errores, cuadricula: l.hojas[0].cuadricula,
+        marcas: l.hojas[0].resultado.colocaciones.map((c) => c.cuadricula === true),
+        texto: P.serializarProyecto(hojas, entrada.datos, {})};""", {"proyecto": proyecto, "datos": datos})
+    assert r["errores"] == [] and r["marcas"] == [True, False]
+    assert r["cuadricula"]["visible"] is True and r["cuadricula"]["intervalo_m"] == 20
+    salida = json.loads(r["texto"])
+    assert salida == proyecto  # sin ortofoto la cuadrícula de la hoja y la del detalle se guardan igual
+    ruta = carpeta / "editor" / "obra.json"
+    ruta.write_text(r["texto"], encoding="utf-8")
+    p = leer_proyecto(ruta)
+    assert p.problemas == [] and [d.cuadricula for d in p.hojas[0].plano.detalles] == [True, False]
+
+
+def test_cuadricula_del_detalle_errores(entorno_editor):  # noqa: F811
+    _, datos = entorno_editor
+    r = _leer_y_guardar(datos, _proyecto(datos, [dict(_detalle(datos), cuadricula="si")]))
+    assert any("cuadricula" in e and "true o false" in e for e in r["errores"])
+    sin_ventana = {"id": "a", "manifiesto": datos["detalles"][0]["manifiesto"], "posicion_mm": [30, 40],
+                   "cuadricula": True}
+    r = _leer_y_guardar(datos, _proyecto(datos, [sin_ventana]))
+    assert any("cuadricula" in e and "ventana" in e for e in r["errores"])
+    r = _leer_y_guardar(datos, _proyecto(datos, [sin_ventana], version=9))
+    assert any("cuadricula: solo existe en la versión 10" in e for e in r["errores"])

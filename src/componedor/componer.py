@@ -41,7 +41,8 @@ cuadrícula → rosa → fondos blancos → detalles → imagen de localización
 
 Versión 10 (R4): en un detalle con ventana girada, la ortofoto y la cuadrícula giran con el dibujo y
 se recortan al recuadro (ortofoto_girada.py, cuadricula_girada.py). «Extender» no vale con él: la
-foto queda en su recuadro (con aviso).
+foto queda en su recuadro (con aviso). Un detalle con ventana y "cuadricula": true lleva la cuadrícula
+de su hoja aunque no use la ortofoto (`_CuadriculaSola`): las mismas líneas y etiquetas, sin imágenes.
 
 Imagen de localización (localizacion.py): un campo "imagen" del rótulo; el original si existe y
 coincide (y deja la copia `<plano>_localizacion.<ext>`), si no la copia (con aviso); ajustada al
@@ -265,6 +266,16 @@ class _Ortofoto:
 
 
 @dataclass
+class _CuadriculaSola:
+    """Versión 10: la cuadrícula de los detalles con ventana y "cuadricula": true que no llevan la
+    ortofoto. Solo líneas y etiquetas (no mete imágenes); mismas reglas que la de la ortofoto."""
+    detalles: list[DetalleOrtofoto]  # solo su geometría (recuadro, matriz, giro)
+    intervalo_m: float
+    obstaculos: list = field(default_factory=list)
+    paginas: dict = field(default_factory=dict)  # id → lo que ocupa cada detalle (obstáculos)
+
+
+@dataclass
 class _Textos:
     """Lo que se escribe en el rótulo (textos y símbolos de convenciones) y con qué fuente."""
     fuente: Fuente | None = None
@@ -334,7 +345,8 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
         if localizacion is not None:
             advertencias += localizacion.avisos
         ortofoto = None
-        if plano.ortofoto is not None and not usan_ortofoto:
+        solo_cuadricula = any(d.cuadricula for d in plano.detalles)
+        if plano.ortofoto is not None and not usan_ortofoto and not solo_cuadricula:
             advertencias.append(f"El plano tiene la ortofoto «{plano.ortofoto.archivo.name}», "
                                 f"pero ningún detalle la usa («Usar ortofoto» en el editor): "
                                 f"sale sin ella.")
@@ -345,8 +357,14 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
                                        advertencias)
             # Las etiquetas de la cuadrícula esquivan las tablas (que tapan con su fondo blanco).
             ortofoto.obstaculos += [t.rect for t in tablas] + [caja for _, caja in rosas]
+        sola = _armar_cuadricula_sola(plano, formato, colocados, eleccion is not None,
+                                      config_ortofoto or ConfigOrtofoto(), destino_rosa, textos,
+                                      advertencias)
+        if sola is not None:
+            sola.obstaculos += [t.rect for t in tablas] + [caja for _, caja in rosas]
         resultado = _componer_y_verificar(formato, colocados, salida, guias, destino_rosa,
-                                          textos, ortofoto, localizacion, tablas, (geo_rosas, rosas))
+                                          textos, ortofoto, localizacion, tablas, (geo_rosas, rosas),
+                                          sola)
     finally:
         for doc in documentos.values():
             doc.close()
@@ -355,14 +373,14 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
     if resultado.ortofoto is not None:
         advertencias += resultado.ortofoto.avisos
         resultado.extendida = ortofoto.extendida
-        for c in resultado.cuadriculas:
-            advertencias += c.avisos
-        if eleccion.origen == "original":
-            try:
-                resultado.copia = _copia(plano, ortofoto)
-            except (OSError, ValueError) as e:  # el PDF ya está: la copia no lo invalida
-                advertencias.append(f"No se pudo escribir la copia reducida de la ortofoto en "
-                                    f"«{carpeta_copia(plano.ruta_copia)}»: {e}")
+    for c in resultado.cuadriculas:  # las de la ortofoto y las de los detalles sin foto
+        advertencias += c.avisos
+    if resultado.ortofoto is not None and eleccion.origen == "original":
+        try:
+            resultado.copia = _copia(plano, ortofoto)
+        except (OSError, ValueError) as e:  # el PDF ya está: la copia no lo invalida
+            advertencias.append(f"No se pudo escribir la copia reducida de la ortofoto en "
+                                f"«{carpeta_copia(plano.ruta_copia)}»: {e}")
     resultado.advertencias = advertencias
     resultado.rotulo = valores
     resultado.etiquetas = [t.ruta.split(".", 1)[1] for t in textos.etiquetas
@@ -458,15 +476,49 @@ def _armar_ortofoto(plano: Plano, formato: Formato, colocados: list[tuple], elec
         extender = False
     region = formato.zonas[ZONA] if extender else None
     rosa = destino_rosa if isinstance(destino_rosa, tuple) else None
-    # Las etiquetas ESC, con la caja que se les reservó (la misma que usa el editor).
-    obstaculos = ([rosa] if rosa else []) + [t.celda_mm or t.rect() for t in textos.etiquetas]
-    no_editables = [r for nombre, r in formato.zonas.items() if nombre != ZONA]
     return _Ortofoto(eleccion, [_detalle_ortofoto(a, c, region) for a, c in marcados], config,
                      o.opacidad,
                      (o.intervalo_m or config.cuadricula_intervalo_m) if o.cuadricula else None,
-                     obstaculos + no_editables, rosa,
+                     _obstaculos_cuadricula(formato, rosa, textos), rosa,
                      [c.ocupado for d, _, _, c in colocados if not d.ortofoto] if extender else [],
                      {c.id: c.ocupado for *_, c in colocados}, extender)
+
+
+def _obstaculos_cuadricula(formato: Formato, rosa: RectMM | None, textos: "_Textos") -> list:
+    """Lo que las etiquetas de la cuadrícula esquivan: la rosa del rótulo, las etiquetas ESC (con la
+    caja que se les reservó, la misma que usa el editor) y las zonas no editables del formato."""
+    obstaculos = ([rosa] if rosa else []) + [t.celda_mm or t.rect() for t in textos.etiquetas]
+    return obstaculos + [r for nombre, r in formato.zonas.items() if nombre != ZONA]
+
+
+def cuadricula_de_hoja(plano: Plano) -> tuple[bool, float | None]:
+    """(visible, intervalo_m) de la cuadrícula de la hoja: la suya (proyecto versión 8 en adelante) o,
+    sin ella, la de la ortofoto; sin ninguna de las dos, apagada."""
+    if plano.cuadricula_hoja is not None:
+        return plano.cuadricula_hoja
+    if plano.ortofoto is not None:
+        return plano.ortofoto.cuadricula, plano.ortofoto.intervalo_m
+    return False, None
+
+
+def _armar_cuadricula_sola(plano: Plano, formato: Formato, colocados: list[tuple], con_foto: bool,
+                           config: ConfigOrtofoto, destino_rosa, textos: "_Textos",
+                           advertencias: list[str]) -> "_CuadriculaSola | None":
+    """Los detalles con "cuadricula": true que no llevan la ortofoto (sin foto en el plano, o sin «Usar
+    ortofoto»): su cuadrícula, con el intervalo de la hoja. None si no hay ninguno o está apagada."""
+    sueltos = [(a, c) for d, a, _, c in colocados if d.cuadricula and not (con_foto and d.ortofoto)]
+    if not sueltos:
+        return None
+    visible, intervalo = cuadricula_de_hoja(plano)
+    if not visible:
+        advertencias.append(f"{len(sueltos)} detalle(s) con «Cuadrícula» ({', '.join(c.id for _, c in sueltos)}), "
+                            f"pero la cuadrícula de la hoja está apagada: salen sin ella.")
+        return None
+    rosa = destino_rosa if isinstance(destino_rosa, tuple) else None
+    return _CuadriculaSola([_detalle_ortofoto(a, c) for a, c in sueltos],
+                           intervalo or config.cuadricula_intervalo_m,
+                           _obstaculos_cuadricula(formato, rosa, textos),
+                           {c.id: c.ocupado for *_, c in colocados})
 
 
 def _copia(plano: Plano, o: _Ortofoto) -> InformeCopia:
@@ -781,7 +833,8 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                           ortofoto: _Ortofoto | None = None,
                           localizacion: ImagenLocalizacion | None = None,
                           tablas: list[TablaColocada] = (),
-                          rosas: tuple = (None, [])) -> ResultadoComposicion:
+                          rosas: tuple = (None, []),
+                          cuadricula_sola: _CuadriculaSola | None = None) -> ResultadoComposicion:
     textos = textos or _Textos()
     geo_rosas, rosas_hoja = rosas
     cajas_rosas: list[RectMM] = []
@@ -824,6 +877,12 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                 # la rosa y los fondos son parte de la hoja base (antes de los detalles).
                 imagenes_base += (len(base.get_image_info()) - imagenes_antes
                                   - len(informe_orto.mosaicos))
+                trazos_base = peso_trazos(base.get_drawings())
+            if cuadricula_sola is not None:
+                # Sin foto: solo trazos y etiquetas en la hoja base, debajo de los detalles.
+                s = cuadricula_sola
+                cuadriculas += _dibujar_cuadriculas(base, formato, s.detalles, s.intervalo_m, s.obstaculos,
+                                                    s.paginas, textos.fuente)
                 trazos_base = peso_trazos(base.get_drawings())
             trazos_por_detalle = []
             pesos: dict[int, int] = {}  # por documento: varias ventanas del mismo paquete, una vez
@@ -892,22 +951,33 @@ def _cuadricula_rosa_y_fondos(base: pymupdf.Page, formato: Formato, o: "_Ortofot
     foto la tapa y, en modo extendido, el fondo blanco de cada detalle sin ortofoto."""
     cuadriculas = []
     if o.intervalo_m is not None:
-        for d in o.detalles:
-            otras = [r for ident, r in o.paginas.items() if ident != d.id]
-            if d.giro is not None:
-                c = armar_girada(d.id, d.giro.recuadro_mm, d.giro.centro_mm, d.giro.angulo, d.ocupado,
-                                 d.matriz, d.mm_por_unidad, o.intervalo_m, o.obstaculos + otras,
-                                 formato.marco, fuente)
-            else:
-                c = armar_cuadricula(d.id, d.recorte, d.ocupado, d.matriz, d.mm_por_unidad,
-                                     o.intervalo_m, o.obstaculos + otras, formato.marco, fuente)
-            dibujar_cuadricula(base, formato.alto_mm, c, fuente)
-            cuadriculas.append(c)
+        cuadriculas = _dibujar_cuadriculas(base, formato, o.detalles, o.intervalo_m, o.obstaculos, o.paginas,
+                                           fuente)
     if o.rosa is not None and any(_interseccion(o.rosa, d.visible) for d in o.detalles):
         redibujar_rosa(base, formato, o.rosa)
     for pagina in o.fondos:
         base.draw_rect(rect_papel_a_pdf(pagina, formato.alto_mm), color=None, fill=(1, 1, 1),
                        width=0)
+    return cuadriculas
+
+
+def _dibujar_cuadriculas(base: pymupdf.Page, formato: Formato, detalles: list[DetalleOrtofoto],
+                         intervalo_m: float, obstaculos: list, paginas: dict,
+                         fuente: Fuente | None = None) -> list[InformeCuadricula]:
+    """La cuadrícula de cada detalle (recta o girada con su ventana), dibujada en la hoja base. Sus
+    etiquetas esquivan los obstáculos y lo que ocupan los demás detalles."""
+    cuadriculas = []
+    for d in detalles:
+        otras = [r for ident, r in paginas.items() if ident != d.id]
+        if d.giro is not None:
+            c = armar_girada(d.id, d.giro.recuadro_mm, d.giro.centro_mm, d.giro.angulo, d.ocupado,
+                             d.matriz, d.mm_por_unidad, intervalo_m, obstaculos + otras,
+                             formato.marco, fuente)
+        else:
+            c = armar_cuadricula(d.id, d.recorte, d.ocupado, d.matriz, d.mm_por_unidad,
+                                 intervalo_m, obstaculos + otras, formato.marco, fuente)
+        dibujar_cuadricula(base, formato.alto_mm, c, fuente)
+        cuadriculas.append(c)
     return cuadriculas
 
 

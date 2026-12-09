@@ -129,17 +129,22 @@
     return { version: proyecto.version, hojas: errores.length ? [] : hojas, ortofoto, errores };
   }
 
-  /** La cuadrícula de una hoja leída: {visible, intervalo_m, escrita: la de su archivo o undefined}. */
+  /** La cuadrícula escrita en el archivo como {visible, intervalo_m} (para comparar). */
+  const deEscrita = (e) => ({ visible: e.visible === true, intervalo_m: typeof e.intervalo_m === "number" ? e.intervalo_m : null });
+
+  /** La cuadrícula de una hoja leída: {visible, intervalo_m, escrita: la de su archivo o undefined}. Sin
+   *  ortofoto vale la escrita: la usan los detalles con ventana y «Cuadrícula» (versión 10). */
   function cuadriculaLeida(resultado, escrita) {
-    return Object.assign(O.cuadriculaDe(resultado.ortofoto), { escrita: clonar(escrita) });
+    const base = !resultado.ortofoto && esObjeto(escrita) ? deEscrita(escrita) : O.cuadriculaDe(resultado.ortofoto);
+    return Object.assign(base, { escrita: clonar(escrita) });
   }
 
-  /** "cuadricula" de la hoja para guardar; undefined si es la del proyecto y no la traía escrita. */
-  function cuadriculaParaGuardar(c, ortofoto) {
-    if (!c || !ortofoto) return undefined;
-    if (esObjeto(c.escrita) && O.igualCuadricula(c, { visible: c.escrita.visible === true,
-      intervalo_m: typeof c.escrita.intervalo_m === "number" ? c.escrita.intervalo_m : null })) return clonar(c.escrita);
-    if (c.escrita === undefined && O.igualCuadricula(c, O.cuadriculaDe(ortofoto))) return undefined;
+  /** "cuadricula" de la hoja para guardar; undefined si es la del proyecto y no la traía escrita. Sin
+   *  ortofoto solo se guarda si algún detalle de la hoja la usa (`conCasilla`: «Cuadrícula», versión 10). */
+  function cuadriculaParaGuardar(c, ortofoto, conCasilla) {
+    if (!c || (!ortofoto && !conCasilla)) return undefined;
+    if (esObjeto(c.escrita) && O.igualCuadricula(c, deEscrita(c.escrita))) return clonar(c.escrita);
+    if (c.escrita === undefined && O.igualCuadricula(c, O.cuadriculaDe(ortofoto || null))) return undefined;
     const s = { visible: c.visible };
     if (c.intervalo_m !== null) s.intervalo_m = c.intervalo_m;
     return s;
@@ -178,7 +183,8 @@
         if (!lista.has(e.id)) lista.set(e.id, e);
       }
       if (zonas.length) hoja.zonas = zonas;
-      const cuadricula = cuadriculaParaGuardar(h.cuadricula, comun.ortofoto);
+      const conCasilla = o.detalles.some((d) => esObjeto(d) && d.cuadricula === true);
+      const cuadricula = cuadriculaParaGuardar(h.cuadricula, comun.ortofoto, conCasilla);
       if (cuadricula !== undefined) hoja.cuadricula = cuadricula;
       if (o.rosa_vientos !== undefined) hoja.rosa_vientos = o.rosa_vientos;
       if (o.rotulo !== undefined) hoja.rotulo = o.rotulo;

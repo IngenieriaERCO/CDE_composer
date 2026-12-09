@@ -171,7 +171,7 @@ falta queda vacío, salvo su valor por defecto. `null` o `""` dejan la celda vac
 | `no_plano` | texto | No. PLANO. **Automático** igual: el de la hoja anterior con su último número sumado en 1. |
 | `notas` | objeto | `{"archivos": [...], "adicionales": [...]}`: notas numeradas (ver «Notas»). |
 | `convenciones` | lista (máx. 24) | `[{"simbolo": "corte"}, {"simbolo": "via_existente", "descripcion": "…"}]` (ver «Convenciones»). |
-| `escala` | **calculada** | No se escribe: es la escala de los detalles si todos tienen la misma (`1:1.000`), si no `INDICADAS`. |
+| `escala` | **calculada** o texto | Vacía o sin escribir: es la escala de los detalles si todos tienen la misma (`1:1.000`), si no `INDICADAS`. Escrita (p. ej. `"INDICADA"`), sale tal cual: es la única calculada que se puede escribir a mano. |
 | `rev` | **calculada** | No se escribe: si hay una revisión con `ver` "0" (emisión final, para construcción), REV. = 0; si no, la mayor letra llena entre C, B y A (emisiones previas); sin revisiones, vacía. Orden en el formato: A < B < C < 0. |
 
 **Revisiones**: cada revisión lleva su propia letra `"ver"` (`"0"`, `"A"`, `"B"` o `"C"`) y
@@ -925,6 +925,12 @@ cae fuera del recuadro no se ve.
   y se avisa cuánto («~N % del recuadro sale en blanco»), igual que el aviso naranja del editor.
 - En el PDF el detalle sigue siendo vector: se recorta al recuadro y se gira en el propio contenido.
   `componer` verifica que los puntos de sus trazos quedaron donde los lleva la ventana (±0,1 mm).
+- `"cuadricula": true` (opcional, solo con `ventana`): el detalle lleva la **cuadrícula de la hoja** aunque
+  no use la ortofoto (o el proyecto no tenga ortofoto): mismas líneas y etiquetas que con la foto, pero
+  **sin ninguna imagen** en el PDF. El intervalo es el de la `cuadricula` de la hoja (o el de la ortofoto del
+  proyecto; sin ninguna de las dos, `cuadricula_intervalo_m` de componedor.json, visible). Si la cuadrícula
+  de la hoja está apagada, sale sin ella y se avisa. Un plano con ortofoto en el que ningún detalle la usa
+  pero alguno tiene `"cuadricula": true` ya no da el aviso «ningún detalle la usa».
 
 El editor abre y guarda la versión 10 (subfase R2; ver docs/editor.md, «Ventana de un detalle»). Un
 proyecto se guarda como 10 solo si algún detalle tiene ventana o alguna hoja tiene rosas de 8 puntas; si no,
