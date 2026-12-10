@@ -362,6 +362,14 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 
 ## Pendientes
 
+- **Versionar algunos scripts de Edge (sin empezar).** Hoy `data/verificacion/*.mjs` (55 scripts y 29 `.py`
+  de apoyo) están fuera de git: uno tiene nombres y una matrícula reales (`verificar_personas.mjs`), varios
+  nombran proyectos y archivos de ERCO, 32 leen `data/input/` y 4 planos de `editor/`, la ruta de Edge está
+  fija, y la carpeta mezcla código y resultados (1,2 GB). Alcance acordado: solo 4 o 5 scripts de los que se
+  siguen usando (ventanas, rosas, recuadro, ventana en un pendiente, deshacer), en `tools/edge/` (no en
+  `tests/`: pytest no los corre); un módulo común (CDP, arrancar el servidor y Edge, ruta de Edge por variable
+  de entorno); datos sintéticos (DXF y paquetes como los de pytest, nombres ficticios); los resultados siguen
+  en `data/verificacion/` (ignorada).
 - **Opcional: `revisar-instalacion` más completo.** Que cuente los DXF de la carpeta de bloques
   (`carpeta_bloques`) y revise la de ortofotos. Hoy no las mira; la guía corta
   ([instalar_paso_a_paso.md](instalar_paso_a_paso.md)) le pide a quien instala que las revise a mano.
