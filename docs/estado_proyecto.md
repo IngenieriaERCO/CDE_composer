@@ -79,6 +79,11 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
   - Edge: `data/verificacion/verificar_deshacer.mjs` (cada paso deshecho y rehecho deja el plano idéntico).
 - Pruebas: **2089 pasan** y 1 se salta (2068 con la ventana en un pendiente; 21 nuevas de
   `test_editor_deshacer_js.py`).
+- `verificar_recuadro.mjs` (Edge, fuera de git) fallaba en «no se agranda más allá del bloque completo»: era
+  una **prueba vieja**, escrita para f1ab555 (el recuadro no pasaba del bloque). Desde 5da4b4c el recuadro se
+  agranda a propósito hasta el borde del área de dibujo; el editor estaba bien. El paso ahora comprueba eso
+  (llega a `EditorRecuadro.limiteDeArea` ±0,01 mm, su página al borde del área y el aviso «va más allá del
+  dibujo» en Selección) y el doble clic en un tirador; pasa todo.
 
 ## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1), R3 (afdd157), R4 (ed4e6e2) y R5 (2026-12-09)
 
@@ -357,8 +362,6 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 
 ## Pendientes
 
-- **`verificar_recuadro.mjs` (Edge, fuera de git)** falla en «no se agranda más allá del bloque completo»;
-  falla igual con el código de 2e3b203, así que es anterior a la ventana en un pendiente. Sin revisar.
 - **Opcional: `revisar-instalacion` más completo.** Que cuente los DXF de la carpeta de bloques
   (`carpeta_bloques`) y revise la de ortofotos. Hoy no las mira; la guía corta
   ([instalar_paso_a_paso.md](instalar_paso_a_paso.md)) le pide a quien instala que las revise a mano.
