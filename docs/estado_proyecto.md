@@ -49,7 +49,31 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | R5 (ventanas) | Cuadrícula sin ortofoto (`"cuadricula": true`) y ESCALA escrita a mano; plano de la vía | 93d302c |
 | Caché del editor | Generar el editor: una sola lectura de trazos por paquete y caché por paquete en `data/cache_editor` (coherencia, fondo, miniatura; se invalida sola si cambia el código); `--sin-cache` | d9e5bb8, 2e3b203 |
 | Ventana en un pendiente | Girar un bloque de «Agregar bloque» antes de exportarlo (proyecto v11); se exporta la envolvente recta del recuadro | b476a48 |
-| Deshacer | Ctrl+Z / Ctrl+Y (o Ctrl+Shift+Z) en el editor, 100 pasos | commit en dev (2026-12-10, sin push) |
+| Deshacer | Ctrl+Z / Ctrl+Y (o Ctrl+Shift+Z) en el editor, 100 pasos | c45c55d |
+| Símbolo de un DXF (etapa 1) | `recortar-simbolo`: una región de un DXF como símbolo de convenciones (vector, a la casilla, sin texto) | commit en dev (2026-12-10, sin push) |
+
+## Convenciones con recortes vectoriales — subfase 1, etapa 1 (2026-12-10)
+
+Opción A del diseño: una región de un DXF se guarda como un símbolo más de la biblioteca v2
+(`simbolos/biblioteca/<id>.pdf` + `indice.json`) y se elige en las casillas de Convenciones como hoy. Sin
+cambiar el plano, `componer`, el editor ni el Exportador.
+
+- `simbolo_dxf.py` + orden `recortar-simbolo` (`cli.py`). Llama a `cde-exporter cad extract-modelspace` con
+  `--window` (el DXF solo se lee) y la CTB y transparencia de componedor.json.
+- **Escala exacta a la casilla**: exporta, mide el dibujo y vuelve a exportar a la escala que llena la
+  casilla útil (la más chica de Convenciones menos el relleno: 20,24 × 8,36 mm en el A1) sin pasarse.
+- **Sin texto** (el texto va en la descripción): las capas de texto se quitan con `--excluir-capas`; la capa
+  de texto invisible del PDF es el detector. Si queda texto, NO se guarda y el error nombra los textos y sus
+  capas (de `entities.by_layer`). Si una capa tiene texto y también dibujo, lo dice y para (no se recortan
+  trazos). También rechaza imágenes, máscara, entidades sin recortar, escala no garantizada y región vacía.
+- Recto, sin giro. Un id que ya existe es error; con `--reemplazar`, el PDF viejo y una copia del índice se
+  MUEVEN a `_para_borrar/simbolos_<fecha-hora>/`. Origen `dxf_zona` (DXF, sha256, ventana, escala, capas, CTB).
+- VIA_PLANTA: capas de texto `C-ROAD-SECT-TITL` (2 textos, solo texto: se puede excluir) y `0-Detalles` (17
+  textos en el bloque «SE Tunez», capa con dibujo: esa región no sirve como símbolo).
+- Pruebas: **2106 pasan** y 1 se salta (17 nuevas en `test_simbolo_dxf.py`, con un Exportador simulado,
+  `tests/exportador_cli_falso.py`, y una con el `cde-exporter` real y una fila de paneles de VIA_PLANTA, que
+  se salta sin ellos). Un plano que no usa el símbolo queda idéntico.
+- Sigue la etapa 2: la interfaz en el editor.
 
 ## Ventana en un bloque pendiente y Ctrl+Z (2026-12-10)
 
@@ -64,7 +88,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
     (12 ventanas) da la misma cola de «Volver a exportar» y el mismo PDF compuesto.
   - Edge: `data/verificacion/verificar_ventana_pendiente.mjs` (en cada esquina del recuadro, el PDF tiene el
     mismo dibujo que el paquete).
-- **Ctrl+Z general** (este commit): `editor_deshacer.js`. Cada paso es el plano entero como texto (lo que se
+- **Ctrl+Z general** (c45c55d, push hecho): `editor_deshacer.js`. Cada paso es el plano entero como texto (lo que se
   guarda en el plano.json); se repone con el mismo lector de «Abrir». Entra todo lo que cambia el plano (mover,
   escala, giro, recuadro, rótulo, tablas, hojas, quitar…); no el zoom, la selección ni los paneles. Hasta 100
   pasos (~20 KB por paso en la vía). Varias flechas seguidas o lo escrito en un campo son un paso; un arrastre

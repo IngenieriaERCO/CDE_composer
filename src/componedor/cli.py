@@ -57,6 +57,7 @@ from componedor.elementos_plantilla import (
     detectar_elementos,
     pdf_verificacion,
 )
+from componedor.estilos_impresion import elegir as elegir_estilo
 from componedor.formato import Formato, RectMM, cargar_formato
 from componedor.hoja import ORIENTACIONES, crear_hoja
 from componedor.importador import importar_paquete
@@ -90,6 +91,8 @@ from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 from componedor.rosa_dxf import FUENTE_ROSA, convertir_archivo
 from componedor.rotulo_formato import CampoConvenciones
 from componedor.servidor import ServidorEditor
+from componedor.simbolo_dxf import casilla_util, recortar_simbolo
+from componedor.simbolo_dxf import texto_informe as texto_simbolo
 from componedor.simbolos import InformeExtraccion, extraer_simbolos
 from componedor.tablas_excel import leer_tabla, texto_tabla
 from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, tabla_a_pdf
@@ -647,6 +650,29 @@ def opciones_migrar(args) -> tuple[Path, Path]:
     return args.indice, args.para_borrar or args.indice.resolve().parent.parent / "_para_borrar"
 
 
+def recortar_simbolo_cli(args):
+    """`recortar-simbolo`: todo sale de componedor.json salvo lo que se da en la línea."""
+    config = leer_config_componer(args.config)
+    exportador = leer_config_exportador(args.config)
+    if exportador is None:
+        raise ValueError(f"'{args.config}' no tiene la sección \"exportador\": no se sabe cómo "
+                         f"lanzar el Exportador Vectorial.")
+    formato = cargar_formato(config.formato, usar_plantilla=False)
+    indice = args.indice or (config.simbolos / "indice.json" if config.simbolos is not None
+                             else _indice_del_formato(formato))
+    estilo = elegir_estilo(exportador.carpeta_ctb, exportador.estilo_impresion)
+    return recortar_simbolo(
+        args.dxf, args.ventana, args.ident, args.descripcion, indice, exportador.comando,
+        casilla_util(formato), excluir_capas=_lista_capas(args.excluir_capas),
+        capas=_lista_capas(args.capas), estilo=estilo,
+        imprimir_transparencia=exportador.imprimir_transparencia, reemplazar=args.reemplazar,
+        para_borrar=args.para_borrar or args.config.parent / "_para_borrar")
+
+
+def _lista_capas(texto: str) -> list[str]:
+    return [c.strip() for c in texto.split(",") if c.strip()]
+
+
 def texto_migracion(informe: InformeMigracion) -> str:
     """Resumen de `migrar-simbolos`."""
     return "\n".join([
@@ -1011,6 +1037,33 @@ def main(argv: list[str] | None = None) -> int:
     p_sim.add_argument("--indice", type=Path,
                        help="indice.json a escribir (por defecto, la biblioteca del formato).")
 
+    p_rec = sub.add_parser("recortar-simbolo",
+                           help="Recorta una región de un DXF (con el Exportador Vectorial) y la "
+                                "guarda como símbolo de convenciones (vector, ajustado a la "
+                                "casilla, sin texto).")
+    p_rec.add_argument("dxf", type=Path, help="DXF de donde sale el símbolo (solo se lee).")
+    p_rec.add_argument("--ventana", type=float, nargs=4, required=True,
+                       metavar=("XMIN", "YMIN", "XMAX", "YMAX"),
+                       help="Región del Model Space, en coordenadas CAD.")
+    p_rec.add_argument("--id", required=True, dest="ident",
+                       help="Id del símbolo (letras, números, «_» o «-»; nombre de su PDF).")
+    p_rec.add_argument("--descripcion", required=True,
+                       help="Texto de la columna de descripción (el texto NO va en el símbolo).")
+    p_rec.add_argument("--excluir-capas", default="",
+                       help="Capas que no se dibujan (separadas por comas): las de texto.")
+    p_rec.add_argument("--capas", default="",
+                       help="Solo estas capas (separadas por comas; por defecto, todas).")
+    p_rec.add_argument("--reemplazar", action="store_true",
+                       help="Si el id ya existe, lo reemplaza (el viejo se MUEVE a _para_borrar).")
+    p_rec.add_argument("--config", type=Path, default=Path("componedor.json"),
+                       help="componedor.json: formato, biblioteca, Exportador y tabla .ctb "
+                            "(por defecto componedor.json).")
+    p_rec.add_argument("--indice", type=Path,
+                       help="indice.json a usar en vez del de --config (p. ej. para probar).")
+    p_rec.add_argument("--para-borrar", type=Path,
+                       help="Adónde se mueve lo viejo al reemplazar (por defecto, _para_borrar "
+                            "junto a componedor.json).")
+
     p_comp = sub.add_parser("componer",
                             help="Compone un plano con varios detalles a partir de un plano.json.")
     p_comp.add_argument("plano", type=Path, help="Archivo plano.json (ver docs/formato_plano.md).")
@@ -1187,6 +1240,8 @@ def main(argv: list[str] | None = None) -> int:
             indice = args.indice or _indice_del_formato(formato)
             informe = extraer_simbolos(args.plano, formato, indice, args.pagina)
             print(texto_extraccion(informe))
+        elif args.subcomando == "recortar-simbolo":
+            print(texto_simbolo(recortar_simbolo_cli(args)))
         elif args.subcomando == "componer" and (es_indice(args.plano) or es_proyecto(args.plano)):
             # Un proyecto (índice .hojas.json o un archivo versión 8): todas sus hojas en UN PDF.
             resultado = componer_proyecto_cli(args)

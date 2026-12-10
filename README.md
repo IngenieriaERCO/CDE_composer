@@ -159,6 +159,7 @@ papel (origen en la esquina inferior izquierda de la hoja, Y hacia arriba).
 | `crear-plantilla-v3` | Crea `plantillas/rotulo_A1_ERCO_v3.pdf` desde la v2 (que no se toca): sin la fila DISEÑADOR \| REVISOR y con el logo centrado. Ver «Rótulo (plantilla)». |
 | `detectar-elementos` | Mide los elementos fijos de la plantilla dentro del área de dibujo (la rosa de los vientos) y genera un PDF de verificación. |
 | `extraer-simbolos` | Arma la biblioteca de símbolos de CONVENCIONES (vector, versión 2) desde la leyenda de un plano real: un PDF por símbolo en `simbolos/biblioteca/<id>.pdf` (no se versionan) e `indice.json`. |
+| `recortar-simbolo` | Recorta una región de un DXF (`--ventana XMIN YMIN XMAX YMAX`, en coordenadas CAD) con el Exportador Vectorial y la guarda como símbolo de convenciones: vector, recto, a la escala exacta que llena la casilla, sin texto (`--excluir-capas` para las capas de texto; si queda texto, no se guarda). Un `--id` que ya existe da error; con `--reemplazar`, el viejo se MUEVE a `_para_borrar/simbolos_<fecha>/`. Usa `--config componedor.json` (biblioteca, Exportador, CTB); `--indice` para probar en otra carpeta. |
 | `migrar-simbolos` | Pasa la biblioteca versión 1 (`convenciones_erco.pdf`, una página por símbolo) a la versión 2 sin cambiar ningún dibujo, y MUEVE el PDF viejo a `_para_borrar/simbolos_v1_<fecha>/`. `--config componedor.json` o `--indice`. |
 
 Ejemplos rápidos (uno por comando):
@@ -180,6 +181,7 @@ python -m componedor.cli preparar-editor data/input --formato formatos/A1_ERCO.j
 python -m componedor.cli detectar-elementos --formato formatos/A1_ERCO.json --salida resultados/elementos_plantilla.pdf
 python -m componedor.cli extraer-simbolos "C:\...\plano_con_leyenda.pdf" --formato formatos/A1_ERCO.json
 python -m componedor.cli migrar-simbolos --config componedor.json
+python -m componedor.cli recortar-simbolo data/input/bloques/VIA_PLANTA.dxf --ventana 4705931.0 2201165.6 4705966.5 2201173.4 --id paneles_fila --descripcion "PANELES SOLARES" --config componedor.json --indice data/pruebas/simbolos_recorte/indice.json
 python -m componedor.cli convertir-rosa data/input/ROSA_VIENTOS.dxf --salida formatos/rosa_8_puntas.json --sobrescribir
 ```
 
@@ -501,7 +503,9 @@ línea (marco 0,5 mm, guías 0,13 mm) y, opcionalmente:
 `simbolos/indice.json` (versión 2, se versiona) lista los símbolos de convenciones: id,
 descripción por defecto, tipo (`vector`), tamaño, margen, trazos, opacidad, origen (de qué plano
 y casilla salió) y fecha. `simbolos/biblioteca/<id>.pdf` (no se versionan: salen de planos de
-ERCO) trae cada símbolo como vector, un PDF por símbolo. Se generan con `extraer-simbolos`; una
+ERCO) trae cada símbolo como vector, un PDF por símbolo. Se generan con `extraer-simbolos` o, uno
+por uno desde una región de un DXF, con `recortar-simbolo` (origen `"clase": "dxf_zona"`: DXF, sha256,
+ventana, escala, capas excluidas y CTB; es una foto del momento); una
 biblioteca versión 1 (`convenciones_erco.pdf`) se sigue leyendo y se pasa a la 2 con
 `migrar-simbolos`. Formato del índice: [docs/formato_plano.md](docs/formato_plano.md#biblioteca-de-símbolos-versión-2-subfase-9b).
 
