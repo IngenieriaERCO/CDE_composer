@@ -137,10 +137,11 @@ def capas_con_texto(manifiesto: dict) -> dict[str, list[str]]:
 
 
 def _caja_tinta(dibujos: list[dict]) -> pymupdf.Rect:
-    caja = pymupdf.Rect(dibujos[0]["rect"])
-    for d in dibujos[1:]:
-        caja |= d["rect"]
-    return caja
+    """La caja de los trazos (pt) con mínimos y máximos, como la mide `componer`. No con la unión de
+    PyMuPDF (`Rect |=`): se salta los rectángulos vacíos, y una línea recta horizontal o vertical
+    tiene alto o ancho 0."""
+    return pymupdf.Rect(min(d["rect"].x0 for d in dibujos), min(d["rect"].y0 for d in dibujos),
+                        max(d["rect"].x1 for d in dibujos), max(d["rect"].y1 for d in dibujos))
 
 
 def revisar_exportado(pdf: Path, manifiesto: dict) -> pymupdf.Rect:
