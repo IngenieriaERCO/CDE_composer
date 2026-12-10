@@ -482,7 +482,7 @@
     };
     if (pendientes.length || conZona.length) {
       nuevo.dxf = dxfParaGuardar(pendientes.map((c) => c.bloque.dxf).concat(dxfsZonas), original);
-      const zonas = zonasParaGuardar(conZona, conOrtofoto);
+      const zonas = zonasParaGuardar(conZona, conOrtofoto, zona);
       for (const d of nuevo.dxf) {
         if (zonas.has(d.id)) d.zonas = zonas.get(d.id);
         else delete d.zonas;
@@ -618,6 +618,7 @@
    */
   function leerPlano(texto, datos, opciones) {
     // opciones.ventanas: la hoja es de un proyecto versión 10 (sus detalles pueden llevar "ventana").
+    // opciones.ventanaEnZonas: versión 11 (también sus zonas borrador: un pendiente con pan y giro).
     const conVentanas = !!(opciones && opciones.ventanas);
     const errores = [];
     const avisos = [];
@@ -650,7 +651,7 @@
       errores.push("dxf: solo existe en la versión 3 del plano (use \"version\": 3).");
     }
     const dxfs = v3 && plano.dxf !== undefined ? B.leerListaDxf(plano.dxf, errores, { v6 }) : new Map();
-    const zonas = v6 ? B.leerZonas(plano.dxf, dxfs, errores) : [];
+    const zonas = v6 ? B.leerZonas(plano.dxf, dxfs, errores, { ventana: !!(opciones && opciones.ventanaEnZonas) }) : [];
     for (const clave of ["rotulo", "rosa_vientos"]) {
       if (!v2 && plano[clave] !== undefined) {
         errores.push(clave + ": solo existe en la versión 2 del plano (use \"version\": 2).");
@@ -828,9 +829,13 @@
         continue;
       }
       const pagina = B.paginaMm(z.tamano_m, z.escala, margenDe(null, datos));
-      const centro = B.centroLimitado(z.centro, pagina, zona);
+      // Con ventana (versión 11) lo que debe caber es el recuadro: su página puede ser mayor que el área.
+      const ventana = z.ventana ? ventanaDeBorrador(z, zona, errores, avisos) : null;
+      if (z.ventana && !ventana) continue;
+      const centro = ventana ? z.centro.slice() : B.centroLimitado(z.centro, pagina, zona);
       const borrador = { id: z.nombre, escala: z.escala, centro, bloque: Object.assign(zonaDeColocacion(z).bloque,
         { sugerida: B.escalaSugerida(z.tamano_m, margenDe(null, datos), zona) }) };
+      if (ventana) borrador.ventana = ventana; // pan y giro antes de exportar
       if (z.etiqueta_escala === false) borrador.etiqueta_escala = false; // «Mostrar escala» desmarcado
       if (z.titulo) borrador.titulo = z.titulo; // su cuadro de título
       if (z.ortofoto === true) { // «Usar ortofoto» marcado
@@ -890,6 +895,24 @@
     return c;
   }
 
+  /** La ventana de una zona borrador (versión 11), con el recuadro dentro del área (si se salía, se
+   *  corre lo mínimo y se avisa); null si no vale (los problemas, a `errores`). */
+  function ventanaDeBorrador(z, zona, errores, avisos) {
+    const donde = "zonas: '" + z.nombre + "'";
+    const v = V.leer(z.ventana, donde, errores);
+    if (!v) return null;
+    const dentro = V.dentroDe(v, zona);
+    if (!dentro) {
+      errores.push(donde + ": el recuadro de su ventana (" + v.tamano[0] + " × " + v.tamano[1] + " mm) no cabe en el área de dibujo.");
+      return null;
+    }
+    if (!V.igual(dentro, v)) {
+      avisos.push("'" + z.nombre + "': el recuadro de su ventana se salía del área de dibujo: su centro se movió a (" +
+        dentro.centro[0].toFixed(2) + ", " + dentro.centro[1].toFixed(2) + ") mm.");
+    }
+    return dentro;
+  }
+
   /**
    * Lo que guarda una colocación de una zona leída del plano: {nombre, rect, capas, excluir,
    * modo, desmarcadas, tamano_m, dxf} y, para un borrador, `bloque` (como agregarZona del editor).
@@ -903,15 +926,16 @@
   }
 
   /** Las zonas del plano para guardar: por id de DXF, la lista "zonas" (versión 6). conOrtofoto: el
-   *  plano tiene la sección "ortofoto" (sin ella, un borrador no escribe "ortofoto"). */
-  function zonasParaGuardar(colocaciones, conOrtofoto) {
+   *  plano tiene la sección "ortofoto" (sin ella, un borrador no escribe "ortofoto"). area: el área de
+   *  dibujo (la ventana de un borrador se guarda con el recuadro redondeado hacia dentro). */
+  function zonasParaGuardar(colocaciones, conOrtofoto, area) {
     const porDxf = new Map();
     for (const c of colocaciones) {
       let z;
       if (c.bloque && c.bloque.zona) { // borrador: su escala, su centro y «Usar ortofoto»
         z = { dxf: c.bloque.dxf, guardar: B.zonaParaGuardar(Object.assign({ nombre: c.bloque.nombre,
           tamano_m: c.bloque.tamano_m }, c.bloque.zona), c.escala, c.centro, c.etiqueta_escala,
-          !!conOrtofoto && c.ortofoto === true, c.titulo) };
+          !!conOrtofoto && c.ortofoto === true, c.titulo, c.ventana ? V.paraGuardar(c.ventana, area) : null) };
       } else if (c.zona && c.detalle) { // exportada: la escala y el centro del detalle de hoy
         const t = c.detalle.tamano_pagina_mm;
         z = { dxf: c.zona.dxf, guardar: B.zonaParaGuardar(c.zona, c.detalle.escala,

@@ -43,7 +43,10 @@ VERSION = 8
 # Versión 10 = la 9 más "ventana" en los detalles (ventana_detalle.py: recuadro fijo con pan y
 # giro). El editor la escribe solo si algún detalle tiene ventana.
 VERSION_VENTANAS = 10
-VERSIONES = (8, 9, 10)
+# Versión 11 = la 10 más "ventana" en una zona BORRADOR (plano_zonas.py: un bloque pendiente con pan y
+# giro, antes de exportarlo). El editor la escribe solo si algún borrador tiene ventana.
+VERSION_BORRADOR_GIRADO = 11
+VERSIONES = (8, 9, 10, 11)
 CLAVES_PROYECTO = {"version", "formato", "plantilla", "dxf", "ortofoto", "hojas"}
 CLAVES_HOJA = {"nombre", "detalles", "zonas", "rosa_vientos", "rotulo", "copiado_de",
               "cuadricula", "tablas", "rosas"}
@@ -94,7 +97,7 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
         raise ProyectoInvalido(f"El proyecto '{ruta}' no es un JSON válido: {e}.") from None
     errores = []
     if not isinstance(datos, dict) or datos.get("version") not in VERSIONES:
-        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8, 9 o 10).")
+        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8 a 11).")
     for clave in sorted(set(datos) - CLAVES_PROYECTO):
         errores.append(f"{clave}: campo no reconocido en un proyecto (campos válidos: "
                        f"{', '.join(sorted(CLAVES_PROYECTO))}); lo de cada hoja va en «hojas»")
@@ -128,13 +131,13 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
         cuadricula = leer_cuadricula(h["cuadricula"], problemas, "cuadricula") if "cuadricula" in h else None
         tablas = ()
         if "tablas" in h:
-            if datos.get("version") not in (9, VERSION_VENTANAS):
+            if datos.get("version") not in (9, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO):
                 problemas.append("tablas: solo existe en la versión 9 del proyecto (use \"version\": 9)")
             else:
                 tablas = leer_tablas(h["tablas"], ruta.parent, problemas)
         rosas = ()
         if "rosas" in h:
-            if datos.get("version") != VERSION_VENTANAS:
+            if datos.get("version") not in (VERSION_VENTANAS, VERSION_BORRADOR_GIRADO):
                 problemas.append("rosas: solo existe en la versión 10 del proyecto (use \"version\": 10)")
             else:
                 rosas = leer_rosas(h["rosas"], problemas)
@@ -157,7 +160,9 @@ def leer_proyecto(ruta: Path | str) -> Proyecto:
         if not problemas:
             try:
                 plano = plano_desde_datos(_datos_de_hoja(datos, h, zonas), ruta,
-                                          ventanas=datos.get("version") == VERSION_VENTANAS)
+                                          ventanas=datos.get("version") in (VERSION_VENTANAS,
+                                                                            VERSION_BORRADOR_GIRADO),
+                                          ventana_en_zonas=datos.get("version") == VERSION_BORRADOR_GIRADO)
             except PlanoInvalido as e:
                 problemas += _lineas(str(e))
             else:

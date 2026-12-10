@@ -29,6 +29,9 @@
   const CLAVES = ["centro_cad", "centro_mm", "giro_grados", "tamano_mm"];
   const EPS_MM = 1e-6;
   const TOLERANCIA_MM = 0.01; // lo que la ventana puede pasarse de la página sin avisar
+  // Lo que se agranda por lado (mm de papel) la envolvente que se exporta de un bloque pendiente con
+  // ventana: cubre el redondeo de la ventana del Exportador. Igual que ventana_detalle (una prueba lo compara).
+  const HOLGURA_ENVOLVENTE_MM = 0.5;
 
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const esNumero = (v) => typeof v === "number" && isFinite(v);
@@ -200,6 +203,82 @@
   }
 
   // ---------------------------------------------------------------------------------------
+  // Bloque pendiente con ventana (proyecto versión 11): todavía sin paquete.
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * La región RECTA del Model Space (unidades CAD) que hay que exportar para llenar el recuadro con
+   * cualquier giro: la caja de sus 4 esquinas llevadas al CAD, más `holgura` mm de papel por lado.
+   * `k`: mm de papel por unidad CAD a la escala del bloque. Igual que ventana_detalle.envolvente_cad.
+   */
+  function envolventeCad(v, k, holgura) {
+    const h = holgura === undefined ? HOLGURA_ENVOLVENTE_MM : holgura;
+    const a = anguloPapel(v);
+    const r = rect(v);
+    const puntos = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].map((p) => girar(p, v.centro, -a));
+    const xs = puntos.map((p) => p[0]);
+    const ys = puntos.map((p) => p[1]);
+    const [cx, cy] = v.centro;
+    const [X, Y] = v.centro_cad;
+    return [X + (Math.min(...xs) - cx - h) / k, Y + (Math.min(...ys) - cy - h) / k,
+      X + (Math.max(...xs) - cx + h) / k, Y + (Math.max(...ys) - cy + h) / k];
+  }
+
+  /**
+   * Un «detalle» para un bloque pendiente, sin paquete: la página que daría exportar `rectCad` a `k`
+   * mm por unidad con `margen` mm alrededor (matriz solo de escala, como la del Exportador). Con él
+   * sirven todas las funciones de la ventana (origenPagina, paginaAPapel, papelACad, panArrastrado…).
+   * Lo que cae en el papel depende solo del pan, el giro y `k`: igual antes y después de exportar.
+   */
+  function detalleVirtual(rectCad, k, margen) {
+    const [x0, y0, x1, y1] = rectCad;
+    return { cad_a_pagina: [k, 0, 0, -k, margen - k * x0, margen + k * y1],
+      tamano_pagina_mm: [(x1 - x0) * k + 2 * margen, (y1 - y0) * k + 2 * margen] };
+  }
+
+  const RECUADRO_MINIMO_MM = 1; // lo más chico que queda un lado del recuadro con los tiradores
+
+  /** Los lados que mueve un tirador ("n", "s", "e", "o", "ne", "no", "se", "so"; como editor_recuadro). */
+  const ladosDe = (t) => ({ x: t.includes("e") ? 1 : t.includes("o") ? -1 : 0, y: t.includes("n") ? 1 : t.includes("s") ? -1 : 0 });
+
+  /** La ventana con el recuadro `r` [x0, y0, x1, y1] (mm de papel) y el dibujo QUIETO en la hoja: el pan
+   *  pasa a ser el punto del dibujo que cae en el centro nuevo. */
+  function conRecuadro(v, detalle, r) {
+    const centro = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+    return Object.assign(clonar(v), { centro, tamano: [r[2] - r[0], r[3] - r[1]],
+      centro_cad: papelACad(v, detalle, centro[0], centro[1]) });
+  }
+
+  /**
+   * Un tirador del recuadro arrastrado `d` = [dx, dy] mm de papel (desde la ventana `v` del comienzo):
+   * los lados que mueve van en pasos de `opciones.paso` mm, sin salir de `opciones.zona` ni dejar un
+   * lado de menos de 1 mm. El recuadro sigue recto en el papel y el dibujo no se mueve ni gira.
+   */
+  function ajustarLado(v, detalle, t, d, opciones) {
+    const paso = opciones && opciones.paso > 0 ? opciones.paso : 0;
+    const zona = opciones && opciones.zona;
+    const enPasos = (x) => (paso ? Math.round(x / paso) * paso : x);
+    const l = ladosDe(t);
+    const r = rect(v);
+    if (l.x > 0) r[2] = Math.max(r[0] + RECUADRO_MINIMO_MM, Math.min(r[2] + enPasos(d[0]), zona ? zona[2] : Infinity));
+    if (l.x < 0) r[0] = Math.min(r[2] - RECUADRO_MINIMO_MM, Math.max(r[0] + enPasos(d[0]), zona ? zona[0] : -Infinity));
+    if (l.y > 0) r[3] = Math.max(r[1] + RECUADRO_MINIMO_MM, Math.min(r[3] + enPasos(d[1]), zona ? zona[3] : Infinity));
+    if (l.y < 0) r[1] = Math.min(r[3] - RECUADRO_MINIMO_MM, Math.max(r[1] + enPasos(d[1]), zona ? zona[1] : -Infinity));
+    return conRecuadro(v, detalle, r);
+  }
+
+  /** Doble clic en un tirador: los lados que mueve, hasta el borde de `zona` (el dibujo no se mueve). */
+  function ladoAlBorde(v, detalle, t, zona) {
+    const l = ladosDe(t);
+    const r = rect(v);
+    if (l.x > 0) r[2] = zona[2];
+    if (l.x < 0) r[0] = zona[0];
+    if (l.y > 0) r[3] = zona[3];
+    if (l.y < 0) r[1] = zona[1];
+    return conRecuadro(v, detalle, r);
+  }
+
+  // ---------------------------------------------------------------------------------------
   // Cambios: crear, mover el recuadro, cambiar su tamaño, pan y giro.
   // ---------------------------------------------------------------------------------------
 
@@ -274,7 +353,7 @@
     return isFinite(n) ? n : null;
   }
 
-  return { SIGNO_GIRO, TAMANO_MAXIMO_MM, GIRO_MAXIMO, SIN_GIRO, leer, girada, rect, paraGuardar, clonar, igual,
+  return { SIGNO_GIRO, TAMANO_MAXIMO_MM, GIRO_MAXIMO, SIN_GIRO, HOLGURA_ENVOLVENTE_MM, envolventeCad, detalleVirtual, ajustarLado, ladoAlBorde, leer, girada, rect, paraGuardar, clonar, igual,
     puedeVentana, cadAPagina, paginaACad, anguloPapel, girar, origenPagina, paginaAPapel, papelAPagina, papelACad,
     esquinasPagina, cobertura, desdeColocacion, dentroDe, mover, conTamano, panArrastrado, normalizarGiro,
     giroPorManija, posicionManija, leerNumero };

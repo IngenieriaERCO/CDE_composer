@@ -370,7 +370,9 @@
       if (!esZona(c) && !(todas && esZonaExportada(c))) continue;
       const b = datosParaExportar(c);
       const pagina = B.paginaMm(b.tamano_m, b.escala, B.margenHoja()); // lo que se verá en la hoja
-      const e = B.estadoCaja(b.centro, pagina, areaDibujo);
+      // Con ventana (pan y giro) lo que se ve es su recuadro: la página del paquete puede ser mayor.
+      const v = c.ventana || null;
+      const e = v ? B.estadoCaja(v.centro, v.tamano, areaDibujo) : B.estadoCaja(b.centro, pagina, areaDibujo);
       // Volver a exportar uno ya exportado: aquí cuenta la zona entera (con la franja vacía
       // alrededor del dibujo y el ruido de las coordenadas CAD), pero en la hoja se ve su dibujo.
       // No se omite por salirse: al volver, aplicarExportado lo deja donde estaba y, si su dibujo
@@ -386,6 +388,7 @@
           ? "el DXF cambió desde que se dibujó la zona: «Volver a cargar» primero"
           : "es de «" + b.dxf.nombre + "» y el cargado es «" + catalogo.dxf.nombre + "»";
       } else if (!catalogo.sesion_activa) motivo = "vuelva a cargar el DXF («Volver a cargar»)";
+      else if (!e.cabe && v) motivo = "el recuadro de su ventana no cabe en el área de dibujo: achíquelo";
       else if (!e.cabe) motivo = "no cabe a " + B.textoEscala(b.escala) + ": cambie la escala";
       else if (!e.dentro && !exportado) motivo = "se sale del área de dibujo: muévala";
       if (motivo) {
@@ -399,6 +402,11 @@
       if (z.excluir) cuerpo.excluir = z.excluir.slice();
       if (estilo) cuerpo.estilo = estilo;
       if (propio) cuerpo.sha256 = b.dxf.sha256;
+      if (v) { // el servidor mide «cabe» con el recuadro; un pendiente: exporta la envolvente de su recuadro
+        cuerpo.ventana = { centro_mm: v.centro.slice(), tamano_mm: v.tamano.slice(), centro_cad: v.centro_cad.slice(),
+          giro_grados: v.giro };
+        if (!exportado) delete cuerpo.zona; // la calcula el servidor (ventana_detalle.envolvente_cad)
+      }
       pedidos.push({ id: c.id, cuerpo });
     }
     return { pedidos, omitidos };

@@ -171,10 +171,12 @@ def leer_plano(ruta: Path | str) -> Plano:
     return plano_desde_datos(datos, ruta)
 
 
-def plano_desde_datos(datos: dict, ruta: Path, ventanas: bool = False) -> Plano:
+def plano_desde_datos(datos: dict, ruta: Path, ventanas: bool = False,
+                      ventana_en_zonas: bool = False) -> Plano:
     """Valida los datos de un plano (versiones 1 a 7) como si vinieran del archivo `ruta` (las
     rutas relativas son relativas a su carpeta). Lanza `PlanoInvalido`. `ventanas`: la hoja es de
-    un proyecto versión 10 y sus detalles pueden llevar "ventana" (ventana_detalle.py)."""
+    un proyecto versión 10 y sus detalles pueden llevar "ventana" (ventana_detalle.py).
+    `ventana_en_zonas`: proyecto versión 11, también sus zonas borrador."""
     errores: list[str] = []
     carpeta = ruta.parent
     v7 = datos.get("version") == 7  # varias hojas: detalles vacíos y "copiado_de"
@@ -212,7 +214,7 @@ def plano_desde_datos(datos: dict, ruta: Path, ventanas: bool = False) -> Plano:
     plantilla = _ruta(datos, "plantilla", carpeta, errores, obligatoria=False)
 
     dxfs = leer_lista_dxf(datos["dxf"], carpeta, errores, v6) if v3 and "dxf" in datos else {}
-    zonas = _zonas(datos.get("dxf"), dxfs, errores) if v6 else []
+    zonas = _zonas(datos.get("dxf"), dxfs, errores, ventana_en_zonas) if v6 else []
     nombres_zonas = {z.nombre for z in zonas}
     detalles, pendientes = [], []
     lista = datos.get("detalles")
@@ -306,14 +308,14 @@ def _copiado(valor, errores: list[str]) -> tuple[str | None, tuple[str, ...]]:
     return hoja, tuple(revisar)
 
 
-def _zonas(lista, dxfs: dict, errores: list[str]) -> list[ZonaPlano]:
+def _zonas(lista, dxfs: dict, errores: list[str], con_ventana: bool = False) -> list[ZonaPlano]:
     """Las "zonas" de las entradas de "dxf" (versión 6), con nombres únicos en el plano."""
     zonas: list[ZonaPlano] = []
     if not isinstance(lista, list):
         return zonas
     for i, item in enumerate(lista):
         if isinstance(item, dict) and "zonas" in item and item.get("id") in dxfs:
-            zonas += leer_zonas(item["zonas"], item["id"], f"dxf[{i}].zonas", errores)
+            zonas += leer_zonas(item["zonas"], item["id"], f"dxf[{i}].zonas", errores, con_ventana)
     vistos: set[str] = set()
     for z in zonas:
         if z.nombre in vistos:

@@ -23,6 +23,9 @@ plano tiene zonas):
   no la lleva (la guarda su detalle).
 - `titulo` (opcional): el cuadro de título del borrador (titulo_detalle.py); al exportarlo, pasa a
   su detalle.
+- `ventana` (opcional, solo en un proyecto versión 11): el borrador con recuadro fijo, pan y giro
+  (ventana_detalle.py), antes de exportarlo. Se exporta la envolvente recta del recuadro
+  (`envolvente_cad`) y, al exportarlo, la ventana pasa tal cual a su detalle.
 
 Una zona exportada es un detalle normal ("manifiesto", "posicion_mm") que además lleva
 `"origen": {"zona": "<nombre>"}`. Una zona sin ningún detalle que la nombre es un BORRADOR
@@ -36,9 +39,10 @@ from dataclasses import dataclass
 
 from componedor.plano_dxf import leer_escala
 from componedor.titulo_detalle import TituloDetalle, leer_titulo
+from componedor.ventana_detalle import VentanaPlano, leer_ventana
 
 CLAVES_ZONA = {"nombre", "zona", "capas", "excluir", "escala", "centro_mm", "tamano_m",
-               "escala_dibujo", "etiqueta_escala", "ortofoto", "titulo"}
+               "escala_dibujo", "etiqueta_escala", "ortofoto", "titulo", "ventana"}
 CLAVES_ORIGEN_ZONA = {"zona"}
 
 
@@ -56,6 +60,7 @@ class ZonaPlano:
     etiqueta_escala: bool = True  # False: sin la etiqueta «ESC: 1:N» en la hoja
     ortofoto: bool = False  # True: el borrador lleva «Usar ortofoto»
     titulo: TituloDetalle | None = None  # cuadro de título; al exportar pasa a su detalle
+    ventana: VentanaPlano | None = None  # proyecto versión 11: el borrador con pan y giro
 
 
 def _numero(v) -> bool:
@@ -71,8 +76,10 @@ def _lista_capas(valor, donde: str, errores: list[str]) -> tuple[str, ...] | Non
     return tuple(valor)
 
 
-def leer_zonas(valor, dxf: str, donde: str, errores: list[str]) -> list[ZonaPlano]:
-    """"zonas": [...] de una entrada "dxf" → [ZonaPlano]. Los problemas van a `errores`."""
+def leer_zonas(valor, dxf: str, donde: str, errores: list[str],
+               con_ventana: bool = False) -> list[ZonaPlano]:
+    """"zonas": [...] de una entrada "dxf" → [ZonaPlano]. Los problemas van a `errores`.
+    `con_ventana`: proyecto versión 11, un borrador puede llevar "ventana" (pan y giro)."""
     if not isinstance(valor, list):
         errores.append(f"{donde}: se esperaba una lista de zonas [{{\"nombre\", \"zona\", ...}}]")
         return []
@@ -119,11 +126,16 @@ def leer_zonas(valor, dxf: str, donde: str, errores: list[str]) -> list[ZonaPlan
         if not isinstance(usa, bool):
             errores.append(f"{aqui}.ortofoto: se esperaba true o false")
         titulo = leer_titulo(z["titulo"], aqui, errores) if "titulo" in z else None
+        ventana = None
+        if "ventana" in z and not con_ventana:
+            errores.append(f"{aqui}.ventana: solo existe en la versión 11 del proyecto")
+        elif "ventana" in z:
+            ventana = leer_ventana(z["ventana"], aqui, errores)
         if len(errores) == n:
             zonas.append(ZonaPlano(dxf, nombre, tuple(float(v) for v in rect), escala,
                                    (float(centro[0]), float(centro[1])),
                                    (float(tamano[0]), float(tamano[1])), capas, excluir,
-                                   escala_dibujo, etiqueta, usa, titulo))
+                                   escala_dibujo, etiqueta, usa, titulo, ventana))
     return zonas
 
 

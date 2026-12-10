@@ -288,7 +288,7 @@ def _manejador(servidor: ServidorEditor):
                 return app.exportar_zona(
                     cuerpo.get("zona"), cuerpo.get("capas"), cuerpo.get("excluir"),
                     cuerpo.get("escala"), cuerpo.get("nombre"), cuerpo.get("centro_mm"),
-                    cuerpo.get("estilo"), cuerpo.get("sha256"))
+                    cuerpo.get("estilo"), cuerpo.get("sha256"), cuerpo.get("ventana"))
             if metodo == "GET" and ruta == "/api/personas":
                 return app.personas()
             if metodo == "GET" and ruta == "/api/tablas":

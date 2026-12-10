@@ -32,7 +32,11 @@
   // Versión 10 = la 9 más "ventana" (recuadro fijo con pan y giro) en los detalles y "rosas" (de 8 puntas)
   // en las hojas; solo si alguna hoja usa una de las dos.
   const VERSION_VENTANAS = 10;
-  const VERSIONES = [VERSION, VERSION_TABLAS, VERSION_VENTANAS];
+  // Versión 11 = la 10 más "ventana" en una zona BORRADOR (un bloque pendiente con pan y giro); solo si
+  // algún borrador la tiene. Igual que plano_proyecto.VERSION_BORRADOR_GIRADO.
+  const VERSION_BORRADOR_GIRADO = 11;
+  const VERSIONES = [VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO];
+  const conVentanas = (version) => version === VERSION_VENTANAS || version === VERSION_BORRADOR_GIRADO;
   const T = enNode ? require("./editor_tablas.js") : self.EditorTablas;
   const RS = enNode ? require("./editor_rosas.js") : self.EditorRosas; // rosas de 8 puntas (R3, versión 10)
   const clonar = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -108,7 +112,7 @@
         else zonas.set(z.nombre, i + 1);
       }
       const r = L.leerPlano(JSON.stringify(planoDeHoja(proyecto, h)), datos,
-        { ventanas: proyecto.version === VERSION_VENTANAS });
+        { ventanas: conVentanas(proyecto.version), ventanaEnZonas: proyecto.version === VERSION_BORRADOR_GIRADO });
       for (const e of r.errores) errores.push(donde + ": " + e);
       // Lo del proyecto queda sin la cuadrícula de la hoja: así se guarda igual si no se toca.
       if (esObjeto(r.original) && proyecto.ortofoto !== undefined) r.original.ortofoto = clonar(proyecto.ortofoto);
@@ -118,7 +122,7 @@
       }
       for (const e of t.errores) errores.push(donde + ": " + e);
       const rs = RS.leer(esObjeto(h) ? h.rosas : undefined);
-      if (esObjeto(h) && h.rosas !== undefined && proyecto.version !== VERSION_VENTANAS) {
+      if (esObjeto(h) && h.rosas !== undefined && !conVentanas(proyecto.version)) {
         errores.push(donde + ": «rosas» solo existe en la versión 10 del proyecto.");
       }
       for (const e of rs.errores) errores.push(donde + ": " + e);
@@ -200,6 +204,7 @@
     if (hojasSalida.some((h) => h.rosas || h.detalles.some((d) => esObjeto(d) && d.ventana !== undefined))) {
       salida.version = VERSION_VENTANAS;
     }
+    if (hojasSalida.some((h) => (h.zonas || []).some((z) => z.ventana !== undefined))) salida.version = VERSION_BORRADOR_GIRADO;
     return salida;
   }
 
@@ -260,6 +265,6 @@
     return L.idUnico(nombre, usados);
   }
 
-  return { VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSIONES, planoDeHoja, leerProyecto, objetoProyecto, serializarProyecto, nombreHojaNueva,
+  return { VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO, VERSIONES, planoDeHoja, leerProyecto, objetoProyecto, serializarProyecto, nombreHojaNueva,
     siguienteNumero, automaticosDeLista, nombreParaGuardar, nombreZonaLibre };
 });

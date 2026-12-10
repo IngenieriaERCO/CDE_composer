@@ -128,6 +128,24 @@ def region_sin_girar(recuadro: RectMM, centro: PuntoMM, angulo: float) -> RectMM
     return min(xs), min(ys), max(xs), max(ys)
 
 
+# Lo que se agranda la envolvente por cada lado (mm de papel) al exportar un bloque pendiente con
+# ventana: cubre el redondeo de la ventana del Exportador. Igual que EditorVentana.HOLGURA_ENVOLVENTE_MM.
+HOLGURA_ENVOLVENTE_MM = 0.5
+
+
+def envolvente_cad(v: VentanaPlano, mm_por_unidad_cad: float,
+                   holgura_mm: float = HOLGURA_ENVOLVENTE_MM) -> tuple[float, float, float, float]:
+    """La región RECTA del Model Space (unidades CAD) que hay que exportar para llenar el recuadro
+    de la ventana con cualquier giro: la caja de sus 4 esquinas llevadas al CAD, más `holgura_mm`
+    (de papel) por cada lado. `mm_por_unidad_cad`: mm de papel por unidad CAD a la escala del bloque
+    (mm por unidad / N). La página del paquete lleva además su margen, como siempre."""
+    k = mm_por_unidad_cad
+    x0, y0, x1, y1 = region_sin_girar(v.rect, v.centro_mm, angulo_papel(v))
+    (cx, cy), (X, Y) = v.centro_mm, v.centro_cad
+    return (X + (x0 - cx - holgura_mm) / k, Y + (y0 - cy - holgura_mm) / k,
+            X + (x1 - cx + holgura_mm) / k, Y + (y1 - cy + holgura_mm) / k)
+
+
 def pagina_a_papel(v: VentanaPlano, origen: PuntoMM, alto_pagina_mm: float):
     """Función (x, y) mm de la página del paquete (Y abajo) → mm de papel, con pan y giro."""
     angulo = angulo_papel(v)

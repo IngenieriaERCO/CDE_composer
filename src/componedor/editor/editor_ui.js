@@ -158,14 +158,22 @@
   const VV = window.EditorVentana;
   const conVentana = (c) => !esBloque(c) && !!c.ventana;
   const puedeVentana = (c) => !esBloque(c) && VV.puedeVentana(c.detalle);
-  const paginaDe = (c) => esBloque(c) ? B.rectCentrado(c.centro, paginaBloque(c)) : conVentana(c) ? VV.rect(c.ventana)
+  // Un pendiente de «Agregar bloque» también puede ser ventana (proyecto versión 11): su «detalle» es
+  // virtual (todavía sin paquete: solo la escala) y al exportarlo se exporta la envolvente de su recuadro.
+  const pendienteGirable = (c) => esBloque(c) && esDeArchivo(c) && !!kDe(c) && !!limitesDe(c);
+  const detalleVentana = (c) => esBloque(c) ? VV.detalleVirtual(c.bloque.zona.rect, kDe(c), B.margenHoja()) : c.detalle;
+  const paginaDe = (c) => esBloque(c) ? (c.ventana ? VV.rect(c.ventana) : B.rectCentrado(c.centro, paginaBloque(c)))
+    : conVentana(c) ? VV.rect(c.ventana)
     : conFoto(c) ? L.visibleConFoto(c.detalle, c.pos, margenDe(c), ZONA) : L.visibleEnPapel(c.detalle, c.pos, margenDe(c));
-  const dibujoDe = (c) => esBloque(c) ? B.rectDibujo(c.centro, paginaBloque(c), B.margenHoja())
+  const dibujoDe = (c) => esBloque(c) ? (c.ventana ? VV.rect(c.ventana) : B.rectDibujo(c.centro, paginaBloque(c), B.margenHoja()))
     : conVentana(c) ? VV.rect(c.ventana) : L.dibujoEnPapel(c.detalle, c.pos);
   /** La ventana de un detalle; uno normal, la que muestra lo mismo que hoy (sin giro). */
-  const ventanaDe = (c) => c.ventana ? VV.clonar(c.ventana) : VV.desdeColocacion(c.detalle, c.pos, paginaDe(c));
+  const ventanaDe = (c) => c.ventana ? VV.clonar(c.ventana) : esBloque(c) ? ventanaDePendiente(c)
+    : VV.desdeColocacion(c.detalle, c.pos, paginaDe(c));
   const escalaDe = (c) => esBloque(c) ? c.escala : c.detalle.escala;
-  const estadoBloque = (c) => B.estadoCaja(c.centro, paginaBloque(c), ZONA);
+  // Un pendiente con ventana (versión 11): lo que debe caber es su recuadro, no la página del paquete.
+  const estadoBloque = (c) => c.ventana ? B.estadoCaja(c.ventana.centro, c.ventana.tamano, ZONA)
+    : B.estadoCaja(c.centro, paginaBloque(c), ZONA);
   const sugeridaDe = (c) => esDeArchivo(c) && c.bloque.zona.escala_dibujo ? c.bloque.zona.escala_dibujo
     : c.bloque.sugerida !== undefined && c.bloque.sugerida !== null ? c.bloque.sugerida
     : B.escalaSugerida(c.bloque.tamano_m, B.margenHoja(), ZONA, escalasDe(c));
@@ -416,7 +424,8 @@
   /** «Extender a todo el layout»: vale solo con UN detalle con ortofoto (si no, recortadas), y no si su
    *  ventana está girada (la foto queda en su recuadro, como en componer). */
   const extendidaPedida = () => !!(estado.ortofoto && estado.ortofoto.extender && marcados().length === 1);
-  const girada = (c) => conVentana(c) && VV.girada(c.ventana);
+  // También un pendiente con ventana (versión 11) cuyo DXF está abierto: su foto gira con el dibujo.
+  const girada = (c) => !!c.ventana && VV.girada(c.ventana) && (!esBloque(c) || !!kDe(c));
   const extendida = () => extendidaPedida() && !girada(marcados()[0]);
 
   /** Los detalles con ventana y «Cuadrícula» que no llevan la ortofoto: su cuadrícula va sin foto. */
@@ -435,6 +444,7 @@
       const paginaDetalle = esBloque(c) ? paginaDe(c) : L.paginaEnPapel(c.detalle, c.pos);
       const pagina = extender ? ZONA.slice() : paginaDe(c);
       const r = { id: c.id, pagina, paginaDetalle, caja: null, mm_por_unidad: null, motivo: null };
+      if (esBloque(c) && c.ventana && kDe(c)) return cajaGirada(c, r); // pendiente con ventana: como una girada
       if (esBloque(c)) {
         const p = previaDe(c);
         if (!p.caja_cad || !p.mm_por_unidad) {
@@ -464,7 +474,7 @@
    * r.pagina: ese cuadrado (donde va la imagen, sin girar); r.girada: {centro, grados (SVG), recuadro}.
    */
   function cajaGirada(c, r) {
-    const d = c.detalle;
+    const d = esBloque(c) ? Object.assign(detalleVentana(c), { mm_por_unidad: mmPorUnidadDxf(c) }) : c.detalle;
     const v = c.ventana;
     if (!VV.puedeVentana(d) || !d.mm_por_unidad) {
       r.motivo = "el catálogo no trae su matriz CAD (vuelva a generar el editor)";
@@ -488,7 +498,7 @@
     const puntos = [];
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
-        puntos.push(VV.papelACad(v, c.detalle, x0 + (x1 - x0) * (i + 0.5) / n, y0 + (y1 - y0) * (j + 0.5) / n));
+        puntos.push(VV.papelACad(v, detalleVentana(c), x0 + (x1 - x0) * (i + 0.5) / n, y0 + (y1 - y0) * (j + 0.5) / n));
       }
     }
     return puntos;
@@ -570,10 +580,11 @@
     const c = estado.colocaciones.find((x) => x.id === r.id);
     const v = c.ventana;
     const [x0, y0, x1, y1] = VV.rect(v);
-    const cajaM = O.cajaDe([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => VV.papelACad(v, c.detalle, x, y)))
+    const d = detalleVentana(c); // un pendiente con ventana: su detalle virtual
+    const cajaM = O.cajaDe([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => VV.papelACad(v, d, x, y)))
       .map((valor) => valor * k);
-    const m = c.detalle.cad_a_pagina;
-    const aPapel = (e, n) => VV.paginaAPapel(v, c.detalle, ...VV.cadAPagina(m, e / k, n / k));
+    const m = d.cad_a_pagina;
+    const aPapel = (e, n) => VV.paginaAPapel(v, d, ...VV.cadAPagina(m, e / k, n / k));
     return O.cuadriculaGirada(r.girada.recuadro, aPapel, cajaM, intervalo, obstaculos, DATOS.marco_mm || null, medir, altura);
   }
 
@@ -769,6 +780,7 @@
   /** La manija redonda para girar el dibujo: fuera del recuadro, arriba, girada con el dibujo. */
   function dibujarManija(g, c) {
     const v = ventanaDe(c);
+    if (!v) return; // un pendiente cuyo DXF todavía no está abierto
     const centro = L.papelAPantalla(v.centro[0], v.centro[1], ESCALA);
     const m = VV.posicionManija(v, 2.5 * TIRADOR_PX / ESCALA.pxPorMmY);
     const pm = L.papelAPantalla(m[0], m[1], ESCALA);
@@ -798,7 +810,8 @@
   /** {id del detalle: giro de su ventana} de la hoja activa. */
   function girosVentanas() {
     const giros = {};
-    for (const c of estado.colocaciones) if (conVentana(c)) giros[c.id] = c.ventana.giro;
+    // También los pendientes con ventana (versión 11): su rosa gira con ellos antes de exportarlos.
+    for (const c of estado.colocaciones) if (c.ventana) giros[c.id] = c.ventana.giro;
     return giros;
   }
 
@@ -1145,6 +1158,10 @@
   /** Un bloque sin exportar: su caja exacta, la vista previa encima y, si está seleccionado,
    *  el tirador de la esquina superior derecha para cambiar la escala. */
   function dibujarBloque(c, clases) {
+    if (c.ventana) {
+      dibujarBloqueVentana(c, clases);
+      return;
+    }
     const e = estadoBloque(c);
     clases.push("bloque");
     if (!e.cabe || !e.dentro) clases.push("no-cabe");
@@ -1197,7 +1214,91 @@
         width: TIRADOR_PX, height: TIRADOR_PX }, g);
       nodoSvg("title", {}, t).textContent = "Arrastre para cambiar la escala (el centro no se mueve)";
       t.addEventListener("pointerdown", (ev) => empezarTirador(ev, c));
+      if (pendienteGirable(c)) dibujarManija(g, c); // girarlo lo vuelve ventana (versión 11)
     }
+  }
+
+  /**
+   * Un pendiente con ventana (versión 11): la vista previa del bloque completo puesta con el pan, girada
+   * alrededor del centro del recuadro y recortada a él, como dibujarVentana. Seleccionado: el contorno
+   * del bloque completo (girado) y la manija, o los 8 tiradores del recuadro con «Ajustar recuadro».
+   */
+  function dibujarBloqueVentana(c, clases) {
+    const v = c.ventana;
+    const e = estadoBloque(c);
+    clases.push("bloque", "zona-borrador", "con-ventana");
+    if (!e.cabe || !e.dentro) clases.push("no-cabe");
+    const g = nodoSvg("g", { class: clases.join(" "), "data-id": c.id }, capaDetalles);
+    const recuadro = VV.rect(v);
+    const r = L.rectPapelAPantalla(recuadro, ESCALA);
+    if (extendida() && c.ortofoto !== true) rectSvg(nodoSvg("rect", { class: "fondo-blanco" }, g), recuadro);
+    const previa = previaDe(c);
+    const vista = imagenDeBloque(c, previa);
+    if (vista) {
+      // La imagen sin girar: el centro de su caja CAD cae donde lo pone el pan; después se gira.
+      const k = B.mmPorUnidadCad(vista.previa.mm_por_unidad, c.escala);
+      const cc = B.centroCaja(vista.previa.caja_cad);
+      const centro = [v.centro[0] + k * (cc[0] - v.centro_cad[0]), v.centro[1] + k * (cc[1] - v.centro_cad[1])];
+      const rect = L.rectPapelAPantalla(B.imagenEnPapel(vista.previa.datos, cc, centro, k), ESCALA);
+      const pc = L.papelAPantalla(v.centro[0], v.centro[1], ESCALA);
+      const caja = nodoSvg("svg", { x: r.x, y: r.y, width: r.ancho, height: r.alto, class: "recorte-detalle" }, g);
+      const girado = nodoSvg("g", { transform: "rotate(" + (-VV.SIGNO_GIRO * v.giro) + " " + (pc.x - r.x) + " " +
+        (pc.y - r.y) + ")" }, caja);
+      const imagen = nodoSvg("image", { x: rect.x - r.x, y: rect.y - r.y, width: rect.ancho, height: rect.alto,
+        preserveAspectRatio: "none", class: "previa-bloque" + (vista.vieja ? " vieja" : "") }, girado);
+      imagen.setAttribute("href", vista.previa.url);
+    }
+    rectSvg(nodoSvg("rect", { class: "pagina" }, g), recuadro);
+    nodoSvg("text", { class: "etiqueta", x: r.x + 3, y: r.y + 11 }, g).textContent = c.id + " · " +
+      B.textoEscala(c.escala) + (VV.girada(v) ? " · " + textoGiro(v.giro) + "°" : "") + " · bloque (sin exportar)";
+    const estadoTexto = !e.cabe ? "el recuadro no cabe: sobran " + mm1(e.exceso[0]) + " × " + mm1(e.exceso[1]) + " mm"
+      : !e.dentro ? "se sale del área de dibujo"
+        : previa.estado === "pidiendo" ? "Pidiendo vista previa…" : previa.estado === "lista" ? "" : previa.mensaje || "";
+    if (estadoTexto) nodoSvg("text", { class: "estado-bloque", x: r.x + 3, y: r.y + r.alto - 4 }, g).textContent = estadoTexto;
+    g.addEventListener("pointerdown", (ev) => empezarArrastre(ev, c));
+    if (c.id !== estado.seleccion) return;
+    const k = kDe(c);
+    if (k) {
+      const puntos = VV.esquinasPagina(v, detalleVentana(c)).map(([x, y]) => L.papelAPantalla(x, y, ESCALA))
+        .map((q) => q.x + "," + q.y).join(" ");
+      nodoSvg("polygon", { points: puntos, class: "pagina-girada" }, g);
+    }
+    if (ajuste && ajuste.id === c.id) {
+      g.classList.add("ajustando");
+      for (const q of RC.puntos(recuadro)) {
+        const pp = L.rectPapelAPantalla([q.x, q.y, q.x, q.y], ESCALA);
+        const t = nodoSvg("rect", { class: "tirador recuadro", "data-tirador": q.t, x: pp.x - TIRADOR_PX / 2, y: pp.y - TIRADOR_PX / 2,
+          width: TIRADOR_PX, height: TIRADOR_PX, style: "cursor: " + q.cursor }, g);
+        nodoSvg("title", {}, t).textContent = "Arrastre para cambiar el recuadro (el dibujo no se mueve ni gira); " +
+          "doble clic: ese lado hasta el borde del área de dibujo";
+        t.addEventListener("pointerdown", (ev) => empezarRecuadroVentana(ev, c, q.t));
+      }
+    } else if (k) {
+      dibujarManija(g, c);
+    }
+  }
+
+  /** Un tirador del recuadro de un pendiente con ventana (doble clic: ese lado hasta el borde). */
+  function empezarRecuadroVentana(ev, c, t) {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    const ahora = Date.now();
+    const doble = toqueRecuadro && toqueRecuadro.id === c.id && toqueRecuadro.t === t && ahora - toqueRecuadro.tiempo < DOBLE_CLIC_MS;
+    toqueRecuadro = doble ? null : { id: c.id, t, tiempo: ahora };
+    if (doble) {
+      fijarVentana(c, VV.ladoAlBorde(c.ventana, detalleVentana(c), t, ZONA));
+      return;
+    }
+    const p = puntoPapel(ev);
+    arrastre = { c, recuadroVentana: t, inicio: [p.x, p.y], ventana: VV.clonar(c.ventana) };
+    svg.setPointerCapture(ev.pointerId);
+  }
+
+  function arrastrarRecuadroVentana(a, p) {
+    const d = [p.x - a.inicio[0], p.y - a.inicio[1]];
+    const v = VV.ajustarLado(a.ventana, detalleVentana(a.c), a.recuadroVentana, d, { paso: estado.paso, zona: ZONA });
+    if (!VV.igual(v, a.ventana)) toqueRecuadro = null; // se movió: ya no es la mitad de un doble clic
+    fijarVentana(a.c, v);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1222,6 +1323,12 @@
     const u = rect ? ultimasPrevias.get(c.id) : null;
     if (u && u.dxf === c.bloque.dxf.sha256) return { previa: u.previa, centro: centroDeRect(c, u.rect), vieja: true };
     return null;
+  }
+
+  /** Mm (reales) por unidad del DXF de un pendiente (null si su DXF no está abierto). */
+  function mmPorUnidadDxf(c) {
+    const cat = PB() ? PB().catalogo(c.bloque.dxf) : null;
+    return (cat && cat.unidades && cat.unidades.mm_por_unidad) || null;
   }
 
   /** Mm de papel por unidad CAD de un bloque de archivo (null si su DXF no está abierto). */
@@ -1274,6 +1381,14 @@
     if (c.etiqueta_escala === false) n.etiqueta_escala = false;
     if (c.ortofoto === true) n.ortofoto = true;
     if (c.titulo) n.titulo = c.titulo;
+    if (c.ventana) { // con su ventana (pan y giro): no se pierde al ajustar el recuadro
+      n.ventana = VV.clonar(c.ventana);
+      n.centro = c.ventana.centro.slice();
+      if (c.cuadricula === true) n.cuadricula = true;
+      const l = limitesDe(n);
+      if (l) fijarZonaPendiente(n, l.caja); // la vista previa del bloque completo (cualquier giro)
+      return n;
+    }
     // Pegado al borde del área, el centro recalculado puede quedar millonésimas de mm afuera
     // (coordenadas CAD grandes): se deja dentro, o «Exportar» lo omitiría.
     n.centro = B.centroAdentro(n.centro, paginaBloque(n), ZONA);
@@ -1660,8 +1775,97 @@
   const AYUDA_VENTANA = "Arrastrar: mueve el recuadro con su dibujo. Ctrl + arrastrar: mueve el dibujo dentro " +
     "del recuadro (pan). Manija redonda: gira el dibujo (Shift: de 5 en 5°).";
 
+  // ---------------------------------------------------------------------------------------
+  // Pendiente con ventana (proyecto versión 11): girarlo, moverle el dibujo (pan) y su recuadro antes
+  // de exportarlo. Mientras es ventana, su zona es el bloque completo (la vista previa la cubre con
+  // cualquier giro); al exportar, el servidor exporta la envolvente recta de su recuadro.
+  // ---------------------------------------------------------------------------------------
+
+  /** La ventana sin giro que muestra lo mismo que hoy el pendiente: el recuadro es su dibujo (lo que
+   *  cabe en el área) y el pan, el centro de su zona. null si su DXF no está abierto. */
+  function ventanaDePendiente(c) {
+    const k = kDe(c);
+    if (!k) return null;
+    const r = c.bloque.zona.rect;
+    const v0 = { centro: c.centro.slice(), tamano: [(r[2] - r[0]) * k, (r[3] - r[1]) * k],
+      centro_cad: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], giro: 0 };
+    // Si no cabe en el área (el caso de «girarlo para que quepa»), el recuadro se achica a lo que cabe;
+    // si se sale, se corre: en los dos casos el dibujo queda donde está.
+    const tamano = [Math.min(v0.tamano[0], ZONA[2] - ZONA[0]), Math.min(v0.tamano[1], ZONA[3] - ZONA[1])];
+    const v = VV.dentroDe(Object.assign(VV.clonar(v0), { tamano }), ZONA);
+    if (!v) return null;
+    v.centro_cad = VV.papelACad(v0, detalleVentana(c), v.centro[0], v.centro[1]);
+    return v;
+  }
+
+  /** Pone la ventana `v` a un pendiente (o se la cambia). Al pasar a ventana se recuerda cómo estaba
+   *  (zona y centro), para volver exactamente a eso con «0°» o «Quitar ventana». */
+  function fijarVentanaPendiente(c, v) {
+    if (c.ventana && VV.igual(c.ventana, v)) {
+      actualizar();
+      return;
+    }
+    if (!c.ventana) {
+      const l = limitesDe(c);
+      if (!l || !kDe(c)) {
+        mensaje("Abriendo el bloque en el servidor… vuelva a intentarlo en un momento.", "error");
+        return;
+      }
+      c.antesDeVentana = { rect: c.bloque.zona.rect.slice(), centro: c.centro.slice(), ventana: ventanaDePendiente(c) };
+      // El pan es un punto CAD: el dibujo no se mueve al cambiar la zona por la del bloque completo.
+      fijarZonaPendiente(c, l.caja);
+    } else {
+      llevarRosas(c, [v.centro[0] - c.ventana.centro[0], v.centro[1] - c.ventana.centro[1]]);
+    }
+    c.ventana = v;
+    c.centro = v.centro.slice();
+    if (ajuste && ajuste.id === c.id) ajuste.cambiado = true;
+    marcarCambios();
+    actualizar();
+  }
+
+  /** La zona (rect CAD) de un pendiente, con su tamaño y su escala sugerida. */
+  function fijarZonaPendiente(c, rect) {
+    const cat = PB() ? PB().catalogo(c.bloque.dxf) : null;
+    c.bloque.zona.rect = rect.slice();
+    if (cat && cat.unidades && cat.unidades.mm_por_unidad) {
+      c.bloque.tamano_m = window.EditorZonas.tamanoM(rect, cat.unidades.mm_por_unidad);
+      c.bloque.sugerida = B.escalaSugerida(c.bloque.tamano_m, B.margenHoja(), ZONA);
+    }
+  }
+
+  /** «0°» y «Quitar ventana» de un pendiente: vuelve a ser un pendiente normal, sin giro, con su zona
+   *  = el recuadro (o, si no se cambió más que el giro, exactamente la zona y el centro de antes). */
+  function pendienteSinVentana(c) {
+    const v = c.ventana;
+    if (!v) return;
+    const k = kDe(c);
+    const a = c.antesDeVentana;
+    const mismo = (x, y) => x[0] === y[0] && x[1] === y[1];
+    const deAntes = a && a.ventana && mismo(a.ventana.centro, v.centro) && mismo(a.ventana.tamano, v.tamano) &&
+      mismo(a.ventana.centro_cad, v.centro_cad);
+    if (!deAntes && !k) {
+      mensaje("Abriendo el bloque en el servidor… vuelva a intentarlo en un momento.", "error");
+      return;
+    }
+    const [X, Y] = v.centro_cad;
+    const [w, h] = [v.tamano[0] / k / 2, v.tamano[1] / k / 2];
+    fijarZonaPendiente(c, deAntes ? a.rect : [X - w, Y - h, X + w, Y + h]);
+    c.centro = deAntes ? a.centro.slice() : v.centro.slice();
+    delete c.ventana;
+    delete c.antesDeVentana;
+    if (ajuste && ajuste.id === c.id) ajuste.cambiado = true;
+    marcarCambios();
+    actualizar();
+    if (VV.girada(v)) mensaje("'" + c.id + "' ya no es ventana: el dibujo quedó sin giro.", "aviso");
+  }
+
   /** Cambia la ventana de un detalle (uno normal pasa a ser ventana: con ventana no hay margen). */
   function fijarVentana(c, v) {
+    if (esBloque(c)) {
+      fijarVentanaPendiente(c, v);
+      return;
+    }
     if (c.ventana && VV.igual(c.ventana, v)) {
       actualizar();
       return;
@@ -1721,12 +1925,24 @@
         pintarPropiedades();
         return;
       }
-      fijarVentana(c, Object.assign(ventanaDe(c), { giro: n }));
+      if (esBloque(c) && Math.abs(n) <= VV.SIN_GIRO) { // un pendiente a 0°: vuelve a ser normal
+        pendienteSinVentana(c);
+        return;
+      }
+      const v = ventanaDe(c);
+      if (!v) {
+        mensaje("Abriendo el bloque en el servidor… vuelva a intentarlo en un momento.", "error");
+        pintarPropiedades();
+        return;
+      }
+      fijarVentana(c, Object.assign(v, { giro: n }));
     });
     const cero = nodo("button", { type: "button", id: "giro-cero" }, "0°");
-    cero.title = "Vuelve el dibujo a 0° (sin giro).";
-    cero.disabled = !(c.ventana && VV.girada(c.ventana));
-    cero.addEventListener("click", () => fijarVentana(c, Object.assign(ventanaDe(c), { giro: 0 })));
+    cero.title = esBloque(c) ? "Vuelve a ser un bloque normal por exportar: sin giro y sin ventana."
+      : "Vuelve el dibujo a 0° (sin giro).";
+    cero.disabled = esBloque(c) ? !c.ventana : !(c.ventana && VV.girada(c.ventana));
+    cero.addEventListener("click", () => (esBloque(c) ? pendienteSinVentana(c)
+      : fijarVentana(c, Object.assign(ventanaDe(c), { giro: 0 }))));
     fila.append(input, cero);
     return fila;
   }
@@ -1783,6 +1999,7 @@
     const a = avisoVentana(c);
     if (a) filas.push(nodo("div", { class: "medida aviso-escala aviso-ventana" }, a.texto.charAt(0).toUpperCase() + a.texto.slice(1)));
     filas.push(...filasEstilo(c));
+    if (esDeArchivo(c) && c.zona) filas.push(...filasRecuadro(c)); // «Ajustar recuadro» también girado
     const botones = nodo("div", { class: "botones" });
     const acciones = [
       ["Centrar", () => fijarVentana(c, VV.mover(v, L.posicionCentrada(v.tamano, ZONA), ZONA) || v)],
@@ -2076,7 +2293,9 @@
     filaEscrita.appendChild(escrita);
     filas.push(fila, filaEscrita,
       campoCentro("Centro X (mm)", c.centro[0], 0), campoCentro("Centro Y (mm)", c.centro[1], 1),
-      nodo("div", { class: "medida" }, "Página a " + B.textoEscala(c.escala) + ": " + (b.caja_exacta ? "" : "≤ ") +
+      c.ventana ? nodo("div", { class: "medida" }, "Recuadro de la ventana: " + mm(c.ventana.tamano[0]) + " × " +
+        mm(c.ventana.tamano[1]) + " mm (queda fijo al cambiar la escala: el dibujo crece o se achica alrededor de su centro).")
+        : nodo("div", { class: "medida" }, "Página a " + B.textoEscala(c.escala) + ": " + (b.caja_exacta ? "" : "≤ ") +
         mm(pagina[0]) + " × " + mm(pagina[1]) + " mm (centro fijo al cambiar la escala)."),
       ...(B.esNormalizada(c.escala, escalasDe(c)) ? [] : [nodo("div", { class: "medida aviso-escala" },
         "Escala no normalizada (" + B.textoEscala(c.escala) + "): se permite; el paquete y el rótulo la usan tal cual.")]),
@@ -2089,7 +2308,9 @@
       pidiendo: "Pidiendo vista previa al trabajador…" }[previa.estado] || previa.mensaje || "";
     if (textoPrevia) filas.push(nodo("div", { class: "medida" }, textoPrevia));
     if (esDeArchivo(c)) filas.push(...filasRecuadro(c));
-    filas.push(nodo("div", { class: "medida" }, "Teclas + y − (o el tirador de la esquina) cambian la escala."));
+    if (c.ventana || pendienteGirable(c)) filas.push(...filasVentanaPendiente(c));
+    filas.push(nodo("div", { class: "medida" }, c.ventana ? "Teclas + y − cambian la escala (el recuadro queda fijo)."
+      : "Teclas + y − (o el tirador de la esquina) cambian la escala."));
     const botones = nodo("div", { class: "botones" });
     const acciones = [
       ["Centrar", () => moverCentro(c, B.centroZona(ZONA))],
@@ -2104,15 +2325,58 @@
       const boton = nodo("button", { type: "button" }, texto);
       boton.addEventListener("click", accion);
       if (texto === "Escala sugerida") boton.disabled = !sugerida || sugerida === c.escala;
+      if (texto === "Ajustar a la hoja" && c.ventana) {
+        boton.disabled = true; // con ventana lo que cabe es el recuadro: se ajusta con «Ajustar recuadro»
+        boton.title = "Con ventana, lo que debe caber es el recuadro: ajústelo con «Ajustar recuadro».";
+      }
       botones.appendChild(boton);
     }
     panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
+  }
+
+  /** Un pendiente de «Agregar bloque»: su giro (escribirlo lo vuelve ventana), su rosa y «Quitar ventana». */
+  function filasVentanaPendiente(c) {
+    const caja = nodo("div", { class: "seccion-ventana" });
+    caja.appendChild(nodo("div", { class: "subtitulo" }, "Ventana (pan y giro)"));
+    caja.appendChild(filaGiro(c));
+    caja.appendChild(nodo("div", { class: "medida" }, (c.ventana
+      ? "Es una ventana: el recuadro queda fijo en la hoja y el dibujo se mueve y gira dentro. Al exportar se " +
+        "exporta la región recta más chica que cubre el recuadro. "
+      : "Al girarlo pasa a ser una ventana (proyecto versión 11): el recuadro queda fijo y el dibujo gira dentro. ") +
+      AYUDA_VENTANA));
+    const botones = nodo("div", { class: "botones" });
+    const rosa = nodo("button", { type: "button", id: "rosa-del-detalle" }, "Rosa de este detalle");
+    rosa.title = "Pone una rosa de 8 puntas junto a este bloque: gira con su ventana (más un ajuste propio).";
+    rosa.disabled = !GEO_ROSA;
+    rosa.addEventListener("click", () => agregarRosa8(c));
+    botones.appendChild(rosa);
+    if (c.ventana) {
+      const quitarV = nodo("button", { type: "button", id: "quitar-ventana" }, "Quitar ventana");
+      quitarV.title = "Vuelve a ser un bloque normal por exportar: sin giro y sin ventana.";
+      quitarV.addEventListener("click", () => pendienteSinVentana(c));
+      botones.appendChild(quitarV);
+    }
+    caja.appendChild(botones);
+    return [caja];
   }
 
   /** «Ajustar recuadro» en el panel Selección: el botón o, en el modo, el recuadro y sus botones. */
   function filasRecuadro(c) {
     const filas = [];
     const aviso = avisoRecuadro(c);
+    if (ajuste && ajuste.id === c.id && c.ventana) { // una ventana: el recuadro, recto en el papel
+      const caja = nodo("div", { class: "ajuste-recuadro" });
+      caja.append(nodo("div", { class: "medida" }, "Ajustando el recuadro de la ventana: arrastre los cuadritos de los " +
+        "lados y las esquinas (de " + String(estado.paso).replace(".", ",") + " en " + String(estado.paso).replace(".", ",") +
+        " mm, el «Paso» de la barra), hasta el borde del área de dibujo. Doble clic en un cuadrito: ese lado hasta el " +
+        "borde. El recuadro sigue recto en la hoja; el dibujo no se mueve ni gira."));
+      const listo = nodo("button", { type: "button", class: "principal", id: "btn-terminar-recuadro" }, "Terminar");
+      listo.addEventListener("click", () => { terminarAjuste(); actualizar(); });
+      const botones = nodo("div", { class: "botones" });
+      botones.append(listo);
+      caja.append(botones);
+      return [caja];
+    }
     if (ajuste && ajuste.id === c.id) {
       const l = limitesDe(c);
       const completo = l && RC.esCompleto(c.bloque.zona.rect, l.caja);
@@ -2589,6 +2853,13 @@
 
   /** Mueve un bloque por su centro: si cabe, la página queda completa dentro del área. */
   function moverCentro(c, centro) {
+    if (c.ventana) { // un pendiente con ventana: se mueve su recuadro, y el dibujo con él (el pan es CAD)
+      const [w, h] = c.ventana.tamano;
+      const v = VV.mover(c.ventana, [centro[0] - w / 2, centro[1] - h / 2], ZONA);
+      if (v) fijarVentana(c, v);
+      else actualizar();
+      return;
+    }
     const limitado = B.centroLimitado(centro, paginaBloque(c), ZONA);
     if (limitado[0] !== c.centro[0] || limitado[1] !== c.centro[1]) {
       llevarRosas(c, [limitado[0] - c.centro[0], limitado[1] - c.centro[1]]);
@@ -2707,7 +2978,7 @@
       c = pila[(actual + 1) % pila.length] || c;
     }
     if (estado.seleccion !== c.id) seleccionar(c.id);
-    if (ev.ctrlKey && puedeVentana(c)) { // Ctrl: pan, el dibujo se mueve dentro del recuadro
+    if (ev.ctrlKey && (puedeVentana(c) || (esBloque(c) && c.ventana && kDe(c)))) { // Ctrl: pan dentro del recuadro
       ev.preventDefault();
       arrastre = { c, pan: true, inicio: [p.x, p.y], ventana: ventanaDe(c) };
       svg.setPointerCapture(ev.pointerId);
@@ -2735,7 +3006,7 @@
   function panear(a, p) {
     const d = [p.x - a.inicio[0], p.y - a.inicio[1]];
     if (!a.c.ventana && Math.hypot(d[0], d[1]) < 0.05) return; // un clic con Ctrl no lo vuelve ventana
-    fijarVentana(a.c, VV.panArrastrado(a.ventana, a.c.detalle, d));
+    fijarVentana(a.c, VV.panArrastrado(a.ventana, detalleVentana(a.c), d));
   }
 
   function girarConManija(a, p, deCinco) {
@@ -2779,6 +3050,8 @@
       panear(arrastre, p);
     } else if (arrastre && arrastre.giro) {
       girarConManija(arrastre, p, ev.shiftKey);
+    } else if (arrastre && arrastre.recuadroVentana) {
+      arrastrarRecuadroVentana(arrastre, p);
     } else if (arrastre && arrastre.rosa8) {
       cambiarRosa8(arrastre.rosa8, { centro: [L.ajustarAPaso(p.x - arrastre.dx, estado.paso), L.ajustarAPaso(p.y - arrastre.dy, estado.paso)] });
     } else if (arrastre && arrastre.tabla) {
@@ -3424,10 +3697,18 @@
     if (c.etiqueta_escala === false) nueva.etiqueta_escala = false;
     if (c.ortofoto === true) nueva.ortofoto = true; // exportado: sigue con su ortofoto
     if (c.titulo) nueva.titulo = c.titulo; // y con su cuadro de título
+    if (c.ventana && c.cuadricula === true) nueva.cuadricula = true; // «Cuadrícula» de una ventana ajustada
     // Una zona exportada recuerda su zona (se guarda en el plano y se puede volver a exportar).
     if (esZona(c)) {
       nueva.zona = Object.assign({ nombre: c.bloque.nombre, tamano_m: c.bloque.tamano_m.slice(), dxf: c.bloque.dxf },
         c.bloque.zona);
+      // Un pendiente con ventana: la zona exportada es la envolvente que calculó el servidor.
+      if (c.ventana && Array.isArray(resultado.zona)) {
+        nueva.zona.rect = resultado.zona.slice();
+        const cat = PB() ? PB().catalogo(c.bloque.dxf) : null;
+        const mmU = cat && cat.unidades && cat.unidades.mm_por_unidad;
+        if (mmU) nueva.zona.tamano_m = window.EditorZonas.tamanoM(nueva.zona.rect, mmU);
+      }
     } else if (c.zona) {
       nueva.zona = c.zona;
     }

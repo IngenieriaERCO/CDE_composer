@@ -111,6 +111,7 @@ from componedor.previa_dxf import (
 )
 from componedor.previa_zona import (
     PedidoZonaInvalido,
+    escala,
     leer_previa_zona,
     pedido_previa_zona,
 )
@@ -125,6 +126,7 @@ from componedor.trabajador import (
     admite_zonas,
     resolver_comando,
 )
+from componedor.ventana_detalle import envolvente_cad, leer_ventana
 
 ESPERA_PREPARADA_S = 60.0  # por la vista preparada de un bloque (son archivos pequeños)
 SIN_SECCION = ("componedor.json no tiene la sección «exportador»: el editor funciona, pero sin "
@@ -876,9 +878,14 @@ class AplicacionEditor:
     # --- exportar una zona del Model Space (Fase 10c) -------------------------------------------
 
     def exportar_zona(self, zona=None, capas=None, excluir=None, escala=None, nombre=None,
-                      centro_mm=None, estilo=None, sha256=None) -> dict:
+                      centro_mm=None, estilo=None, sha256=None, ventana=None) -> dict:
         """Un pedido `export` con un trabajo de zona (§5.4). {"tarea": foto}. `sha256`: de un
         bloque abierto con «Agregar bloque»; sin él, del DXF de «Cargar DXF».
+
+        `ventana` (proyecto versión 11): la del bloque con pan y giro. Lo que debe caber en el área
+        es su recuadro, no la página del paquete. Sin `zona` (un pendiente), se exporta la
+        envolvente recta de su recuadro (`ventana_detalle.envolvente_cad`); con `zona` (volver a
+        exportar uno ya exportado), esa zona.
 
         `nombre` vacío: el primer `Zona_NN` libre en la carpeta del DXF (el resultado lo
         devuelve con `nombre_generado: true`, para guardarlo con la zona). `centro_mm`: dónde
@@ -890,6 +897,14 @@ class AplicacionEditor:
             raise ErrorAplicacion(409, f"El Exportador Vectorial instalado habla el protocolo "
                                        f"{version} y no sabe exportar zonas del Model Space "
                                        f"(hace falta el 1.1): actualícelo.")
+        v = None
+        if ventana is not None:
+            problemas: list[str] = []
+            v = leer_ventana(ventana, "ventana", problemas)
+            if v is None:
+                raise ErrorAplicacion(400, "; ".join(problemas))
+            if zona is None:
+                zona = self._envolvente(dxf, v, escala)
         try:
             z = leer_zona(zona, capas, excluir, escala)
             base = nombre_de_zona(nombre)
@@ -909,10 +924,16 @@ class AplicacionEditor:
                                        "el tamaño de la zona en la hoja.")
         n = z["n"]
         pagina = pagina_de_zona(z["zona"], mm, n, dxf["margen_mm"])
-        dx, dy = exceso_de_tamano(pagina_de_zona(z["zona"], mm, n, self.margen_hoja_mm), self.zona)
-        if dx or dy:
-            raise ErrorAplicacion(400, f"La zona no cabe en el área de dibujo a 1:{n} (sobran "
-                                       f"{dx:.1f} × {dy:.1f} mm): cambie la escala o achíquela.")
+        if v is not None:  # con ventana, lo que se ve es su recuadro (la página puede ser mayor)
+            dx, dy = exceso_de_tamano(v.tamano_mm, self.zona)
+            if dx or dy:
+                raise ErrorAplicacion(400, f"El recuadro de la ventana no cabe en el área de dibujo "
+                                           f"(sobran {dx:.1f} × {dy:.1f} mm): achíquelo.")
+        else:
+            dx, dy = exceso_de_tamano(pagina_de_zona(z["zona"], mm, n, self.margen_hoja_mm), self.zona)
+            if dx or dy:
+                raise ErrorAplicacion(400, f"La zona no cabe en el área de dibujo a 1:{n} (sobran "
+                                           f"{dx:.1f} × {dy:.1f} mm): cambie la escala o achíquela.")
         tabla, transparencia = self._estilo(estilo)
         sha_ctb = tabla.sha256 if tabla else None
         marca = impresion.marca(sha_ctb, transparencia)
@@ -944,6 +965,22 @@ class AplicacionEditor:
             if generado:
                 self._zonas_en_curso[(str(carpeta), base.lower())] = foto["id"]
         return {"tarea": foto}
+
+    @staticmethod
+    def _envolvente(dxf: dict, v, n) -> list[float]:
+        """La zona de un pendiente con ventana: la envolvente de su recuadro a 1:N. Sin escala o sin
+        unidades verificadas, los mismos errores que exportar_zona."""
+        try:
+            n = escala(n)
+        except PedidoZonaInvalido as e:
+            raise ErrorAplicacion(400, str(e)) from None
+        if n is None:
+            raise ErrorAplicacion(400, "Falta «escala» (el N de 1:N).")
+        unidades = dxf.get("unidades") or {}
+        if not (unidades.get("verificadas") and unidades.get("mm_por_unidad")):
+            raise ErrorAplicacion(409, "El DXF no tiene unidades verificadas: no se puede saber "
+                                       "el tamaño de la zona en la hoja.")
+        return list(envolvente_cad(v, unidades["mm_por_unidad"] / n))
 
     def _en_curso(self, id_tarea: str) -> bool:
         t = self.canal.tarea(id_tarea) if self.canal else None
