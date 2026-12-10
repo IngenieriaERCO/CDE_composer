@@ -7,7 +7,8 @@ El «DXF» es un JSON:
 
     {"mm_por_unidad": 1000,
      "entidades": [{"tipo": "LWPOLYLINE", "capa": "A", "caja": [x0, y0, x1, y1]},   (CAD)
-                   {"tipo": "TEXT", "capa": "T", "texto": "C1", "punto": [x, y]}],
+                   {"tipo": "TEXT", "capa": "T", "texto": "C1", "punto": [x, y],
+                    "altura": 2.0}],                                 (altura en CAD; por defecto 2)
      "imagen": false,            # pone una imagen en el PDF
      "mascara": false,           # pdf.drawing.mask
      "no_recortadas": 0,         # selection.clip.not_clipped
@@ -16,7 +17,8 @@ El «DXF» es un JSON:
 
 Como el real: recorta cada rectángulo en el borde de la ventana; `--layers` y `--exclude-layers`
 eligen capas (sin distinguir mayúsculas); cada texto se dibuja como trazo (una raya) y va
-también en la capa de texto invisible del PDF; el margen es `--margin-mm`.
+también en la capa de texto invisible del PDF, como el real: Helvetica con tamaño = altura de
+mayúscula / 0,718 (así la altura se recupera del tamaño); el margen es `--margin-mm`.
 """
 
 import argparse
@@ -87,7 +89,8 @@ def main(argv: list[str]) -> int:
                 continue
             px, py = pag(x, y)
             page.draw_line((px, py), (px + 3, py), color=(0, 0, 0), width=0.2)
-            page.insert_text((px, py), e["texto"], fontsize=2, render_mode=3)
+            tamano_pt = e.get("altura", 2.0) * k * PT / 0.718
+            page.insert_text((px, py), e["texto"], fontsize=tamano_pt, fontname="helv", render_mode=3)
         clave = (e["tipo"], e["capa"])
         filas[clave] = filas.get(clave, 0) + 1
     if spec.get("imagen"):

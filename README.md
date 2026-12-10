@@ -159,7 +159,7 @@ papel (origen en la esquina inferior izquierda de la hoja, Y hacia arriba).
 | `crear-plantilla-v3` | Crea `plantillas/rotulo_A1_ERCO_v3.pdf` desde la v2 (que no se toca): sin la fila DISEÑADOR \| REVISOR y con el logo centrado. Ver «Rótulo (plantilla)». |
 | `detectar-elementos` | Mide los elementos fijos de la plantilla dentro del área de dibujo (la rosa de los vientos) y genera un PDF de verificación. |
 | `extraer-simbolos` | Arma la biblioteca de símbolos de CONVENCIONES (vector, versión 2) desde la leyenda de un plano real: un PDF por símbolo en `simbolos/biblioteca/<id>.pdf` (no se versionan) e `indice.json`. |
-| `recortar-simbolo` | Recorta una región de un DXF (`--ventana XMIN YMIN XMAX YMAX`, en coordenadas CAD) con el Exportador Vectorial y la guarda como símbolo de convenciones: vector, recto, a la escala exacta que llena la casilla, sin texto (`--excluir-capas` para las capas de texto; si queda texto, no se guarda). Un `--id` que ya existe da error; con `--reemplazar`, el viejo se MUEVE a `_para_borrar/simbolos_<fecha>/`. Usa `--config componedor.json` (biblioteca, Exportador, CTB); `--indice` para probar en otra carpeta. |
+| `recortar-simbolo` | Recorta una región de un DXF (`--ventana XMIN YMIN XMAX YMAX`, en coordenadas CAD) con el Exportador Vectorial y la guarda como símbolo de convenciones: literal, como una captura (vector, recto, con su texto como trazos), a la escala exacta que llena la casilla. Si trae texto, avisa la altura de la letra más pequeña en mm de papel («probablemente ilegible» por debajo de 0,8 mm), sin bloquear; `--excluir-capas` (opcional) quita capas. Rechaza imágenes, máscara, entidades sin recortar, escala no garantizada y región vacía. Un `--id` que ya existe da error; con `--reemplazar`, el viejo se MUEVE a `_para_borrar/simbolos_<fecha>/`. Usa `--config componedor.json` (biblioteca, Exportador, CTB); `--indice` para probar en otra carpeta. |
 | `migrar-simbolos` | Pasa la biblioteca versión 1 (`convenciones_erco.pdf`, una página por símbolo) a la versión 2 sin cambiar ningún dibujo, y MUEVE el PDF viejo a `_para_borrar/simbolos_v1_<fecha>/`. `--config componedor.json` o `--indice`. |
 
 Ejemplos rápidos (uno por comando):
@@ -381,7 +381,13 @@ Abrir y guardar un plano sin tocar nada deja el plano.json idéntico; al editar,
 editado. El panel **Convenciones** muestra los símbolos del índice como miniaturas con
 casillas, y la lista del plano con la casilla de la leyenda de cada uno (columna y fila, en
 vivo), subir/bajar/quitar y descripción editable (tope de 24), y los botones **+ Línea** y
-**+ Relleno** para muestras con su color, grosor, trazo u opacidad. Nada de `firmas/` se
+**+ Relleno** para muestras con su color, grosor, trazo u opacidad. **Sacar convención de la hoja**
+(arriba del panel) guarda como símbolo nuevo lo que se ve en un rectángulo de la hoja: cursor en cruz,
+se arrastra el rectángulo (con su medida en mm; Esc cancela) y sale una vista previa con avisos (trazos
+y palabras cortados por el borde, ortofoto omitida, letra pequeña), el id y la descripción. Se guarda
+literal y en vector; un bloque sin exportar o una imagen dentro del rectángulo no se aceptan. Para
+probar sin tocar `simbolos/`, abrir el editor con la variable `COMPONEDOR_SIMBOLOS_PRUEBA` apuntando a
+otra carpeta (la primera vez copia la biblioteca real). Nada de `firmas/` se
 incrusta: los nombres y la matrícula (`firmas/<persona>/matricula.txt`) los da el servidor local.
 Con la casilla **Vista previa del rótulo**, el lienzo dibuja en su sitio los textos del rótulo,
 las notas numeradas, los símbolos de convenciones, las etiquetas «ESC: 1:N» y la caja de cada
@@ -505,7 +511,8 @@ descripción por defecto, tipo (`vector`), tamaño, margen, trazos, opacidad, or
 y casilla salió) y fecha. `simbolos/biblioteca/<id>.pdf` (no se versionan: salen de planos de
 ERCO) trae cada símbolo como vector, un PDF por símbolo. Se generan con `extraer-simbolos` o, uno
 por uno desde una región de un DXF, con `recortar-simbolo` (origen `"clase": "dxf_zona"`: DXF, sha256,
-ventana, escala, capas excluidas y CTB; es una foto del momento); una
+ventana, escala, capas excluidas y CTB; es una foto del momento), o desde la hoja con «Sacar convención de
+la hoja» del editor (origen `"clase": "hoja_region"`: plano, hoja y rectángulo en mm); una
 biblioteca versión 1 (`convenciones_erco.pdf`) se sigue leyendo y se pasa a la 2 con
 `migrar-simbolos`. Formato del índice: [docs/formato_plano.md](docs/formato_plano.md#biblioteca-de-símbolos-versión-2-subfase-9b).
 

@@ -71,6 +71,8 @@ MARCADORES = {
     "/*@@JS_PANEL_DXF@@*/": "editor_panel_dxf.js",
     "/*@@JS_PANEL_BLOQUES@@*/": "editor_panel_bloques.js",  # el cuadro de «Agregar bloque»
     "/*@@JS_PANEL_TABLAS@@*/": "editor_panel_tablas.js",  # el cuadro de «Agregar tabla»
+    "/*@@JS_SIMBOLO_HOJA@@*/": "editor_simbolo_hoja.js",  # «Sacar convención de la hoja»: lógica
+    "/*@@JS_PANEL_SIMBOLO_HOJA@@*/": "editor_panel_simbolo_hoja.js",  # su modo captura y su cuadro
     "/*@@JS_PANEL_ORTOFOTO@@*/": "editor_panel_ortofoto.js",
     "/*@@JS_PANEL_LOCALIZACION@@*/": "editor_panel_localizacion.js",
     "/*@@JS_PANEL_PERSONAS@@*/": "editor_panel_personas.js",  # Fase 14

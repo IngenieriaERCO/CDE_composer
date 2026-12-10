@@ -50,9 +50,10 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Caché del editor | Generar el editor: una sola lectura de trazos por paquete y caché por paquete en `data/cache_editor` (coherencia, fondo, miniatura; se invalida sola si cambia el código); `--sin-cache` | d9e5bb8, 2e3b203 |
 | Ventana en un pendiente | Girar un bloque de «Agregar bloque» antes de exportarlo (proyecto v11); se exporta la envolvente recta del recuadro | b476a48 |
 | Deshacer | Ctrl+Z / Ctrl+Y (o Ctrl+Shift+Z) en el editor, 100 pasos | c45c55d |
-| Símbolo de un DXF (etapa 1) | `recortar-simbolo`: una región de un DXF como símbolo de convenciones (vector, a la casilla, sin texto) | commit en dev (2026-12-10, sin push) |
+| Símbolo de un DXF (etapa 1) | `recortar-simbolo`: una región de un DXF como símbolo de convenciones (vector, a la casilla) | 9fb7a33 |
+| Sacar convención de la hoja | Botón en Convenciones: un rectángulo sobre la hoja armada se guarda como símbolo (literal, vector); reemplaza a «Recortar símbolo…» del editor | sin commit (2026-12-10) |
 
-## Convenciones con recortes vectoriales — subfase 1, etapa 1 (2026-12-10)
+## Convenciones con recortes vectoriales — subfase 1, etapas 1 (9fb7a33) y 2 (2026-12-10)
 
 Opción A del diseño: una región de un DXF se guarda como un símbolo más de la biblioteca v2
 (`simbolos/biblioteca/<id>.pdf` + `indice.json`) y se elige en las casillas de Convenciones como hoy. Sin
@@ -62,18 +63,45 @@ cambiar el plano, `componer`, el editor ni el Exportador.
   `--window` (el DXF solo se lee) y la CTB y transparencia de componedor.json.
 - **Escala exacta a la casilla**: exporta, mide el dibujo y vuelve a exportar a la escala que llena la
   casilla útil (la más chica de Convenciones menos el relleno: 20,24 × 8,36 mm en el A1) sin pasarse.
-- **Sin texto** (el texto va en la descripción): las capas de texto se quitan con `--excluir-capas`; la capa
-  de texto invisible del PDF es el detector. Si queda texto, NO se guarda y el error nombra los textos y sus
-  capas (de `entities.by_layer`). Si una capa tiene texto y también dibujo, lo dice y para (no se recortan
-  trazos). También rechaza imágenes, máscara, entidades sin recortar, escala no garantizada y región vacía.
+- **Recorte literal, como una captura** (cambio de regla después de 9fb7a33, que exigía «sin texto»): el
+  texto entra al símbolo tal cual, como trazos del Exportador (y su capa de texto invisible). Si hay texto se
+  AVISA, sin bloquear, la altura de la letra más pequeña en mm de papel a la escala final, y «texto
+  probablemente ilegible» por debajo de 0,8 mm. La altura sale de la capa invisible (Helvetica con tamaño =
+  altura de mayúscula / 0,718, convención del Exportador): en VIA_PLANTA coincide con la altura del DXF
+  (SE Tunez 0,0147 m: 0,029 mm a 1:500 y 0,059 mm a 1:250; «C1» de 2 m: 3,86 mm a 1:500, la mayúscula de su
+  fuente). Sin esa capa, el aviso dice que no se pudo medir. `--excluir-capas` queda opcional. Sigue
+  rechazando imágenes, máscara, entidades sin recortar, escala no garantizada y región vacía.
 - Recto, sin giro. Un id que ya existe es error; con `--reemplazar`, el PDF viejo y una copia del índice se
   MUEVEN a `_para_borrar/simbolos_<fecha-hora>/`. Origen `dxf_zona` (DXF, sha256, ventana, escala, capas, CTB).
-- VIA_PLANTA: capas de texto `C-ROAD-SECT-TITL` (2 textos, solo texto: se puede excluir) y `0-Detalles` (17
-  textos en el bloque «SE Tunez», capa con dibujo: esa región no sirve como símbolo).
-- Pruebas: **2106 pasan** y 1 se salta (17 nuevas en `test_simbolo_dxf.py`, con un Exportador simulado,
-  `tests/exportador_cli_falso.py`, y una con el `cde-exporter` real y una fila de paneles de VIA_PLANTA, que
-  se salta sin ellos). Un plano que no usa el símbolo queda idéntico.
-- Sigue la etapa 2: la interfaz en el editor.
+- VIA_PLANTA: capas de texto `C-ROAD-SECT-TITL` (2 textos, solo texto) y `0-Detalles` (17 textos en el
+  bloque «SE Tunez», capa que también dibuja). Con el recorte literal las dos regiones se guardan: «C1» con
+  letra de unos 2,0 mm; SE Tunez con 0,014 mm (aviso de ilegible).
+- Pruebas: **2131 pasan** y 1 se salta (`test_simbolo_dxf.py` con un Exportador simulado,
+  `tests/exportador_cli_falso.py`, y una con el `cde-exporter` real sobre VIA_PLANTA —fila de paneles y SE
+  Tunez— que se salta sin ellos; `test_aplicacion_simbolo.py` para la biblioteca en el servidor;
+  `test_simbolo_hoja.py`, `test_editor_simbolo_hoja_js.py`). Un plano que no usa el símbolo queda idéntico.
+- **«Sacar convención de la hoja» (editor, sin commit; reemplaza a «Recortar símbolo…» del editor)**: botón en el
+  panel Convenciones. El cursor pasa a una cruz (como Impr Pant); se arrastra un rectángulo sobre la hoja
+  —también sobre el rótulo y el marco— y se ve su tamaño en mm; Esc cancela. El servidor (`simbolo_hoja.py`,
+  `POST /api/simbolos/hoja`) arma la hoja como está en ese momento, sin ortofoto, y deja solo lo de dentro,
+  literal (vector, con su texto). Vista previa dentro del contorno de la casilla, reducida como la pondrá
+  `componer`, con los avisos: trazos cortados por el borde (se quitan: «N trazos cortados quedaron fuera»),
+  palabras cortadas, ortofoto omitida y letra pequeña (ya reducida a la casilla). Id (se propone de la
+  descripción) y descripción; si el id existe, pregunta antes de reemplazar (el viejo a `_para_borrar`).
+  Rechaza: un bloque pendiente en la región («expórtelo primero»), imágenes dentro (logo, firma,
+  localización) y un rectángulo sin nada completo. El plano no cambia.
+  - La última hoja armada se guarda (`CacheHoja`): la primera captura de la vía tarda unos 12–18 s, las
+    siguientes unos 2–3 s. Su clave es la huella del plano entero, la hoja, lo que la hoja lee de disco
+    (manifiestos, formato, plantilla, Excel) y, de la biblioteca, solo los símbolos marcados en la hoja:
+    guardar un símbolo nuevo no la rearma; reemplazar uno marcado, sí.
+  - Retirado del editor: «Recortar símbolo…» de Selección, `/api/simbolos/recortar` y la lista de capas (sus
+    archivos JS sin commit, en `_para_borrar/editor_recorte_dxf_2026-12-10/`). La orden `recortar-simbolo` se
+    queda.
+  - Arreglo aparte (commit pequeño propio): la caja del símbolo en `simbolo_dxf` no contaba las líneas rectas
+    horizontales o verticales (`Rect |=` se salta los rectángulos vacíos) y `componer` lo rechazaba por 0,47 mm
+    (`tests/test_simbolo_dxf_lineas.py`).
+  - Biblioteca de PRUEBA: variable de entorno `COMPONEDOR_SIMBOLOS_PRUEBA` (la primera vez copia la real).
+    Edge: `data/verificacion/verificar_simbolo_hoja.mjs` (plano de la vía, con una ortofoto solo en la copia).
 
 ## Ventana en un bloque pendiente y Ctrl+Z (2026-12-10)
 

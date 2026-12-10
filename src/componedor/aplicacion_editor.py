@@ -37,6 +37,13 @@ abre en un turno (`load`, vista de todo el dibujo y `texts`) y desde ahí es una
 tamaño: las vistas previas y la exportación de zona llevan su `sha256`. El trabajador tiene un
 solo DXF a la vez: cada pedido, en su turno, carga el que le toca si hay otro (`_turno`).
 
+Símbolo de Convenciones sacado de la hoja («Sacar convención de la hoja»): `capturar_simbolo_hoja`
+arma la hoja como está (sin ortofoto; la última armada se guarda mientras el plano no cambie) y
+recorta lo que se ve en un rectángulo (`simbolo_hoja.capturar_region`), con su vista previa y sus
+avisos; `guardar_simbolo` lo pone en la biblioteca (si el id existe, primero lo dice; con
+`reemplazar` el viejo va a _para_borrar). Lo preparado y no guardado son archivos temporales
+propios: se borran.
+
 Datos: aquí no pasa nada de `firmas/` (el editor ya trae solo los nombres) y la única ruta que
 se carga es la que eligió el cuadro; el editor nunca manda rutas.
 """
@@ -44,8 +51,11 @@ se carga es la que eligió el cuadro; el editor nunca manda rutas.
 import itertools
 import json
 import os
+import shutil
+import tempfile
 import threading
 import time
+from types import SimpleNamespace
 from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar
@@ -115,7 +125,17 @@ from componedor.previa_zona import (
     leer_previa_zona,
     pedido_previa_zona,
 )
+from componedor.datos_rotulo_editor import data_url_png, png_simbolo, simbolos_con_imagen
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
+from componedor.simbolo_dxf import (
+    SimboloNoGuardado,
+    guardar_simbolo,
+    id_existe,
+    revisar_id,
+)
+from componedor.simbolo_hoja import CacheHoja, capturar_region, clave_hoja, plano_de_texto
+from componedor.simbolo_hoja import resumen as resumen_captura
+from componedor.simbolos import BibliotecaInvalida
 from componedor.textos_zona import leer_textos, pedido_textos
 from componedor.trabajador import (
     ARCHIVO_REGISTRO,
@@ -151,6 +171,9 @@ class ErrorAplicacion(Exception):
         self.mensaje = mensaje
 
 
+TAMANO_MAXIMO_PLANO = 20 * 1024 * 1024  # el plano que manda el editor (como planos_editor)
+
+
 class AplicacionEditor:
     def __init__(self, ruta_html: Path, zona: RectMM, config: ConfigExportador | None,
                  elegir: Callable[[Path | None], Path | None] = elegir_dxf,
@@ -161,8 +184,14 @@ class AplicacionEditor:
                  margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM,
                  carpeta_bloques: Path | None = None, modelspace: bool = True,
                  firmas: Path | None = None, carpeta_tablas: Path | None = None,
-                 config_tablas=None):
+                 config_tablas=None, simbolos: dict | None = None):
         self.ruta_html = Path(ruta_html)
+        # Biblioteca de símbolos de convenciones: {"indice": Path, "casilla_mm": (ancho, alto),
+        # "de_prueba": bool}. None: no se pueden recortar símbolos.
+        self.simbolos = simbolos
+        self._simbolos_preparados: dict[str, tuple] = {}  # token → (SimboloPreparado, carpeta)
+        self._n_simbolo = itertools.count(1)
+        self.hoja_armada = CacheHoja()  # «Sacar convención de la hoja»: la última hoja armada
         # El borde que se deja en la hoja alrededor del dibujo de cada detalle (el paquete trae
         # el de la exportación, más ancho, y componer recorta): con él se mide si «cabe».
         self.margen_hoja_mm = margen_hoja_mm
@@ -186,6 +215,7 @@ class AplicacionEditor:
         # «Agregar tabla» (tablas de Excel): tampoco usa el trabajador.
         from componedor.tablas_editor import TablasEditor  # aquí: tablas_editor importa este módulo
         self.tablas = TablasEditor(carpeta_tablas, self.ruta_html.parent, config_tablas)
+        self.config_tablas = config_tablas  # también para armar la hoja al capturar un símbolo
         self.config = config
         self._elegir = elegir
         self._fabrica = fabrica or (
@@ -1046,7 +1076,105 @@ class AplicacionEditor:
         self.ultimo_latido = time.monotonic()
         return {"ok": True}
 
+    # --- símbolo de Convenciones sacado de la hoja ---------------------------------------------
+
+    def _exigir_simbolos(self) -> dict:
+        if self.simbolos is None:
+            raise ErrorAplicacion(409, "El editor no sabe dónde está la biblioteca de símbolos "
+                                       "(el formato no tiene casillas de Convenciones).")
+        return self.simbolos
+
+    def biblioteca_simbolos(self) -> dict:
+        """{simbolos: [como los trae el editor, con su PNG], de_prueba, carpeta}."""
+        sim = self._exigir_simbolos()
+        try:
+            lista = simbolos_con_imagen(sim["indice"])
+        except BibliotecaInvalida as e:
+            raise ErrorAplicacion(409, str(e)) from None
+        return {"simbolos": lista, "de_prueba": bool(sim.get("de_prueba")),
+                "carpeta": str(Path(sim["indice"]).parent)}
+
+    def _registrar_preparado(self, prep, carpeta: Path) -> dict:
+        """Guarda el símbolo preparado (uno solo a la vez: el anterior se descarta) y da
+        {token, previa: {data_url, ancho_px, alto_px}}."""
+        pix = png_simbolo(SimpleNamespace(ruta_pdf=prep.pdf, pagina=1, opacidad=1.0))
+        with self._candado:
+            self._descartar_simbolos()
+            token = f"s-{next(self._n_simbolo)}"
+            self._simbolos_preparados[token] = (prep, carpeta)
+        return {"token": token, "previa": {"data_url": data_url_png(pix), "ancho_px": pix.width,
+                                           "alto_px": pix.height}}
+
+    def capturar_simbolo_hoja(self, texto, hoja, rect, archivo=None) -> dict:
+        """«Sacar convención de la hoja»: lo que se ve en `rect` ([x0, y0, x1, y1], mm de la hoja)
+        de la hoja `hoja` (0, 1, …) del plano `texto` (el JSON entero del editor), como símbolo sin
+        guardar. {"preparado": {token, previa, tamano_mm, casilla_mm, reduccion, trazos,
+        cortados, palabras_cortadas, ortofoto, texto, avisos}}. Lo que no sirve (imagen dentro,
+        bloque pendiente, nada completo…): error 422 con el mensaje."""
+        sim = self._exigir_simbolos()
+        if not isinstance(texto, str) or len(texto) > TAMANO_MAXIMO_PLANO:
+            raise ErrorAplicacion(400, "Falta el plano del editor.")
+        origen = {k: v for k, v in (("plano", archivo), ("hoja", hoja))
+                  if isinstance(v, (str, int)) and not isinstance(v, bool)}
+        carpeta = Path(tempfile.mkdtemp(prefix="componedor_simbolo_"))
+        biblioteca = Path(sim["indice"]).parent
+        try:
+            plano = plano_de_texto(texto, hoja, self.ruta_html.parent)
+            # La última hoja armada se reutiliza mientras no cambie nada (clave por contenido).
+            clave = clave_hoja(texto, hoja, plano, biblioteca, self.margen_hoja_mm, self.config_tablas)
+            captura = capturar_region(plano, rect, sim["casilla_mm"], carpeta,
+                                      carpeta_simbolos=biblioteca, margen_mm=self.margen_hoja_mm,
+                                      config_tablas=self.config_tablas, origen=origen,
+                                      cache=self.hoja_armada, clave=clave)
+        except SimboloNoGuardado as e:
+            shutil.rmtree(carpeta, ignore_errors=True)
+            raise ErrorAplicacion(422, str(e)) from None
+        return {"preparado": {**self._registrar_preparado(captura.preparado, carpeta),
+                              **resumen_captura(captura)}}
+
+    def guardar_simbolo(self, token, ident, descripcion, reemplazar=False) -> dict:
+        """Pone en la biblioteca el símbolo preparado. Si el id ya existe y no se pide
+        `reemplazar`: {"existe": true, "mensaje"} sin tocar nada. Si no: {"simbolo": como lo
+        trae el editor, "movidos": [nombres de lo que se movió a _para_borrar]}."""
+        sim = self._exigir_simbolos()
+        with self._candado:
+            par = self._simbolos_preparados.get(token) if isinstance(token, str) else None
+        if par is None:
+            raise ErrorAplicacion(404, "Ese símbolo preparado ya no está: vuelva a recortarlo.")
+        if not isinstance(descripcion, str) or not descripcion.strip():
+            raise ErrorAplicacion(400, "Escriba la descripción (el texto que va junto al símbolo).")
+        try:
+            revisar_id(ident)
+            if reemplazar is not True and id_existe(sim["indice"], ident):
+                return {"existe": True, "mensaje": f"Ya hay un símbolo «{ident}» en la biblioteca. "
+                                                   f"¿Reemplazarlo? El viejo se mueve a _para_borrar."}
+            para_borrar = self.config.para_borrar if self.config else None
+            informe = guardar_simbolo(par[0], ident, descripcion.strip(), sim["indice"],
+                                      reemplazar=reemplazar is True, para_borrar=para_borrar)
+        except SimboloNoGuardado as e:
+            raise ErrorAplicacion(422, str(e)) from None
+        with self._candado:
+            self._simbolos_preparados.pop(token, None)
+        shutil.rmtree(par[1], ignore_errors=True)
+        try:
+            simbolo = next(s for s in simbolos_con_imagen(sim["indice"]) if s["id"] == ident)
+        except (BibliotecaInvalida, StopIteration) as e:
+            raise ErrorAplicacion(500, f"El símbolo se guardó, pero no se pudo leer la biblioteca: "
+                                       f"{e}") from None
+        return {"simbolo": simbolo, "movidos": [str(m) for m in informe.movidos],
+                "pdf": str(informe.ruta_pdf)}
+
+    def _descartar_simbolos(self) -> None:
+        """Borra lo preparado y no guardado (archivos temporales propios)."""
+        with self._candado:
+            pares = list(self._simbolos_preparados.values())
+            self._simbolos_preparados.clear()
+        for _, carpeta in pares:
+            shutil.rmtree(carpeta, ignore_errors=True)
+
     def cerrar(self) -> None:
+        self._descartar_simbolos()
+        self.hoja_armada.vaciar()
         if self.canal is not None:
             self.canal.cerrar()
         if self._preparaciones:

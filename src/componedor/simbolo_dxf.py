@@ -8,10 +8,16 @@ del momento: si el DXF cambia después, el símbolo no cambia.
 - Vector siempre: lo que dibuja el Exportador se copia tal cual (`show_pdf_page`), sin raster.
 - Escala exacta a la casilla: se exporta, se mide el dibujo y se vuelve a exportar a la escala
   que hace que el dibujo llene la casilla útil (ancho o alto) sin pasarse.
-- Sin texto: el texto va en la columna de descripción, no dentro del símbolo. Las capas de
-  texto se quitan con `excluir_capas`; la capa de texto invisible del PDF sirve de detector: si
-  queda texto, el símbolo NO se guarda y el error dice qué textos y en qué capas. Si una capa
-  tiene texto y también dibujo, se dice tal cual y se para (no se recortan trazos).
+- Literal, como una captura: el texto del recorte entra al símbolo tal cual, como trazos (así lo
+  dibuja el Exportador; la capa de texto invisible del paquete también se copia). Quitar capas
+  con `excluir_capas` es VOLUNTARIO. Si hay texto, se avisa (sin bloquear) la altura aproximada
+  de la letra más pequeña en mm de papel a la escala final, y si queda por debajo de
+  LETRA_MINIMA_MM («texto probablemente ilegible»). La altura sale de la capa de texto invisible:
+  el Exportador escribe cada línea en Helvetica con tamaño = altura de mayúscula / 0,718
+  (`HELVETICA_CAP_HEIGHT` de `cde_exporter`), así que altura ≈ tamaño × 0,718. Sin esa capa no
+  se puede medir y se dice.
+- Siguen prohibidos: imágenes, máscara, entidades sin recortar en el borde, escala no
+  garantizada, validación fallida y región vacía.
 - Recto: sin giro en esta subfase.
 - Un id que ya existe es un error, salvo `reemplazar=True`: el PDF viejo y una copia del índice
   se MUEVEN a `_para_borrar/simbolos_<fecha>/` (no se borra nada).
@@ -33,6 +39,7 @@ import pymupdf
 
 from componedor.biblioteca_simbolos import (
     _ID,
+    CARPETA_PDF,
     VERSION,
     entrada_v2,
     escribir_indice_v2,
@@ -48,11 +55,52 @@ PASADAS_MAX = 4  # exportaciones como mucho para llegar a la escala exacta
 TOL_ESCALA = 0.002  # el dibujo llena la casilla con 0,2 % de diferencia como mucho
 TIPOS_TEXTO = ("TEXT", "MTEXT", "ATTRIB", "ATTDEF", "DIMENSION", "ARC_DIMENSION",
                "LARGE_RADIAL_DIMENSION", "MULTILEADER", "MLEADER", "ACAD_TABLE", "TOLERANCE")
-TEXTOS_EN_EL_ERROR = 12  # cuántos textos se nombran en el error (el resto se cuenta)
+LETRA_MINIMA_MM = 0.8  # por debajo, «texto probablemente ilegible» (aviso, no bloqueo)
+CAP_HELVETICA = 0.718  # la del Exportador en su capa de texto invisible (HELVETICA_CAP_HEIGHT)
 
 
 class SimboloNoGuardado(ValueError):
     """El recorte no se pudo guardar como símbolo; la biblioteca quedó como estaba."""
+
+
+@dataclass(frozen=True)
+class TextoDelRecorte:
+    """El texto que trae el recorte (entra al símbolo tal cual): solo para avisar."""
+    lineas: int  # líneas de texto halladas en la capa de texto invisible
+    altura_min_mm: float | None  # la letra más pequeña (altura de mayúscula, mm de papel); None: no se pudo medir
+    capas: list[str]  # capas con texto según el manifiesto
+    motivo: str = ""  # por qué no se pudo medir
+
+    @property
+    def ilegible(self) -> bool:
+        return self.altura_min_mm is not None and self.altura_min_mm < LETRA_MINIMA_MM
+
+    def aviso(self) -> str:
+        if self.altura_min_mm is None:
+            return (f"El recorte trae texto (capas: {', '.join(self.capas) or '?'}), pero no se pudo "
+                    f"medir el tamaño de la letra: {self.motivo}.")
+        h = self.altura_min_mm
+        medida = f"{h:.2f}" if h >= 0.1 else f"{h:.3f}"  # una letra diminuta no se redondea a 0,01
+        texto = (f"El recorte trae texto: la letra más pequeña mide unos {medida} mm de alto en "
+                 f"el papel").replace(".", ",")
+        if self.ilegible:
+            texto += f" (menos de {LETRA_MINIMA_MM:g} mm: texto probablemente ilegible)".replace(".", ",")
+        return texto + "."
+
+
+@dataclass(frozen=True)
+class SimboloPreparado:
+    """Un símbolo recortado y verificado, todavía sin guardar en la biblioteca."""
+    pdf: Path  # el PDF del símbolo (en una carpeta de trabajo)
+    denominador: float  # escala 1:N final
+    tamano_mm: tuple[float, float]  # el dibujo, sin margen
+    casilla_mm: tuple[float, float]
+    trazos: int
+    pasadas: int
+    origen: dict  # lo que va en "origen" del índice
+    texto: TextoDelRecorte | None = None  # None: el recorte no trae texto
+    capas: list[dict] = field(default_factory=list)  # [{nombre, texto: bool}] de la región
+    margen_mm: float = MARGEN_MM  # alrededor del dibujo en su página (más si el texto sobresale)
 
 
 @dataclass(frozen=True)
@@ -66,6 +114,7 @@ class InformeSimbolo:
     trazos: int
     pasadas: int  # exportaciones hechas
     movidos: list[Path] = field(default_factory=list)  # a _para_borrar (al reemplazar)
+    texto: TextoDelRecorte | None = None
 
 
 # --- la casilla -------------------------------------------------------------------------------
@@ -123,17 +172,31 @@ def _exportar(comando: tuple[str, ...], dxf: Path, ventana, denominador: float, 
 
 # --- revisar lo exportado ---------------------------------------------------------------------
 
-def capas_con_texto(manifiesto: dict) -> dict[str, list[str]]:
-    """{capa con texto: tipos de lo OTRO que dibuja esa capa} según `entities.by_layer`."""
+def capas_de_la_region(manifiesto: dict) -> list[dict]:
+    """[{nombre, texto}] de las capas que dibuja el recorte (`entities.by_layer`), por nombre."""
     filas = (manifiesto.get("entities") or {}).get("by_layer") or []
-    texto, otros = {}, {}
+    capas: dict[str, bool] = {}
     for f in filas:
-        capa, tipo = str(f.get("layer")), str(f.get("entity_type", "")).upper()
-        if tipo in TIPOS_TEXTO:
-            texto.setdefault(capa, [])
-        else:
-            otros.setdefault(capa, []).append(f"{tipo} ×{f.get('count', '?')}")
-    return {capa: otros.get(capa, []) for capa in sorted(texto)}
+        capa = str(f.get("layer"))
+        capas[capa] = capas.get(capa, False) or str(f.get("entity_type", "")).upper() in TIPOS_TEXTO
+    return [{"nombre": c, "texto": capas[c]} for c in sorted(capas)]
+
+
+def medir_texto(page: pymupdf.Page, manifiesto: dict) -> TextoDelRecorte | None:
+    """El texto del recorte y su letra más pequeña (mm de papel), de la capa de texto invisible
+    del paquete. None si no hay texto."""
+    capas = [c["nombre"] for c in capas_de_la_region(manifiesto) if c["texto"]]
+    alturas = []
+    for bloque in page.get_text("rawdict")["blocks"]:
+        for linea in bloque.get("lines", []):
+            for span in linea["spans"]:
+                if "".join(ch["c"] for ch in span["chars"]).strip() and span["size"] > 0:
+                    alturas.append(span["size"] * CAP_HELVETICA / PT_POR_MM)
+    if alturas:
+        return TextoDelRecorte(len(alturas), min(alturas), capas)
+    if capas:
+        return TextoDelRecorte(0, None, capas, "el PDF no trae la capa de texto invisible")
+    return None
 
 
 def _caja_tinta(dibujos: list[dict]) -> pymupdf.Rect:
@@ -144,17 +207,15 @@ def _caja_tinta(dibujos: list[dict]) -> pymupdf.Rect:
                         max(d["rect"].x1 for d in dibujos), max(d["rect"].y1 for d in dibujos))
 
 
-def revisar_exportado(pdf: Path, manifiesto: dict) -> pymupdf.Rect:
-    """La caja del dibujo (pt, en la página del paquete) o SimboloNoGuardado si lo exportado no
-    sirve como símbolo: texto, imágenes, máscara, entidades sin recortar, escala no garantizada,
-    validación fallida o nada dibujado."""
+def revisar_exportado(pdf: Path, manifiesto: dict) -> tuple[pymupdf.Rect, TextoDelRecorte | None]:
+    """(caja del dibujo en pt de la página del paquete, el texto que trae) o SimboloNoGuardado si
+    lo exportado no sirve como símbolo: imágenes, máscara, entidades sin recortar, escala no
+    garantizada, validación fallida o nada dibujado. El texto NO bloquea: entra tal cual."""
     with pymupdf.open(pdf) as doc:
         page = doc[0]
-        palabras = list(dict.fromkeys(p[4] for p in page.get_text("words")))  # sin repetir
         imagenes = len(page.get_images(full=True))
         dibujos = page.get_drawings()
-    if palabras:
-        raise SimboloNoGuardado(_error_texto(palabras, capas_con_texto(manifiesto)))
+        texto = medir_texto(page, manifiesto)
     problemas = []
     if imagenes:
         problemas.append(f"trae {imagenes} imagen(es): un símbolo es solo vector")
@@ -178,29 +239,7 @@ def revisar_exportado(pdf: Path, manifiesto: dict) -> pymupdf.Rect:
     if problemas:
         raise SimboloNoGuardado("El recorte no se guardó como símbolo: "
                                 + "; ".join(problemas) + ".")
-    return _caja_tinta(dibujos)
-
-
-def _error_texto(palabras: list[str], capas: dict[str, list[str]]) -> str:
-    nombrados = ", ".join(f"«{p}»" for p in palabras[:TEXTOS_EN_EL_ERROR])
-    if len(palabras) > TEXTOS_EN_EL_ERROR:
-        nombrados += f" y {len(palabras) - TEXTOS_EN_EL_ERROR} más"
-    lineas = [(f"El recorte trae texto: {nombrados}. El texto va en la descripción, no dentro "
-               f"del símbolo, así que el símbolo NO se guardó.")]
-    if not capas:
-        lineas.append("El manifiesto no dice en qué capa está ese texto; revise el DXF.")
-        return "\n".join(lineas)
-    lineas.append("Capas con texto en la región: " + ", ".join(capas) + ".")
-    mixtas = {c: o for c, o in capas.items() if o}
-    for capa, otros in mixtas.items():
-        lineas.append(f"La capa «{capa}» tiene texto y TAMBIÉN dibujo ({', '.join(otros)}): "
-                      f"si se excluye, se pierde ese dibujo. Este recorte no se puede guardar "
-                      f"como símbolo así; separe el texto en otra capa en el DXF o elija otra "
-                      f"región.")
-    if not mixtas:
-        lineas.append("Vuelva a recortar quitando esas capas: --excluir-capas "
-                      + ",".join(capas))
-    return "\n".join(lineas)
+    return _caja_tinta(dibujos), texto
 
 
 # --- el PDF del símbolo -----------------------------------------------------------------------
@@ -226,8 +265,8 @@ def armar_pdf(pdf_paquete: Path, caja_pt: pymupdf.Rect, destino: Path) -> tuple[
         problemas = []
         if len(dibujos) != n_fuente:
             problemas.append(f"tiene {len(dibujos)} trazos y el recorte {n_fuente}")
-        if page.get_images(full=True) or page.get_text("words"):
-            problemas.append("tiene imágenes o texto")
+        if page.get_images(full=True):
+            problemas.append("tiene imágenes")
         if dibujos:
             caja = _caja_tinta(dibujos)
             esperada = (MARGEN_MM, MARGEN_MM, MARGEN_MM + tamano[0], MARGEN_MM + tamano[1])
@@ -264,6 +303,20 @@ def leer_indice_crudo(ruta_indice: Path) -> list[dict]:
     return lista
 
 
+def id_existe(ruta_indice: Path | str, ident: str) -> bool:
+    """¿Ya hay un símbolo con ese id (en el índice o su PDF en la carpeta)?"""
+    ruta_indice = Path(ruta_indice)
+    return (any(isinstance(e, dict) and e.get("id") == ident for e in leer_indice_crudo(ruta_indice))
+            or ruta_pdf_simbolo(ruta_indice, ident).exists())
+
+
+def revisar_id(ident) -> str:
+    if not isinstance(ident, str) or not _ID.fullmatch(ident):
+        raise SimboloNoGuardado(f"El id debe tener solo letras, números, «_» o «-» (es el nombre "
+                                f"de su PDF); tiene {ident!r}.")
+    return ident
+
+
 def _sha256(ruta: Path) -> str:
     h = hashlib.sha256()
     with open(ruta, "rb") as f:
@@ -272,15 +325,105 @@ def _sha256(ruta: Path) -> str:
     return h.hexdigest()
 
 
-def _guardar(ruta_indice: Path, entradas: list[dict], entrada: dict, pdf_nuevo: Path,
-             reemplazar: bool, para_borrar: Path | None) -> list[Path]:
-    """Mueve lo viejo (si se reemplaza), pone el PDF nuevo y escribe el índice."""
-    ident = entrada["id"]
+def _error_existe(ident: str) -> str:
+    return (f"Ya hay un símbolo «{ident}» en la biblioteca: no se sobrescribe. Elija otro id o "
+            f"pida reemplazarlo (--reemplazar; el viejo se mueve a _para_borrar).")
+
+
+def preparar_biblioteca_prueba(carpeta: Path | str, indice_real: Path | str) -> bool:
+    """Una biblioteca de PRUEBA en `carpeta`: si todavía no tiene indice.json, se COPIA la real
+    (índice y PDF; la real no se toca), para empezar igual que ella. True si la copió."""
+    carpeta, indice_real = Path(carpeta), Path(indice_real)
+    if (carpeta / "indice.json").exists():
+        return False
+    carpeta.mkdir(parents=True, exist_ok=True)
+    if not indice_real.is_file():
+        escribir_indice_v2(carpeta / "indice.json", [])
+        return True
+    pdfs = indice_real.parent / CARPETA_PDF
+    if pdfs.is_dir():
+        shutil.copytree(pdfs, carpeta / CARPETA_PDF, dirs_exist_ok=True)
+    shutil.copy2(indice_real, carpeta / "indice.json")
+    return True
+
+
+# --- recortar (sin guardar) y guardar ----------------------------------------------------------
+
+def preparar_simbolo(dxf: Path | str, ventana, comando: tuple[str, ...],
+                     casilla_mm: tuple[float, float], carpeta: Path | str, *, excluir_capas=(),
+                     capas=(), estilo: EstiloImpresion | None = None,
+                     imprimir_transparencia: bool = True) -> SimboloPreparado:
+    """Recorta `ventana` = (xmin, ymin, xmax, ymax) del Model Space de `dxf` a la escala que
+    llena `casilla_mm` y deja el PDF del símbolo, ya verificado, en `carpeta`/simbolo.pdf. No
+    toca la biblioteca."""
+    dxf, carpeta = Path(dxf), Path(carpeta)
+    excluir_capas, capas = [c for c in excluir_capas if c], [c for c in capas if c]
+    if not dxf.is_file():
+        raise SimboloNoGuardado(f"No se encontró el DXF '{dxf}'.")
+    x0, y0, x1, y1 = (float(v) for v in ventana)
+    if not (x1 > x0 and y1 > y0):
+        raise SimboloNoGuardado("La región debe ser xmin ymin xmax ymax, con xmax > xmin y "
+                                "ymax > ymin.")
+    ancho_c, alto_c = casilla_mm
+    if not (ancho_c > 0 and alto_c > 0):
+        raise SimboloNoGuardado(f"La casilla útil debe medir más de 0 mm; mide {casilla_mm}.")
+    carpeta.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="componedor_simbolo_") as tmp:
+        tmp = Path(tmp)
+        # Primera escala: la región entera cabe en la casilla si el dibujo está en metros; luego
+        # se corrige con lo que se midió (el dibujo cambia de tamaño en proporción a 1/N).
+        n = max((x1 - x0) * 1000 / ancho_c, (y1 - y0) * 1000 / alto_c)
+        for pasada in range(1, PASADAS_MAX + 1):
+            pdf, manifiesto = _exportar(comando, dxf, (x0, y0, x1, y1), n, tmp / f"p{pasada}",
+                                        capas, excluir_capas, estilo, imprimir_transparencia)
+            caja, texto = revisar_exportado(pdf, manifiesto)
+            razon = max(caja.width / PT_POR_MM / ancho_c, caja.height / PT_POR_MM / alto_c)
+            if abs(razon - 1) <= TOL_ESCALA:
+                break
+            n *= razon
+        else:
+            raise SimboloNoGuardado(f"No se llegó a la escala exacta en {PASADAS_MAX} "
+                                    f"exportaciones (el dibujo llena {razon:.1%} de la casilla).")
+        destino = carpeta / "simbolo.pdf"
+        tamano, trazos = armar_pdf(pdf, caja, destino)
+    if tamano[0] > ancho_c + TOL_MM or tamano[1] > alto_c + TOL_MM:
+        raise SimboloNoGuardado(f"El símbolo mide {tamano[0]:.2f} × {tamano[1]:.2f} mm y la "
+                                f"casilla {ancho_c:.2f} × {alto_c:.2f} mm.")
+    estilo_usado = (manifiesto.get("options") or {}).get("plot_style") or {}
+    origen = {"clase": "dxf_zona", "dxf": dxf.name, "sha256": _sha256(dxf),
+              "ventana_cad": [x0, y0, x1, y1], "escala": texto_escala(n)}
+    if capas:
+        origen["capas"] = capas
+    if excluir_capas:
+        origen["excluir_capas"] = excluir_capas
+    origen["ctb"] = estilo_usado.get("name")
+    origen["ctb_sha256"] = estilo_usado.get("sha256")
+    origen["imprimir_transparencia"] = imprimir_transparencia
+    capas_region = capas_de_la_region(manifiesto)
+    return SimboloPreparado(destino, n, (round(tamano[0], 3), round(tamano[1], 3)),
+                            (ancho_c, alto_c), trazos, pasada, origen, texto, capas_region)
+
+
+def guardar_simbolo(preparado: SimboloPreparado, ident: str, descripcion: str,
+                    ruta_indice: Path | str, *, reemplazar: bool = False,
+                    para_borrar: Path | str | None = None,
+                    fecha: str | None = None) -> InformeSimbolo:
+    """Pone el símbolo preparado en la biblioteca (`simbolos/biblioteca/<id>.pdf` + su entrada
+    en el índice). Un id que ya existe es error salvo `reemplazar`: entonces el PDF viejo y una
+    copia del índice se MUEVEN a `para_borrar`/simbolos_<fecha-hora>/. El PDF preparado se
+    MUEVE a la biblioteca."""
+    ruta_indice = Path(ruta_indice)
+    revisar_id(ident)
+    if not isinstance(descripcion, str):
+        raise SimboloNoGuardado("La descripción debe ser un texto.")
+    if not preparado.pdf.is_file():
+        raise SimboloNoGuardado("El símbolo preparado ya no está: vuelva a recortarlo.")
+    entradas = leer_indice_crudo(ruta_indice)
     destino = ruta_pdf_simbolo(ruta_indice, ident)
-    movidos = []
     existe = any(isinstance(e, dict) and e.get("id") == ident for e in entradas)
+    movidos = []
     if existe or destino.exists():
-        if not reemplazar:  # ya se revisó antes de exportar; por si cambió mientras tanto
+        if not reemplazar:
             raise SimboloNoGuardado(_error_existe(ident))
         if para_borrar is None:
             raise SimboloNoGuardado("Para reemplazar un símbolo hace falta la carpeta para borrar.")
@@ -292,21 +435,18 @@ def _guardar(ruta_indice: Path, entradas: list[dict], entrada: dict, pdf_nuevo: 
         if destino.exists():
             shutil.move(str(destino), carpeta / destino.name)
             movidos.append(carpeta / destino.name)
+    entrada = entrada_v2(ident, descripcion, preparado.tamano_mm, preparado.margen_mm, preparado.trazos, 1,
+                         preparado.origen, fecha or date.today().isoformat())
     destino.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(pdf_nuevo), destino)
+    shutil.move(str(preparado.pdf), destino)
     nuevas = [entrada if isinstance(e, dict) and e.get("id") == ident else e for e in entradas]
     if not existe:
         nuevas.append(entrada)
     escribir_indice_v2(ruta_indice, nuevas)
-    return movidos
+    return InformeSimbolo(ident, destino, ruta_indice, preparado.denominador, preparado.tamano_mm,
+                          preparado.casilla_mm, preparado.trazos, preparado.pasadas, movidos,
+                          preparado.texto)
 
-
-def _error_existe(ident: str) -> str:
-    return (f"Ya hay un símbolo «{ident}» en la biblioteca: no se sobrescribe. Elija otro id o "
-            f"pida reemplazarlo (--reemplazar; el viejo se mueve a _para_borrar).")
-
-
-# --- todo junto -------------------------------------------------------------------------------
 
 def recortar_simbolo(dxf: Path | str, ventana, ident: str, descripcion: str,
                      ruta_indice: Path | str, comando: tuple[str, ...],
@@ -314,81 +454,37 @@ def recortar_simbolo(dxf: Path | str, ventana, ident: str, descripcion: str,
                      estilo: EstiloImpresion | None = None, imprimir_transparencia: bool = True,
                      reemplazar: bool = False, para_borrar: Path | str | None = None,
                      fecha: str | None = None) -> InformeSimbolo:
-    """Recorta `ventana` = (xmin, ymin, xmax, ymax) del Model Space de `dxf` y la guarda como el
-    símbolo `ident` de la biblioteca de `ruta_indice`, ajustado a `casilla_mm` (ancho, alto)."""
-    dxf, ruta_indice = Path(dxf), Path(ruta_indice)
-    excluir_capas, capas = [c for c in excluir_capas if c], [c for c in capas if c]
-    if not isinstance(ident, str) or not _ID.fullmatch(ident):
-        raise SimboloNoGuardado(f"El id debe tener solo letras, números, «_» o «-» (es el nombre "
-                                f"de su PDF); tiene {ident!r}.")
-    if not dxf.is_file():
-        raise SimboloNoGuardado(f"No se encontró el DXF '{dxf}'.")
-    x0, y0, x1, y1 = (float(v) for v in ventana)
-    if not (x1 > x0 and y1 > y0):
-        raise SimboloNoGuardado("La región debe ser xmin ymin xmax ymax, con xmax > xmin y "
-                                "ymax > ymin.")
-    ancho_c, alto_c = casilla_mm
-    if not (ancho_c > 0 and alto_c > 0):
-        raise SimboloNoGuardado(f"La casilla útil debe medir más de 0 mm; mide {casilla_mm}.")
-    entradas = leer_indice_crudo(ruta_indice)
-    if not reemplazar and (any(isinstance(e, dict) and e.get("id") == ident for e in entradas)
-                           or ruta_pdf_simbolo(ruta_indice, ident).exists()):
+    """`preparar_simbolo` y `guardar_simbolo` juntos (la orden `recortar-simbolo`). El id se
+    revisa antes de exportar: si ya existe y no se pide reemplazar, no se exporta nada."""
+    revisar_id(ident)
+    if not reemplazar and id_existe(ruta_indice, ident):
         raise SimboloNoGuardado(_error_existe(ident))
-
     with tempfile.TemporaryDirectory(prefix="componedor_simbolo_") as tmp:
-        tmp = Path(tmp)
-        # Primera escala: la región entera cabe en la casilla si el dibujo está en metros; luego
-        # se corrige con lo que se midió (el dibujo cambia de tamaño en proporción a 1/N).
-        n = max((x1 - x0) * 1000 / ancho_c, (y1 - y0) * 1000 / alto_c)
-        for pasada in range(1, PASADAS_MAX + 1):
-            pdf, manifiesto = _exportar(comando, dxf, (x0, y0, x1, y1), n, tmp / f"p{pasada}",
-                                        capas, excluir_capas, estilo, imprimir_transparencia)
-            caja = revisar_exportado(pdf, manifiesto)
-            razon = max(caja.width / PT_POR_MM / ancho_c, caja.height / PT_POR_MM / alto_c)
-            if abs(razon - 1) <= TOL_ESCALA:
-                break
-            n *= razon
-        else:
-            raise SimboloNoGuardado(f"No se llegó a la escala exacta en {PASADAS_MAX} "
-                                    f"exportaciones (el dibujo llena {razon:.1%} de la casilla).")
-        tamano, trazos = armar_pdf(pdf, caja, tmp / f"{ident}.pdf")
-        if tamano[0] > ancho_c + TOL_MM or tamano[1] > alto_c + TOL_MM:
-            raise SimboloNoGuardado(f"El símbolo mide {tamano[0]:.2f} × {tamano[1]:.2f} mm y la "
-                                    f"casilla {ancho_c:.2f} × {alto_c:.2f} mm.")
-        estilo_usado = (manifiesto.get("options") or {}).get("plot_style") or {}
-        origen = {"clase": "dxf_zona", "dxf": dxf.name, "sha256": _sha256(dxf),
-                  "ventana_cad": [x0, y0, x1, y1], "escala": texto_escala(n)}
-        if capas:
-            origen["capas"] = capas
-        if excluir_capas:
-            origen["excluir_capas"] = excluir_capas
-        origen["ctb"] = estilo_usado.get("name")
-        origen["ctb_sha256"] = estilo_usado.get("sha256")
-        origen["imprimir_transparencia"] = imprimir_transparencia
-        entrada = entrada_v2(ident, descripcion, tamano, MARGEN_MM, trazos, 1, origen,
-                             fecha or date.today().isoformat())
-        movidos = _guardar(ruta_indice, entradas, entrada, tmp / f"{ident}.pdf", reemplazar,
-                           Path(para_borrar) if para_borrar is not None else None)
-    return InformeSimbolo(ident, ruta_pdf_simbolo(ruta_indice, ident), ruta_indice, n,
-                          (round(tamano[0], 3), round(tamano[1], 3)), (ancho_c, alto_c), trazos,
-                          pasada, movidos)
+        preparado = preparar_simbolo(dxf, ventana, comando, casilla_mm, tmp,
+                                     excluir_capas=excluir_capas, capas=capas, estilo=estilo,
+                                     imprimir_transparencia=imprimir_transparencia)
+        return guardar_simbolo(preparado, ident, descripcion, ruta_indice, reemplazar=reemplazar,
+                               para_borrar=para_borrar, fecha=fecha)
 
 
 def texto_informe(informe: InformeSimbolo) -> str:
     """Resumen de `recortar-simbolo`."""
     w, h = informe.tamano_mm
-    lineas = [f"Símbolo «{informe.ident}» guardado (vector, sin imágenes ni texto).",
+    lineas = [f"Símbolo «{informe.ident}» guardado (vector, sin imágenes).",
               f"PDF: {informe.ruta_pdf}",
               f"Índice: {informe.ruta_indice}",
               (f"Escala {texto_escala(informe.denominador)}: el dibujo mide {w:.2f} × {h:.2f} mm "
                f"y la casilla útil {informe.casilla_mm[0]:.2f} × {informe.casilla_mm[1]:.2f} mm "
                f"({informe.pasadas} exportación{'' if informe.pasadas == 1 else 'es'}), "
                f"{informe.trazos} trazos.")]
+    if informe.texto is not None:
+        lineas.append("Aviso: " + informe.texto.aviso())
     if informe.movidos:
         lineas.append("Lo viejo se MOVIÓ para borrar (bórrelo cuando lo confirme): "
                       + ", ".join(str(m) for m in informe.movidos))
     return "\n".join(lineas)
 
 
-__all__ = ["InformeSimbolo", "SimboloNoGuardado", "casilla_util",
+__all__ = ["InformeSimbolo", "SimboloNoGuardado", "SimboloPreparado", "casilla_util",
+           "guardar_simbolo", "id_existe", "preparar_biblioteca_prueba", "preparar_simbolo",
            "recortar_simbolo", "texto_informe"]

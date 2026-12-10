@@ -2422,6 +2422,14 @@
     panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
   }
 
+  /** La lista de símbolos cambió (uno sacado de la hoja): Convenciones, la vista previa del rótulo y los avisos. */
+  function simbolosCambiaron() {
+    claveRotulo = null; // el mismo rótulo puede dibujarse distinto (otro dibujo con el mismo id)
+    panelConvenciones.reiniciar();
+    programarVistaPrevia();
+    actualizar();
+  }
+
   /** Un pendiente de «Agregar bloque»: su giro (escribirlo lo vuelve ventana), su rosa y «Quitar ventana». */
   function filasVentanaPendiente(c) {
     const caja = nodo("div", { class: "seccion-ventana" });
@@ -3882,6 +3890,12 @@
   }
 
   window.EditorUI = { agregarBloque, agregarTabla, cambiarRangoTabla, tablas: () => estado.tablas, rosas: () => estado.rosas,
+    // «Sacar convención de la hoja» (editor_panel_simbolo_hoja.js): la lista de símbolos del editor (la
+    // misma de Convenciones), avisar que cambió, la hoja activa, y el lienzo para dibujar el rectángulo.
+    simbolos: () => (DATOS_ROTULO ? DATOS_ROTULO.simbolos : null), simbolosCambiaron,
+    hojaActiva: () => estado.activa,
+    lienzo: () => ({ svg, puntoPapel, rectPapelAPantalla: (r) => L.rectPapelAPantalla(r, ESCALA),
+      anchoMm: DATOS.hoja.ancho_mm, altoMm: DATOS.hoja.alto_mm }),
     agregarRosa8,
     repintarRotulo: () => panelRotulo.pintar(), copiarRotulo,
     hojasRotulo: () => {

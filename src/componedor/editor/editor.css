@@ -470,6 +470,35 @@ main { flex: 1; display: flex; min-height: 0; }
 .dialogo-tabla .error-tabla { color: #b91c1c; }
 #propiedades .archivo-tabla { overflow-wrap: anywhere; }
 
+/* «Sacar convención de la hoja»: cruz como Impr Pant, el rectángulo con su medida y el cuadro con la vista
+   previa dentro del contorno de la casilla. */
+svg.capturando, svg.capturando * { cursor: crosshair !important; }
+.captura-hoja { pointer-events: none; }
+.captura-hoja rect { fill: rgba(37, 99, 235, 0.08); stroke: #2563eb; }
+.captura-hoja text { fill: #1e40af; font-family: system-ui, sans-serif; font-weight: 600; paint-order: stroke;
+  stroke: #fff; stroke-width: 3px; }
+.sacar-convencion { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+#btn-sacar-convencion[aria-pressed="true"] { background: #dbeafe; border-color: #2563eb; }
+.dialogo-simbolo .avisos-simbolo { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.dialogo-simbolo { width: min(640px, 96vw); max-height: 90vh; padding: 10px 12px; border: 1px solid var(--borde);
+  border-radius: 6px; box-sizing: border-box; }
+.dialogo-simbolo::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-simbolo .cabeza-simbolo { display: flex; justify-content: space-between; align-items: center; }
+.dialogo-simbolo .cabeza-simbolo h3 { margin: 0; font-size: 15px; }
+.dialogo-simbolo .cuerpo-simbolo { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.dialogo-simbolo .fila { display: flex; gap: 6px; align-items: center; }
+.dialogo-simbolo .fila label { width: 90px; }
+.dialogo-simbolo .fila input { flex: 1; }
+.dialogo-simbolo .casilla-simbolo { display: flex; align-items: center; justify-content: center; border: 1px dashed #64748b;
+  background: #fff; align-self: flex-start; }
+.dialogo-simbolo .casilla-simbolo img { display: block; flex: none; }
+.dialogo-simbolo .aviso-simbolo.ilegible { font-weight: 600; }
+.dialogo-simbolo .estado-simbolo { color: #1e40af; }
+.dialogo-simbolo .error-simbolo { color: #b91c1c; white-space: pre-line; }
+.dialogo-simbolo .aviso-simbolo { color: #92400e; }
+.dialogo-simbolo .ok-simbolo { color: #166534; }
+.dialogo-simbolo .biblioteca-prueba { color: #92400e; font-weight: 600; }
+
 /* Cuadro de título de cada detalle: marco negro con fondo blanco, como en el PDF. Sin marco, una
    caja invisible para poder arrastrarlo. El que NO sale en el PDF, en rojo punteado. */
 .titulo-detalle { cursor: move; }

@@ -1,6 +1,7 @@
 """Interfaz de línea de comandos: python -m componedor.cli <subcomando> ..."""
 
 import argparse
+import os
 import sys
 import webbrowser
 from dataclasses import dataclass, replace
@@ -91,7 +92,11 @@ from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 from componedor.rosa_dxf import FUENTE_ROSA, convertir_archivo
 from componedor.rotulo_formato import CampoConvenciones
 from componedor.servidor import ServidorEditor
-from componedor.simbolo_dxf import casilla_util, recortar_simbolo
+from componedor.simbolo_dxf import (
+    casilla_util,
+    preparar_biblioteca_prueba,
+    recortar_simbolo,
+)
 from componedor.simbolo_dxf import texto_informe as texto_simbolo
 from componedor.simbolos import InformeExtraccion, extraer_simbolos
 from componedor.tablas_excel import leer_tabla, texto_tabla
@@ -197,7 +202,9 @@ def opciones_editor(args) -> tuple[ConfigEditor | None, str | None]:
         if repetidas:
             return None, (f"con --config las rutas salen del archivo; quite {', '.join(repetidas)} "
                           f"o no use --config.")
-        return leer_config_editor(args.config), None  # ConfigInvalida es ValueError
+        config = leer_config_editor(args.config)  # ConfigInvalida es ValueError
+        return replace(config, simbolos=carpeta_simbolos_efectiva(config.simbolos,
+                                                                  config.formato)), None
     faltan = [n for n in ("carpeta", "--formato", "--salida") if a_mano[n] is None]
     if faltan:
         return None, (f"falta {', '.join(faltan)} (o use --config componedor.json).")
@@ -248,7 +255,8 @@ def componer_proyecto_cli(args) -> ResultadoProyecto | None:
         config.resultados.mkdir(parents=True, exist_ok=True)
         salida = (config.resultados / f"{nombre_proyecto(args.plano)}_proyecto.pdf" if indice
                   else config.resultados / f"{args.plano.stem}.pdf")
-        formato, simbolos, margen = config.formato, config.simbolos, config.margen_detalle_mm
+        formato, margen = config.formato, config.margen_detalle_mm
+        simbolos = carpeta_simbolos_efectiva(config.simbolos, config.formato)
     componer_todo = componer_proyecto if indice else componer_archivo_proyecto
     return componer_todo(args.plano, salida, args.sobrescribir,
                          leer_config_ortofoto(args.config) if args.config else None,
@@ -650,6 +658,37 @@ def opciones_migrar(args) -> tuple[Path, Path]:
     return args.indice, args.para_borrar or args.indice.resolve().parent.parent / "_para_borrar"
 
 
+ENTORNO_SIMBOLOS_PRUEBA = "COMPONEDOR_SIMBOLOS_PRUEBA"
+
+
+def carpeta_simbolos_efectiva(configurada: Path | None, ruta_formato: Path) -> Path | None:
+    """La carpeta de la biblioteca de símbolos: la de componedor.json (None = la del formato) o,
+    si la variable de entorno COMPONEDOR_SIMBOLOS_PRUEBA dice una carpeta, esa biblioteca de
+    PRUEBA. La primera vez se llena con una copia de la real (que no se toca)."""
+    prueba = os.environ.get(ENTORNO_SIMBOLOS_PRUEBA, "").strip()
+    if not prueba:
+        return configurada
+    carpeta = Path(prueba).resolve()
+    real = (configurada / "indice.json" if configurada is not None
+            else _indice_del_formato(cargar_formato(ruta_formato, usar_plantilla=False)))
+    if preparar_biblioteca_prueba(carpeta, real):
+        print(f"Biblioteca de símbolos de PRUEBA creada en {carpeta} (copia de {real.parent}).")
+    print(f"Biblioteca de símbolos de PRUEBA ({ENTORNO_SIMBOLOS_PRUEBA}): {carpeta}")
+    return carpeta
+
+
+def simbolos_del_servidor(carpeta: Path | None, formato: Formato) -> dict | None:
+    """Lo que necesita el servidor para recortar símbolos (None si el formato no tiene
+    casillas de Convenciones)."""
+    try:
+        indice = carpeta / "indice.json" if carpeta is not None else _indice_del_formato(formato)
+        casilla = casilla_util(formato)
+    except ValueError:
+        return None
+    return {"indice": indice, "casilla_mm": casilla,
+            "de_prueba": bool(os.environ.get(ENTORNO_SIMBOLOS_PRUEBA, "").strip())}
+
+
 def recortar_simbolo_cli(args):
     """`recortar-simbolo`: todo sale de componedor.json salvo lo que se da en la línea."""
     config = leer_config_componer(args.config)
@@ -824,7 +863,9 @@ def preparar_servidor(args) -> ServidorEditor:
                            carpeta_bloques=config.carpeta_bloques,
                            modelspace=config.modelspace, firmas=config.firmas,
                            carpeta_tablas=config.carpeta_tablas,
-                           config_tablas=leer_config_tablas(args.config))
+                           config_tablas=leer_config_tablas(args.config),
+                           simbolos=simbolos_del_servidor(
+                               carpeta_simbolos_efectiva(config.simbolos, config.formato), formato))
     registro = exportador.trabajo / "servidor.log" if exportador else None
     return ServidorEditor(app, args.puerto, registro=registro)
 
@@ -1039,8 +1080,8 @@ def main(argv: list[str] | None = None) -> int:
 
     p_rec = sub.add_parser("recortar-simbolo",
                            help="Recorta una región de un DXF (con el Exportador Vectorial) y la "
-                                "guarda como símbolo de convenciones (vector, ajustado a la "
-                                "casilla, sin texto).")
+                                "guarda como símbolo de convenciones: literal, como una captura "
+                                "(vector, con su texto), ajustado a la casilla.")
     p_rec.add_argument("dxf", type=Path, help="DXF de donde sale el símbolo (solo se lee).")
     p_rec.add_argument("--ventana", type=float, nargs=4, required=True,
                        metavar=("XMIN", "YMIN", "XMAX", "YMAX"),
@@ -1048,9 +1089,10 @@ def main(argv: list[str] | None = None) -> int:
     p_rec.add_argument("--id", required=True, dest="ident",
                        help="Id del símbolo (letras, números, «_» o «-»; nombre de su PDF).")
     p_rec.add_argument("--descripcion", required=True,
-                       help="Texto de la columna de descripción (el texto NO va en el símbolo).")
+                       help="Texto de la columna de descripción.")
     p_rec.add_argument("--excluir-capas", default="",
-                       help="Capas que no se dibujan (separadas por comas): las de texto.")
+                       help="Opcional: capas que no se dibujan (separadas por comas), p. ej. las "
+                            "de texto. Sin esto, el recorte entra tal cual, con su texto.")
     p_rec.add_argument("--capas", default="",
                        help="Solo estas capas (separadas por comas; por defecto, todas).")
     p_rec.add_argument("--reemplazar", action="store_true",
@@ -1259,7 +1301,9 @@ def main(argv: list[str] | None = None) -> int:
             config_orto = leer_config_ortofoto(args.config) if args.config else None
             config = leer_config_componer(args.config) if args.config else None
             resultado = componer_plano(plano, salida, args.sobrescribir, args.guias,
-                                       config_orto, config.simbolos if config else None,
+                                       config_orto,
+                                       carpeta_simbolos_efectiva(config.simbolos, config.formato)
+                                       if config else None,
                                        config.margen_detalle_mm if config
                                        else MARGEN_POR_DEFECTO_MM, leer_config_tablas(args.config))
             print(texto_composicion(args.plano, resultado))

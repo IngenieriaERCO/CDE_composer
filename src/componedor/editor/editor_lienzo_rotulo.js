@@ -34,7 +34,11 @@
     const escala = opciones.escala;
     const alto = escala.altoMm;
     const fuente = opciones.fuente;
-    const imagenes = new Map((opciones.simbolos || []).map((s) => [s.id, s.imagen && s.imagen.data_url]));
+    // Se busca en la lista cada vez: un símbolo recortado de un DXF entra a la lista sin regenerar.
+    const imagenes = { get: (id) => {
+      const s = (opciones.simbolos || []).find((x) => x.id === id);
+      return s && s.imagen && s.imagen.data_url;
+    } };
     const capas = opciones.capas;
 
     for (const g of Object.values(capas)) {

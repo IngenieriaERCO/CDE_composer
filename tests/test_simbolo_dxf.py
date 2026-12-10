@@ -32,6 +32,7 @@ FECHA = "2026-12-10"
 RAIZ = Path(__file__).resolve().parents[1]
 VIA_PLANTA = RAIZ / "data" / "input" / "bloques" / "VIA_PLANTA.dxf"
 FILA_PANELES = (4705931.0, 2201165.6, 4705966.5, 2201173.4)  # una fila de paneles (*U251)
+SE_TUNEZ = (4706079.0, 2201271.5, 4706094.0, 2201280.5)  # bloque «SE Tunez», con texto
 
 
 def _dxf(ruta: Path, entidades=None, **spec) -> Path:
@@ -117,37 +118,62 @@ def test_un_plano_que_no_lo_usa_queda_identico(entorno):  # noqa: F811
     assert despues.advertencias == antes.advertencias
 
 
-# --- texto -----------------------------------------------------------------------------------
+# --- texto: entra tal cual (recorte literal), con aviso de tamaño ------------------------------
 
 TEXTO = {"tipo": "TEXT", "capa": "ROTULOS", "texto": "C1", "punto": [110, 205]}
+RECT_A = {"tipo": "LWPOLYLINE", "capa": "A", "caja": [105, 202, 120, 208]}
 
 
-def test_con_texto_no_se_guarda_y_dice_que_textos_y_que_capas(tmp_path):
-    dxf = _dxf(tmp_path / "a.dxf", [{"tipo": "LWPOLYLINE", "capa": "A", "caja": [105, 202, 120, 208]},
-                                    TEXTO, {**TEXTO, "tipo": "MTEXT", "texto": "C2", "capa": "Notas"}])
-    with pytest.raises(SimboloNoGuardado) as e:
-        _recortar(tmp_path, dxf)
-    texto = str(e.value)
-    assert "«C1»" in texto and "«C2»" in texto and "NO se guardó" in texto
-    assert "Capas con texto en la región: Notas, ROTULOS." in texto
-    assert "--excluir-capas Notas,ROTULOS" in texto
-    assert _sin_cambios(tmp_path)
-    # Quitando esas capas sí se guarda, y el origen lo recuerda.
-    informe = _recortar(tmp_path, dxf, excluir_capas=["ROTULOS", "Notas"])
-    assert informe.trazos == 1
+def test_el_texto_entra_al_simbolo_tal_cual_y_avisa_la_letra_mas_pequena(tmp_path):
+    chica = {**TEXTO, "tipo": "MTEXT", "texto": "C2", "capa": "Notas", "punto": [112, 204], "altura": 0.4}
+    informe = _recortar(tmp_path, _dxf(tmp_path / "a.dxf", [RECT_A, TEXTO, chica]))
+    k = 1000 / informe.denominador  # mm de papel por m del dibujo, a la escala final
+    t = informe.texto
+    assert t.lineas == 2 and t.capas == ["Notas", "ROTULOS"]
+    assert t.altura_min_mm == pytest.approx(0.4 * k, rel=0.01)  # la de C2, no la de C1 (2 m)
+    assert t.ilegible and "probablemente ilegible" in t.aviso() and "0,8 mm" in t.aviso()
+    with pymupdf.open(informe.ruta_pdf) as doc:  # literal: los trazos del texto y su capa invisible
+        page = doc[0]
+        assert len(page.get_drawings()) == informe.trazos == 3 and page.get_images(full=True) == []
+        assert sorted(w[4] for w in page.get_text("words")) == ["C1", "C2"]
     datos = json.loads((tmp_path / "simbolos" / "indice.json").read_text(encoding="utf-8"))
-    assert datos["simbolos"][0]["origen"]["excluir_capas"] == ["ROTULOS", "Notas"]
+    assert "excluir_capas" not in datos["simbolos"][0]["origen"]
 
 
-def test_texto_en_la_misma_capa_que_el_dibujo_se_dice_y_para(tmp_path):
-    dxf = _dxf(tmp_path / "a.dxf", [{"tipo": "LWPOLYLINE", "capa": "ROTULOS", "caja": [105, 202, 120, 208]},
-                                    TEXTO])
-    with pytest.raises(SimboloNoGuardado) as e:
-        _recortar(tmp_path, dxf)
-    texto = str(e.value)
-    assert "La capa «ROTULOS» tiene texto y TAMBIÉN dibujo (LWPOLYLINE ×1)" in texto
-    assert "se pierde ese dibujo" in texto and "--excluir-capas" not in texto
-    assert _sin_cambios(tmp_path)
+def test_texto_legible_sin_aviso_de_ilegible(tmp_path):
+    informe = _recortar(tmp_path, _dxf(tmp_path / "a.dxf", [RECT_A, TEXTO]))
+    assert informe.texto.altura_min_mm == pytest.approx(2.0 * 1000 / informe.denominador, rel=0.01)
+    assert informe.texto.altura_min_mm > 0.8 and not informe.texto.ilegible
+    assert "ilegible" not in informe.texto.aviso()
+
+
+def test_quitar_capas_es_voluntario(tmp_path):
+    dxf = _dxf(tmp_path / "a.dxf", [RECT_A, TEXTO, {**RECT_A, "capa": "ROTULOS", "caja": [106, 203, 108, 204]}])
+    informe = _recortar(tmp_path, dxf, excluir_capas=["ROTULOS"])  # también se va el dibujo de esa capa
+    assert informe.texto is None and informe.trazos == 1
+    datos = json.loads((tmp_path / "simbolos" / "indice.json").read_text(encoding="utf-8"))
+    assert datos["simbolos"][0]["origen"]["excluir_capas"] == ["ROTULOS"]
+
+
+def test_texto_sin_capa_invisible_no_inventa_la_altura():
+    from componedor.simbolo_dxf import medir_texto
+    manifiesto = {"entities": {"by_layer": [{"entity_type": "MTEXT", "layer": "T", "count": 1}]}}
+    with pymupdf.open() as doc:
+        t = medir_texto(doc.new_page(), manifiesto)
+    assert t.altura_min_mm is None and not t.ilegible
+    assert "no se pudo medir" in t.aviso() and "capa de texto invisible" in t.aviso()
+    with pymupdf.open() as doc:
+        assert medir_texto(doc.new_page(), {}) is None
+
+
+@requiere_arial
+def test_un_simbolo_con_texto_se_compone(entorno):  # noqa: F811
+    casilla = casilla_util(cargar_formato(entorno / "formato.json", usar_plantilla=False))
+    recortar_simbolo(_dxf(entorno / "a.dxf", [RECT_A, TEXTO]), VENTANA, "con_texto", "CON TEXTO",
+                     entorno / "simbolos" / "indice.json", FALSO, casilla, fecha=FECHA)
+    resultado = componer_plano(_plano(entorno, [{"simbolo": "con_texto"}]), entorno / "con.pdf")
+    (colocado,) = resultado.simbolos  # componer verifica trazos y caja en la casilla
+    assert colocado.escala == pytest.approx(1, abs=0.003)
 
 
 # --- otros rechazos -----------------------------------------------------------------------
@@ -230,11 +256,9 @@ def test_orden_recortar_simbolo(entorno, capsys):  # noqa: F811
                                    TEXTO])
     args = ["recortar-simbolo", str(dxf), "--ventana", *map(str, VENTANA), "--id", "recorte",
             "--descripcion", "RECORTE", "--config", str(config)]
-    assert main(args) != 0
-    assert "Capas con texto en la región: ROTULOS." in capsys.readouterr().err
-    assert main([*args, "--excluir-capas", "ROTULOS"]) == 0
+    assert main(args) == 0  # con texto también se guarda (literal), con el aviso del tamaño
     salida = capsys.readouterr().out
-    assert "Símbolo «recorte» guardado" in salida
+    assert "Símbolo «recorte» guardado" in salida and "Aviso: El recorte trae texto" in salida
     simbolo = cargar_biblioteca(entorno / "simbolos" / "indice.json").simbolos["recorte"]
     casilla = casilla_util(cargar_formato(entorno / "formato.json", usar_plantilla=False))
     assert max(simbolo.tamano_mm[0] / casilla[0], simbolo.tamano_mm[1] / casilla[1]) == \
@@ -265,5 +289,14 @@ def test_region_de_via_planta_con_el_exportador_real(tmp_path):
     assert ancho <= casilla[0] + 0.1 and alto <= casilla[1] + 0.1
     datos = json.loads((tmp_path / "simbolos" / "indice.json").read_text(encoding="utf-8"))
     assert datos["simbolos"][0]["origen"]["ctb"] == "CTB_ERCO_V2.ctb"
+    assert informe.texto is None  # la fila de paneles no trae texto
+    # SE Tunez: su texto (capa 0-Detalles, que también dibuja) ahora entra tal cual, con aviso.
+    se = recortar_simbolo(VIA_PLANTA, SE_TUNEZ, "se_tunez", "SUBESTACIÓN",
+                          tmp_path / "simbolos" / "indice.json", ("cde-exporter",), casilla,
+                          estilo=estilo, imprimir_transparencia=False, fecha=FECHA)
+    assert se.texto is not None and "0-Detalles" in se.texto.capas
+    # 0,0147 m de letra (la del DXF) a la escala final, con la altura de mayúscula de la fuente.
+    assert se.texto.altura_min_mm == pytest.approx(0.0147081 * 1000 / se.denominador, rel=0.08)
+    assert se.texto.ilegible
     despues = VIA_PLANTA.stat()  # VIA_PLANTA solo se leyó
     assert (despues.st_size, despues.st_mtime_ns) == (antes.st_size, antes.st_mtime_ns)

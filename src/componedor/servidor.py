@@ -48,7 +48,7 @@ LIMITE_CUERPO = 64 * 1024
 # La copia automática manda el plano entero como texto: un proyecto con varias hojas, notas y
 # tablas pasa de 64 KB (uno real pesaba 75 KB y el servidor lo rechazaba con 413 en silencio).
 LIMITE_PLANO = 5 * 1024 * 1024
-RUTAS_CON_PLANO = ("/api/autoguardado/guardar",)
+RUTAS_CON_PLANO = ("/api/autoguardado/guardar", "/api/simbolos/hoja")
 # Lo que se lee y descarta de un pedido rechazado (`_descartar_cuerpo`).
 TOPE_DESCARTE = 1024 * 1024
 ESPERA_DESCARTE_S = 1.0
@@ -59,13 +59,13 @@ RUTA_PNG_ORTOFOTO = re.compile(r"^/api/ortofoto/previas/(o-\d+)$")
 RUTA_PNG_TABLA = re.compile(r"^/api/tablas/previa/(x-\d+)$")
 RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
               "/api/localizacion/imagen", "/api/estilos", "/api/autoguardados",
-              "/api/personas", "/api/tablas")
+              "/api/personas", "/api/tablas", "/api/simbolos")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona",
               "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/tablas/abrir", "/api/tablas/vista",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
-              "/api/localizacion/elegir",
+              "/api/localizacion/elegir", "/api/simbolos/hoja", "/api/simbolos/guardar",
               "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar")
 
 
@@ -326,6 +326,15 @@ def _manejador(servidor: ServidorEditor):
                 return {"localizacion": app.localizacion.estado()}
             if ruta == "/api/localizacion/elegir":
                 return app.localizacion.elegir(cuerpo.get("archivo_plano"))
+            # Símbolo de convenciones sacado de la hoja.
+            if metodo == "GET" and ruta == "/api/simbolos":
+                return app.biblioteca_simbolos()
+            if ruta == "/api/simbolos/hoja":  # «Sacar convención de la hoja»
+                return app.capturar_simbolo_hoja(cuerpo.get("texto"), cuerpo.get("hoja"),
+                                                 cuerpo.get("rect"), cuerpo.get("archivo"))
+            if ruta == "/api/simbolos/guardar":
+                return app.guardar_simbolo(cuerpo.get("token"), cuerpo.get("id"),
+                                           cuerpo.get("descripcion"), cuerpo.get("reemplazar"))
             # Varias hojas de un proyecto (plano versión 7): planos_editor.py.
             if ruta == "/api/planos/leer":
                 return app.planos.leer(cuerpo.get("archivo"))

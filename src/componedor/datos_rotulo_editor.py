@@ -8,7 +8,8 @@
   problemas de lectura de cada archivo.
 - `simbolos_editor(...)`: un PNG transparente a 20 px/mm de cada símbolo de la biblioteca de
   convenciones, dibujado con su opacidad (como saldrá en el PDF). Si falta la biblioteca, lista
-  vacía y un aviso que dice cómo generarla.
+  vacía y un aviso que dice cómo generarla. `simbolos_con_imagen(indice)`: lo mismo con el PNG
+  como data URL, para el servidor (un símbolo recortado de un DXF entra sin regenerar el editor).
 - `tabla_anchos(fuente)`: ancho de avance (em) de cada carácter de Arial que el editor puede
   escribir, y la proporción de las mayúsculas: con eso el JavaScript mide igual que Python.
 - `definicion_editor(definicion)`: las celdas del rótulo (mm de papel) en JSON.
@@ -17,6 +18,7 @@ Nada de firmas/ se incrusta (ni imágenes, ni nombres, ni matrículas): los nomb
 del editor en el momento (`firmas.personas_firmas`, Fase 14).
 """
 
+import base64
 import os
 from pathlib import Path
 
@@ -99,26 +101,49 @@ def simbolos_editor(definicion: DefinicionRotulo, carpeta_salida: Path) -> tuple
     destino.mkdir(parents=True, exist_ok=True)
     for viejo in destino.glob("*.png"):
         viejo.unlink()
-    zoom = PX_POR_MM_SIMBOLOS * 25.4 / 72
     lista = []
     for s in biblioteca.simbolos.values():
-        with pymupdf.open(s.ruta_pdf) as doc:  # versión 2: un PDF por símbolo
-            if s.opacidad < 1:
-                fuente_doc, pagina = con_opacidad(doc, s.pagina - 1, s.opacidad), 0
-            else:
-                fuente_doc, pagina = doc, s.pagina - 1
-            pix = fuente_doc[pagina].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=True)
-            if fuente_doc is not doc:
-                fuente_doc.close()
-            archivo = f"{CARPETA_SIMBOLOS}/{s.id}.png"
-            pix.save(carpeta_salida / archivo)
-            ancho, alto = s.tamano_mm
-            lista.append({
-                "id": s.id, "descripcion": s.descripcion, "opacidad": s.opacidad,
-                "tamano_dibujo_mm": [ancho, alto], "margen_mm": s.margen_mm,
-                "imagen": {"archivo": archivo, "ancho_px": pix.width, "alto_px": pix.height},
-            })
+        pix = png_simbolo(s)
+        archivo = f"{CARPETA_SIMBOLOS}/{s.id}.png"
+        pix.save(carpeta_salida / archivo)
+        lista.append(_simbolo_para_editor(s, {"archivo": archivo, "ancho_px": pix.width,
+                                              "alto_px": pix.height}))
     return lista, []
+
+
+def png_simbolo(s) -> pymupdf.Pixmap:
+    """El PNG transparente del símbolo a PX_POR_MM_SIMBOLOS, con su opacidad."""
+    zoom = PX_POR_MM_SIMBOLOS * 25.4 / 72
+    with pymupdf.open(s.ruta_pdf) as doc:  # versión 2: un PDF por símbolo
+        if s.opacidad < 1:
+            fuente_doc, pagina = con_opacidad(doc, s.pagina - 1, s.opacidad), 0
+        else:
+            fuente_doc, pagina = doc, s.pagina - 1
+        pix = fuente_doc[pagina].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=True)
+        if fuente_doc is not doc:
+            fuente_doc.close()
+    return pix
+
+
+def _simbolo_para_editor(s, imagen: dict) -> dict:
+    ancho, alto = s.tamano_mm
+    return {"id": s.id, "descripcion": s.descripcion, "opacidad": s.opacidad,
+            "tamano_dibujo_mm": [ancho, alto], "margen_mm": s.margen_mm, "imagen": imagen}
+
+
+def data_url_png(pix: pymupdf.Pixmap) -> str:
+    return "data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode("ascii")
+
+
+def simbolos_con_imagen(ruta_indice: Path | str) -> list[dict]:
+    """Los símbolos de la biblioteca como los trae el editor, con el PNG como data URL.
+    BibliotecaInvalida si la biblioteca no se puede leer."""
+    lista = []
+    for s in cargar_biblioteca(Path(ruta_indice)).simbolos.values():
+        pix = png_simbolo(s)
+        lista.append(_simbolo_para_editor(s, {"data_url": data_url_png(pix), "ancho_px": pix.width,
+                                              "alto_px": pix.height}))
+    return lista
 
 
 def tabla_anchos(fuente: Fuente) -> dict:

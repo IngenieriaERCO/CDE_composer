@@ -122,6 +122,10 @@
       autoguardados: () => pedir("GET", "/api/autoguardados"),
       leerAutoguardado: (base) => pedir("POST", "/api/autoguardado/leer", { base }),
       borrarAutoguardado: (base) => pedir("POST", "/api/autoguardado/borrar", { base }),
+      // Símbolo de Convenciones sacado de la hoja: la biblioteca, capturar (sin guardar) y guardar.
+      simbolos: () => pedir("GET", "/api/simbolos"),
+      capturarSimbolo: (cuerpo) => pedir("POST", "/api/simbolos/hoja", cuerpo),
+      guardarSimbolo: (cuerpo) => pedir("POST", "/api/simbolos/guardar", cuerpo),
     };
   }
 
