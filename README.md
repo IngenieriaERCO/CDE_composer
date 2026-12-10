@@ -435,6 +435,19 @@ título y el «ESC» siguen horizontales. Con «Usar ortofoto», la foto y la cu
 recortan al recuadro (las etiquetas de coordenadas, horizontales, por fuera). Un proyecto con ventanas se guarda como versión 10. Ver
 [docs/editor.md](docs/editor.md).
 
+Un bloque de «Agregar bloque» también se puede girar **antes de exportar** (Giro, manija, Ctrl + arrastrar,
+«Ajustar recuadro» con 8 tiradores, «Rosa de este detalle»); «0°» o «Quitar ventana» lo vuelven pendiente
+normal. Al exportar se exporta la región recta del dibujo que cubre el recuadro con ese giro. Mientras hay un
+pendiente girado el proyecto se guarda como versión 11 (al exportarlo vuelve a la 10). Las teclas + y − cambian
+la escala con el recuadro fijo.
+
+**Deshacer y rehacer**: Ctrl+Z deshace lo último que cambió el plano (mover, escala, giro, recuadro, rótulo,
+tablas, hojas, quitar…); Ctrl+Y o Ctrl+Shift+Z lo rehace. Guarda hasta 100 pasos; lo que no es del plano
+(zoom, selección, paneles) no cuenta. Dentro de un campo de texto, Ctrl+Z deshace lo escrito en el campo. Lo
+que ya está en disco no se deshace: deshacer un «Exportar» devuelve el bloque a pendiente y su paquete queda
+publicado; si al volver a exportar un paquete viejo pasa a `_para_borrar`, no se puede deshacer más atrás de
+ese momento (el editor lo dice). Abrir otro plano empieza el historial de cero.
+
 **Agregar tabla** (con `Abrir editor.bat`): una tabla de Excel de `carpeta_tablas` (`data/input/tablas`,
 sin los `000_`), con vista previa, otra hoja u otro rango (arrastrando sobre la hoja con sus letras y
 números, o escribiéndolo; «Cambiar rango…» después); en la hoja se mueve y se agranda o achica

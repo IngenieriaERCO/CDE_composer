@@ -87,6 +87,12 @@
     return h;
   }
   estado.hojas = [hojaDesdeEstado("Hoja 1")];
+  // Deshacer / rehacer (Ctrl+Z, Ctrl+Y o Ctrl+Shift+Z): cada paso es el plano entero como texto
+  // (editor_deshacer.js). Fuera queda lo que no es del plano: zoom, selección, paneles.
+  const HD = window.EditorDeshacer;
+  const historial = HD.crear();
+  let temporizadorPaso = null;
+  let textoGuardado = null; // el plano como quedó en su archivo (deshacer hasta ahí: sin cambios por guardar)
   let arrastre = null; // {c, dx, dy} en mm (c: detalle o bloque), {rosa: true, dx, dy} o {c, tirador: true}
   let paneo = null; // {x, y, vista} en px de pantalla
   // «Ajustar recuadro» (ver más abajo).
@@ -203,6 +209,7 @@
 
   function marcarCambios() {
     estado.cambios = true;
+    programarPaso();
     calcularAutomaticos(); // hoja, de y número de plano dependen de los rótulos de las hojas
     if (estado.copiado) { // un campo copiado de otra hoja que se cambió ya está revisado
       estado.copiado.revisar = window.EditorHojas.porRevisar(estado.copiado.revisar, estado.copiado.valores,
@@ -213,6 +220,87 @@
     const pl = window.EditorPanelLocalizacion;
     if (pl && pl.alCambiarRotulo) pl.alCambiarRotulo();
   }
+
+  // ---------------------------------------------------------------------------------------
+  // Deshacer y rehacer. Un paso se anota tras una pausa (escribir o varias flechas seguidas son
+  // uno) y nunca a mitad de un arrastre. Lo escrito en disco no se deshace (ver aplicarExportado).
+  // ---------------------------------------------------------------------------------------
+
+  function programarPaso() {
+    clearTimeout(temporizadorPaso);
+    temporizadorPaso = setTimeout(anotarPaso, HD.PAUSA_MS);
+  }
+
+  /** Si el plano cambió desde el último paso, lo anota ya (antes de deshacer, por ejemplo). */
+  function anotarPaso() {
+    clearTimeout(temporizadorPaso);
+    temporizadorPaso = null;
+    if (arrastre) { // a mitad de un arrastre: al soltar
+      temporizadorPaso = setTimeout(anotarPaso, HD.PAUSA_MS);
+      return false;
+    }
+    return historial.anotar(textoPlano());
+  }
+
+  /** Ctrl+Z (sentido −1) o Ctrl+Y / Ctrl+Shift+Z (+1). */
+  function deshacerORehacer(sentido) {
+    if (arrastre) return;
+    anotarPaso(); // lo último, si todavía no era un paso
+    const antes = historial.actual();
+    const texto = sentido < 0 ? historial.deshacer() : historial.rehacer();
+    if (texto === null) {
+      const corte = sentido < 0 ? historial.motivoCorte() : null;
+      mensaje(sentido > 0 ? "No hay nada que rehacer." : corte ? "No se puede deshacer más: " + corte
+        : "No hay nada que deshacer.", corte ? "aviso" : "");
+      return;
+    }
+    const activa = estado.activa;
+    if (!reponerPlano(texto, antes)) {
+      if (sentido < 0) historial.rehacer();
+      else historial.deshacer();
+      return;
+    }
+    const hoja = estado.activa !== activa ? " (en la hoja «" + estado.hojas[estado.activa].nombre + "»)" : "";
+    mensaje((sentido < 0 ? "Deshecho" : "Rehecho") + hoja + ". Quedan " + historial.pasosAtras() +
+      " paso(s) para deshacer y " + historial.pasosAdelante() + " para rehacer.", "ok");
+  }
+
+  /** Pone el plano `texto` (un paso del historial) en lugar del de ahora. La vista (zoom), la selección
+   *  (si el elemento sigue) y las fichas de las tablas se conservan; se muestra la hoja que cambió. */
+  function reponerPlano(texto, antes) {
+    const l = P8.leerProyecto(texto, DATOS);
+    if (l.errores.length) {
+      mensaje("No se pudo reponer el plano:\n- " + l.errores.join("\n- "), "error");
+      return false;
+    }
+    arrastre = null;
+    guardarActiva();
+    const viejas = estado.hojas;
+    const fichas = new Map();
+    for (const h of viejas) for (const t of h.tablas || []) if (t.info) fichas.set(claveTabla(t), t);
+    const { hojas } = hojasLeidas(l.hojas, fichas);
+    hojas.forEach((h, i) => {
+      const sel = viejas[i] && viejas[i].seleccion;
+      if (sel && [...h.colocaciones, ...h.tablas, ...h.rosas].some((x) => x.id === sel)) h.seleccion = sel;
+    });
+    estado.hojas = hojas;
+    const cambiada = HD.hojaCambiada(antes, texto);
+    estado.activa = cambiada !== null ? cambiada : Math.min(estado.activa, hojas.length - 1);
+    cargarActiva();
+    estado.ortofoto = l.ortofoto || null;
+    calcularAutomaticos();
+    if (PO() && PO().repintar) PO().repintar();
+    if (window.EditorPanelLocalizacion) window.EditorPanelLocalizacion.repintar();
+    pintarRotulo();
+    actualizar();
+    pintarPestanas();
+    const quedo = textoPlano();
+    historial.fijarActual(quedo); // por si leerlo lo normalizó: no es un paso nuevo
+    estado.cambios = quedo !== textoGuardado;
+    return true;
+  }
+
+  const claveTabla = (t) => [t.archivo, t.hoja || "", t.rango || ""].join("|");
 
   // ---------------------------------------------------------------------------------------
   // Capas fijas del lienzo: plantilla, zonas bloqueadas, área de dibujo, elementos fijos.
@@ -3136,6 +3224,15 @@
       return;
     }
     const etiqueta = ev.target.tagName;
+    // Ctrl+Z / Ctrl+Y: dentro de un campo de texto son los del navegador (deshacen lo escrito).
+    const sentido = HD.teclaDeshacer(ev);
+    const enTexto = (etiqueta === "INPUT" && !["checkbox", "radio", "button", "submit", "range", "color", "file"]
+      .includes(ev.target.type)) || etiqueta === "TEXTAREA" || ev.target.isContentEditable;
+    if (sentido && !enTexto) {
+      ev.preventDefault();
+      deshacerORehacer(sentido);
+      return;
+    }
     if (etiqueta === "INPUT" || etiqueta === "SELECT" || etiqueta === "TEXTAREA" || ev.target.isContentEditable) return;
     if ((ev.key === "v" || ev.key === "V") && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
       teclaV = true;
@@ -3280,6 +3377,7 @@
 
   function guardado(nombre, descargado) {
     estado.cambios = false;
+    textoGuardado = textoPlano();
     mostrarComando(nombre);
     // Bloques sin exportar: se guarda igual (versión 3), con aviso; componer los pedirá.
     const avisos = advertenciasBloques().map((a) => a.texto);
@@ -3307,8 +3405,38 @@
   /** Varias hojas ya leídas ([{nombre, resultado}] de EditorLogica.leerPlano) como el proyecto
    *  abierto. `viejo`: no venían de un archivo versión 8 (al guardar, otro nombre). */
   function abrirHojas(hojas, archivo, viejo, ortofoto) {
+    const { hojas: nuevas, avisos } = hojasLeidas(hojas, null);
+    estado.hojas = nuevas;
+    estado.activa = 0;
+    cargarActiva();
+    estado.ortofoto = ortofoto !== undefined ? ortofoto : (hojas.find((h) => h.resultado.ortofoto) || { resultado: {} }).resultado.ortofoto || null;
+    estado.archivo = archivo || null;
+    estado.viejo = !!viejo;
+    calcularAutomaticos();
+    if (PO() && PO().repintar) PO().repintar();
+    if (window.EditorPanelLocalizacion) window.EditorPanelLocalizacion.repintar();
+    pintarRotulo();
+    estado.cambios = avisos.length > 0; // si se ajustó algo, hay cambios por guardar
+    actualizar();
+    pintarPestanas();
+    historial.reiniciar(textoPlano()); // otro plano: lo de antes ya no se deshace
+    textoGuardado = estado.cambios ? null : historial.actual();
+    const detalles = estado.hojas.reduce((s, h) => s + h.colocaciones.length, 0);
+    const resumen = estado.hojas.length > 1 ? "Proyecto abierto: " + estado.hojas.length + " hojas, " + detalles +
+      " detalle(s)." : "Plano abierto: " + detalles + " detalle(s).";
+    const extra = viejo ? "\nAl guardar se escribe un proyecto (versión 8) con otro nombre: «" +
+      P8.nombreParaGuardar(archivo, true) + "» (el archivo original no se toca)." : "";
+    if (avisos.length) mensaje(resumen + extra + "\n- " + avisos.join("\n- "), "");
+    else mensaje(resumen + extra, "ok");
+    return true;
+  }
+
+  /** Las hojas del editor a partir de las leídas ([{nombre, resultado, cuadricula, tablas, rosas}]).
+   *  `fichas`: claveTabla → tabla con su ficha del servidor (al deshacer, no se pide otra vez); null:
+   *  se piden todas. Devuelve {hojas, avisos}. */
+  function hojasLeidas(hojas, fichas) {
     const avisos = [];
-    estado.hojas = hojas.map(({ nombre, resultado, cuadricula, tablas, rosas }) => {
+    const nuevas = hojas.map(({ nombre, resultado, cuadricula, tablas, rosas }) => {
       for (const c of resultado.colocaciones) { // un DXF = una entrada (por sha256), como al agregar
         const dueño = esBloque(c) ? c.bloque : c.zona || null; // c.zona: exportado desde una zona
         if (!dueño) continue;
@@ -3327,27 +3455,18 @@
         cuadricula: cuadricula || O.cuadriculaDe(resultado.ortofoto), tablas: tablas || [], rosas: rosas || [] };
     });
     // La ficha de cada tabla (tamaño, vista previa, si su Excel cambió) la da el servidor.
-    for (const h of estado.hojas) for (const t of h.tablas) if (PT()) PT().cargarInfo(t);
-    estado.activa = 0;
-    cargarActiva();
-    estado.ortofoto = ortofoto !== undefined ? ortofoto : (hojas.find((h) => h.resultado.ortofoto) || { resultado: {} }).resultado.ortofoto || null;
-    estado.archivo = archivo || null;
-    estado.viejo = !!viejo;
-    calcularAutomaticos();
-    if (PO() && PO().repintar) PO().repintar();
-    if (window.EditorPanelLocalizacion) window.EditorPanelLocalizacion.repintar();
-    pintarRotulo();
-    estado.cambios = avisos.length > 0; // si se ajustó algo, hay cambios por guardar
-    actualizar();
-    pintarPestanas();
-    const detalles = estado.hojas.reduce((s, h) => s + h.colocaciones.length, 0);
-    const resumen = estado.hojas.length > 1 ? "Proyecto abierto: " + estado.hojas.length + " hojas, " + detalles +
-      " detalle(s)." : "Plano abierto: " + detalles + " detalle(s).";
-    const extra = viejo ? "\nAl guardar se escribe un proyecto (versión 8) con otro nombre: «" +
-      P8.nombreParaGuardar(archivo, true) + "» (el archivo original no se toca)." : "";
-    if (avisos.length) mensaje(resumen + extra + "\n- " + avisos.join("\n- "), "");
-    else mensaje(resumen + extra, "ok");
-    return true;
+    for (const h of nuevas) {
+      for (const t of h.tablas) {
+        const antes = fichas && fichas.get(claveTabla(t));
+        if (antes) {
+          t.info = antes.info;
+          if (!t.sha256 && antes.sha256) t.sha256 = antes.sha256;
+        } else if (PT()) {
+          PT().cargarInfo(t);
+        }
+      }
+    }
+    return { hojas: nuevas, avisos };
   }
 
   // ---------------------------------------------------------------------------------------
@@ -3715,6 +3834,13 @@
     lista[i] = nueva;
     marcarCambios();
     actualizar();
+    // El paquete viejo pasó a _para_borrar y el nuevo tiene su nombre: un paso de antes apuntaría a
+    // ese nombre con otro contenido. No se deshace más atrás de aquí.
+    if (Array.isArray(resultado.movidos) && resultado.movidos.length) {
+      historial.anotar(textoPlano());
+      historial.cortar("se volvió a exportar «" + c.id + "» y su paquete anterior pasó a _para_borrar (lo de " +
+        "antes apuntaría a un paquete que ya no es el de ese plano).");
+    }
     return { movido: seMovio ? movido : null, texto: seMovio ? B.textoMovido(movido) : null };
   }
 
@@ -3772,6 +3898,7 @@
       if (!abrir(texto, archivo)) return false;
       estado.viejo = !!viejo;
       estado.cambios = true;
+      textoGuardado = null; // el archivo real no es esta copia
       mensaje("Recuperado de la copia automática: " + estado.hojas.length + " hoja(s). Guarde el proyecto para no " +
         "perderlo" + (viejo ? " (se propone «" + P8.nombreParaGuardar(archivo, true) + "»; el original no se pisa)." : "."), "aviso");
       return true;
@@ -3812,6 +3939,9 @@
 
   // Para la verificación automática del reporte (no la usa la interfaz).
   window.EditorPrueba = { estado, agregar: (id) => agregar(CATALOGO.find((d) => d.id === id)),
+    // Deshacer: el paso pendiente ya, y cuántos pasos hay.
+    anotarPaso, deshacer: () => deshacerORehacer(-1), rehacer: () => deshacerORehacer(1),
+    historial: () => ({ atras: historial.pasosAtras(), adelante: historial.pasosAdelante(), corte: historial.motivoCorte() }),
     cambiarEscala: (id, n) => cambiarEscala(estado.colocaciones.find((c) => c.id === id), n),
     escribirEscala: (id, texto) => escribirEscala(estado.colocaciones.find((c) => c.id === id), texto),
     ajustarALaHoja: (id) => ajustarALaHoja(estado.colocaciones.find((c) => c.id === id)),
@@ -3861,4 +3991,10 @@
   pintarDondeGuardar();
   ajustarVista();
   actualizar();
+  historial.reiniciar(textoPlano());
+  textoGuardado = historial.actual();
+  // Lo que cambia el plano sin pasar por marcarCambios (hojas, algunos paneles): se mira al soltar
+  // el ratón, con un clic (también del teclado), al cambiar un campo o al soltar una tecla. Si el plano
+  // no cambió, no hay paso.
+  for (const tipo of ["pointerup", "click", "change", "keyup"]) document.addEventListener(tipo, programarPaso, true);
 })();

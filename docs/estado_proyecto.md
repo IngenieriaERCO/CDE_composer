@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-09)
+# Estado del proyecto (2026-12-10)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -11,7 +11,8 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
   versión 8) en un solo PDF, verificado a ±0,1 mm.
 - **Editor** (`Abrir editor.bat`): pestañas por hoja, vista previa del rótulo, notas y convenciones,
   copia automática, «Agregar bloque» (un DXF por bloque), ortofoto, localización, estilo de impresión
-  (CTB) y exportar una hoja o todas.
+  (CTB) y exportar una hoja o todas. Ventanas con pan y giro, también en un bloque antes de exportarlo.
+  Ctrl+Z / Ctrl+Y deshacen y rehacen lo que cambia el plano.
 - **Rótulo**: nombre y matrícula desde `firmas/<persona>/matricula.txt`, título partido, hoja nueva
   con lo del proyecto y «Copiar el rótulo a todas las hojas…».
 - **«Cargar DXF»** queda solo para exportar planos con zonas o bloques de un DXF del flujo viejo
@@ -45,8 +46,39 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | R2 (ventanas) | El editor abre y guarda la v10: giro (casillero y manija), pan (números y Ctrl + arrastrar), varias ventanas del mismo paquete | b9d6fe1 |
 | R3 (ventanas) | Rosas de 8 puntas en la hoja: sueltas o de un detalle (giran con su ventana + ajuste), en `componer` y en el editor | commit afdd157 |
 | R4 (ventanas) | Ortofoto y cuadrícula en ventanas giradas (`componer` y editor) | ed4e6e2 |
-| R5 (ventanas) | Cuadrícula sin ortofoto (`"cuadricula": true`) y ESCALA escrita a mano; plano de la vía | commit en dev (2026-12-09, sin push) |
-| Caché del editor | Generar el editor: una sola lectura de trazos por paquete y caché por paquete en `data/cache_editor` (coherencia, fondo, miniatura; se invalida sola si cambia el código); `--sin-cache` | commit en dev (2026-12-09, sin push) |
+| R5 (ventanas) | Cuadrícula sin ortofoto (`"cuadricula": true`) y ESCALA escrita a mano; plano de la vía | 93d302c |
+| Caché del editor | Generar el editor: una sola lectura de trazos por paquete y caché por paquete en `data/cache_editor` (coherencia, fondo, miniatura; se invalida sola si cambia el código); `--sin-cache` | d9e5bb8, 2e3b203 |
+| Ventana en un pendiente | Girar un bloque de «Agregar bloque» antes de exportarlo (proyecto v11); se exporta la envolvente recta del recuadro | b476a48 |
+| Deshacer | Ctrl+Z / Ctrl+Y (o Ctrl+Shift+Z) en el editor, 100 pasos | commit en dev (2026-12-10, sin push) |
+
+## Ventana en un bloque pendiente y Ctrl+Z (2026-12-10)
+
+- **Ventana en un pendiente** (b476a48, push hecho): un bloque de «Agregar bloque» se gira antes de exportarlo
+  (Giro, manija, Ctrl + arrastrar para el pan, «Ajustar recuadro» con 8 tiradores rectos, «Rosa de este
+  detalle»). El recuadro queda fijo al cambiar la escala. «0°» y «Quitar ventana» lo vuelven pendiente normal
+  (si solo cambió el giro, exactamente como estaba). Al exportar, el servidor exporta la envolvente recta del
+  recuadro con ese giro (+0,5 mm por lado) y «cabe» se mide con el recuadro. Con un pendiente girado el proyecto
+  es versión 11; exportado vuelve a la 10. «Ajustar recuadro» de un exportado girado conserva el giro.
+  - Sin giro nada cambia: el paquete de un bloque sin giro es idéntico al de antes (salvo la fecha y el `/ID`
+    del PDF, que cambian en cada exportación); los 17 planos reales se guardan byte a byte igual; la vía
+    (12 ventanas) da la misma cola de «Volver a exportar» y el mismo PDF compuesto.
+  - Edge: `data/verificacion/verificar_ventana_pendiente.mjs` (en cada esquina del recuadro, el PDF tiene el
+    mismo dibujo que el paquete).
+- **Ctrl+Z general** (este commit): `editor_deshacer.js`. Cada paso es el plano entero como texto (lo que se
+  guarda en el plano.json); se repone con el mismo lector de «Abrir». Entra todo lo que cambia el plano (mover,
+  escala, giro, recuadro, rótulo, tablas, hojas, quitar…); no el zoom, la selección ni los paneles. Hasta 100
+  pasos (~20 KB por paso en la vía). Varias flechas seguidas o lo escrito en un campo son un paso; un arrastre
+  es un paso al soltar. Dentro de un campo de texto, Ctrl+Z es el del navegador. Al deshacer se ve la hoja que
+  cambió, se conserva el zoom y la selección (si el elemento sigue), y la ficha de cada tabla no se pide otra
+  vez. Abrir otro plano empieza de cero.
+  - Lo escrito en disco no se deshace. Deshacer un «Exportar» de un paquete nuevo es seguro (el bloque vuelve a
+    pendiente; el paquete queda publicado). Si un exportar mueve un paquete a `_para_borrar` (volver a exportar:
+    el nuevo queda con el mismo nombre y otro contenido), **el historial se corta** y Ctrl+Z dice por qué.
+  - Redondeo que ya existía (sin cambiar): al abrir (o reponer) un exportado girado, el pan se lee con 4
+    decimales y el centro informativo de su zona puede moverse 0,01 mm.
+  - Edge: `data/verificacion/verificar_deshacer.mjs` (cada paso deshecho y rehecho deja el plano idéntico).
+- Pruebas: **2089 pasan** y 1 se salta (2068 con la ventana en un pendiente; 21 nuevas de
+  `test_editor_deshacer_js.py`).
 
 ## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1), R3 (afdd157), R4 (ed4e6e2) y R5 (2026-12-09)
 
@@ -325,6 +357,8 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 
 ## Pendientes
 
+- **`verificar_recuadro.mjs` (Edge, fuera de git)** falla en «no se agranda más allá del bloque completo»;
+  falla igual con el código de 2e3b203, así que es anterior a la ventana en un pendiente. Sin revisar.
 - **Opcional: `revisar-instalacion` más completo.** Que cuente los DXF de la carpeta de bloques
   (`carpeta_bloques`) y revise la de ortofotos. Hoy no las mira; la guía corta
   ([instalar_paso_a_paso.md](instalar_paso_a_paso.md)) le pide a quien instala que las revise a mano.
