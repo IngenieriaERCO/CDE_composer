@@ -90,7 +90,7 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                    carpeta_simbolos: Path | str | None = None,
                    margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM,
                    carpeta_bloques: Path | str | None = None, modelspace: bool = True,
-                   correcciones_titulos: dict[str, str] | None = None) -> Path:
+                   correcciones_titulos: dict[str, str] | None = None, cache=None) -> Path:
     """Escribe `editor.html` en `carpeta_salida` (nada más). Devuelve su ruta.
 
     Mismas reglas que `preparar-editor`: no pisa una carpeta con contenido salvo con
@@ -100,7 +100,8 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
     típicas para el catálogo del rótulo (se incrustan). Nada de
     firmas/ va aquí (los nombres los da el servidor). `ruta_proyecto`: proyecto.json para prellenar (4.3b).
     `correcciones_titulos`: palabra sin tilde → con tilde, para el nombre que se propone a cada
-    cuadro de título (componedor.json, "titulos").
+    cuadro de título (componedor.json, "titulos"). `cache`: ver `datos_editor.preparar_editor`
+    (quien la pasa la guarda después con `cache.guardar()`).
     """
     carpeta_salida = Path(carpeta_salida)
     with tempfile.TemporaryDirectory(prefix="componedor_editor_") as temporal:
@@ -108,7 +109,7 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                                 carpeta_notas=carpeta_notas,
                                 ruta_proyecto=ruta_proyecto, carpeta_archivos=temporal,
                                 carpeta_simbolos=carpeta_simbolos,
-                                margen_detalle_mm=margen_detalle_mm)
+                                margen_detalle_mm=margen_detalle_mm, cache=cache)
         # «Agregar bloque»: la carpeta, tal como la escriben los planos (relativa al editor).
         datos["carpeta_bloques"] = (None if carpeta_bloques is None
                                     else ruta_relativa(carpeta_bloques, carpeta_salida))

@@ -14,12 +14,16 @@ en este orden (ver docs/contrato_paquete.md):
      máscara de recorte (pdf.drawing.mask, esquema 1.5) cada trazo se recorta antes a
      mask.zone_page_mm, porque get_drawings() no aplica la máscara;
   i) regla de uso: scale.physical_scale_guaranteed debe ser true.
+
+Además (no es una comprobación): `datos["tiene_fondo_de_pagina"]`, si el PDF trae el fondo
+blanco de página completa. Sale de la misma lectura de trazos que (h); lo usa el editor para
+la miniatura (datos_editor.py), sin volver a leer el PDF.
 """
 
 import pymupdf
 
 from componedor.colocar import tamano_visible_mm
-from componedor.comprobacion_dibujo import medir_limites_trazos
+from componedor.comprobacion_dibujo import es_fondo_de_pagina, medir_limites_trazos
 from componedor.integridad import verificar_integridad
 from componedor.paquete import COMPLETO, Paquete
 from componedor.validacion import Comprobacion, ResultadoVerificacion
@@ -67,7 +71,9 @@ def verificar_coherencia(paquete: Paquete,
             return resultado
         visible = tamano_visible_mm(pagina)
         mascara = dibujo.mascara_mm
-        trazos = medir_limites_trazos(pagina, mascara)
+        dibujos = pagina.get_drawings()  # una sola lectura: (h) y el fondo de página
+        resultado.datos["tiene_fondo_de_pagina"] = any(es_fondo_de_pagina(d, pagina) for d in dibujos)
+        trazos = medir_limites_trazos(pagina, mascara, dibujos)
     finally:
         doc.close()
 

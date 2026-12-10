@@ -46,6 +46,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | R3 (ventanas) | Rosas de 8 puntas en la hoja: sueltas o de un detalle (giran con su ventana + ajuste), en `componer` y en el editor | commit afdd157 |
 | R4 (ventanas) | Ortofoto y cuadrícula en ventanas giradas (`componer` y editor) | ed4e6e2 |
 | R5 (ventanas) | Cuadrícula sin ortofoto (`"cuadricula": true`) y ESCALA escrita a mano; plano de la vía | commit en dev (2026-12-09, sin push) |
+| Caché del editor | Generar el editor: una sola lectura de trazos por paquete y caché por paquete en `data/cache_editor` (coherencia, fondo, miniatura; se invalida sola si cambia el código); `--sin-cache` | commit en dev (2026-12-09, sin push) |
 
 ## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1), R3 (afdd157), R4 (ed4e6e2) y R5 (2026-12-09)
 

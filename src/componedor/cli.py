@@ -10,6 +10,12 @@ import pymupdf
 
 from componedor.aplicacion_editor import AplicacionEditor
 from componedor.biblioteca_simbolos import InformeMigracion, migrar_v1
+from componedor.cache_editor import (
+    CARPETA_CACHE,
+    VARIABLE_SIN_CACHE,
+    CacheEditor,
+    cache_apagada_por_entorno,
+)
 from componedor.cad_a_papel import limites_dibujo_en_papel, origen_para_ancla
 from componedor.coherencia import verificar_paquete
 from componedor.colocar import (
@@ -924,6 +930,9 @@ def main(argv: list[str] | None = None) -> int:
                              "firmas, prefijo del No. PLANO) para prellenar un plano nuevo.")
     p_html.add_argument("--sobrescribir", action="store_true",
                         help="Reemplaza lo que genera el editor si la carpeta ya tiene contenido.")
+    p_html.add_argument("--sin-cache", action="store_true",
+                        help="Con --config: no usa la caché del editor (data/cache_editor); lo "
+                             f"recalcula todo. También con la variable {VARIABLE_SIN_CACHE}=1.")
 
     p_rev = sub.add_parser("revisar-instalacion",
                            help="Dice qué le falta a este equipo para abrir el editor y componer "
@@ -1118,6 +1127,10 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             if args.config is not None:
                 print(f"Configuración: {args.config.resolve()}")
+            # Caché por paquete (coherencia y miniatura): solo con --config, en data/cache_editor.
+            cache = None
+            if args.config is not None and not (args.sin_cache or cache_apagada_por_entorno()):
+                cache = CacheEditor(args.config.resolve().parent / CARPETA_CACHE)
             ruta_html = generar_editor(opciones.paquetes, opciones.formato, opciones.salida,
                                        args.sobrescribir, carpeta_notas=opciones.notas,
                                        ruta_proyecto=opciones.proyecto,
@@ -1125,7 +1138,17 @@ def main(argv: list[str] | None = None) -> int:
                                        margen_detalle_mm=opciones.margen_detalle_mm,
                                        carpeta_bloques=opciones.carpeta_bloques,
                                        modelspace=opciones.modelspace,
-                                       correcciones_titulos=leer_config_titulos(args.config))
+                                       correcciones_titulos=leer_config_titulos(args.config),
+                                       cache=cache)
+            if cache is not None:
+                aviso = cache.guardar()
+                de_cache, recalculados = cache.resumen()
+                print(f"Caché del editor: {de_cache} paquete(s) de la caché, "
+                      f"{recalculados} recalculado(s).")
+                if aviso:
+                    print(aviso)
+            elif args.config is not None:
+                print("Caché del editor: apagada (se recalculó todo).")
             carpeta = ruta_html.parent.resolve()
             print(f"Editor generado: {ruta_html.resolve()} "
                   f"({ruta_html.stat().st_size / 1024:.0f} KB)")

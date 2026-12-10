@@ -35,16 +35,20 @@ def tiene_fondo_de_pagina(pagina: pymupdf.Page) -> bool:
     return any(es_fondo_de_pagina(d, pagina) for d in pagina.get_drawings())
 
 
-def trazos_sin_fondo(pagina: pymupdf.Page, rect_fondo: pymupdf.Rect | None = None) -> list[dict]:
+def trazos_sin_fondo(pagina: pymupdf.Page, rect_fondo: pymupdf.Rect | None = None,
+                     dibujos: list[dict] | None = None) -> list[dict]:
     """Trazos de la página (`get_drawings()`) sin el fondo blanco en `rect_fondo` (pt).
 
-    Por defecto el fondo buscado es el de página completa.
+    Por defecto el fondo buscado es el de página completa. `dibujos`: los de
+    `pagina.get_drawings()` ya leídos (para no leerlos dos veces); None: se leen aquí.
     """
     fondo = pagina.rect if rect_fondo is None else rect_fondo
-    return [d for d in pagina.get_drawings() if not es_fondo_blanco(d, fondo)]
+    dibujos = pagina.get_drawings() if dibujos is None else dibujos
+    return [d for d in dibujos if not es_fondo_blanco(d, fondo)]
 
 
-def medir_limites_trazos(pagina: pymupdf.Page, mascara_mm: RectMM | None = None) -> RectMM | None:
+def medir_limites_trazos(pagina: pymupdf.Page, mascara_mm: RectMM | None = None,
+                         dibujos: list[dict] | None = None) -> RectMM | None:
     """Límites de los trazos de la página (mm de página, origen arriba-izq., Y abajo).
 
     Ignora el fondo blanco de página completa (ver `es_fondo_blanco`). No incluye texto
@@ -53,8 +57,9 @@ def medir_limites_trazos(pagina: pymupdf.Page, mascara_mm: RectMM | None = None)
     `mascara_mm`: la zona de la máscara de recorte del manifiesto 1.5
     (`pdf.drawing.mask.zone_page_mm`, mm, Y abajo). `get_drawings()` no aplica la máscara,
     así que cada trazo se recorta a esa zona antes de medir (ver `recortar_a_zona`).
+    `dibujos`: como en `trazos_sin_fondo`.
     """
-    trazos = trazos_sin_fondo(pagina)
+    trazos = trazos_sin_fondo(pagina, dibujos=dibujos)
     if mascara_mm is not None:
         trazos = recortar_a_zona(trazos, mascara_mm)
     return limites_de_trazos(trazos)

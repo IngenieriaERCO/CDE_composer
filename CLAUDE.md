@@ -130,6 +130,7 @@ Componedor/   (carpeta raíz, en Documents)
   resultados/            # PDF que deja Componer.bat / componer --config                              [README]
   data/input/            # paquetes del exportador; dxf/, bloques/, tablas/, ortofotos/, localizacion/ [README]
   data/cache_exportador/ # trabajador del exportador y sus registros                                  [README]
+  data/cache_editor/     # caché del editor por paquete (coherencia y miniatura); NO es la del exportador [README]
   data/pruebas/          # paquetes y planos de prueba (una prueba lee planos/ejemplo_rotulo_v2.json) [no]
   data/verificacion/     # scripts .mjs y capturas de las verificaciones en Edge                      [no]
   _para_borrar/          # lo que se va a eliminar espera aquí la confirmación del usuario            [README]

@@ -73,8 +73,10 @@ def texto_motivo(motivo: Motivo) -> str:
     return f"[{categoria}] {texto}"
 
 
-def evaluar_paquete(paquete: Paquete) -> Evaluacion:
-    """Motivos de rechazo de un paquete ya localizado (lista vacía si se acepta)."""
+def evaluar_paquete(paquete: Paquete, coherencia=None) -> Evaluacion:
+    """Motivos de rechazo de un paquete ya localizado (lista vacía si se acepta).
+    `coherencia`: con qué se verifica la coherencia (misma firma que `verificar_coherencia`;
+    el editor pasa la de su caché, cache_editor.py). None: `verificar_coherencia`."""
     evaluacion = Evaluacion(paquete)
     motivos = evaluacion.motivos
     motivos += [("manifiesto", p) for p in paquete.problemas_manifiesto]
@@ -84,7 +86,7 @@ def evaluar_paquete(paquete: Paquete) -> Evaluacion:
 
     evaluacion.integridad = verificar_integridad(paquete)
     motivos += [("integridad", _texto(c)) for c in evaluacion.integridad.fallas]
-    evaluacion.coherencia = verificar_coherencia(paquete, evaluacion.integridad)
+    evaluacion.coherencia = (coherencia or verificar_coherencia)(paquete, evaluacion.integridad)
     for c in evaluacion.coherencia.fallas:
         motivos.append(("escala" if c.nombre.startswith(_ESCALA) else "coherencia", _texto(c)))
     return evaluacion

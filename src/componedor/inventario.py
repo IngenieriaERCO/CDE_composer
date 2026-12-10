@@ -49,6 +49,8 @@ class EntradaInventario:
     mm_por_unidad: float | None = None
     # selection.window en la página (mm, Y abajo): el recuadro de un bloque o zona; None si no viene.
     ventana_pagina_mm: tuple[float, float, float, float] | None = None
+    # Si el PDF trae el fondo blanco de página (de la coherencia); None: no se midió.
+    tiene_fondo: bool | None = None
 
 
 def _matriz(m) -> tuple[float, ...] | None:
@@ -61,8 +63,9 @@ def _matriz(m) -> tuple[float, ...] | None:
 def construir_inventario(carpeta: Path | str, formato: Formato | None = None,
                          zona: str = "area_dibujo", recursivo: bool = False,
                          margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM,
-                         ) -> list[EntradaInventario]:
+                         coherencia=None) -> list[EntradaInventario]:
     """Una entrada por paquete de `carpeta` (en el orden de `localizar_paquetes`).
+    `coherencia`: ver `importador.evaluar_paquete` (None: la de siempre).
     `margen_hoja_mm`: lo que «cabe» es el dibujo más este margen (la página se recorta al
     componer, recorte_detalle.py), no la página con el margen de la exportación."""
     carpeta = Path(carpeta)
@@ -76,7 +79,7 @@ def construir_inventario(carpeta: Path | str, formato: Formato | None = None,
     entradas = []
     vistos: dict[str, EntradaInventario] = {}  # sha256 -> primera entrada con ese hash
     for paquete in localizar_paquetes(carpeta, recursivo):
-        evaluacion = evaluar_paquete(paquete)
+        evaluacion = evaluar_paquete(paquete, coherencia)
         m = paquete.manifiesto
         entrada = EntradaInventario(
             prefijo=paquete.prefijo,
@@ -94,6 +97,8 @@ def construir_inventario(carpeta: Path | str, formato: Formato | None = None,
             cad_a_pagina=_matriz(m),
             mm_por_unidad=m.unidades.milimetros_por_unidad if m else None,
             ventana_pagina_mm=m.pdf.dibujo.ventana_mm if m else None,
+            tiene_fondo=(evaluacion.coherencia.datos.get("tiene_fondo_de_pagina")
+                         if evaluacion.coherencia else None),
         )
         if rect_zona is not None and m is not None:
             _evaluar_cabida(entrada, m, zona, rect_zona, margen_hoja_mm)

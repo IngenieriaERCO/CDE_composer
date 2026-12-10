@@ -50,6 +50,7 @@ contenido**: eso es de ERCO o personal, y se pone en cada equipo.
 | `notas/<grupo>/*.txt` | el catálogo de notas típicas | — |
 | `data/input/` | paquetes del exportador; `dxf/` (los de «Exportar»), `bloques/` (un DXF por bloque), `tablas/` (Excel), `ortofotos/`, `localizacion/` | — |
 | `data/cache_exportador/` | la carpeta del trabajador y sus registros | se crea sola |
+| `data/cache_editor/` | caché del editor: coherencia y miniatura de cada paquete que no cambió (`--sin-cache` o `COMPONEDOR_SIN_CACHE=1` para no usarla) | se crea sola |
 | `editor/` | `editor.html` (se regenera) y los planos que guarde ahí | se crea sola |
 | `planos/` | sus `plano.json` | — |
 | `resultados/` | los PDF de `Componer.bat` | se crea sola |

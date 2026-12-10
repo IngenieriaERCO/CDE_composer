@@ -63,7 +63,7 @@ def construir_datos_editor(carpeta_paquetes: Path | str, ruta_formato: Path | st
                            carpeta_salida: Path | str, carpeta_notas: Path | str | None = None,
                            ruta_proyecto: Path | str | None = None,
                            margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM,
-                           ) -> tuple[dict, list[EntradaInventario]]:
+                           cache=None) -> tuple[dict, list[EntradaInventario]]:
     """Estructura de editor_datos.json (sin los tamaños en píxeles de las imágenes, que se
     agregan al generarlas) y las entradas del inventario. Las rutas van relativas a
     `carpeta_salida`, que es donde el editor guardará el plano.json. `carpeta_notas`: las
@@ -75,8 +75,10 @@ def construir_datos_editor(carpeta_paquetes: Path | str, ruta_formato: Path | st
     formato = cargar_formato(ruta_formato)
     proyecto = leer_proyecto(ruta_proyecto, formato.rotulo) if ruta_proyecto is not None else None
     # Con subcarpetas: los paquetes que exporta el editor van en <paquetes>/dxf/<dxf>/ (etapa 3).
+    # `cache` (cache_editor.CacheEditor): la coherencia de cada paquete sale de ahí si no cambió.
     entradas = construir_inventario(carpeta_paquetes, formato, ZONA_EDITABLE, recursivo=True,
-                                    margen_hoja_mm=margen_detalle_mm)
+                                    margen_hoja_mm=margen_detalle_mm,
+                                    coherencia=cache.coherencia if cache is not None else None)
 
     detalles, rechazados, ids = [], [], set()
     for e in entradas:
@@ -92,8 +94,11 @@ def construir_datos_editor(carpeta_paquetes: Path | str, ruta_formato: Path | st
         # page_bounds_mm (página, Y abajo) en papel relativo a la esquina inferior izquierda
         # de la página del detalle (Y arriba). La inversión de Y la hace transformaciones.py.
         dibujo = limites_dibujo_en_papel(e.limites_pagina_mm, alto, (0.0, 0.0))
-        with pymupdf.open(e.ruta_pdf) as doc:
-            tiene_fondo = tiene_fondo_de_pagina(doc[0])
+        # La coherencia ya lo midió con la misma lectura de trazos; si no, se lee el PDF.
+        tiene_fondo = e.tiene_fondo
+        if tiene_fondo is None:
+            with pymupdf.open(e.ruta_pdf) as doc:
+                tiene_fondo = tiene_fondo_de_pagina(doc[0])
         detalles.append({
             "id": ident,
             "manifiesto": _relativa(e.ruta_manifiesto, carpeta_salida),
@@ -193,7 +198,7 @@ def preparar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                     ruta_proyecto: Path | str | None = None,
                     carpeta_archivos: Path | str | None = None,
                     carpeta_simbolos: Path | str | None = None,
-                    margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM) -> dict:
+                    margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM, cache=None) -> dict:
     """Escribe editor_datos.json, plantilla.png, plantilla.svg, rosa.png, miniaturas/<id>.png y
     simbolos/<id>.png en `carpeta_archivos` (por defecto, `carpeta_salida`).
 
@@ -203,6 +208,8 @@ def preparar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
     editor no queda ningún subproducto.
     No pisa una carpeta de salida con contenido salvo con `sobrescribir`; en ese caso reemplaza
     solo lo que genera este comando (y borra las miniaturas viejas). Devuelve los datos escritos.
+    `cache` (cache_editor.CacheEditor, opcional): coherencia y miniaturas de los paquetes que no
+    cambiaron; el resultado es el mismo que sin ella.
     """
     carpeta_salida = Path(carpeta_salida)
     archivos = Path(carpeta_archivos) if carpeta_archivos is not None else carpeta_salida
@@ -215,9 +222,11 @@ def preparar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
             f"La carpeta '{carpeta_salida}' ya tiene contenido. Use --sobrescribir para "
             f"reemplazar los datos del editor.")
 
+    if cache is not None:
+        cache.max_px = max_px_miniatura  # es parte de la clave de cada paquete
     datos, entradas = construir_datos_editor(carpeta_paquetes, ruta_formato, carpeta_salida,
                                              carpeta_notas, ruta_proyecto,
-                                             margen_detalle_mm)
+                                             margen_detalle_mm, cache=cache)
     formato = cargar_formato(ruta_formato)
     if datos["rotulo"] is not None:
         # carpeta_simbolos (componedor.json): la biblioteca de convenciones; si no, la del formato.
@@ -242,9 +251,11 @@ def preparar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
         datos["rosa_vientos"]["imagen"].update(_png_rosa(formato, vieja_rosa, MAX_PX_ROSA))
     aceptadas = [e for e in entradas if e.estado == ACEPTADO]
     for detalle, entrada in zip(datos["detalles"], aceptadas):
-        detalle["miniatura"].update(_png_detalle(
-            entrada.ruta_pdf, archivos / detalle["miniatura"]["archivo"], max_px_miniatura,
-            transparente=not detalle["tiene_fondo"]))
+        def fabricar(entrada=entrada, detalle=detalle):
+            return _png_detalle(entrada.ruta_pdf, archivos / detalle["miniatura"]["archivo"],
+                                max_px_miniatura, transparente=not detalle["tiene_fondo"])
+        detalle["miniatura"].update(fabricar() if cache is None else cache.miniatura(
+            entrada.ruta_pdf, archivos / detalle["miniatura"]["archivo"], fabricar))
 
     (archivos / ARCHIVO_DATOS).write_text(
         json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
