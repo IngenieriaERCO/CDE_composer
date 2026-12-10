@@ -145,11 +145,13 @@ def dibujar_muestras(page: pymupdf.Page, colocaciones: list[ColocacionMuestra],
 
 
 def verificar_muestras(page: pymupdf.Page, colocaciones: list[ColocacionMuestra],
-                       alto_hoja_mm: float) -> list[str]:
-    """En el PDF: un trazo por casilla, en su sitio, con su color, grosor, trazo y opacidad."""
+                       alto_hoja_mm: float, trazos: list[dict] | None = None) -> list[str]:
+    """En el PDF: un trazo por casilla, en su sitio, con su color, grosor, trazo y opacidad.
+    `trazos`: los de `page.get_drawings()` ya leídos (no se modifican); None: se leen aquí."""
     if not colocaciones:
         return []
-    trazos = [(rect_pdf_a_papel(d["rect"], alto_hoja_mm), d) for d in page.get_drawings()]
+    trazos = [(rect_pdf_a_papel(d["rect"], alto_hoja_mm), d)
+              for d in (page.get_drawings() if trazos is None else trazos)]
     problemas = []
     for c in colocaciones:
         m = c.muestra

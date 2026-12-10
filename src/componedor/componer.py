@@ -1013,16 +1013,19 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
     """Mide el PDF guardado. Devuelve la lista de problemas (vacía si todo está bien)."""
     with pymupdf.open(ruta) as final:
         page = final[0]
+        # Una sola lectura de los trazos de la hoja guardada (no cambia mientras se verifica):
+        # la usan los símbolos, las muestras, el reparto por detalle y el marco. NINGUNA
+        # verificación debe modificar estos trazos compartidos (ni la lista ni sus dict).
+        trazos = page.get_drawings()
         textos_mal = verificar_textos(page, list(textos), formato.alto_mm)
         if notas is not None:
             textos_mal += verificar_notas(page, notas, formato.alto_mm)
-        textos_mal += verificar_simbolos(page, list(simbolos), formato.alto_mm)
-        textos_mal += verificar_muestras(page, list(muestras), formato.alto_mm)
+        textos_mal += verificar_simbolos(page, list(simbolos), formato.alto_mm, trazos)
+        textos_mal += verificar_muestras(page, list(muestras), formato.alto_mm, trazos)
         textos_mal += verificar_firmas(page, list(firmas), formato.alto_mm)
         textos_mal += verificar_ortofoto(page, ortofoto, formato.alto_mm)
         textos_mal += verificar_cuadricula(page, list(cuadriculas), formato.alto_mm)
         textos_mal += verificar_localizacion(page, localizacion, formato.alto_mm)
-        trazos = page.get_drawings()
         marcos = peso_marcos(list(cuadros))
         esperados = trazos_base + sum(trazos_por_detalle) + sum(trazos_tablas) + sum(trazos_rosas) + marcos
         # Por peso (relleno y borde por separado: comprobacion_dibujo.peso_trazo), así no
@@ -1078,7 +1081,7 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                     f"±{TOL_VERIFICACION_MM} mm)")
 
         tolerancia = TOLERANCIA_MARCO_MM if informe is not None else TOL_VERIFICACION_MM
-        marco = buscar_marco(page, formato)
+        marco = buscar_marco(page, formato, trazos)
         if marco is None or max(abs(d) for d in marco[1]) > tolerancia:
             problemas.append(f"el marco del rótulo no está en {_rect(formato.marco)} "
                              f"(±{tolerancia} mm): el rótulo no debe moverse")

@@ -82,14 +82,16 @@ def colocar_plantilla(hoja: pymupdf.Page, formato: Formato,
     )
 
 
-def buscar_marco(hoja: pymupdf.Page, formato: Formato) -> tuple[RectMM, RectMM] | None:
+def buscar_marco(hoja: pymupdf.Page, formato: Formato,
+                 trazos: list[dict] | None = None) -> tuple[RectMM, RectMM] | None:
     """Trazo de la hoja más parecido al marco del formato, sin juzgarlo.
 
     Devuelve (rectángulo leído, diferencias por lado) en mm de papel, o None si la hoja no
-    tiene trazos.
+    tiene trazos. `trazos`: los de `hoja.get_drawings()` ya leídos (no se modifican); None: se
+    leen aquí.
     """
     mejor, diferencia, error = None, None, float("inf")
-    for trazo in hoja.get_drawings():
+    for trazo in (hoja.get_drawings() if trazos is None else trazos):
         rect = rect_pdf_a_papel(trazo["rect"], formato.alto_mm)
         dif = tuple(a - b for a, b in zip(rect, formato.marco))
         if max(abs(d) for d in dif) < error:

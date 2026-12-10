@@ -261,10 +261,12 @@ def con_opacidad(doc: pymupdf.Document, pagina: int, opacidad: float) -> pymupdf
 
 
 def verificar_simbolos(page: pymupdf.Page, colocaciones: list[ColocacionSimbolo],
-                       alto_hoja_mm: float) -> list[str]:
+                       alto_hoja_mm: float, trazos: list[dict] | None = None) -> list[str]:
     """En el PDF: trazos en la casilla = trazos del índice; caja = la esperada y dentro de la
-    casilla (±0,1 mm)."""
-    trazos = [(rect_pdf_a_papel(d["rect"], alto_hoja_mm), d) for d in page.get_drawings()]
+    casilla (±0,1 mm). `trazos`: los de `page.get_drawings()` ya leídos (no se modifican);
+    None: se leen aquí."""
+    trazos = [(rect_pdf_a_papel(d["rect"], alto_hoja_mm), d)
+              for d in (page.get_drawings() if trazos is None else trazos)]
     problemas = []
     for c in colocaciones:
         donde = f"convenciones, casilla {c.posicion} ('{c.simbolo.id}')"
