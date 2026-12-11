@@ -102,7 +102,7 @@ from componedor.recorte_detalle import (
 VERSION = 1
 CLAVES_GENERALES = ("version", "formato", "carpeta_simbolos", "margen_detalle_mm",
                     "carpeta_bloques", "carpeta_tablas", "tablas", "titulos", "modelspace",
-                    "editor", "componer", "exportador", "ortofoto")
+                    "editor", "componer", "exportador", "ortofoto", "sharepoint")
 # Por sección: (obligatorias, opcionales, {clave: "carpeta" | "archivo"} de las que deben existir).
 SECCIONES = {
     "editor": (("paquetes", "salida"), ("notas", "firmas", "proyecto"),

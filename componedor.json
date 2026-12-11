@@ -55,5 +55,10 @@
     "ppp": 300,
     "calidad_jpeg": 85,
     "cuadricula_intervalo_m": 50
+  },
+  "sharepoint": {
+    "cliente_id": "24c86ad6-5e53-49d3-a762-db40bde3dadd",
+    "tenant_id": "0571d22e-e060-47cf-a07d-5902d5c9bebe",
+    "permisos": ["Sites.ReadWrite.All", "User.Read"]
   }
 }

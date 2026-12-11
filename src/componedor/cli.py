@@ -1155,9 +1155,18 @@ def main(argv: list[str] | None = None) -> int:
     p_inv.add_argument("--zona", default="area_dibujo",
                        help="Zona del formato para «Cabe» (por defecto area_dibujo).")
 
+    p_graph = sub.add_parser("probar-graph",
+                             help="Inicia sesión en Microsoft y lista una carpeta de SharePoint.")
+    p_graph.add_argument("url", help="URL del sitio o de la carpeta (copiada del navegador).")
+    p_graph.add_argument("--config", type=Path, default=Path("componedor.json"),
+                         help="componedor.json con la sección «sharepoint» (por defecto, el de la carpeta).")
+
     args = parser.parse_args(argv)
 
     try:
+        if args.subcomando == "probar-graph":
+            from componedor.graph_prueba import ejecutar_probar_graph
+            return ejecutar_probar_graph(args.url, args.config)
         if args.subcomando == "hoja-vacia":
             ancho, alto = hoja_vacia(args.orientacion, args.salida, args.sobrescribir)
             print(f"Hoja creada: {args.salida}")
