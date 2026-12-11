@@ -133,6 +133,12 @@ coordenadas. Al componer con la ortofoto original, `componer` deja una **copia r
 `<nombre del plano>_ortofoto/`, al lado del plano.json, para poder volver a componerlo sin el
 original (ver [docs/formato_plano.md](docs/formato_plano.md#ortofoto-de-fondo-versión-4)).
 
+La sección `sharepoint` guarda la app registrada en Microsoft Entra: `cliente_id` y `tenant_id`
+(los GUID de la app y del inquilino) y `permisos` (opcional; por defecto `Sites.ReadWrite.All` y
+`User.Read`, delegados de Microsoft Graph). No lleva secretos: cada persona inicia sesión con su
+cuenta y los tokens quedan en `%LOCALAPPDATA%\Componedor\graph_cache.json`, fuera del repositorio.
+Se prueba con `probar-graph` (ver «Comandos»).
+
 ## Comandos
 
 Todos se ejecutan como `python -m componedor.cli <comando> ...`. Las medidas van en mm de
@@ -151,6 +157,7 @@ papel (origen en la esquina inferior izquierda de la hoja, Y hacia arriba).
 | `componer` | Compone un plano con varios detalles a partir de un `plano.json` (o, con el índice `<proyecto>.hojas.json`, todas las hojas en un PDF): detalles, textos del rótulo, etiquetas «ESC: 1:N» y rosa de los vientos (ver [docs/formato_plano.md](docs/formato_plano.md)). Con `--config componedor.json`, usa ese formato y deja el PDF en `resultados/`; con `--codigo-avisos`, termina con código 3 si hubo advertencias. |
 | `leer-tabla` | Lee una tabla de Excel como la pondría en el plano: rango, tamaño, celdas y avisos. `--hoja`, `--rango`. |
 | `tabla-pdf` | Dibuja una tabla de Excel en un PDF (`--ancho-mm`), igual que saldrá en el plano. |
+| `probar-graph` | Inicia sesión en Microsoft con su cuenta y lista una carpeta de SharePoint (solo lectura). Recibe la URL copiada del navegador; `--config componedor.json` (la sección `sharepoint`). |
 | `convertir-rosa` | Convierte el DXF de la rosa de 8 puntas en la geometría que usa el plano (`--salida formatos/rosa_8_puntas.json`): enderezada, centrada, con las letras como contornos de la Bodoni (`--fuente`). Se hace una vez; el DXF no va a git. |
 | `revisar-instalacion` | Dice qué le falta a este equipo para abrir el editor y componer (solo lee). Lo usa `Abrir editor.bat`. |
 | `editor` | Genera `editor.html`, un editor visual de planos de un solo archivo (arrastrar detalles y la rosa, y guardar el plano.json). Con `--config componedor.json` toma todas las rutas del archivo. Ver [docs/editor.md](docs/editor.md). |

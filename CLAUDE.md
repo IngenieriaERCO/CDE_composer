@@ -55,6 +55,8 @@ exportador sigue en el suyo, renombrado `CDE_Extractor`. En los dos `main` está
   vector (`Page.show_pdf_page`).
 - **rasterio** (trae GDAL y numpy) para leer las ortofotos GeoTIFF por ventanas y reproyectarlas.
 - **openpyxl** para leer las tablas de Excel (.xlsx) que se ponen en el plano (autorizado 2026-12-02).
+- **msal** para el inicio de sesión de Microsoft Entra y leer SharePoint con Microsoft Graph (autorizado 2026-12-11).
+- **truststore** para que `msal` confíe en los certificados de Windows (el filtro Netskope de ERCO re-firma el HTTPS; autorizado 2026-12-11).
 - **pytest** para pruebas.
 - No agregar otras dependencias sin justificarlo y preguntar.
 
@@ -107,7 +109,11 @@ El flujo de hoy es **«Agregar bloque»**: un DXF por bloque. `"modelspace": fal
 en la barra; se conserva para exportar planos del flujo viejo.
 
 Fuera de alcance por ahora: otros tamaños de hoja, localización automática (QGIS), tablas de
-cantidades y escala de colores de cortes y rellenos, Microsoft Graph/SharePoint.
+cantidades y escala de colores de cortes y rellenos.
+
+Microsoft Graph/SharePoint entró en alcance el 2026-12-11 (cuentas de usuario, permisos delegados; app
+«CDE_Composer» en Microsoft Entra, datos en la sección `sharepoint` de `componedor.json`). Subfase 1: inicio
+de sesión y lectura (`probar-graph`). Sin interfaz en el editor todavía.
 
 ## Estructura del repositorio
 

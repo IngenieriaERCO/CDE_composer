@@ -54,6 +54,27 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Símbolo de un DXF (etapa 1) | `recortar-simbolo`: una región de un DXF como símbolo de convenciones (vector, a la casilla) | 9fb7a33 |
 | Sacar convención de la hoja | Botón en Convenciones: un rectángulo sobre la hoja armada se guarda como símbolo (literal, vector); reemplaza a «Recortar símbolo…» del editor | sin commit (2026-12-10) |
 
+## Microsoft Graph / SharePoint — subfase 1: inicio de sesión y lectura (2026-12-11, sin commit)
+
+Primera subfase para leer SharePoint desde la app local, con la cuenta corporativa de cada persona
+(permisos **delegados**; la app se registró una sola vez en Microsoft Entra, «CDE_Composer»).
+
+- **Configuración**: sección `sharepoint` de `componedor.json` (`cliente_id`, `tenant_id`, `permisos`;
+  por defecto `Sites.ReadWrite.All` y `User.Read`). Sin secretos: es un cliente público.
+  `graph_configuracion.py`.
+- **Inicio de sesión**: `graph_autenticacion.py`, con `msal` (dependencia nueva, autorizada hoy).
+  Abre el navegador la primera vez; los tokens quedan en `%LOCALAPPDATA%\Componedor\graph_cache.json`
+  (fuera del repositorio) y después se renuevan en silencio.
+- **Cliente Graph**: `graph_cliente.py`, solo lectura: entiende la URL copiada del navegador
+  (sitio, biblioteca y carpeta), busca la biblioteca y lista la carpeta (con paginación).
+- **Comando**: `python -m componedor.cli probar-graph "<URL>" --config componedor.json` inicia sesión
+  y lista la carpeta (`graph_prueba.py`). Todavía **no hay interfaz de inicio de sesión en el editor**.
+- **Pruebas**: `test_graph.py` (21, sin llamar a Microsoft). Con `test_configuracion.py` y
+  `test_cli.py`: 84 pasan. No se corrió la suite completa en esta subfase.
+- **Falta**: probar el inicio de sesión real contra el inquilino; que un administrador conceda el
+  consentimiento de los permisos `Sites.*`; la interfaz en el editor y descargar/subir archivos.
+- Esta subfase se hizo sobre `main` por indicación de Alan (la regla de `CLAUDE.md` es `dev`).
+
 ## Rosa de la plantilla fuera del editor (2026-12-11, sin commit)
 
 Opción A: nos quedamos con las rosas de 8 puntas (la de cada detalle, «Rosa de este detalle», o una suelta).
