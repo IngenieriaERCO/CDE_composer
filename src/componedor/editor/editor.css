@@ -214,10 +214,10 @@ main { flex: 1; display: flex; min-height: 0; }
 .elemento-fijo { fill: rgba(249,115,22,.08); stroke: var(--fijo); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; vector-effect: non-scaling-stroke; }
 .elemento-fijo.tapado { fill: rgba(220,38,38,.12); }
 .etiqueta-fijo { fill: var(--fijo); font-size: 9px; font-weight: 600; pointer-events: none; }
-.rosa { cursor: move; }
-.rosa .rosa-marco { fill: none; pointer-events: all; }
+/* La rosa de la plantilla de un plano guardado: fija (2026-12-11), el clic pasa a lo de debajo. */
+.rosa { pointer-events: none; }
+.rosa .rosa-marco { fill: none; }
 .rosa .rosa-marco.tapado { fill: rgba(220,38,38,.12); }
-.rosa.sel .rosa-marco { stroke: var(--acento); stroke-width: 3; stroke-dasharray: none; }
 .propiedades .casilla { width: auto; color: var(--texto); display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .propiedades .casilla input { width: auto; }
 .detalle { cursor: move; }

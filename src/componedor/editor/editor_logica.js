@@ -405,7 +405,7 @@
    * con "centrar"), el formato y la plantilla originales, la rosa si su estado no cambió, y el
    * rótulo tal cual (o el que devuelve el modelo del rótulo). Abrir y guardar sin tocar nada
    * da un JSON idéntico. La rosa solo se escribe si el plano ya la traía o si dejó de estar
-   * visible y en su lugar.
+   * visible y en su lugar (oculta y en su lugar, sin haberla traído: {"visible": false}).
    */
   function objetoPlano(colocaciones, datos, extra) {
     extra = extra || {};
@@ -555,6 +555,9 @@
       }
     } else if (enSuSitio) {
       return undefined; // visible y en su lugar: es lo mismo que no escribirla
+    } else if (estado.visible === false && mismaPos(estado.pos, [r[0], r[1]])) {
+      // Plano u hoja nuevos (la rosa de la hoja empieza oculta desde 2026-12-11): solo «oculta».
+      return { visible: false };
     }
     return {
       visible: estado.visible !== false,

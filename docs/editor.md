@@ -92,26 +92,24 @@ Vuelva a generar el editor cuando cambien los paquetes de la carpeta de entrada.
    python -m componedor.cli componer "C:\...\data\editor\plano.json" --salida "C:\...\data\editor\plano.pdf"
    ```
 
-## 2b. Rosa de los vientos: mover u ocultar
+## 2b. Rosa de los vientos de la plantilla (ya no se edita)
 
-La rosa de la plantilla se puede mover o quitar, como en el Layout se mueve un bloque:
+Desde el 2026-12-11 la rosa de la hoja es la de cada detalle (sección 2e-sexies, «Rosa de este
+detalle»). La rosa que trae dibujada la plantilla del rótulo (abajo a la derecha del área de
+dibujo) **ya no se muestra, mueve ni oculta** desde el editor: el panel «Rosa de los vientos», su
+casilla **Mostrar rosa de los vientos** y **Restaurar posición** se quitaron.
 
-- **Arrastrarla** con el mouse, igual que un detalle (con el **Paso** de ajuste elegido).
-  Siempre queda **completa dentro del área de dibujo**: si la lleva afuera, se detiene en el
-  borde. Al hacer clic queda seleccionada (borde azul) y se mueve también con las **flechas**
-  (Shift: 10 pasos).
-- Panel **Rosa de los vientos** (a la derecha):
-  - casilla **Mostrar rosa de los vientos**: desmarcada, la rosa desaparece de la hoja, no
-    sale en el PDF, **no genera advertencias** y su zona queda libre;
-  - **X** e **Y**: esquina inferior izquierda del rectángulo de la rosa (38,98 × 39,00 mm), en
-    mm de papel;
-  - **Restaurar posición**: la vuelve a su lugar original (615,94; 25,21) y la muestra.
-- La rosa va **debajo** de los detalles (como en el PDF): donde un detalle la tapa, el clic
-  toma el detalle.
-- **Lo que se ve es lo que sale**: la imagen de fondo (`plantilla.png`) ya viene **sin** la
-  rosa; el editor la dibuja solo en su posición actual, y `componer` hace lo mismo en el PDF
-  (la quita de la plantilla y la vuelve a dibujar como vector donde usted la dejó).
-- Se guarda en el plano.json como `"rosa_vientos": {"visible": ..., "posicion_mm": [x, y]}`.
+- **Plano nuevo** y **hoja nueva** («+»): la rosa de la plantilla va **oculta**. Al guardar, la hoja
+  lleva `"rosa_vientos": {"visible": false}` y no sale en el PDF.
+- **Plano guardado**: conserva lo que tenía. Si la rosa estaba visible (en su sitio o movida), el
+  editor la dibuja donde estaba, **fija**: no se selecciona, no se arrastra ni se mueve con las
+  flechas (el clic pasa a lo que está debajo), con el nombre «rosa_vientos (fija, del plano
+  guardado)». Al guardar, `rosa_vientos` queda **igual que vino**; un plano sin la clave se sigue
+  guardando sin ella (visible y en su sitio, como lo compone `componer`).
+- **«Duplicar hoja»** copia la rosa de la hoja tal cual.
+- `componer` y el formato no cambian: sin `rosa_vientos` la rosa sale visible y en su lugar, y un
+  plano a mano puede seguir moviéndola u ocultándola con `"rosa_vientos": {"visible": ...,
+  "posicion_mm": [x, y]}` (ver [formato_plano.md](formato_plano.md)).
 
 ## 2c. Rótulo: formularios (subfase 4.3b; notas y convenciones llegan en la 4.3c y 4.3d)
 
@@ -462,10 +460,10 @@ primero).
 
 ## 2e-sexies. Rosas de 8 puntas (proyecto versión 10)
 
-Además de la rosa del rótulo (panel «Rosa de los vientos», que se puede ocultar con su casilla), se pueden
-poner rosas de 8 puntas en el área de dibujo, todas las que haga falta:
+Son las rosas de la hoja (la de la plantilla del rótulo ya no se edita, sección 2b). Se pueden poner en
+el área de dibujo todas las que haga falta:
 
-- **Suelta**: panel «Rosa de los vientos» → «Agregar rosa suelta». Queda en el centro del área.
+- **Suelta**: panel «Rosas de 8 puntas» → «Agregar rosa suelta». Queda en el centro del área.
 - **De un detalle**: seleccione el detalle → «Rosa de este detalle». Queda junto a su recuadro (arriba a la
   derecha) y **gira con su ventana**: si cambia el giro de la ventana, la rosa gira sola. También **se mueve
   con su recuadro** (arrastrar el detalle, flechas, «Centro X/Y», «Centrar»), sin salirse del área; mover solo
@@ -773,7 +771,7 @@ se mueve al cambiar el margen.
 | Vista previa del rótulo (4.3f) | Textos del rótulo, notas, convenciones, cajas de firma y etiquetas «ESC: 1:N» donde los pondrá `componer` (ver sección 3b). |
 | Área de dibujo | Borde azul discontinuo: es la ÚNICA zona activa. |
 | Rótulo, localización, notas, convenciones, cajetín | Capa gris rayada: bloqueadas, no se puede colocar nada encima. Salen solo de los datos `zonas` (el editor no deduce nada del dibujo). |
-| Rosa de los vientos | Dibujada por el editor en su posición actual, con borde naranja discontinuo y el nombre «rosa_vientos (movible)». Se arrastra (ver sección 2b). El borde se pone rojo si un detalle la tapa. |
+| Rosa de los vientos de la plantilla | Solo en un plano guardado que la tenía visible: dibujada donde estaba, con borde naranja discontinuo y el nombre «rosa_vientos (fija, del plano guardado)». No se arrastra (ver sección 2b). El borde se pone rojo si un detalle la tapa. En un plano nuevo va oculta. |
 | Otros elementos fijos (si el formato los declara) | Borde naranja discontinuo con su nombre «(fijo)». Se pueden tapar, pero se advierte; el borde se pone rojo si algo los tapa. |
 | Detalle | Su miniatura; borde gris = página; borde celeste discontinuo = dibujo real (`page_bounds_mm`). Seleccionado: borde azul grueso. Con advertencias: borde amarillo, naranja o rojo. |
 
@@ -873,7 +871,7 @@ La barra superior muestra la posición del **cursor** sobre la hoja, en mm de pa
 | Ver la hoja completa | **Ajustar**. |
 | Paso de ajuste | Selector **Paso**: 0,1 / 1 / 5 / 10 mm (al arrastrar y con las flechas). |
 | Mover el seleccionado (detalle o rosa) | Flechas: un paso (↑ = +Y, hacia arriba del papel). Con **Shift**: 10 pasos. |
-| Mostrar / ocultar la rosa | Casilla **Mostrar rosa de los vientos**. **Restaurar posición** la devuelve a su sitio. |
+| Rosa de la hoja | La de cada detalle: **Rosa de este detalle** en su panel; una suelta: panel **Rosas de 8 puntas** → **Agregar rosa suelta**. La rosa de la plantilla ya no se edita (sección 2b). |
 | Quitar el seleccionado | **Supr**. |
 | Quitar la selección | Clic en el fondo. |
 | Guardar | **Ctrl+S** o **Guardar plano**. |
@@ -943,7 +941,7 @@ fondo que está debajo no tapa al de encima.
   formato, `plantilla: null`, los detalles en el orden de apilado con `id`, `manifiesto` y
   `posicion_mm` redondeada a 0,01 mm (siempre hacia dentro del área de dibujo, para no salirse
   por un redondeo) y, si la rosa no está visible y en su lugar, `rosa_vientos` (visible y
-  posición, con el mismo redondeo). Con la rosa (o con un `rotulo` o un
+  posición, con el mismo redondeo; un plano u hoja nuevos: solo `{"visible": false}`, sección 2b). Con la rosa (o con un `rotulo` o un
   `"etiqueta_escala": false`) el plano es **versión 2**; si no, versión 1. Texto con saltos
   de línea LF.
 - Si el plano se **abrió**, lo que no se tocó sale **tal como venía** (ver «2c. Rótulo»):
@@ -973,7 +971,7 @@ fondo que está debajo no tapa al de encima.
   estar en el catálogo del editor; si no, un mensaje explica qué falla y no se carga nada. Un
   detalle con `centrar: true` se coloca centrado (igual que `componer`); uno que se sale del
   área de dibujo se acomoda dentro y se avisa (lo mismo la rosa). Sin `rosa_vientos`, la rosa
-  queda visible y en su lugar original.
+  queda visible y en su lugar original (fija, y se guarda otra vez sin la clave).
 - Si cierra o recarga la página con cambios sin guardar, el navegador pide confirmación.
 
 ### Varias hojas en un proyecto: pestañas (plano versión 8)

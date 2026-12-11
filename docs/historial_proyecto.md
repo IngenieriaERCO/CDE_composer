@@ -3850,3 +3850,33 @@ faltantes. Decisiones del usuario:
   `test_rotulo.py`, `test_editor_formularios_js.py` y `test_editor_vista_previa_js.py`.
 - Pendiente para CDE_Extractor (no se hizo): que el Exportador calcule la caja de lo dibujado (la sección típica
   se rechazaba por 2,2 mm de un sombreado EARTH; el usuario corrigió el DXF).
+
+### Rosa de la plantilla fuera del editor (2026-12-11, sin commit)
+
+Decisión del usuario (opción A): la rosa de la hoja es la de 8 puntas (la de cada detalle o una suelta); la rosa
+que trae dibujada la plantilla del rótulo deja de editarse en el editor. No cambian `componer`, el formato
+(`A1_ERCO.json`), la plantilla v3, `rosa.py`, las rosas de 8 puntas ni la versión del plano.
+
+- `editor_ui.js`:
+  - `rosaOculta()`: el estado inicial de un plano nuevo y el de una hoja «+» (`nuevaHoja`) es `{visible: false}`
+    en su sitio. «Duplicar hoja» copia la de la hoja de origen. Un plano abierto conserva lo suyo (sin la clave:
+    visible y en su sitio, igual que antes).
+  - Fuera la selección y el movimiento de la rosa: `rosaSeleccionada` (también en `CAMPOS_HOJA`),
+    `seleccionarRosa`, `empezarArrastreRosa`, `moverRosa`, `mostrarRosa`, `restaurarRosa`, `campoRosa`, la rama
+    de las flechas y la del arrastre, y su texto en el panel Selección; `EditorPrueba` ya no los expone.
+  - `dibujarRosa`: la de un plano guardado visible se dibuja fija, «rosa_vientos (fija, del plano guardado)».
+  - `pintarRosa`: el panel solo con las rosas de 8 puntas («Agregar rosa suelta»).
+- `editor.html`: el título del panel pasa a «Rosas de 8 puntas». `editor.css`: `.rosa { pointer-events: none; }`
+  (el clic pasa a lo de debajo); fuera `cursor: move` y el borde de seleccionada.
+- `editor_logica.js` (`rosaParaGuardar`): sin `rosa_vientos` en el plano abierto, oculta y en su sitio se guarda
+  solo `{"visible": false}` (antes también `posicion_mm`). Lo demás igual: con la clave y sin cambios, tal como
+  vino; visible y en su sitio sin la clave, no se escribe.
+- Pruebas: 3 nuevas en `test_editor_js.py` (plano nuevo → `{"visible": false}` y el PDF sin rosa; planos
+  guardados movida / oculta / oculta movida / sin clave se guardan igual; el editor ya no tiene el panel ni las
+  funciones, y plano nuevo y hoja «+» empiezan con `rosaOculta()`). Ninguna prueba vieja hubo que cambiarla.
+  Suite: **2164 pasan** y 2 se saltan.
+- Verificación en Edge sin ventana (script en el scratchpad, no versionado): 16 comprobaciones bien (plano nuevo;
+  plano v2 con la rosa en [100, 450]: se dibuja, no recibe clics, arrastrar y flechas no la mueven, se guarda
+  igual, hoja «+» oculta y «Duplicar hoja» igual; plano sin la clave: visible y se guarda sin ella; sin errores
+  de JavaScript).
+- `data/verificacion/verificar_rosa.mjs` (no versionado) quedó viejo: usaba las funciones que se quitaron.

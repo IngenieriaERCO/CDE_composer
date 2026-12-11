@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-10)
+# Estado del proyecto (2026-12-11)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -12,7 +12,8 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 - **Editor** (`Abrir editor.bat`): pestañas por hoja, vista previa del rótulo, notas y convenciones,
   copia automática, «Agregar bloque» (un DXF por bloque), ortofoto, localización, estilo de impresión
   (CTB) y exportar una hoja o todas. Ventanas con pan y giro, también en un bloque antes de exportarlo.
-  Ctrl+Z / Ctrl+Y deshacen y rehacen lo que cambia el plano.
+  Ctrl+Z / Ctrl+Y deshacen y rehacen lo que cambia el plano. La rosa de la hoja es la de cada detalle
+  (o una suelta); la rosa de la plantilla ya no se edita y va oculta en los planos nuevos.
 - **Rótulo**: nombre y matrícula desde `firmas/<persona>/matricula.txt`, título partido, hoja nueva
   con lo del proyecto y «Copiar el rótulo a todas las hojas…».
 - **«Cargar DXF»** queda solo para exportar planos con zonas o bloques de un DXF del flujo viejo
@@ -52,6 +53,27 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Deshacer | Ctrl+Z / Ctrl+Y (o Ctrl+Shift+Z) en el editor, 100 pasos | c45c55d |
 | Símbolo de un DXF (etapa 1) | `recortar-simbolo`: una región de un DXF como símbolo de convenciones (vector, a la casilla) | 9fb7a33 |
 | Sacar convención de la hoja | Botón en Convenciones: un rectángulo sobre la hoja armada se guarda como símbolo (literal, vector); reemplaza a «Recortar símbolo…» del editor | sin commit (2026-12-10) |
+
+## Rosa de la plantilla fuera del editor (2026-12-11, sin commit)
+
+Opción A: nos quedamos con las rosas de 8 puntas (la de cada detalle, «Rosa de este detalle», o una suelta).
+Solo cambia el editor; `componer`, el formato, la plantilla, `rosa.py` y la versión del plano no cambian (sin
+`rosa_vientos`, `componer` sigue sacando la rosa visible y en su sitio).
+
+- **Panel**: ahora se llama «Rosas de 8 puntas» y solo tiene «Agregar rosa suelta»; se quitaron «Mostrar rosa
+  de los vientos», X / Y y «Restaurar posición».
+- **Plano nuevo y hoja «+»**: la rosa de la plantilla va oculta; al guardar, `"rosa_vientos": {"visible":
+  false}`. «Duplicar hoja» la copia tal cual.
+- **Planos guardados**: conservan su valor. Visible (en su sitio o movida): se dibuja donde estaba, **fija**
+  (no se selecciona, no se arrastra, sin flechas), así que al guardar sale igual que vino; sin la clave se
+  sigue guardando sin ella.
+- Archivos: `editor_ui.js`, `editor_logica.js` (`rosaParaGuardar`: el caso nuevo), `editor.html`,
+  `editor.css` (la rosa no recibe clics), `tests/test_editor_js.py` (3 pruebas nuevas), README y
+  `docs/editor.md`.
+- Pruebas: **2164 pasan** y 2 se saltan (`python -m pytest -q`). Verificado también en Edge sin ventana (16 comprobaciones, script fuera del
+  repositorio): plano nuevo, plano viejo movido (fijo, guardado igual, «+» y «Duplicar hoja») y sin la clave.
+- Ojo: `data/verificacion/verificar_rosa.mjs` (no versionado) usaba `moverRosa` / `mostrarRosa` /
+  `restaurarRosa`, que ya no existen: queda viejo.
 
 ## Convenciones con recortes vectoriales — subfase 1, etapas 1 (9fb7a33) y 2 (2026-12-10)
 

@@ -361,9 +361,10 @@ Sin `componedor.json`, las rutas se dan a mano (no se mezclan con `--config`):
 `editor.html` es un solo archivo (sin servidor, sin internet, sin librerías externas). Muestra
 en vivo las mismas advertencias que `componer`. Con los paquetes nuevos del exportador (sin
 fondo blanco) las miniaturas son transparentes y se ve lo mismo que saldrá en el PDF; la
-**Vista limpia** (botón o tecla V) oculta las ayudas de edición. La rosa de los vientos se
-arrastra como un detalle, se oculta con una casilla y se devuelve a su sitio con «Restaurar
-posición». El panel **Rótulo** tiene formularios para los campos del rótulo (título, No. PLANO,
+**Vista limpia** (botón o tecla V) oculta las ayudas de edición. La rosa de la hoja es la de
+cada detalle («Rosa de este detalle») o una suelta (panel «Rosas de 8 puntas»); la rosa de la
+plantilla ya no se edita: un plano u hoja nuevos la llevan oculta (`"rosa_vientos": {"visible":
+false}`) y un plano guardado conserva la suya, fija. El panel **Rótulo** tiene formularios para los campos del rótulo (título, No. PLANO,
 HOJA/DE, coordenadas…), las **revisiones** y las **firmas** (texto o una
 persona de la lista de `firmas/` o nueva; «Cargar firma…» recorta y limpia una imagen de la
 firma solo en el navegador y la guarda como `firmas/<persona>/firma.png`, sin incrustarla

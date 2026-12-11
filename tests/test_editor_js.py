@@ -365,6 +365,67 @@ def test_editor_guarda_version_2_con_rosa_rotulo_y_etiqueta_y_componer_lo_acepta
     assert resultado.rosa.destino == (100.0, 450.01, 140.0, 490.01)
 
 
+def test_plano_nuevo_guarda_la_rosa_de_la_hoja_oculta_y_componer_no_la_dibuja(entorno):
+    """2026-12-11: un plano (u hoja) nuevo empieza con la rosa de la plantilla oculta y en su sitio;
+    se guarda solo {"visible": false} y el PDF sale sin ella."""
+    carpeta, datos = entorno
+    texto = js("""
+        const d = entrada.detalles[0];
+        const origen = entrada.rosa_vientos.rect_mm;
+        return L.serializarPlano([{id: "x", detalle: d, pos: [40, 300]}], entrada,
+                                 {rosa: {visible: false, pos: [origen[0], origen[1]]}});
+    """, datos)
+    guardado = json.loads(texto)
+    assert guardado["rosa_vientos"] == {"visible": False}
+    ruta = carpeta / "editor" / "plano.json"
+    ruta.write_text(texto, encoding="utf-8")
+    plano = leer_plano(ruta)
+    assert plano.rosa.visible is False
+    assert componer_plano(plano, carpeta / "editor" / "plano.pdf").rosa.destino is None
+
+
+def test_rosa_de_la_hoja_guardada_se_conserva_tal_cual(entorno):
+    """Un plano guardado conserva su rosa (el editor ya no la cambia): con la clave, idéntica; sin
+    ella (visible por defecto), se sigue guardando sin la clave."""
+    _, datos = entorno
+    d = {"id": "x", "manifiesto": "../input/a.manifest.json", "posicion_mm": [40, 300]}
+    casos = {"movida": {"visible": True, "posicion_mm": [100, 450]},
+             "oculta": {"visible": False},
+             "oculta_movida": {"visible": False, "posicion_mm": [100, 300]},
+             "sin_clave": None}
+    planos = {n: dict({"version": 2, "formato": "../formato.json", "detalles": [d]},
+                      **({"rosa_vientos": r} if r is not None else {})) for n, r in casos.items()}
+    r = js("""
+        const res = {};
+        const origen = entrada.datos.rosa_vientos.rect_mm;
+        for (const [nombre, plano] of Object.entries(entrada.planos)) {
+          const p = L.leerPlano(JSON.stringify(plano), entrada.datos);
+          const rosa = p.rosa || {visible: true, pos: [origen[0], origen[1]]};  // como editor_ui
+          res[nombre] = L.objetoPlano(p.colocaciones, entrada.datos, {rosa, original: p.original});
+        }
+        return res;
+    """, {"planos": planos, "datos": datos})
+    for nombre, rosa in casos.items():
+        if rosa is None:
+            assert "rosa_vientos" not in r[nombre], nombre
+        else:
+            assert r[nombre]["rosa_vientos"] == rosa, nombre
+
+
+def test_editor_sin_panel_de_la_rosa_de_la_hoja():
+    """El panel queda solo con las rosas de 8 puntas; la rosa de la plantilla no se mueve ni se oculta
+    desde el editor, y un plano nuevo y una hoja «+» la llevan oculta."""
+    carpeta = LOGICA.parent
+    html = (carpeta / "editor.html").read_text(encoding="utf-8")
+    ui = (carpeta / "editor_ui.js").read_text(encoding="utf-8")
+    assert "<h2>Rosas de 8 puntas</h2>" in html and "<h2>Rosa de los vientos</h2>" not in html
+    for viejo in ('" Mostrar rosa de los vientos"', '"Restaurar posición"', "moverRosa", "mostrarRosa",
+                  "restaurarRosa", "empezarArrastreRosa(", "rosaSeleccionada"):
+        assert viejo not in ui, viejo
+    assert "rosa: ROSA ? rosaOculta() : null," in ui  # plano nuevo
+    assert "rosa: ROSA ? rosaOculta() : null, rotulo, original: null" in ui  # hoja «+»
+
+
 def test_sin_nada_nuevo_el_editor_guarda_version_1(entorno):
     _, datos = entorno
     sin_rosa = dict(datos, rosa_vientos=None)
