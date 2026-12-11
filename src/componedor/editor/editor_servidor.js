@@ -68,19 +68,64 @@
     const tarea = (id) => "/api/tareas/" + encodeURIComponent(id);
     return {
       estado: () => pedir("GET", "/api/estado"),
-      elegirDxf: () => pedir("POST", "/api/dxf/elegir"),
-      recargarDxf: () => pedir("POST", "/api/dxf/recargar"),
-      previa: (ref) => pedir("POST", "/api/previa", { ref }),
+      // estilo: el elegido en el editor ({ctb, transparencia}): el exportador 1.2 prepara la
+      // vista previa del Model Space con él desde la carga. Sin él, el de componedor.json.
+      elegirDxf: (estilo) => pedir("POST", "/api/dxf/elegir", estilo ? { estilo } : {}),
+      recargarDxf: (estilo) => pedir("POST", "/api/dxf/recargar", estilo ? { estilo } : {}),
+      // estilo: {ctb: <nombre de la lista de /api/estilos> | null, transparencia}; sin él, el
+      // de componedor.json. Nunca rutas: la de la tabla la pone el servidor.
+      previa: (ref, estilo) => pedir("POST", "/api/previa", estilo ? { ref, estilo } : { ref }),
+      estilos: () => pedir("GET", "/api/estilos"),
       // El PNG de una vista previa terminada (url: la que dio la tarea, /api/previas/<id>).
       png: (url) => pedir("GET", url, null, true),
       // Etapa 3: un pedido «export» por bloque; «Detener a la fuerza»; lo ya exportado.
-      exportar: (bloques) => pedir("POST", "/api/exportar", { bloques }),
+      exportar: (bloques, estilo) => pedir("POST", "/api/exportar", estilo ? { bloques, estilo } : { bloques }),
       detener: () => pedir("POST", "/api/trabajador/detener"),
+      // Personas de firmas/ (Fase 14): nombres y matrícula; nunca van en editor.html.
+      personas: () => pedir("GET", "/api/personas"),
+      matriculaDe: (nombre) => pedir("POST", "/api/personas/matricula", { nombre }),
+      // «Agregar tabla»: los Excel de carpeta_tablas y, de uno, su ficha y su vista previa.
+      tablas: () => pedir("GET", "/api/tablas"),
+      vistaTabla: (archivo, hoja) => pedir("POST", "/api/tablas/vista", { archivo, hoja: hoja || null }),
+      abrirTabla: (archivo, hoja, rango) => pedir("POST", "/api/tablas/abrir", { archivo, hoja: hoja || null, rango: rango || null }),
+      // «Agregar bloque»: lo elige el cuadro nativo; al abrir un plano, por su SHA-256.
+      elegirBloque: (estilo) => pedir("POST", "/api/bloque/elegir", estilo ? { estilo } : {}),
+      abrirBloque: (sha256, estilo) => pedir("POST", "/api/bloque/abrir", estilo ? { sha256, estilo } : { sha256 }),
+      // Zonas del Model Space (Fase 10d): solo números y nombres de capa; nunca rutas.
+      previaZona: (cuerpo) => pedir("POST", "/api/previa/zona", cuerpo),
+      exportarZona: (cuerpo) => pedir("POST", "/api/exportar/zona", cuerpo),
       exportados: () => pedir("GET", "/api/exportados"),
       tarea: (id) => pedir("GET", tarea(id)),
       cancelar: (id) => pedir("POST", tarea(id) + "/cancelar"),
       reiniciar: () => pedir("POST", "/api/trabajador/reiniciar"),
       latido: () => pedir("POST", "/api/latido"),
+      // Ortofoto: el cuadro nativo la elige; el editor manda solo números y códigos EPSG.
+      ortofoto: () => pedir("GET", "/api/ortofoto"),
+      // archivoPlano: la ruta que guardó el plano, solo para abrir el cuadro en su carpeta.
+      elegirOrtofoto: (archivoPlano) => pedir("POST", "/api/ortofoto/elegir",
+        archivoPlano ? { archivo_plano: archivoPlano } : {}),
+      // La del plano abierto, si ya se eligió antes en este equipo: {archivo_plano, bytes, modificado}.
+      abrirOrtofoto: (cuerpo) => pedir("POST", "/api/ortofoto/abrir", cuerpo),
+      quitarOrtofoto: () => pedir("POST", "/api/ortofoto/quitar"),
+      previaOrtofoto: (cuerpo) => pedir("POST", "/api/ortofoto/previa", cuerpo),
+      // Imagen de localización (rótulo): la elige el cuadro nativo; la ruta del plano, solo
+      // para abrirlo en su carpeta. La imagen se baja con el token (blob).
+      localizacion: () => pedir("GET", "/api/localizacion"),
+      elegirLocalizacion: (archivoPlano) => pedir("POST", "/api/localizacion/elegir",
+        archivoPlano ? { archivo_plano: archivoPlano } : {}),
+      imagenLocalizacion: () => pedir("GET", "/api/localizacion/imagen", null, true),
+      // Varias hojas (versión 7): planos de la carpeta del editor e índice <proyecto>.hojas.json.
+      leerPlano: (archivo) => pedir("POST", "/api/planos/leer", { archivo }),
+      hojas: (cuerpo) => pedir("POST", "/api/hojas", cuerpo),
+      // Copia automática (8d): {base, archivo, viejo, texto}; la lista, leer y borrar por base.
+      guardarAutoguardado: (cuerpo) => pedir("POST", "/api/autoguardado/guardar", cuerpo),
+      autoguardados: () => pedir("GET", "/api/autoguardados"),
+      leerAutoguardado: (base) => pedir("POST", "/api/autoguardado/leer", { base }),
+      borrarAutoguardado: (base) => pedir("POST", "/api/autoguardado/borrar", { base }),
+      // Símbolo de Convenciones sacado de la hoja: la biblioteca, capturar (sin guardar) y guardar.
+      simbolos: () => pedir("GET", "/api/simbolos"),
+      capturarSimbolo: (cuerpo) => pedir("POST", "/api/simbolos/hoja", cuerpo),
+      guardarSimbolo: (cuerpo) => pedir("POST", "/api/simbolos/guardar", cuerpo),
     };
   }
 

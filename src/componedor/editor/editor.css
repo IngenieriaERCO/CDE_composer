@@ -97,7 +97,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .form-rotulo .tarjeta-tabla .cabeza > button { margin-bottom: 2px; }
 .form-rotulo .dos-columnas { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
 .form-rotulo .dos-columnas .campo { margin: 3px 0; min-width: 0; }
-.form-rotulo .dos-columnas.firmas { grid-template-columns: minmax(0, 1fr) 118px; }
+.form-rotulo .dos-columnas.firmas { grid-template-columns: minmax(0, 1fr) 158px; }
 .form-rotulo textarea.crece { resize: none; overflow-y: hidden; }
 
 /* Panel «Notas» (4.3c). */
@@ -214,10 +214,10 @@ main { flex: 1; display: flex; min-height: 0; }
 .elemento-fijo { fill: rgba(249,115,22,.08); stroke: var(--fijo); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; vector-effect: non-scaling-stroke; }
 .elemento-fijo.tapado { fill: rgba(220,38,38,.12); }
 .etiqueta-fijo { fill: var(--fijo); font-size: 9px; font-weight: 600; pointer-events: none; }
-.rosa { cursor: move; }
-.rosa .rosa-marco { fill: none; pointer-events: all; }
+/* La rosa de la plantilla de un plano guardado: fija (2026-12-11), el clic pasa a lo de debajo. */
+.rosa { pointer-events: none; }
+.rosa .rosa-marco { fill: none; }
 .rosa .rosa-marco.tapado { fill: rgba(220,38,38,.12); }
-.rosa.sel .rosa-marco { stroke: var(--acento); stroke-width: 3; stroke-dasharray: none; }
 .propiedades .casilla { width: auto; color: var(--texto); display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .propiedades .casilla input { width: auto; }
 .detalle { cursor: move; }
@@ -259,7 +259,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .carpeta-dxf .dato { color: var(--suave); font-size: 12px; }
 .bloques-dxf { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .bloque-dxf { border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px 6px; }
-.notas-bloque, .avisos-dxf, .problemas-dxf, .omitidos { margin: 2px 0 0; padding-left: 16px; font-size: 12px; }
+.notas-bloque, .avisos-dxf, .movidos-dxf, .problemas-dxf, .omitidos { margin: 2px 0 0; padding-left: 16px; font-size: 12px; }
 .notas-bloque, .problemas-dxf { color: var(--fuerte); }
 .omitidos-dxf { margin-top: 6px; font-size: 12px; }
 .progreso-dxf { display: flex; flex-direction: column; gap: 4px; }
@@ -269,6 +269,15 @@ main { flex: 1; display: flex; min-height: 0; }
 .error-dxf button { display: block; margin-top: 4px; }
 .aviso-dxf button { display: block; margin-top: 4px; }
 .bloque-dxf button { margin-top: 4px; }
+.bloque-dxf .botones { display: flex; flex-wrap: wrap; gap: 4px; }
+.bloque-dxf.anonimo { border-style: dashed; }
+.miniatura-dxf { margin-top: 4px; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff;
+  min-height: 24px; display: flex; align-items: center; justify-content: center; padding: 2px; }
+.miniatura-dxf img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; }
+.anonimos-dxf { margin-top: 8px; border-top: 1px solid var(--borde); padding-top: 6px; }
+.anonimos-dxf > summary { cursor: pointer; font-weight: 600; }
+.anonimos-dxf > .dato { margin-top: 4px; }
+.anonimos-dxf input[type="search"] { width: 100%; box-sizing: border-box; margin-top: 6px; }
 
 /* Bloques de un DXF sin exportar (etapa 2): caja exacta punteada, vista previa PNG encima. */
 .detalle.bloque .pagina { stroke: #7c3aed; stroke-width: 1.5; stroke-dasharray: 6 3; fill: rgba(124,58,237,.03); }
@@ -277,6 +286,11 @@ main { flex: 1; display: flex; min-height: 0; }
 .detalle.bloque .etiqueta { fill: #6d28d9; }
 .detalle .estado-bloque { fill: var(--muy-fuerte); font-size: 9px; font-weight: 700; pointer-events: none; }
 .detalle .previa-bloque { pointer-events: none; }
+.detalle .previa-bloque.vieja { opacity: 0.75; }
+/* «Ajustar recuadro»: 8 tiradores cuadrados en los lados y esquinas, de otro color. */
+.detalle .tirador.recuadro { fill: #fde68a; stroke: #b45309; }
+.detalle.ajustando .pagina { stroke-dasharray: 6 3; }
+#propiedades .ajuste-recuadro { border: 1px solid #f59e0b; border-radius: 4px; padding: 4px 6px; background: #fffbeb; }
 .detalle .tirador { fill: #fff; stroke: var(--acento); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nesw-resize; }
 .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
 #hoja.vista-limpia .detalle .estado-bloque,
@@ -293,3 +307,228 @@ main { flex: 1; display: flex; min-height: 0; }
 .trabajo-exportar.cancelada { border-color: #fde68a; background: #fffbeb; }
 .exportar-dxf .botones { display: flex; gap: 4px; flex-wrap: wrap; }
 .exportar-dxf button.peligro { color: var(--muy-fuerte); border-color: var(--muy-fuerte); }
+.medida.aviso-escala { color: var(--aviso); font-weight: 600; }
+.detalle-error { margin-top: 4px; }
+.detalle-error summary { cursor: pointer; color: var(--suave); }
+.detalle-error pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; max-height: 200px;
+  overflow: auto; background: #fff; border: 1px solid #e5e7eb; padding: 4px; margin: 4px 0 0; }
+
+/* Ortofoto (panel derecho): ficha, avisos por nivel, sistemas, opacidad y estado por detalle. */
+.panel-ortofoto { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.panel-ortofoto .ayuda { color: var(--suave); margin: 0; }
+.ficha-ortofoto { border: 1px solid var(--borde); border-radius: 4px; padding: 6px; background: #f9fafb;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.aviso-ortofoto { border: 1px solid #d1d5db; border-radius: 4px; padding: 6px; }
+.aviso-ortofoto.elegir, .aviso-ortofoto.aviso { border-color: #fde68a; background: #fffbeb; }
+.aviso-ortofoto.error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+.aviso-ortofoto.info { border-color: #bfdbfe; background: #eff6ff; }
+.aviso-ortofoto button { display: block; margin-top: 4px; }
+.campo-sistema { display: flex; flex-direction: column; gap: 2px; }
+.campo-sistema select, .campo-sistema input { width: 100%; box-sizing: border-box; }
+.campo-opacidad { display: flex; align-items: center; gap: 6px; }
+.campo-opacidad input { flex: 1; }
+.ortofoto-detalles { margin: 0; padding-left: 16px; color: var(--suave); }
+.capa-ortofoto image, .capa-ortofoto .recorte-ortofoto { pointer-events: none; }
+.casilla-ortofoto { display: flex; align-items: center; gap: 4px; margin: 6px 0; font-size: 13px; white-space: nowrap; }
+/* Cuadrícula de coordenadas (como el plano de AutoCAD de PRGD) y fondo blanco de los detalles sin
+   ortofoto cuando la foto se extiende a toda el área de dibujo. */
+.capa-cuadricula { pointer-events: none; }
+.etiqueta-cuadricula { font-family: Arial, Helvetica, sans-serif; fill: #000; }
+.fondo-blanco { fill: #fff; stroke: none; }
+.campo-intervalo { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.campo-intervalo input { width: 70px; }
+/* Imagen de localización: la imagen en su recuadro, o un recuadro punteado si no está cargada. */
+.capa-localizacion { pointer-events: none; }
+.localizacion-pendiente { fill: none; stroke: #6b7280; stroke-dasharray: 4 3; stroke-width: 1; }
+/* Estilo de impresión al exportar (CTB y transparencia). */
+.estilo-dxf { border: 1px solid var(--borde, #d1d5db); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.estilo-dxf .fila { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.estilo-dxf select { flex: 1; min-width: 0; }
+.estilo-dxf .casilla-transparencia { display: block; margin: 4px 0; }
+/* Rótulo en el orden del rótulo: campos sueltos agrupados y los paneles como secciones. */
+.form-rotulo .grupo-campos { margin: 6px 0; }
+.form-rotulo .bloque-panel > .form-rotulo, .form-rotulo .bloque-panel > .panel-ortofoto { margin: 4px 0; }
+/* Convenciones: muestras de línea y relleno (9a). */
+.form-rotulo .agregar-muestra { display: flex; gap: 6px; margin-top: 6px; }
+.form-rotulo .controles-muestra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; }
+.form-rotulo .controles-muestra input[type="number"] { width: 64px; }
+.form-rotulo .controles-muestra input[type="color"] { width: 36px; height: 22px; padding: 0; }
+.form-rotulo .miniatura-muestra svg { display: block; }
+
+/* Vista previa preparada por el exportador 1.2: preparando / lista / falló */
+.preparacion-dxf { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 4px 6px; margin: 4px 0;
+  border-radius: 4px; border: 1px solid var(--borde); }
+.preparacion-dxf[hidden] { display: none; }
+.preparacion-dxf progress { width: 90px; flex: none; }
+.preparacion-dxf.preparando { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+.preparacion-dxf.lista { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.preparacion-dxf.fallida { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+
+/* La ortofoto no cubre (o cubre en parte) un detalle con «Usar ortofoto» */
+.aviso-ortofoto-marco { fill: none; stroke: #d97706; stroke-width: 2; stroke-dasharray: 6 3; pointer-events: none; }
+.aviso-ortofoto-marco.aviso { stroke: #f59e0b; stroke-dasharray: 3 3; }
+.aviso-ortofoto-hoja { font-family: system-ui, sans-serif; font-weight: 700; fill: #b45309; paint-order: stroke;
+  stroke: #fff; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.aviso-ortofoto-seleccion { font-size: 12px; margin: 4px 0; padding: 4px 6px; border-radius: 4px;
+  background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+
+/* Hojas del proyecto (versión 8): una pestaña por hoja, «+» y las acciones de la activa. */
+.pestanas { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid #cbd5e1;
+  background: #f1f5f9; overflow-x: auto; }
+.pestana { border: 1px solid #cbd5e1; border-bottom: none; border-radius: 6px 6px 0 0; padding: 4px 12px;
+  background: #e2e8f0; cursor: pointer; white-space: nowrap; }
+.pestana.activa { background: #fff; font-weight: 600; position: relative; top: 1px; }
+.pestana-avisos { color: #b45309; font-size: 0.8em; }
+.pestana-mas { border: 1px dashed #94a3b8; border-radius: 6px; padding: 2px 10px; background: transparent; cursor: pointer; }
+.pestanas-acciones { margin-left: auto; display: flex; gap: 4px; }
+.pestanas-acciones button { font-size: 0.85em; padding: 2px 8px; }
+/* «Agregar bloque»: el cuadro para ver el DXF completo y elegir la escala. */
+.dialogo-bloque { width: min(860px, 94vw); max-height: 94vh; overflow-y: auto; border: 1px solid var(--borde);
+  border-radius: 6px; padding: 12px 16px; color: var(--texto); }
+.dialogo-bloque::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-bloque h3 { margin: 0 0 8px; font-size: 15px; }
+.dialogo-bloque progress { width: 100%; }
+.dialogo-bloque .vista-bloque { display: flex; align-items: center; justify-content: center; min-height: 160px;
+  background: #fff; border: 1px solid var(--borde); color: var(--suave); font-size: 12px; }
+.dialogo-bloque .vista-bloque img { max-width: 100%; max-height: 48vh; }
+.dialogo-bloque .mensaje-escala { margin: 10px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
+  background: #fffbeb; }
+.dialogo-bloque .mensaje-escala.una, .dialogo-bloque .mensaje-escala.real { border-color: #16a34a; background: #f0fdf4; }
+.dialogo-bloque .fila-escala, .dialogo-bloque .opciones-escala, .dialogo-bloque .botones { display: flex; gap: 8px;
+  align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.dialogo-bloque .fila-escala input { width: 110px; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; }
+.dialogo-bloque .opciones-escala .elegida { outline: 2px solid #2563eb; }
+.dialogo-bloque .medida { font-size: 12px; color: var(--suave); }
+.dialogo-bloque .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
+.dialogo-bloque .medida.aviso-escala { color: #92400e; }
+/* Ortofoto: lo del proyecto y lo de cada hoja (Fase 13). */
+.subtitulo-ortofoto { font-weight: 600; margin: 8px 0 2px; }
+.ortofoto-hoja { border-left: 3px solid #2563eb; padding-left: 8px; margin: 8px 0; }
+/* Personas del rótulo y «Copiar el rótulo a todas las hojas» (Fase 14). */
+.form-rotulo .nombre-persona { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.form-rotulo .nombre-persona input { width: 100%; box-sizing: border-box; }
+.form-rotulo .con-lista { position: relative; }
+.form-rotulo .lista-personas { position: absolute; z-index: 5; top: 100%; left: 0; min-width: 100%; width: max-content;
+  max-width: 260px; max-height: 190px; overflow-y: auto; margin: 2px 0 0; padding: 2px 0; list-style: none; background: #fff;
+  border: 1px solid var(--borde); border-radius: 4px; box-shadow: 0 4px 12px rgba(17, 24, 39, 0.18); }
+.form-rotulo .lista-personas li { padding: 4px 8px; cursor: pointer; }
+.form-rotulo .lista-personas li:hover, .form-rotulo .lista-personas li.marcada { background: #dbeafe; }
+.dialogo-rotulo { width: min(820px, 94vw); max-height: 92vh; overflow-y: auto; border: 1px solid var(--borde);
+  border-radius: 6px; padding: 12px 16px; color: var(--texto); }
+.dialogo-rotulo::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-rotulo h3 { margin: 0 0 8px; font-size: 15px; }
+.dialogo-rotulo .medida { font-size: 12px; color: var(--suave); }
+.dialogo-rotulo .aviso-matricula { color: #92400e; font-size: 12px; }
+.dialogo-rotulo .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.dialogo-rotulo .aviso-firmas { display: block; margin: 8px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
+  background: #fffbeb; }
+
+/* Tablas de Excel (T3): en la hoja y el cuadro «Agregar tabla». */
+.detalle.tabla .pagina { stroke: #0f766e; stroke-width: 1.5; fill: none; }
+.detalle.tabla .etiqueta { fill: #0f766e; }
+.detalle.tabla .fondo-tabla { fill: rgba(15, 118, 110, 0.06); }
+.dialogo-tabla { width: min(1200px, 96vw); height: 88vh; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 6px;
+  box-sizing: border-box; }
+.dialogo-tabla[open] { display: flex; flex-direction: column; }
+.dialogo-tabla::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-tabla .cabeza-tabla { display: flex; justify-content: space-between; align-items: center; }
+.dialogo-tabla .cabeza-tabla h3 { margin: 0; font-size: 15px; }
+.dialogo-tabla .cuerpo-tabla { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; gap: 12px; margin-top: 8px; }
+.dialogo-tabla .lista-tablas { display: flex; flex-direction: column; min-height: 0; gap: 6px; }
+.dialogo-tabla .lista-tablas ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--borde); flex: 1; }
+.dialogo-tabla .lista-tablas li button { width: 100%; text-align: left; border: 0; background: none; padding: 4px 6px; font-size: 12px;
+  cursor: pointer; overflow-wrap: anywhere; }
+.dialogo-tabla .lista-tablas li.sel button, .dialogo-tabla .lista-tablas li button:hover { background: #dbeafe; }
+.dialogo-tabla .detalle-tabla { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+.dialogo-tabla .detalle-tabla .fila { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.dialogo-tabla .vista-tabla { border: 1px solid var(--borde); background: #f8fafc; overflow: auto; max-height: 220px; }
+.dialogo-tabla .vista-tabla img { max-width: 100%; max-height: 210px; display: block; }
+/* La hoja de Excel para elegir el rango: letras arriba y números a la izquierda, fijos al desplazar. */
+.dialogo-tabla .hoja-excel { border: 1px solid var(--borde); overflow: auto; flex: 0 0 auto; max-height: 46vh; min-height: 140px;
+  background: #fff; user-select: none; }
+.dialogo-tabla .lienzo-excel { position: relative; }
+.dialogo-tabla .enc-columnas { position: sticky; top: 0; z-index: 2; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; }
+.dialogo-tabla .esquina-excel { position: sticky; left: 0; width: 34px; height: 100%; background: #e2e8f0; z-index: 3; }
+.dialogo-tabla .enc-columnas .enc { position: absolute; top: 0; height: 100%; border-right: 1px solid #cbd5e1; font-size: 11px;
+  text-align: center; line-height: 20px; color: #334155; overflow: hidden; box-sizing: border-box; }
+.dialogo-tabla .cuerpo-excel { display: flex; }
+.dialogo-tabla .enc-filas { position: sticky; left: 0; z-index: 1; width: 34px; flex: none; background: #f1f5f9;
+  border-right: 1px solid #cbd5e1; }
+.dialogo-tabla .enc-filas .enc { position: absolute; left: 0; width: 100%; border-bottom: 1px solid #cbd5e1; font-size: 11px;
+  display: flex; align-items: center; justify-content: center; color: #334155; overflow: hidden; box-sizing: border-box; }
+.dialogo-tabla .enc.sel { background: #bbf7d0; color: #14532d; font-weight: 600; }
+.dialogo-tabla .enc.oculta { background: #334155; border: 0; }
+.dialogo-tabla .area-excel { position: relative; flex: none; }
+.dialogo-tabla .area-excel img { display: block; }
+.dialogo-tabla .seleccion-excel { position: absolute; left: 0; top: 0; cursor: cell; touch-action: none; }
+.dialogo-tabla .seleccion-excel .recuadro { fill: rgba(22, 163, 74, 0.12); stroke: #16a34a; stroke-width: 2.5; }
+.dialogo-tabla .seleccion-excel .oculta { stroke: #334155; stroke-width: 3; }
+.dialogo-tabla #rango-tabla.invalido { border-color: #b91c1c; background: #fef2f2; }
+.dialogo-tabla .nota-rango { font-size: 12px; color: #b45309; }
+.dialogo-tabla .ficha-tabla { display: flex; flex-direction: column; gap: 4px; }
+.dialogo-tabla .aviso-tabla { font-size: 12px; color: #92400e; }
+.dialogo-tabla .error-tabla { color: #b91c1c; }
+#propiedades .archivo-tabla { overflow-wrap: anywhere; }
+
+/* «Sacar convención de la hoja»: cruz como Impr Pant, el rectángulo con su medida y el cuadro con la vista
+   previa dentro del contorno de la casilla. */
+svg.capturando, svg.capturando * { cursor: crosshair !important; }
+.captura-hoja { pointer-events: none; }
+.captura-hoja rect { fill: rgba(37, 99, 235, 0.08); stroke: #2563eb; }
+.captura-hoja text { fill: #1e40af; font-family: system-ui, sans-serif; font-weight: 600; paint-order: stroke;
+  stroke: #fff; stroke-width: 3px; }
+.sacar-convencion { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+#btn-sacar-convencion[aria-pressed="true"] { background: #dbeafe; border-color: #2563eb; }
+.dialogo-simbolo .avisos-simbolo { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.dialogo-simbolo { width: min(640px, 96vw); max-height: 90vh; padding: 10px 12px; border: 1px solid var(--borde);
+  border-radius: 6px; box-sizing: border-box; }
+.dialogo-simbolo::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-simbolo .cabeza-simbolo { display: flex; justify-content: space-between; align-items: center; }
+.dialogo-simbolo .cabeza-simbolo h3 { margin: 0; font-size: 15px; }
+.dialogo-simbolo .cuerpo-simbolo { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.dialogo-simbolo .fila { display: flex; gap: 6px; align-items: center; }
+.dialogo-simbolo .fila label { width: 90px; }
+.dialogo-simbolo .fila input { flex: 1; }
+.dialogo-simbolo .casilla-simbolo { display: flex; align-items: center; justify-content: center; border: 1px dashed #64748b;
+  background: #fff; align-self: flex-start; }
+.dialogo-simbolo .casilla-simbolo img { display: block; flex: none; }
+.dialogo-simbolo .aviso-simbolo.ilegible { font-weight: 600; }
+.dialogo-simbolo .estado-simbolo { color: #1e40af; }
+.dialogo-simbolo .error-simbolo { color: #b91c1c; white-space: pre-line; }
+.dialogo-simbolo .aviso-simbolo { color: #92400e; }
+.dialogo-simbolo .ok-simbolo { color: #166534; }
+.dialogo-simbolo .biblioteca-prueba { color: #92400e; font-weight: 600; }
+
+/* Cuadro de título de cada detalle: marco negro con fondo blanco, como en el PDF. Sin marco, una
+   caja invisible para poder arrastrarlo. El que NO sale en el PDF, en rojo punteado. */
+.titulo-detalle { cursor: move; }
+.titulo-detalle .titulo-marco { fill: #fff; stroke: #000; }
+.titulo-detalle .titulo-sin-marco { fill: transparent; stroke: none; }
+.titulo-detalle:hover .titulo-sin-marco,
+.titulo-detalle.sel .titulo-sin-marco { stroke: #2563eb; stroke-dasharray: 1 0.6; }
+.titulo-detalle.sel .titulo-marco { stroke: #2563eb; }
+.titulo-detalle.no-dibujado rect { fill: rgba(220, 38, 38, 0.08); stroke: #dc2626; stroke-dasharray: 1 0.6; }
+.casillas-titulo { margin-top: 4px; }
+.casillas-titulo .fila-titulo { display: flex; gap: 6px; align-items: center; margin: 4px 0; width: 100%; box-sizing: border-box; }
+.casillas-titulo .fila-titulo input { flex: 1; min-width: 0; }
+.casillas-titulo button { margin: 2px 0 4px; }
+/* Ventana de un detalle (versión 10, R2): el recuadro fijo; seleccionada, el contorno de la página
+   del paquete (girada) y la manija redonda para girar el dibujo. */
+.detalle .pagina-girada { fill: none; stroke: #0ea5e9; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none;
+  vector-effect: non-scaling-stroke; }
+.detalle .manija-giro { fill: #fff; stroke: var(--acento); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
+.detalle .manija-giro-linea { stroke: var(--acento); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none;
+  vector-effect: non-scaling-stroke; }
+#hoja.vista-limpia .detalle .pagina-girada,
+#hoja.vista-limpia .detalle .manija-giro,
+#hoja.vista-limpia .detalle .manija-giro-linea { display: none; }
+.propiedades .subtitulo { font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
+.propiedades .fila-giro input { width: 6em; }
+.propiedades .fila-giro button { margin-left: 4px; }
+
+/* Rosas de 8 puntas (R3): el dibujo en negro, como en el PDF; la caja solo marca selección y avisos. */
+.rosa8 { cursor: move; }
+.rosa8 .caja-rosa8 { fill: transparent; stroke: none; }
+.rosa8.aviso .caja-rosa8, .rosa8.fuerte .caja-rosa8, .rosa8.muy_fuerte .caja-rosa8, .rosa8.sel .caja-rosa8 { stroke-dasharray: 4 3; }
+.rosa8 .trazo-rosa8 { fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; }
+.rosa8 .relleno-rosa8 { fill: #000; stroke: none; }

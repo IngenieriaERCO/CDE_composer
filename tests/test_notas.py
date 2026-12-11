@@ -9,7 +9,7 @@ import pytest
 
 from componedor.fuente import cargar_fuente
 from componedor.hoja import crear_pagina
-from componedor.maquetacion import Linea, TextoNoCabe
+from componedor.maquetacion import TextoNoCabe
 from componedor.notas import (
     Nota,
     leer_archivo_notas,

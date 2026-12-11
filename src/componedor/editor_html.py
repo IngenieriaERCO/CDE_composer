@@ -15,6 +15,7 @@ Los recursos (editor.html, editor.css, editor_logica.js, editor_ui.js) están en
 import base64
 import copy
 import json
+import os
 import tempfile
 from importlib import resources
 from pathlib import Path
@@ -29,11 +30,24 @@ from componedor.datos_editor import (
     preparar_editor,
 )
 from componedor.datos_rotulo_editor import CARPETA_SIMBOLOS
+from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 
 ARCHIVO_HTML = "editor.html"
 MARCADORES = {
     "/*@@CSS@@*/": "editor.css",
+    "/*@@JS_SIN_AUTORRELLENO@@*/": "editor_sin_autorrelleno.js",  # el primero: vigila los cuadros
+    "/*@@JS_TITULO@@*/": "editor_titulo.js",  # cuadro de título de cada detalle (lo usan bloques y lógica)
     "/*@@JS_BLOQUES@@*/": "editor_bloques.js",  # antes de la lógica: la usa (plano versión 3)
+    "/*@@JS_BLOQUE_ARCHIVO@@*/": "editor_bloque_archivo.js",  # «Agregar bloque»: lógica
+    "/*@@JS_RECUADRO@@*/": "editor_recuadro.js",  # «Ajustar recuadro» de un bloque: lógica
+    "/*@@JS_TABLAS@@*/": "editor_tablas.js",  # tablas de Excel: lógica (antes del proyecto: la usa)
+    "/*@@JS_ROSAS@@*/": "editor_rosas.js",  # rosas de 8 puntas (R3): lógica (antes del proyecto: la usa)
+    "/*@@JS_ORTOFOTO@@*/": "editor_ortofoto.js",  # antes de la lógica: la usa (plano versión 4)
+    "/*@@JS_LOCALIZACION@@*/": "editor_localizacion.js",  # imagen de localización (rótulo)
+    "/*@@JS_AMBITO@@*/": "editor_ambito.js",  # antes de hojas: la usa (Fase 14)
+    "/*@@JS_PERSONAS@@*/": "editor_personas.js",
+    "/*@@JS_HOJAS@@*/": "editor_hojas.js",  # antes de la lógica: la usa (plano versión 7)
+    "/*@@JS_VENTANA@@*/": "editor_ventana.js",  # pan y giro de un detalle (versión 10; la usa la lógica)
     "/*@@JS_LOGICA@@*/": "editor_logica.js",
     "/*@@JS_ROTULO@@*/": "editor_rotulo.js",
     "/*@@JS_MAQUETACION@@*/": "editor_maquetacion.js",
@@ -43,14 +57,28 @@ MARCADORES = {
     "/*@@JS_PANEL_ROTULO@@*/": "editor_panel_rotulo.js",
     "/*@@JS_NOTAS@@*/": "editor_notas.js",
     "/*@@JS_PANEL_NOTAS@@*/": "editor_panel_notas.js",
+    "/*@@JS_MUESTRAS@@*/": "editor_muestras.js",  # antes de convenciones y vista previa (9a)
     "/*@@JS_CONVENCIONES@@*/": "editor_convenciones.js",
     "/*@@JS_VISTA_PREVIA@@*/": "editor_vista_previa.js",
     "/*@@JS_LIENZO_ROTULO@@*/": "editor_lienzo_rotulo.js",
     "/*@@JS_PANEL_CONVENCIONES@@*/": "editor_panel_convenciones.js",
+    "/*@@JS_PROYECTO@@*/": "editor_proyecto.js",  # varias hojas en un archivo (versión 8)
+    "/*@@JS_DESHACER@@*/": "editor_deshacer.js",  # Ctrl+Z / Ctrl+Y: historial del plano (antes de la UI)
     "/*@@JS_UI@@*/": "editor_ui.js",
     "/*@@JS_SERVIDOR@@*/": "editor_servidor.js",
     "/*@@JS_DXF@@*/": "editor_dxf.js",
+    "/*@@JS_ZONAS@@*/": "editor_zonas.js",  # zonas del plano («Agregar bloque» y planos viejos)
     "/*@@JS_PANEL_DXF@@*/": "editor_panel_dxf.js",
+    "/*@@JS_PANEL_BLOQUES@@*/": "editor_panel_bloques.js",  # el cuadro de «Agregar bloque»
+    "/*@@JS_PANEL_TABLAS@@*/": "editor_panel_tablas.js",  # el cuadro de «Agregar tabla»
+    "/*@@JS_SIMBOLO_HOJA@@*/": "editor_simbolo_hoja.js",  # «Sacar convención de la hoja»: lógica
+    "/*@@JS_PANEL_SIMBOLO_HOJA@@*/": "editor_panel_simbolo_hoja.js",  # su modo captura y su cuadro
+    "/*@@JS_PANEL_ORTOFOTO@@*/": "editor_panel_ortofoto.js",
+    "/*@@JS_PANEL_LOCALIZACION@@*/": "editor_panel_localizacion.js",
+    "/*@@JS_PANEL_PERSONAS@@*/": "editor_panel_personas.js",  # Fase 14
+    "/*@@JS_PANEL_COPIAR_ROTULO@@*/": "editor_panel_copiar_rotulo.js",
+    "/*@@JS_PANEL_HOJAS@@*/": "editor_panel_hojas.js",  # proyectos con índice en pestañas
+    "/*@@JS_AUTOGUARDADO@@*/": "editor_autoguardado.js",  # copia automática (8d)
 }
 MARCADOR_DATOS = "@@DATOS_EDITOR@@"
 # Lo que dejaban versiones anteriores junto a editor.html; se quita al regenerar.
@@ -61,28 +89,50 @@ CARPETAS_SUBPRODUCTOS = (CARPETA_MINIATURAS, CARPETA_SIMBOLOS)
 def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
                    carpeta_salida: Path | str, sobrescribir: bool = False,
                    carpeta_notas: Path | str | None = None,
-                   carpeta_firmas: Path | str | None = None,
-                   ruta_proyecto: Path | str | None = None) -> Path:
+                   ruta_proyecto: Path | str | None = None,
+                   carpeta_simbolos: Path | str | None = None,
+                   margen_detalle_mm: float = MARGEN_POR_DEFECTO_MM,
+                   carpeta_bloques: Path | str | None = None, modelspace: bool = True,
+                   correcciones_titulos: dict[str, str] | None = None, cache=None) -> Path:
     """Escribe `editor.html` en `carpeta_salida` (nada más). Devuelve su ruta.
 
     Mismas reglas que `preparar-editor`: no pisa una carpeta con contenido salvo con
     `sobrescribir`, y en ese caso reemplaza solo lo que genera y quita los subproductos que
     dejaban versiones anteriores (SUBPRODUCTOS y los PNG de CARPETAS_SUBPRODUCTOS, por su nombre
     exacto; un plano.json u otro archivo del usuario nunca se toca). `carpeta_notas`: notas
-    típicas para el catálogo del rótulo (se incrustan). `carpeta_firmas`: solo los NOMBRES de
-    las personas (las imágenes nunca). `ruta_proyecto`: proyecto.json para prellenar (4.3b).
+    típicas para el catálogo del rótulo (se incrustan). Nada de
+    firmas/ va aquí (los nombres los da el servidor). `ruta_proyecto`: proyecto.json para prellenar (4.3b).
+    `correcciones_titulos`: palabra sin tilde → con tilde, para el nombre que se propone a cada
+    cuadro de título (componedor.json, "titulos"). `cache`: ver `datos_editor.preparar_editor`
+    (quien la pasa la guarda después con `cache.guardar()`).
     """
     carpeta_salida = Path(carpeta_salida)
     with tempfile.TemporaryDirectory(prefix="componedor_editor_") as temporal:
         datos = preparar_editor(carpeta_paquetes, ruta_formato, carpeta_salida, sobrescribir,
-                                carpeta_notas=carpeta_notas, carpeta_firmas=carpeta_firmas,
-                                ruta_proyecto=ruta_proyecto, carpeta_archivos=temporal)
+                                carpeta_notas=carpeta_notas,
+                                ruta_proyecto=ruta_proyecto, carpeta_archivos=temporal,
+                                carpeta_simbolos=carpeta_simbolos,
+                                margen_detalle_mm=margen_detalle_mm, cache=cache)
+        # «Agregar bloque»: la carpeta, tal como la escriben los planos (relativa al editor).
+        datos["carpeta_bloques"] = (None if carpeta_bloques is None
+                                    else ruta_relativa(carpeta_bloques, carpeta_salida))
+        datos["modelspace"] = modelspace
+        datos["titulos_correcciones"] = dict(correcciones_titulos or {})
         html = construir_html(datos, Path(temporal), carpeta_salida)
     carpeta_salida.mkdir(parents=True, exist_ok=True)
     ruta = carpeta_salida / ARCHIVO_HTML
     ruta.write_text(html, encoding="utf-8", newline="\n")
     _quitar_subproductos(carpeta_salida)
     return ruta
+
+
+def ruta_relativa(ruta: Path | str, carpeta: Path | str) -> str:
+    """Con «/»; absoluta si está en otro disco (como AplicacionEditor.archivo_para_plano)."""
+    ruta, carpeta = Path(ruta).resolve(), Path(carpeta).resolve()
+    try:
+        return os.path.relpath(ruta, carpeta).replace(os.sep, "/")
+    except ValueError:
+        return str(ruta)
 
 
 def _quitar_subproductos(carpeta: Path) -> None:

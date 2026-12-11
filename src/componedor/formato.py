@@ -48,6 +48,8 @@ class Formato:
     plantilla: Path | None = None  # PDF del rótulo, ruta ya resuelta
     elementos_plantilla: tuple[ElementoPlantilla, ...] = ()
     rotulo: DefinicionRotulo | None = None  # campos de texto del rótulo (subfase 4.1)
+    # Geometría de las rosas de 8 puntas de la hoja (proyecto versión 10, R3): el JSON de rosa_dxf.py.
+    rosa_detalle: Path | None = None
 
     def elemento(self, nombre: str) -> ElementoPlantilla | None:
         """El elemento fijo de la plantilla con ese nombre, o None."""
@@ -134,6 +136,13 @@ def validar_formato(datos: dict, base: Path | None = None,
         except RotuloFormatoInvalido as e:
             raise FormatoInvalido(str(e)) from e
 
+    rosa_detalle = None
+    if "rosa_detalle" in datos:
+        valor = datos["rosa_detalle"]
+        if not (isinstance(valor, str) and valor.strip()):
+            raise FormatoInvalido(f"'rosa_detalle' debe ser la ruta del JSON de la rosa; tiene {valor!r}.")
+        rosa_detalle = Path(valor) if base is None or Path(valor).is_absolute() else (base / valor).resolve()
+
     return Formato(
         nombre=str(datos.get("nombre", "sin nombre")),
         hoja=hoja,
@@ -143,6 +152,7 @@ def validar_formato(datos: dict, base: Path | None = None,
         plantilla=plantilla,
         elementos_plantilla=_leer_elementos(datos.get("elementos_plantilla", []), hoja),
         rotulo=rotulo,
+        rosa_detalle=rosa_detalle,
     )
 
 

@@ -1,6 +1,38 @@
 {
   "version": 1,
   "formato": "formatos/A1_ERCO.json",
+  "carpeta_simbolos": "simbolos",
+  "margen_detalle_mm": 1,
+  "carpeta_bloques": "data/input/bloques",
+  "carpeta_tablas": "data/input/tablas",
+  "titulos": {
+    "correcciones": {
+      "CIMENTACION": "CIMENTACIÓN",
+      "CONSTRUCCION": "CONSTRUCCIÓN",
+      "CONEXION": "CONEXIÓN",
+      "DISTRIBUCION": "DISTRIBUCIÓN",
+      "ELECTRICA": "ELÉCTRICA",
+      "ELECTRICO": "ELÉCTRICO",
+      "ELEVACION": "ELEVACIÓN",
+      "GEOMETRIA": "GEOMETRÍA",
+      "INSTALACION": "INSTALACIÓN",
+      "ISOMETRICO": "ISOMÉTRICO",
+      "LOCALIZACION": "LOCALIZACIÓN",
+      "METALICA": "METÁLICA",
+      "PROTECCION": "PROTECCIÓN",
+      "SECCION": "SECCIÓN",
+      "SUBESTACION": "SUBESTACIÓN",
+      "TIPICA": "TÍPICA",
+      "TIPICO": "TÍPICO",
+      "TITULO": "TÍTULO",
+      "TUBERIA": "TUBERÍA",
+      "TUBERIAS": "TUBERÍAS",
+      "UBICACION": "UBICACIÓN",
+      "UNION": "UNIÓN",
+      "VIA": "VÍA"
+    }
+  },
+  "modelspace": false,
   "editor": {
     "paquetes": "data/input",
     "salida": "editor",
@@ -14,6 +46,14 @@
   "exportador": {
     "comando": "cde-exporter",
     "trabajo": "data/cache_exportador",
-    "margen_mm": 5
+    "margen_mm": 5,
+    "anonimos_min_entidades": 100,
+    "estilo_impresion": "CTB_ERCO_V2.ctb",
+    "imprimir_transparencia": false
+  },
+  "ortofoto": {
+    "ppp": 300,
+    "calidad_jpeg": 85,
+    "cuadricula_intervalo_m": 50
   }
 }

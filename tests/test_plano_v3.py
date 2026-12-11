@@ -119,7 +119,8 @@ def test_id_repetido_entre_pendiente_y_exportado(tmp_path):
 
 
 def test_leer_escala():
-    assert leer_escala("1:2000") == 2000.0 and leer_escala("1:12.5") == 12.5
+    assert leer_escala("1:2000") == 2000.0 and leer_escala("1:3500") == 3500.0  # a mano
+    assert leer_escala("1:12.5") is None and leer_escala("1:100001") is None
     assert leer_escala("1:0") is None and leer_escala("2:50") is None
     assert leer_escala(50) is None
 
@@ -151,3 +152,17 @@ def test_componer_explica_que_bloques_faltan(tmp_path, capsys):
     # Lo mismo por la consola (y por Componer.bat, que llama a esto).
     assert main(["componer", str(ruta), "--salida", str(tmp_path / "salida.pdf")]) == 1
     assert "tiene 3 bloque(s) de DXF sin exportar" in capsys.readouterr().err
+
+
+def test_titulo_en_un_detalle_y_en_un_pendiente(tmp_path):
+    """«titulo» (cuadro de título): en un detalle exportado y en un bloque pendiente."""
+    from componedor.titulo_detalle import TituloDetalle
+
+    plano = leer_plano(escribir(tmp_path, plano_v3(detalles=[
+        {"id": "listo", "manifiesto": "a.manifest.json", "posicion_mm": [30, 40],
+         "titulo": {"texto": "PLANTA", "marco": False, "desplazamiento_mm": [0, 5]}},
+        pendiente(titulo={"texto": "PLANTA DE CIMENTACIÓN"})])))
+    assert plano.detalles[0].titulo == TituloDetalle("PLANTA", False, (0.0, 5.0))
+    assert plano.pendientes[0].titulo == TituloDetalle("PLANTA DE CIMENTACIÓN")
+    assert "detalles[0].titulo.texto: se esperaba el nombre" in error(
+        tmp_path, plano_v3(detalles=[pendiente(titulo={"texto": " "})]))

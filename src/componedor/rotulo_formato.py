@@ -43,6 +43,11 @@ formato (todo en mm de papel, Y hacia arriba). Esquema (versión 1):
   pase a las vecinas, siempre dentro del cuerpo de la tabla (sin el encabezado); una fila más
   alta usa su propia altura útil.
 
+- Imagen (aditivo, imagen de localización): {"tipo": "imagen", "rect_mm": [x0, y0, x1, y1],
+  "ppp": 300, "campo_escala": "localizacion_escala"}. El plano pone en ese campo
+  {"archivo", "bytes", "modificado"} (localizacion.py); "campo_escala" es el campo de texto de
+  su escala: si hay imagen y está vacío, se avisa.
+
 - Campos retirados (aditivo): "campos_retirados": ["disenador", "revisor"] lista campos que el
   rótulo YA NO tiene. Un plano.json o proyecto.json viejo que los traiga sigue valiendo: se
   ignoran y se avisa UNA vez (`aviso_campos_retirados`, el mismo texto en Python y en el editor).
@@ -66,7 +71,7 @@ CALCULADOS = ("escala_comun", "ultima_revision")
 TABLA_REVISIONES = "revisiones"  # la que usa "ultima_revision"
 
 CLAVES_ROTULO = {"version", "fuente", "relleno_mm", "interlineado", "campos", "carpeta_firmas",
-                 "formato_fecha", "campos_retirados"}
+                 "formato_fecha", "campos_retirados", "de_cada_hoja", "titulo_partido"}
 # Mismo texto en `componer`, `editor --proyecto` y el editor (se incrusta en editor.html).
 AVISO_CAMPOS_RETIRADOS = ("Aviso: {campos}: campo(s) que el rótulo ya no tiene (se quitaron "
                           "del formato); se ignoran.")
@@ -74,12 +79,17 @@ FORMATO_FECHA_POR_DEFECTO = "dd/mm/aa"
 # Día, mes y año, una vez cada uno, separados por el mismo «/», «-» o «.» (aa o aaaa).
 FORMATO_FECHA = re.compile(r"^(dd|mm|aa|aaaa)([/.-])(dd|mm|aa|aaaa)\2(dd|mm|aa|aaaa)$")
 CLAVES_TEXTO = {"tipo", "rect_mm", "alinear", "altura_mm", "altura_min_mm", "lineas_max",
-                "por_defecto", "calculado"}
+                "por_defecto", "calculado", "automatico"}
+# Campos que se llenan solos si la hoja no los escribe, desde el índice de hojas del proyecto
+# (hojas_proyecto.py); a diferencia de los calculados, se pueden escribir a mano.
+AUTOMATICOS = ("hoja_actual", "total_hojas", "numero_siguiente")
 CLAVES_TABLA = {"tipo", "altura_mm", "altura_min_mm", "filas", "columnas", "columna_clave",
                 "orden"}
 CLAVES_NOTAS = {"tipo", "rect_mm", "altura_mm", "altura_min_mm", "separacion_notas"}
 CLAVES_CONVENCIONES = {"tipo", "filas_y_mm", "columnas_x_mm", "altura_mm", "altura_min_mm",
                        "lineas_max", "biblioteca"}
+CLAVES_IMAGEN = {"tipo", "rect_mm", "ppp", "campo_escala"}
+PPP_IMAGEN_POR_DEFECTO = 300
 CLAVES_FILA = {"y_mm", "lineas_max"}
 SEPARACION_NOTAS_POR_DEFECTO = 0.5
 CLAVES_COLUMNA = {"x_mm", "alinear", "acepta_imagen", "alto_max_mm"}
@@ -111,6 +121,7 @@ class CampoTexto:
     celda: Celda
     por_defecto: str | None = None
     calculado: str | None = None
+    automatico: str | None = None  # "hoja_actual" | "total_hojas" | "numero_siguiente"
 
 
 @dataclass(frozen=True)
@@ -121,6 +132,14 @@ class CampoTabla:
     celdas: dict[tuple[str, str], Celda]  # (fila, columna) -> celda
     columna_clave: str | None = None
     orden: tuple[str, ...] = ()  # de menor a mayor (solo con columna_clave)
+
+
+@dataclass(frozen=True)
+class CampoImagen:
+    nombre: str
+    rect: RectMM  # el recuadro (la imagen va entera dentro, centrada, sin deformar)
+    ppp: int = PPP_IMAGEN_POR_DEFECTO  # resolución objetivo (no se agranda si trae menos)
+    campo_escala: str | None = None  # campo de texto con su escala (aviso si queda vacío)
 
 
 @dataclass(frozen=True)
@@ -152,6 +171,11 @@ class DefinicionRotulo:
     carpetas_firmas: tuple[Path, ...] = ()  # dónde se buscan las firmas en imagen (rutas resueltas)
     formato_fecha: str = FORMATO_FECHA_POR_DEFECTO  # cómo escribe las fechas el editor (4.3)
     campos_retirados: tuple[str, ...] = ()  # se ignoran con un aviso (no son error)
+    # Fase 14 (lo usa el editor al copiar el rótulo entre hojas): los campos propios de cada hoja
+    # (los demás son del proyecto) y el de texto cuyo renglón 1 es de la hoja y el resto, del
+    # proyecto. None: sin clasificar.
+    de_cada_hoja: tuple[str, ...] | None = None
+    titulo_partido: str | None = None
 
     def celdas(self) -> list[Celda]:
         """Todas las celdas, en el orden del formato."""
@@ -163,6 +187,8 @@ def _celdas(campo) -> list[Celda]:
         return list(campo.celdas.values())
     if isinstance(campo, CampoConvenciones):
         return list(campo.simbolos) + list(campo.descripciones)
+    if isinstance(campo, CampoImagen):
+        return []  # no es una celda de texto (la revisión de traslapes la agrega aparte)
     return [campo.celda]
 
 
@@ -211,6 +237,7 @@ def leer_definicion_rotulo(datos, zona_rotulo: RectMM, base: Path | None = None)
                        f"tiene {formato_fecha!r}")
         formato_fecha = FORMATO_FECHA_POR_DEFECTO
     retirados = _campos_retirados(datos.get("campos_retirados", []), campos, errores)
+    de_cada_hoja, partido = _ambito(datos, campos, errores)
     if not carpetas and "carpeta_firmas" not in datos and any(
             c.acepta_imagen for campo in campos.values() for c in _celdas(campo)):
         errores.append("rotulo.carpeta_firmas: hay celdas que aceptan imagen (\"acepta_imagen\": "
@@ -222,7 +249,30 @@ def leer_definicion_rotulo(datos, zona_rotulo: RectMM, base: Path | None = None)
             f"La sección 'rotulo' del formato no es válida ({n} "
             f"{'problema' if n == 1 else 'problemas'}):\n" + "\n".join(f"- {e}" for e in errores))
     return DefinicionRotulo(version, fuente, relleno, interlineado, campos, carpetas,
-                            formato_fecha, retirados)
+                            formato_fecha, retirados, de_cada_hoja, partido)
+
+
+def _ambito(datos: dict, campos: dict, errores: list[str]
+            ) -> tuple[tuple[str, ...] | None, str | None]:
+    """"de_cada_hoja" y "titulo_partido" (Fase 14). Un nombre que no es un campo, error."""
+    lista = datos.get("de_cada_hoja")
+    if lista is not None:
+        if not isinstance(lista, list) or not all(isinstance(v, str) for v in lista):
+            errores.append(f"rotulo.de_cada_hoja: se esperaba una lista de nombres de campo; "
+                           f"tiene {lista!r}")
+            lista = None
+        else:
+            for nombre in lista:
+                if campos and nombre not in campos:
+                    errores.append(f"rotulo.de_cada_hoja: '{nombre}' no es un campo del rótulo")
+    partido = datos.get("titulo_partido")
+    if partido is not None and (not isinstance(partido, str)
+                                or not isinstance(campos.get(partido), CampoTexto)
+                                or campos[partido].celda.lineas_max < 2):
+        errores.append(f"rotulo.titulo_partido: se esperaba un campo de texto de varias líneas; "
+                       f"tiene {partido!r}")
+        partido = None
+    return tuple(lista) if lista is not None else None, partido
 
 
 def _campos_retirados(valor, campos: dict, errores: list[str]) -> tuple[str, ...]:
@@ -296,9 +346,26 @@ def _campo(nombre: str, valor, errores: list[str], base: Path | None = None):
         return _campo_notas(nombre, valor, donde, errores)
     if tipo == "convenciones":
         return _campo_convenciones(nombre, valor, donde, errores, base)
-    errores.append(f"{donde}.tipo: se esperaba \"texto\", \"tabla\", \"notas\" o "
-                   f"\"convenciones\"; tiene {tipo!r}")
+    if tipo == "imagen":
+        return _campo_imagen(nombre, valor, donde, errores)
+    errores.append(f"{donde}.tipo: se esperaba \"texto\", \"tabla\", \"notas\", "
+                   f"\"convenciones\" o \"imagen\"; tiene {tipo!r}")
     return None
+
+
+def _campo_imagen(nombre: str, valor: dict, donde: str, errores: list[str]) -> CampoImagen | None:
+    n = len(errores)
+    _desconocidas(valor, CLAVES_IMAGEN, donde, errores)
+    rect = _rect(valor.get("rect_mm"), f"{donde}.rect_mm", errores)
+    ppp = valor.get("ppp", PPP_IMAGEN_POR_DEFECTO)
+    if isinstance(ppp, bool) or not isinstance(ppp, int) or not 72 <= ppp <= 1200:
+        errores.append(f"{donde}.ppp: se esperaba un entero de 72 a 1200; tiene {ppp!r}")
+    escala = valor.get("campo_escala")
+    if escala is not None and (not isinstance(escala, str) or not escala.strip()):
+        errores.append(f"{donde}.campo_escala: se esperaba el nombre de un campo de texto")
+    if len(errores) > n:
+        return None
+    return CampoImagen(nombre, rect, ppp, escala)
 
 
 def _campo_convenciones(nombre: str, valor: dict, donde: str, errores: list[str],
@@ -369,10 +436,16 @@ def _campo_texto(nombre: str, valor: dict, donde: str, errores: list[str]) -> Ca
                        f"tiene {calculado!r}")
     if calculado is not None and por_defecto is not None:
         errores.append(f"{donde}: un campo calculado no lleva por_defecto")
+    automatico = valor.get("automatico")
+    if automatico is not None and automatico not in AUTOMATICOS:
+        errores.append(f"{donde}.automatico: se esperaba uno de {', '.join(AUTOMATICOS)}; "
+                       f"tiene {automatico!r}")
+    if automatico is not None and calculado is not None:
+        errores.append(f"{donde}: un campo no puede ser calculado y automático a la vez")
     if len(errores) > n:
         return None
     return CampoTexto(nombre, Celda(nombre, rect, alinear, altura, minima, lineas),
-                      por_defecto, calculado)
+                      por_defecto, calculado, automatico)
 
 
 def _campo_tabla(nombre: str, valor: dict, donde: str, errores: list[str]) -> CampoTabla | None:
@@ -444,6 +517,9 @@ def _campo_tabla(nombre: str, valor: dict, donde: str, errores: list[str]) -> Ca
 def _revisar_celdas(campos: dict, zona: RectMM, relleno: float, errores: list[str]) -> None:
     """Cada celda dentro de la zona del rótulo, con alto para una línea y sin traslapes."""
     celdas = [c for campo in campos.values() for c in _celdas(campo)]
+    # El recuadro de cada imagen, como una celda sin texto: dentro del rótulo y sin tapar otra.
+    celdas += [Celda(campo.nombre, campo.rect, "izq", 0.0, 0.0, 1) for campo in campos.values()
+               if isinstance(campo, CampoImagen)]
     for c in celdas:
         x0, y0, x1, y1 = c.rect
         if (x0 < zona[0] - EPS_MM or y0 < zona[1] - EPS_MM or x1 > zona[2] + EPS_MM

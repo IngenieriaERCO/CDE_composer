@@ -16,10 +16,10 @@ editor no se genera y se listan **todos** los problemas juntos.
   "nombre": "PARQUE SOLAR FOTOVOLTAICO",
   "prefijo_no_plano": "ERCO-PSF-CIV-PL-",
   "firmas": {
-    "dibujo": {"nombre": "LUIS Á. NÚÑEZ P.", "matricula": "PRACTICANTE"},
-    "diseno": {"nombre": "MARÍA JOSÉ OCAÑA", "matricula": "25202-123456"},
-    "reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321"},
-    "aprobo": {"nombre": "JULIÁN PÉREZ", "matricula": "25202-111222"}
+    "dibujo": {"nombre": "LÍBER Á. PEÑÓN P.", "matricula": "PRACTICANTE"},
+    "diseno": {"nombre": "LIVIA INÉS PEÑAZ", "matricula": "25202-123456"},
+    "reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR TÉCNICO)"], "matricula": "25202-654321"},
+    "aprobo": {"nombre": "FABIÁN LÁZAR", "matricula": "25202-111222"}
   }
 }
 ```

@@ -23,14 +23,21 @@
     const DATOS = opciones.datos;
     const DEF = DATOS ? DATOS.definicion : null;
     const FUENTE = DATOS ? DATOS.fuente : null;
-    const PERSONAS = DATOS ? DATOS.personas_firmas : null;
-    // Lista de personas de esta sesión: las de --firmas más las nuevas (escritas o cargadas).
-    const sesion = (PERSONAS || []).slice();
+    // Las personas las da el servidor (editor_panel_personas.js); en esta sesión se suman las
+    // escritas en «Persona nueva…» y las cargadas.
+    const listaPersonas = () => (raiz.EditorPanelPersonas ? raiz.EditorPanelPersonas.lista() : null);
+    const deSesion = [];
+    const conFirma = () => {
+      const l = (listaPersonas() || []).filter((p) => p.firma).map((p) => p.nombre);
+      return l.concat(deSesion.filter((p) => !l.includes(p)));
+    };
+    const aMano = new WeakMap(); // modelo del rótulo → {fila: matrícula escrita a mano en la sesión}
     const nuevas = new Set(); // filas de firmas con «Persona nueva…» abierta
     const NUEVA = "\u0000nueva"; // valor de la opción «Persona nueva…» (no es un nombre válido)
     const FORMATO_FECHA = DEF ? DEF.formato_fecha : "dd/mm/aa";
     let marcables = []; // [{nodo, claves}]: rojo si tiene error, ámbar si se reduce
     let calculados = {}; // campo -> input de solo lectura
+    let calculadosAMano = {}; // calculado que se puede escribir (ESCALA) -> su input; vacío: el calculado
     let crecientes = []; // cajas que crecen con el texto (Título)
     let cajaProblemas = null;
     let cajasJunto = new Map(); // contenedor -> <ul> de mensajes junto al campo
@@ -119,48 +126,128 @@
     // Secciones.
     // -------------------------------------------------------------------------------------
 
+    // Secciones que el usuario dejó abiertas: al volver a dibujar el panel siguen así. Solo en
+    // memoria (no van al plano).
+    const abiertas = new Set();
+
     function seccion(titulo, abierta) {
       const d = nodo("details", { class: "seccion" });
-      if (abierta) d.open = true;
+      if (abierta || abiertas.has(titulo)) d.open = true;
+      d.addEventListener("toggle", () => { if (d.open) abiertas.add(titulo); else abiertas.delete(titulo); });
       d.appendChild(nodo("summary", {}, titulo));
       return d;
     }
 
-    function seccionDatos() {
-      const s = seccion("Datos del plano", true);
-      for (const c of F.camposSimples(DEF)) {
-        const actual = valor(c.campo);
-        if (!F.representable(actual)) {
-          s.appendChild(fila(c.etiqueta, nodo("div", { class: "medida" }, "Valor que el formulario no sabe mostrar: se conserva sin editar.")));
-          continue;
-        }
-        const placeholder = c.por_defecto ? c.por_defecto + " (por defecto)" : "";
-        const entrada = entradaTexto(actual, c.celda, ["rotulo." + c.campo, "campo '" + c.campo + "'"],
-          (v) => cambiar(c.campo, v), placeholder);
-        if (c.campo === "titulo") {
-          // El título crece con el texto, sin barra de desplazamiento, hasta ~6 renglones.
-          entrada.classList.add("crece");
-          entrada.addEventListener("input", () => crecer(entrada, 6));
-          crecientes.push(entrada);
-        }
-        s.appendChild(fila(c.etiqueta, entrada));
+    /** El título partido (Fase 14): «Título del plano» (renglón 1, de la hoja) y «Proyecto» (los
+     *  demás). Es un solo campo del plano. Un título de dos renglones no se parte: se avisa. */
+    function campoTitulo(c) {
+      const A = raiz.EditorAmbito;
+      const claves = ["rotulo." + c.campo, "campo '" + c.campo + "'"];
+      const actual = valor(c.campo);
+      const caja = nodo("div", { class: "titulo-partido" });
+      const t = A.partirTitulo(actual);
+      if (A.tituloDoble(actual, opciones.otrosProyectos ? opciones.otrosProyectos() : [])) {
+        caja.append(campoSimple(c, true), nodo("div", { class: "nota-detalle", id: "titulo-doble" }, "El título de esta hoja parece " +
+          "ocupar dos renglones (el proyecto de las otras empieza más abajo): se deja como está."));
+        return caja;
       }
-      for (const [nombre, campo] of Object.entries(DEF.campos)) {
-        if (campo.tipo !== "texto" || !campo.calculado) continue;
-        const entrada = nodo("input", { type: "text", readonly: "", class: "calculado",
-          title: "Se calcula al componer; no se escribe en el plano" });
-        calculados[nombre] = entrada;
-        marcables.push({ nodo: entrada, claves: ["rotulo." + nombre] });
-        s.appendChild(fila((F.ETIQUETAS[nombre] || nombre) + " (calculada)", entrada));
+      const titulo = entradaTexto(t.titulo, Object.assign({}, c.celda, { lineas_max: 1 }), claves, () => {});
+      titulo.id = "titulo-plano";
+      titulo.title = "Renglón 1 del título: es solo de esta hoja.";
+      const proyecto = entradaTexto(t.proyecto, Object.assign({}, c.celda, { lineas_max: c.celda.lineas_max - 1 }), claves, () => {});
+      proyecto.id = "titulo-proyecto";
+      proyecto.title = "Los demás renglones: son del proyecto y se copian a las hojas nuevas.";
+      const escribir = () => cambiar(c.campo, A.unirTitulo(titulo.value, proyecto.value, valor(c.campo)));
+      titulo.addEventListener("input", escribir);
+      proyecto.addEventListener("input", escribir);
+      caja.append(fila("Título del plano (de esta hoja)", titulo), fila("Proyecto", proyecto));
+      return caja;
+    }
+
+    /** Un campo de texto que se escribe a mano (c: de F.camposSimples). */
+    function campoSimple(c, entero) {
+      if (!entero && DEF.titulo_partido === c.campo && F.representable(valor(c.campo))) return campoTitulo(c);
+      const actual = valor(c.campo);
+      if (!F.representable(actual)) {
+        return fila(c.etiqueta, nodo("div", { class: "medida" }, "Valor que el formulario no sabe mostrar: se conserva sin editar."));
       }
-      return s;
+      // Automáticos (hoja, de, número de plano): el valor del índice de hojas, si lo hay.
+      const auto = opciones.automatico ? opciones.automatico(c.campo) : undefined;
+      const placeholder = auto ? auto + " (automático)" : c.por_defecto ? c.por_defecto + " (por defecto)" : "";
+      const entrada = entradaTexto(actual, c.celda, ["rotulo." + c.campo, "campo '" + c.campo + "'"],
+        (v) => cambiar(c.campo, v), placeholder);
+      if (c.campo === "titulo") {
+        // El título crece con el texto, sin barra de desplazamiento, hasta ~6 renglones.
+        entrada.classList.add("crece");
+        entrada.addEventListener("input", () => crecer(entrada, 6));
+        crecientes.push(entrada);
+      }
+      return fila(c.etiqueta, entrada);
+    }
+
+    /** Un campo calculado (ESCALA, REV.): de solo lectura; refrescar() pone su valor. La ESCALA se puede
+     *  escribir a mano (p. ej. «INDICADA»): lo escrito manda; vacía, la calculada (se ve de ejemplo). */
+    function campoCalculado(nombre) {
+      const campo = DEF.campos[nombre];
+      if (F.CALCULADOS_A_MANO.includes(campo.calculado) && F.representable(valor(nombre))) {
+        const entrada = entradaTexto(valor(nombre), F.celdaTexto(nombre, campo),
+          ["rotulo." + nombre, "campo '" + nombre + "'"], (v) => cambiar(nombre, v), "");
+        entrada.title = "Vacía: se calcula al componer (la de los detalles, o INDICADAS). Lo que escriba aquí manda.";
+        calculadosAMano[nombre] = entrada;
+        return fila((F.ETIQUETAS[nombre] || nombre) + " (vacía: calculada)", entrada);
+      }
+      const entrada = nodo("input", { type: "text", readonly: "", class: "calculado",
+        title: "Se calcula al componer; no se escribe en el plano" });
+      calculados[nombre] = entrada;
+      marcables.push({ nodo: entrada, claves: ["rotulo." + nombre] });
+      return fila((F.ETIQUETAS[nombre] || nombre) + " (calculada)", entrada);
+    }
+
+    // Los paneles propios (imagen de localización, notas, convenciones) viven en editor.html como
+    // secciones «bloque-…»; aquí solo se colocan en su lugar del rótulo (no cambia cómo funcionan).
+    const BLOQUES_PANEL = { imagen: "bloque-localizacion", notas: "bloque-notas", convenciones: "bloque-convenciones" };
+
+    /**
+     * Todo el formulario en el orden del rótulo, de arriba hacia abajo (F.bloquesRotulo): los
+     * campos sueltos seguidos van juntos en un grupo; las tablas y los paneles, en su sección.
+     */
+    function bloquesEnOrden() {
+      const simples = new Map(F.camposSimples(DEF).map((c) => [c.campo, c]));
+      const partes = [];
+      let grupo = null;
+      for (const b of F.bloquesRotulo(DEF)) {
+        let n = null;
+        let suelto = false;
+        if (b.tipo === "texto") {
+          n = b.calculado ? campoCalculado(b.campo) : simples.has(b.campo) ? campoSimple(simples.get(b.campo)) : null;
+          suelto = true;
+        } else if (b.campo === F.TABLA_REVISIONES) {
+          n = seccionRevisiones();
+        } else if (b.campo === F.TABLA_FIRMAS) {
+          n = seccionFirmas();
+        } else if (BLOQUES_PANEL[b.tipo]) {
+          n = document.getElementById(BLOQUES_PANEL[b.tipo]);
+        }
+        if (!n) continue;
+        if (suelto) {
+          if (!grupo) {
+            grupo = nodo("div", { class: "grupo-campos" });
+            partes.push(grupo);
+          }
+          grupo.appendChild(n);
+        } else {
+          grupo = null;
+          partes.push(n);
+        }
+      }
+      return partes;
     }
 
     function seccionRevisiones() {
       const tabla = DEF.campos[F.TABLA_REVISIONES];
       if (!tabla) return null;
       const lista = valor(F.TABLA_REVISIONES);
-      const s = seccion("Revisiones", true);
+      const s = seccion("Revisiones", false);
       if (!F.revisionesRepresentables(lista)) {
         s.appendChild(nodo("div", { class: "medida" }, "Las revisiones del plano tienen una forma que el formulario no sabe mostrar: se conservan sin editar."));
         return s;
@@ -236,14 +323,13 @@
       const tabla = DEF.campos[F.TABLA_FIRMAS];
       if (!tabla) return null;
       const firmas = valor(F.TABLA_FIRMAS);
-      const s = seccion("Firmas", true);
+      const s = seccion("Firmas", false);
       if (!F.firmasRepresentables(firmas, DEF)) {
         s.appendChild(nodo("div", { class: "medida" }, "Las firmas del plano tienen una forma que el formulario no sabe mostrar: se conservan sin editar."));
         return s;
       }
-      if (PERSONAS === null || PERSONAS === undefined) {
-        s.appendChild(nodo("div", { class: "medida" }, "Sin lista de personas (use --firmas <carpeta> al generar el editor): la firma va como texto, como «Persona nueva…» o con «Cargar firma…»."));
-      }
+      const avisos = raiz.EditorPanelPersonas ? raiz.EditorPanelPersonas.avisos() : [];
+      for (const a of avisos) s.appendChild(nodo("div", { class: "nota-detalle" }, a));
       for (const f of tabla.filas) {
         const item = (firmas && firmas[f.clave]) || {};
         const tarjeta = nodo("div", { class: "tarjeta-tabla" });
@@ -251,6 +337,7 @@
         // De a dos por fila, en el orden del formato: Nombre | Matrícula, Firma | Fecha.
         const cuadricula = nodo("div", { class: "dos-columnas firmas" });
         tarjeta.appendChild(cuadricula);
+        const persona = { fila: f.clave, matricula: null }; // el cuadro de la matrícula
         for (const col of tabla.columnas) {
           const celda = F.celdaTabla(DEF, F.TABLA_FIRMAS, f.clave, col.clave);
           const claves = ["rotulo.firmas." + f.clave + "." + col.clave, "campo '" + celda.ruta + "'",
@@ -259,7 +346,17 @@
           let entrada;
           if (col.acepta_imagen) entrada = entradaFirma(item[col.clave], celda, claves, escribir, f.clave);
           else if (col.clave === F.COLUMNA_FECHA) entrada = entradaFecha(item[col.clave], celda, claves, escribir);
+          else if (col.clave === "nombre") entrada = entradaNombre(item.nombre, celda, claves, escribir, persona);
           else entrada = entradaTexto(item[col.clave], celda, claves, escribir);
+          if (col.clave === "matricula") {
+            persona.matricula = entrada;
+            entrada.addEventListener("input", (ev) => {
+              const propias = aMano.get(modelo()) || {};
+              if (ev.detail === PROGRAMA) delete propias[f.clave];
+              else propias[f.clave] = entrada.value;
+              aMano.set(modelo(), propias);
+            });
+          }
           cuadricula.appendChild(fila(F.etiquetaColumna(col.clave), entrada));
         }
         s.appendChild(tarjeta);
@@ -267,9 +364,102 @@
       return s;
     }
 
-    /** Firma: texto, o una persona de la lista de --firmas ({"imagen": "<persona>"}). */
+    const PROGRAMA = "programa"; // el «input» lo disparó el programa, no el usuario
+    const esAMano = (persona) => {
+      const m = persona.matricula.value;
+      return !!m.trim() && (aMano.get(modelo()) || {})[persona.fila] === m;
+    };
+
+    function ponerMatricula(persona, texto) {
+      if (persona.matricula.value === texto) return;
+      persona.matricula.value = texto;
+      persona.matricula.dispatchEvent(new CustomEvent("input", { detail: PROGRAMA }));
+    }
+
     /**
-     * Firma: texto, o una persona ({"imagen": "<persona>"}): de la lista de --firmas, una
+     * El nombre de una fila de firmas (Fase 14): el primer renglón, con la lista de firmas/; si la
+     * fila admite dos (REVISÓ), el segundo en su cuadro (texto libre). Al elegir se lee la
+     * matrícula (reglas en editor_personas.js). No se vuelve a dibujar el panel: se perdería el
+     * cursor al pasar al cuadro siguiente.
+     */
+    function entradaNombre(actual, celda, claves, escribir, persona) {
+      const E = raiz.EditorPersonas;
+      const P = raiz.EditorPanelPersonas;
+      const partes = E.partir(F.textoDeValor(actual));
+      let anterior = actual;
+      const caja = nodo("div", { class: "nombre-persona" });
+      const nombre = nodo("input", { type: "text", class: "nombre" });
+      nombre.value = partes.nombre;
+      nombre.title = "Elija a la persona (su carpeta en firmas/) o escriba el nombre. Celda «" + celda.ruta + "»";
+      const resto = nodo(celda.lineas_max > 1 ? "input" : "span", celda.lineas_max > 1 ? { type: "text", class: "segundo",
+        placeholder: "Segundo renglón (opcional)", "aria-label": "Segundo renglón" } : { hidden: "" });
+      resto.value = partes.resto;
+      const guardar = () => {
+        const v = E.unir(nombre.value, resto.value, anterior);
+        escribir(v);
+        if (v !== undefined) anterior = v;
+      };
+      let antes = { nombre: partes.nombre, resto: partes.resto };
+      let turno = 0;
+
+      /** Elegida (o escrita igual que una de la lista): `p`. Escrita y no está: `p` es null. */
+      async function cambioNombre(p) {
+        const previa = antes;
+        const mano = esAMano(persona);
+        if (p) nombre.value = p.nombre;
+        const r = E.alCambiarNombre(previa, { nombre: nombre.value, resto: resto.value, matricula: persona.matricula.value }, mano);
+        resto.value = r.resto;
+        guardar();
+        // Antes de preguntar al servidor: que nunca quede, ni un momento, la de otra persona.
+        ponerMatricula(persona, r.matricula);
+        antes = { nombre: nombre.value, resto: resto.value };
+        const t = ++turno;
+        let leida = { matricula: null, problema: null };
+        if (p) {
+          try {
+            leida = await P.matricula(p.nombre);
+          } catch (err) {
+            leida.problema = "No se pudo leer la matrícula de " + p.nombre + ": " + err.message;
+          }
+        }
+        // Mientras tanto cambió la hoja, el nombre o la matrícula: lo último que hizo el usuario manda.
+        if (t !== turno || !nombre.isConnected || (p && nombre.value !== p.nombre) || persona.matricula.value !== r.matricula) return;
+        const partesAviso = [];
+        if (leida.problema) partesAviso.push(leida.problema);
+        if (leida.matricula && E.ponerLeida(previa, nombre.value, r.matricula, mano)) {
+          if (r.matricula.trim() && E.limpiar(r.matricula) !== leida.matricula) {
+            partesAviso.push("La matrícula «" + E.limpiar(r.matricula) + "» se cambió por la de " + p.nombre + ".");
+          }
+          ponerMatricula(persona, leida.matricula);
+        } else if (r.quitada) {
+          partesAviso.push("Se quitó la matrícula «" + r.quitada + "»: era de " + E.limpiar(previa.nombre) + ".");
+        }
+        if (p && !leida.matricula && !leida.problema) partesAviso.push(p.nombre + " no tiene matricula.txt: escríbala a mano.");
+        if (partesAviso.length) raiz.EditorUI.mensaje(partesAviso.join(" "), "aviso");
+      }
+
+      resto.addEventListener("input", () => { guardar(); antes.resto = resto.value; });
+      marcables.push({ nodo: nombre, claves });
+      const caja1 = nodo("div", { class: "con-lista" });
+      caja1.appendChild(nombre);
+      caja.append(caja1, resto);
+      if (P) {
+        P.desplegar(nombre, caja1, {
+          escribio: guardar,
+          elegir: (p) => { cambioNombre(p); },
+          terminar: () => {
+            // Sin lista (sin servidor) el nombre es un texto más.
+            if (persona.matricula && P.lista() && nombre.value !== antes.nombre) cambioNombre(E.buscar(P.lista(), nombre.value));
+          },
+        });
+      } else {
+        nombre.addEventListener("input", guardar);
+      }
+      return caja;
+    }
+
+    /**
+     * Firma: texto, o una persona ({"imagen": "<persona>"}): de la lista de firmas/, una
      * «Persona nueva…» escrita a mano, o la que se guarde con «Cargar firma…» (4.3b2). La lista
      * de la sesión suma las personas nuevas; las imágenes nunca pasan por aquí.
      */
@@ -281,7 +471,7 @@
       modo.value = imagen || nuevas.has(fila) ? "persona" : "texto";
       modo.addEventListener("change", () => {
         nuevas.delete(fila);
-        if (modo.value === "persona" && sesion.length) escribir({ imagen: sesion[0] });
+        if (modo.value === "persona" && conFirma().length) escribir({ imagen: conFirma()[0] });
         else if (modo.value === "persona") nuevas.add(fila); // sin lista: se escribe el nombre
         else escribir(undefined);
         pintar();
@@ -293,12 +483,18 @@
         caja.appendChild(entradaPersonaNueva(fila, claves, escribir));
       } else {
         const lista = nodo("select", { title: "Persona: su carpeta en firmas/ (la imagen no está en el editor)" });
-        const nombres = sesion.slice();
-        if (!nombres.includes(actual.imagen)) nombres.unshift(actual.imagen);
-        for (const p of nombres) {
-          lista.appendChild(nodo("option", { value: p }, sesion.includes(p) ? p : p + " (no está en la lista)"));
-        }
-        lista.appendChild(nodo("option", { value: NUEVA }, "Persona nueva…"));
+        const llenar = () => {
+          const elegida = lista.value || actual.imagen;
+          const sesion = conFirma();
+          const nombres = sesion.slice();
+          if (!nombres.includes(elegida)) nombres.unshift(elegida);
+          lista.replaceChildren(...nombres.map((p) => nodo("option", { value: p },
+            sesion.includes(p) || !listaPersonas() ? p : p + " (no está en la lista)")),
+            nodo("option", { value: NUEVA }, "Persona nueva…"));
+          lista.value = elegida;
+        };
+        llenar();
+        lista.addEventListener("focus", llenar);
         lista.value = actual.imagen;
         lista.addEventListener("change", () => {
           if (lista.value === NUEVA) {
@@ -317,7 +513,7 @@
         fila: F.etiquetaFilaFirma(fila),
         persona: imagen ? actual.imagen.split("/")[0] : "",
         alUsar: (persona) => {
-          if (!sesion.includes(persona)) sesion.push(persona);
+          if (!deSesion.includes(persona)) deSesion.push(persona);
           nuevas.delete(fila);
           escribir({ imagen: persona });
           pintar();
@@ -336,7 +532,7 @@
         entrada.classList.toggle("invalido", !!problema);
         entrada.title = problema || "Persona nueva: componer buscará firmas/" + entrada.value + "/firma.png";
         if (problema) return;
-        if (!sesion.includes(entrada.value)) sesion.push(entrada.value);
+        if (!deSesion.includes(entrada.value)) deSesion.push(entrada.value);
         nuevas.delete(fila);
         escribir({ imagen: entrada.value });
         pintar();
@@ -353,9 +549,6 @@
           " archivo(s), " + c.grupos + " grupo(s)."
         : "Notas típicas: no se cargó ninguna carpeta (use --notas al generar el editor)."));
       s.appendChild(nodo("div", { class: "medida" }, "Símbolos de convenciones: " + DATOS.simbolos.length + "."));
-      s.appendChild(nodo("div", { class: "medida" }, PERSONAS
-        ? "Personas con firma: " + PERSONAS.length + " (solo el nombre; las imágenes no están en el editor)."
-        : "Personas con firma: no se cargó ninguna carpeta (use --firmas)."));
       if (DATOS.proyecto) {
         s.appendChild(nodo("div", { class: "medida" }, "Proyecto" + (DATOS.proyecto.nombre ? " «" + DATOS.proyecto.nombre + "»" : "") +
           ": prellena los planos nuevos."));
@@ -370,7 +563,7 @@
     // -------------------------------------------------------------------------------------
 
     function validacion() {
-      return F.validarRotulo(R.serializar(modelo()), DEF, FUENTE, PERSONAS);
+      return F.validarRotulo(R.serializar(modelo()), DEF, FUENTE, listaPersonas() && conFirma());
     }
 
     /** Calculados, marcas rojas y lista de problemas (sin volver a dibujar los formularios). */
@@ -385,6 +578,12 @@
           entrada.value = F.escalaComun(opciones.escalas());
         }
         entrada.placeholder = "(vacía)";
+      }
+      for (const [nombre, entrada] of Object.entries(calculadosAMano)) {
+        if (DEF.campos[nombre].calculado === "escala_comun") {
+          const calculada = F.escalaComun(opciones.escalas());
+          entrada.placeholder = calculada ? calculada + " (calculada)" : "(vacía)";
+        }
       }
       const v = validacion();
       // Mensajes junto al campo: debajo de la fila, o al pie de la tarjeta (revisiones, firmas).
@@ -422,16 +621,27 @@
     }
 
     function pintar() {
+      // El panel derecho no se desplaza al volver a dibujar (se devuelve al final).
+      const desplazable = panel.closest(".panel");
+      const arriba = desplazable ? desplazable.scrollTop : 0;
       marcables = [];
       cajasJunto = new Map();
       calculados = {};
+      calculadosAMano = {};
       crecientes = [];
       if (!DATOS || !DEF) {
         panel.replaceChildren(nodo("div", { class: "vacio" }, "El formato no tiene sección de rótulo."));
         cajaProblemas = null;
         return;
       }
-      const partes = [seccionDatos(), seccionRevisiones(), seccionFirmas()].filter(Boolean);
+      const partes = bloquesEnOrden();
+      if (raiz.EditorPanelCopiarRotulo && opciones.varias && opciones.varias()) {
+        const copiar = nodo("button", { type: "button", id: "btn-copiar-rotulo" }, "Copiar el rótulo a todas las hojas…");
+        copiar.title = "Copia lo del proyecto (no el título del plano, las convenciones ni los números). Pide confirmación.";
+        copiar.addEventListener("click", () => raiz.EditorPanelCopiarRotulo.abrir());
+        partes.unshift(nodo("div", { class: "botones" }));
+        partes[0].appendChild(copiar);
+      }
       const conserva = R.noRepresentable(modelo());
       if (conserva.length) {
         const s = seccion("Se conserva sin editar", true);
@@ -445,6 +655,7 @@
       panel.replaceChildren(...partes);
       for (const caja of crecientes) crecer(caja, 6);
       refrescar();
+      if (desplazable) desplazable.scrollTop = arriba;
     }
 
     return { pintar, refrescar, validacion };

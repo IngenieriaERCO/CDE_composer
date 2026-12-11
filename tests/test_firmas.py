@@ -252,13 +252,13 @@ def test_todos_los_problemas_juntos(entorno):
 
 @requiere_arial
 def test_persona_con_tildes_espacios_y_mayusculas(entorno):
-    garabato(entorno / "firmas" / "Luis Ángel Núñez" / "firma.png", semilla=7)
-    garabato(entorno / "firmas" / "Luis Ángel Núñez" / "corta.png", ancho_px=300, alto_px=100)
-    r = componer_plano(_plano(entorno, {"dibujo": {"firma": {"imagen": "Luis Ángel Núñez"}},
-                                        "diseno": {"firma": {"imagen": "luis ángel NÚÑEZ/CORTA"}}}),
+    garabato(entorno / "firmas" / "Líber Álamo Peñón" / "firma.png", semilla=7)
+    garabato(entorno / "firmas" / "Líber Álamo Peñón" / "corta.png", ancho_px=300, alto_px=100)
+    r = componer_plano(_plano(entorno, {"dibujo": {"firma": {"imagen": "Líber Álamo Peñón"}},
+                                        "diseno": {"firma": {"imagen": "líber álamo PEÑÓN/CORTA"}}}),
                        entorno / "p.pdf")
     dibujo, diseno = r.firmas
-    assert dibujo.archivo.name == "firma.png" and dibujo.archivo.parent.name == "Luis Ángel Núñez"
+    assert dibujo.archivo.name == "firma.png" and dibujo.archivo.parent.name == "Líber Álamo Peñón"
     assert diseno.archivo.name == "corta.png"  # la variante, sin distinguir mayúsculas (Windows)
     assert (diseno.ancho_px, diseno.alto_px) == (300, 100)
 

@@ -5,6 +5,11 @@ Exportador Vectorial, sin abrir AutoCAD.
 
 ## Instalación (Windows, PowerShell)
 
+Para instalar todo en otro PC (este repositorio, el Exportador `CDE_Extractor`, los archivos de
+ERCO que no están en git y cómo conectarlos), siga
+[docs/instalacion_y_uso.md](docs/instalacion_y_uso.md) (versión corta para quien no programa, como lista para
+ir marcando: [docs/instalar_paso_a_paso.md](docs/instalar_paso_a_paso.md)). En resumen, para el Componedor:
+
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -16,7 +21,10 @@ python -m pip install -e ".[dev]"
 
 1. **`Abrir editor.bat`**: genera el editor con las rutas de `componedor.json` y lo abre en el
    navegador con un **servidor local** (solo en esta computadora, `127.0.0.1`) que habilita
-   **«Cargar DXF»**. Deje abierta esa ventana negra mientras usa el editor: al cerrarla se apaga
+   **«Cargar DXF»** y **«Cargar ortofoto»** (un GeoTIFF de fondo, detrás de los detalles; ver
+   [docs/editor.md](docs/editor.md#2g-ortofoto-de-fondo-con-servidor-local)) y **«Cargar imagen
+   de localización»** (un PNG o JPG de QGIS para el recuadro LOCALIZACIÓN del rótulo; ver
+   [docs/editor.md](docs/editor.md#2h-imagen-de-localización-con-servidor-local)). Deje abierta esa ventana negra mientras usa el editor: al cerrarla se apaga
    el servidor. Si el servidor no puede arrancar, el `.bat` abre el editor sin servidor, como
    antes. Arme el plano y guarde el `plano.json` en `editor\` (al lado de `editor.html`) o en
    `planos\`: las dos carpetas están al mismo nivel, así que el plano funciona en cualquiera.
@@ -30,23 +38,42 @@ editor nunca borra los `plano.json` que usted guardó.
 
 ## Carpetas de trabajo
 
-| Carpeta | Qué guarda | ¿Va a git? |
-|---|---|---|
-| `planos/` | sus `plano.json` | no (datos de ERCO) |
-| `editor/` | `editor.html`, el único archivo que genera el editor (todo va incrustado dentro) | no (se regenera) |
-| `resultados/` | los PDF que deja `Componer.bat` | no |
-| `firmas/<persona>/firma.png` | las firmas en imagen, una carpeta por persona | no (datos personales) |
-| `notas/<grupo>/*.txt` | el catálogo de notas típicas (cada subcarpeta es un grupo) | no, hasta que se decida |
-| `data/input` | paquetes del Exportador Vectorial (PDF + manifiesto) | no |
-| `data/pruebas` | paquetes y planos de prueba que se conservan (una prueba lee `planos/ejemplo_rotulo_v2.json`) | no |
-| `data/verificacion` | scripts y capturas de las verificaciones del editor en Edge | no |
-| `data/cache_exportador` | carpeta del trabajador del exportador («Cargar DXF») y los registros `trabajador.log`, `componedor.log` y `servidor.log` | no |
+Cada carpeta viene en git **con su `README.md`** (qué poner ahí y en qué formato), pero **sin su
+contenido**: eso es de ERCO o personal, y se pone en cada equipo.
 
-- `data/input`: los paquetes del Exportador Vectorial (PDF + manifiesto) que el editor ofrece
-  para armar el plano. Hoy son de prueba; en un proyecto real se cambia la ruta en
-  `componedor.json` (`editor.paquetes`).
-- `resultados/`: ahí deja `Componer.bat` el PDF de cada plano (`resultados\<nombre del plano>.pdf`).
-- `data/output` ya no se usa para los planos: lo reemplaza `resultados/`.
+| Carpeta | Qué guarda | Si falta |
+|---|---|---|
+| `formatos/` | `A1_ERCO.json` (en git) | el editor no abre |
+| `plantillas/` | `rotulo_A1_ERCO_v3.pdf`, el rótulo de ERCO (en git) | el editor no abre |
+| `simbolos/` | `indice.json` (en git); `biblioteca/<id>.pdf`, un PDF por símbolo | sin esos símbolos |
+| `firmas/<persona>/` | `matricula.txt` y, si hay, `firma.png` | — |
+| `notas/<grupo>/*.txt` | el catálogo de notas típicas | — |
+| `data/input/` | paquetes del exportador; `dxf/` (los de «Exportar»), `bloques/` (un DXF por bloque), `tablas/` (Excel), `ortofotos/`, `localizacion/` | — |
+| `data/cache_exportador/` | la carpeta del trabajador y sus registros | se crea sola |
+| `data/cache_editor/` | caché del editor: coherencia y miniatura de cada paquete que no cambió (`--sin-cache` o `COMPONEDOR_SIN_CACHE=1` para no usarla) | se crea sola |
+| `editor/` | `editor.html` (se regenera) y los planos que guarde ahí | se crea sola |
+| `planos/` | sus `plano.json` | — |
+| `resultados/` | los PDF de `Componer.bat` | se crea sola |
+| `_para_borrar/` | lo reemplazado, hasta que usted lo borre | se crea sola |
+
+`data/pruebas/` y `data/verificacion/` son del desarrollo y no van a git.
+
+**`revisar-instalacion`** dice qué falta en este equipo (solo lee; `Abrir editor.bat` lo corre
+primero y, si falta algo que impide abrir el editor, lo dice y se detiene):
+
+```powershell
+python -m componedor.cli revisar-instalacion --config componedor.json
+```
+
+La plantilla del rótulo (`plantillas/rotulo_A1_ERCO_v3.pdf`) sí va en git.
+
+**Ajustes de este equipo**: `componedor.local.json`, al lado de `componedor.json` y fuera de git.
+Lleva solo lo que cambia aquí y se mezcla encima, clave por clave. Por ejemplo, la ruta del
+exportador (su `.venv\Scripts` no suele estar en el PATH):
+
+```json
+{"exportador": {"comando": "C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe"}}
+```
 
 ## Configuración (`componedor.json`)
 
@@ -57,24 +84,54 @@ componer siempre con el mismo formato. Las rutas son relativas a la carpeta del 
 {
   "version": 1,
   "formato": "formatos/A1_ERCO.json",
+  "carpeta_simbolos": "simbolos",
+  "margen_detalle_mm": 1,
   "editor": {"paquetes": "data/input", "salida": "editor", "notas": "notas",
              "firmas": "firmas", "proyecto": null},
   "componer": {"resultados": "resultados"},
-  "exportador": {"comando": "cde-exporter", "trabajo": "data/cache_exportador", "margen_mm": 5}
+  "exportador": {"comando": "cde-exporter", "trabajo": "data/cache_exportador", "margen_mm": 5},
+  "ortofoto": {"ppp": 300, "calidad_jpeg": 85}
 }
 ```
 
 `formato`, `editor.paquetes`, `editor.salida` y `componer.resultados` son obligatorios;
-`notas`, `firmas` y `proyecto` son opcionales (`null` = no se usa). Una clave mal escrita o una
-ruta que no existe es error, y se listan todos los problemas juntos.
+`notas`, `firmas` y `proyecto` son opcionales (`null` = no se usa). `carpeta_simbolos`
+(opcional) es la carpeta de la biblioteca de símbolos de convenciones (`indice.json` y
+`biblioteca/<id>.pdf`), para el editor y para `componer`; sin ella, la del formato. Una clave mal
+escrita o una ruta que no existe es error, y se listan todos los problemas juntos.
+
+`margen_detalle_mm` (opcional, **1 mm**, de 0 a 50) es el **borde blanco que queda en la hoja
+alrededor del dibujo de cada detalle**. El Exportador entrega cada página con 5 mm de margen
+(`exportador.margen_mm`); al componer, la página se **recorta** a su dibujo más este margen
+(sigue siendo vector, no hay que volver a exportar) y la ortofoto se corta igual. Lo que debe
+caber en el área de dibujo, y lo que el editor marca en rojo si no cabe, es eso: el dibujo y el
+margen. Cada detalle puede llevar el suyo («Margen (mm)» en el panel Selección; en el plano.json,
+`margen_mm`). Con 0 mm el corte cae justo en el borde del dibujo (media línea del borde puede
+quedar fuera).
 
 La sección `exportador` es opcional: sin ella el editor funciona igual, pero sin «Cargar DXF».
 `comando` es el comando del Exportador Vectorial (o una lista `[programa, argumentos…]`);
 `trabajo`, la carpeta del trabajador (se crea); `margen_mm`, el margen de página con que se
-exportará (por defecto 5 mm); `cache_previas_mb` (opcional), el tope de la caché de vistas previas
+exportará (por defecto 5 mm; en la hoja se recorta a `margen_detalle_mm`); `cache_previas_mb` (opcional), el tope de la caché de vistas previas
 del trabajador (por defecto, el suyo: 500 MB); `paquetes` (opcional, `data/input/dxf`), dónde
-publica «Exportar»; `para_borrar` (opcional, `_para_borrar`), adónde se mueven los paquetes viejos.
-Ver [docs/servidor_editor.md](docs/servidor_editor.md).
+publica «Exportar»; `para_borrar` (opcional, `_para_borrar`), adónde se mueven los paquetes viejos;
+`anonimos_min_entidades` (opcional, 100), cuántas entidades visibles debe dibujar un bloque
+anónimo `*U` para ofrecerlo en «Anónimos (opcionales)»; `estilo_impresion` (opcional,
+`CTB_ERCO_V2.ctb`, la CTB oficial de ERCO; `null`: sin CTB), la tabla elegida al abrir el editor;
+viene con el Exportador (`cde_exporter/cad/ctb/`) y el Componedor la toma de ahí sin configurar
+nada; si falta, revisar-instalacion dice qué archivo falta y dónde ponerlo, y el editor no se abre;
+`carpeta_ctb` (opcional), solo para usar tablas de otra carpeta; e `imprimir_transparencia`
+(opcional, `true`; hoy `false`: no se dibujan los rellenos con transparencia del 80 % o más).
+Ver [docs/servidor_editor.md](docs/servidor_editor.md) y
+[docs/editor.md](docs/editor.md#estilo-de-impresión-ctb-y-transparencia).
+
+La sección `ortofoto` es opcional (sin ella, los mismos valores): `ppp` (de 72 a 1200) es la
+resolución con que va la ortofoto en el PDF, en píxeles por pulgada de papel, y `calidad_jpeg`
+(de 1 a 100), su calidad. `componer --config` (y `Componer.bat`) las usa; sin `--config`, 300 y
+85; `cuadricula_intervalo_m` (50) es el intervalo por defecto de la cuadrícula de
+coordenadas. Al componer con la ortofoto original, `componer` deja una **copia reducida** en
+`<nombre del plano>_ortofoto/`, al lado del plano.json, para poder volver a componerlo sin el
+original (ver [docs/formato_plano.md](docs/formato_plano.md#ortofoto-de-fondo-versión-4)).
 
 ## Comandos
 
@@ -91,13 +148,19 @@ papel (origen en la esquina inferior izquierda de la hoja, Y hacia arriba).
 | `paquetes` | Localiza los paquetes del exportador en una carpeta y dice si están completos; con `--verificar`, agrega integridad (bytes, SHA-256, que abra, una página) y coherencia (geometría del manifiesto contra el PDF, escala física garantizada). |
 | `verificar-paquete` | Muestra todas las comprobaciones de integridad y coherencia de un paquete y «RESULTADO: PASA / FALLA». |
 | `inventario` | Lista los detalles de una carpeta: aceptados o rechazados (con motivos), tamaños, si caben en la zona y escala sugerida. |
-| `componer` | Compone un plano con varios detalles a partir de un `plano.json`: detalles, textos del rótulo, etiquetas «ESC: 1:N» y rosa de los vientos (ver [docs/formato_plano.md](docs/formato_plano.md)). Con `--config componedor.json`, usa ese formato y deja el PDF en `resultados/`; con `--codigo-avisos`, termina con código 3 si hubo advertencias. |
+| `componer` | Compone un plano con varios detalles a partir de un `plano.json` (o, con el índice `<proyecto>.hojas.json`, todas las hojas en un PDF): detalles, textos del rótulo, etiquetas «ESC: 1:N» y rosa de los vientos (ver [docs/formato_plano.md](docs/formato_plano.md)). Con `--config componedor.json`, usa ese formato y deja el PDF en `resultados/`; con `--codigo-avisos`, termina con código 3 si hubo advertencias. |
+| `leer-tabla` | Lee una tabla de Excel como la pondría en el plano: rango, tamaño, celdas y avisos. `--hoja`, `--rango`. |
+| `tabla-pdf` | Dibuja una tabla de Excel en un PDF (`--ancho-mm`), igual que saldrá en el plano. |
+| `convertir-rosa` | Convierte el DXF de la rosa de 8 puntas en la geometría que usa el plano (`--salida formatos/rosa_8_puntas.json`): enderezada, centrada, con las letras como contornos de la Bodoni (`--fuente`). Se hace una vez; el DXF no va a git. |
+| `revisar-instalacion` | Dice qué le falta a este equipo para abrir el editor y componer (solo lee). Lo usa `Abrir editor.bat`. |
 | `editor` | Genera `editor.html`, un editor visual de planos de un solo archivo (arrastrar detalles y la rosa, y guardar el plano.json). Con `--config componedor.json` toma todas las rutas del archivo. Ver [docs/editor.md](docs/editor.md). |
 | `servidor` | Abre ese `editor.html` desde un servidor local (solo `127.0.0.1`, con token) que habilita «Cargar DXF» con el trabajador del exportador (`cde-exporter worker`). Solo `--config componedor.json`; `--no-abrir`, `--puerto`, `--inactividad-min`. Lo usa `Abrir editor.bat`. Ver [docs/servidor_editor.md](docs/servidor_editor.md). |
 | `preparar-editor` | Deja por separado los datos e imágenes que el editor lleva incrustados (`editor_datos.json`, `plantilla.png`, `plantilla.svg`, `rosa.png`, miniaturas y símbolos), para revisarlos (ver [docs/formato_editor_datos.md](docs/formato_editor_datos.md)). |
 | `crear-plantilla-v3` | Crea `plantillas/rotulo_A1_ERCO_v3.pdf` desde la v2 (que no se toca): sin la fila DISEÑADOR \| REVISOR y con el logo centrado. Ver «Rótulo (plantilla)». |
 | `detectar-elementos` | Mide los elementos fijos de la plantilla dentro del área de dibujo (la rosa de los vientos) y genera un PDF de verificación. |
-| `extraer-simbolos` | Arma la biblioteca de símbolos de CONVENCIONES (vector) desde la leyenda de un plano real: `simbolos/convenciones_erco.pdf` (no se versiona) e `indice.json`. |
+| `extraer-simbolos` | Arma la biblioteca de símbolos de CONVENCIONES (vector, versión 2) desde la leyenda de un plano real: un PDF por símbolo en `simbolos/biblioteca/<id>.pdf` (no se versionan) e `indice.json`. |
+| `recortar-simbolo` | Recorta una región de un DXF (`--ventana XMIN YMIN XMAX YMAX`, en coordenadas CAD) con el Exportador Vectorial y la guarda como símbolo de convenciones: literal, como una captura (vector, recto, con su texto como trazos), a la escala exacta que llena la casilla. Si trae texto, avisa la altura de la letra más pequeña en mm de papel («probablemente ilegible» por debajo de 0,8 mm), sin bloquear; `--excluir-capas` (opcional) quita capas. Rechaza imágenes, máscara, entidades sin recortar, escala no garantizada y región vacía. Un `--id` que ya existe da error; con `--reemplazar`, el viejo se MUEVE a `_para_borrar/simbolos_<fecha>/`. Usa `--config componedor.json` (biblioteca, Exportador, CTB); `--indice` para probar en otra carpeta. |
+| `migrar-simbolos` | Pasa la biblioteca versión 1 (`convenciones_erco.pdf`, una página por símbolo) a la versión 2 sin cambiar ningún dibujo, y MUEVE el PDF viejo a `_para_borrar/simbolos_v1_<fecha>/`. `--config componedor.json` o `--indice`. |
 
 Ejemplos rápidos (uno por comando):
 
@@ -117,6 +180,9 @@ python -m componedor.cli editor data/input --formato formatos/A1_ERCO.json --sal
 python -m componedor.cli preparar-editor data/input --formato formatos/A1_ERCO.json --salida resultados/datos_editor
 python -m componedor.cli detectar-elementos --formato formatos/A1_ERCO.json --salida resultados/elementos_plantilla.pdf
 python -m componedor.cli extraer-simbolos "C:\...\plano_con_leyenda.pdf" --formato formatos/A1_ERCO.json
+python -m componedor.cli migrar-simbolos --config componedor.json
+python -m componedor.cli recortar-simbolo data/input/bloques/VIA_PLANTA.dxf --ventana 4705931.0 2201165.6 4705966.5 2201173.4 --id paneles_fila --descripcion "PANELES SOLARES" --config componedor.json --indice data/pruebas/simbolos_recorte/indice.json
+python -m componedor.cli convertir-rosa data/input/ROSA_VIENTOS.dxf --salida formatos/rosa_8_puntas.json --sobrescribir
 ```
 
 El contrato del paquete del exportador (PDF + TXT + manifiesto) está en
@@ -267,7 +333,8 @@ detalles son advertencias. El PDF se verifica antes de entregarlo (posición de 
 con una nota por línea y viñetas con «- », más notas adicionales; numeradas solas, con
 sangría francesa) y las
 **convenciones** (símbolos copiados como vector de la biblioteca `simbolos/`, que se arma una
-vez con `extraer-simbolos`, más su descripción) y, en la celda FIRMA, texto o una **imagen**
+vez con `extraer-simbolos`, más su descripción; o muestras de **línea** —color, grosor, continua
+o discontinua— y de **relleno** —color y opacidad— que se dibujan como vector) y, en la celda FIRMA, texto o una **imagen**
 (`{"imagen": "<persona>"}` → `firmas/<persona>/firma.png`, una carpeta por persona, fuera de
 git, con transparencia); ESCALA (`1:1.000` o
 `INDICADAS`) y REV. (la última letra de las revisiones) se calculan solos. Los textos se
@@ -288,17 +355,18 @@ python -m componedor.cli componer editor/plano.json --config componedor.json --s
 ```
 
 Sin `componedor.json`, las rutas se dan a mano (no se mezclan con `--config`):
-`editor data/input --formato formatos/A1_ERCO.json --salida editor --notas notas --firmas firmas
+`editor data/input --formato formatos/A1_ERCO.json --salida editor --notas notas
 --proyecto proyecto.json`.
 
 `editor.html` es un solo archivo (sin servidor, sin internet, sin librerías externas). Muestra
 en vivo las mismas advertencias que `componer`. Con los paquetes nuevos del exportador (sin
 fondo blanco) las miniaturas son transparentes y se ve lo mismo que saldrá en el PDF; la
-**Vista limpia** (botón o tecla V) oculta las ayudas de edición. La rosa de los vientos se
-arrastra como un detalle, se oculta con una casilla y se devuelve a su sitio con «Restaurar
-posición». El panel **Rótulo** tiene formularios para los campos del rótulo (título, No. PLANO,
+**Vista limpia** (botón o tecla V) oculta las ayudas de edición. La rosa de la hoja es la de
+cada detalle («Rosa de este detalle») o una suelta (panel «Rosas de 8 puntas»); la rosa de la
+plantilla ya no se edita: un plano u hoja nuevos la llevan oculta (`"rosa_vientos": {"visible":
+false}`) y un plano guardado conserva la suya, fija. El panel **Rótulo** tiene formularios para los campos del rótulo (título, No. PLANO,
 HOJA/DE, coordenadas…), las **revisiones** y las **firmas** (texto o una
-persona de la lista de `--firmas` o nueva; «Cargar firma…» recorta y limpia una imagen de la
+persona de la lista de `firmas/` o nueva; «Cargar firma…» recorta y limpia una imagen de la
 firma solo en el navegador y la guarda como `firmas/<persona>/firma.png`, sin incrustarla
 nunca), con calendario para las fechas (`dd/mm/aa`), ESCALA y REV.
 calculadas y validación en vivo con los mismos textos que `componer`. Cada texto del rótulo
@@ -313,8 +381,15 @@ viñetas; se guardan copiadas en `rotulo.notas.adicionales`.
 Abrir y guardar un plano sin tocar nada deja el plano.json idéntico; al editar, solo cambia lo
 editado. El panel **Convenciones** muestra los símbolos del índice como miniaturas con
 casillas, y la lista del plano con la casilla de la leyenda de cada uno (columna y fila, en
-vivo), subir/bajar/quitar y descripción editable (tope de 24). De las firmas solo llegan los
-**nombres** de las personas: las imágenes nunca se incrustan.
+vivo), subir/bajar/quitar y descripción editable (tope de 24), y los botones **+ Línea** y
+**+ Relleno** para muestras con su color, grosor, trazo u opacidad. **Sacar convención de la hoja**
+(arriba del panel) guarda como símbolo nuevo lo que se ve en un rectángulo de la hoja: cursor en cruz,
+se arrastra el rectángulo (con su medida en mm; Esc cancela) y sale una vista previa con avisos (trazos
+y palabras cortados por el borde, ortofoto omitida, letra pequeña), el id y la descripción. Se guarda
+literal y en vector; un bloque sin exportar o una imagen dentro del rectángulo no se aceptan. Para
+probar sin tocar `simbolos/`, abrir el editor con la variable `COMPONEDOR_SIMBOLOS_PRUEBA` apuntando a
+otra carpeta (la primera vez copia la biblioteca real). Nada de `firmas/` se
+incrusta: los nombres y la matrícula (`firmas/<persona>/matricula.txt`) los da el servidor local.
 Con la casilla **Vista previa del rótulo**, el lienzo dibuja en su sitio los textos del rótulo,
 las notas numeradas, los símbolos de convenciones, las etiquetas «ESC: 1:N» y la caja de cada
 firma en imagen, con las mismas posiciones y alturas que `componer`. Un campo que no cabe no se
@@ -344,6 +419,60 @@ Cada paquete se verifica (`importar_paquete` y que sea el pedido) y el bloque pa
 detalle normal, puesto por el centro CAD. Lo ya publicado se reutiliza; los paquetes viejos que
 se reemplazan se mueven a `_para_borrar/`.
 
+**Varias hojas en un proyecto** (plano versión 8, como layouts de un DWG): una pestaña por hoja
+bajo la barra del editor; se cambia de hoja al instante, sin guardar ni preguntar. «+» crea la
+hoja siguiente con el mismo rótulo (sin título); doble clic renombra; ◀ ▶ mueven; Duplicar y
+Borrar. Hoja, De y No. PLANO salen solos de la posición (…-PL-106 → …-PL-107). **Guardar plano**
+escribe un solo archivo con todas las hojas, y arrastrarlo a `Componer.bat` da
+`resultados/<archivo>.pdf` con todas las planchas. Un plano viejo se abre como una hoja y al
+guardar se propone `<nombre>_proyecto.json`. **«Exportar todas las hojas»** exporta los
+borradores de todas las hojas de una vez (una barra con Cancelar; si uno falla, sigue y da la lista
+al final). Con el servidor, una **copia automática** cada minuto (`editor/<proyecto>.autoguardado.json`)
+que se ofrece recuperar si el editor se cerró sin guardar y se borra al guardar. Ver
+[docs/editor.md](docs/editor.md).
+**Componer el proyecto**: arrastre el índice `<proyecto>.hojas.json` a `Componer.bat` y sale UN PDF
+con todas las hojas, una por página, en orden: `resultados/<proyecto>_proyecto.pdf`. Si una hoja
+falla no sale nada, y el mensaje dice todas las que fallaron. Ver
+[docs/formato_plano.md](docs/formato_plano.md#componer-el-proyecto-entero).
+
+**Mostrar escala**: en el panel Selección, cada detalle tiene el casillero «Mostrar escala»; desmarcado, no se escribe su «ESC: 1:N» (ni en el editor ni en el PDF), para los dibujos que ya traen su escala escrita. Una zona con su «ESC 1:N» leído, exportada a esa escala, empieza desmarcada.
+
+**Ventana de un detalle (pan y giro)**: en el panel Selección, «Giro (°)» con decimales y la manija
+redonda (Shift: de 5 en 5°) giran el dibujo dentro de un recuadro fijo; Ctrl + arrastrar mueve el dibujo
+dentro (pan); «Otra ventana de este detalle» usa el mismo paquete otra vez (en el PDF va una sola vez). El
+título y el «ESC» siguen horizontales. Con «Usar ortofoto», la foto y la cuadrícula giran con el dibujo y se
+recortan al recuadro (las etiquetas de coordenadas, horizontales, por fuera). Un proyecto con ventanas se guarda como versión 10. Ver
+[docs/editor.md](docs/editor.md).
+
+Un bloque de «Agregar bloque» también se puede girar **antes de exportar** (Giro, manija, Ctrl + arrastrar,
+«Ajustar recuadro» con 8 tiradores, «Rosa de este detalle»); «0°» o «Quitar ventana» lo vuelven pendiente
+normal. Al exportar se exporta la región recta del dibujo que cubre el recuadro con ese giro. Mientras hay un
+pendiente girado el proyecto se guarda como versión 11 (al exportarlo vuelve a la 10). Las teclas + y − cambian
+la escala con el recuadro fijo.
+
+**Deshacer y rehacer**: Ctrl+Z deshace lo último que cambió el plano (mover, escala, giro, recuadro, rótulo,
+tablas, hojas, quitar…); Ctrl+Y o Ctrl+Shift+Z lo rehace. Guarda hasta 100 pasos; lo que no es del plano
+(zoom, selección, paneles) no cuenta. Dentro de un campo de texto, Ctrl+Z deshace lo escrito en el campo. Lo
+que ya está en disco no se deshace: deshacer un «Exportar» devuelve el bloque a pendiente y su paquete queda
+publicado; si al volver a exportar un paquete viejo pasa a `_para_borrar`, no se puede deshacer más atrás de
+ese momento (el editor lo dice). Abrir otro plano empieza el historial de cero.
+
+**Agregar tabla** (con `Abrir editor.bat`): una tabla de Excel de `carpeta_tablas` (`data/input/tablas`,
+sin los `000_`), con vista previa, otra hoja u otro rango (arrastrando sobre la hoja con sus letras y
+números, o escribiéndolo; «Cambiar rango…» después); en la hoja se mueve y se agranda o achica
+(el alto sigue la proporción del Excel). En el PDF es vector, con Arial Narrow. Un plano con tablas se
+guarda como versión 9. Ver [docs/editor.md](docs/editor.md). Comandos de revisión: `leer-tabla` y
+`tabla-pdf`.
+
+**Agregar bloque** (con `Abrir editor.bat`): un DXF por bloque, de `carpeta_bloques`
+(componedor.json), completo en la hoja y con la escala leída del dibujo; «Ajustar recuadro» deja ver
+más o menos del dibujo sin cambiar la escala, también hacia afuera hasta el borde del área de dibujo (con
+ortofoto, ahí se ve la foto) (ver [docs/editor.md](docs/editor.md)). Con `"modelspace": false` no se muestran «Cargar DXF» ni la
+lista de bloques.
+
+**Planos con zonas del Model Space** (flujo viejo): se abren y se exportan con «Cargar ese DXF…»; el cuadro
+para dibujar zonas nuevas se retiró. Ver [docs/servidor_editor.md](docs/servidor_editor.md).
+
 ### Elementos fijos de la plantilla y datos del editor
 
 El rótulo v2 trae un elemento dentro del área de dibujo: la rosa de los vientos. Se declara
@@ -367,17 +496,26 @@ línea (marco 0,5 mm, guías 0,13 mm) y, opcionalmente:
 - `"plantilla"`: ruta del PDF del rótulo, relativa a la carpeta del JSON
   (`"../plantillas/rotulo_A1_ERCO_v3.pdf"`, generada con `crear-plantilla-v3`);
 - `"elementos_plantilla"`: elementos fijos medidos dentro del área de dibujo (la rosa);
+- `"rosa_detalle"`: la geometría de las rosas de 8 puntas que se ponen en la hoja (proyecto versión 10,
+  `"rosas"`), relativa a la carpeta del JSON (`"rosa_8_puntas.json"`, generada con `convertir-rosa`);
 - `"rotulo"`: los campos de texto del rótulo (celda en mm, alineación, altura de texto,
   líneas, valor por defecto o calculado), las notas, la rejilla de convenciones con la ruta de
   la biblioteca de símbolos (`../simbolos/indice.json`), los `campos_retirados` (campos que
   el rótulo ya no tiene, hoy `disenador` y `revisor`: un plano viejo que los traiga se compone
-  igual, se ignoran con un solo aviso) y la fuente
+  igual, se ignoran con un solo aviso), el recuadro de la imagen de localización (tipo
+  `"imagen"`: `rect_mm`, `ppp` 300 y `campo_escala`) y la fuente
   (`C:/Windows/Fonts/arial.ttf`). Esquema versionado y validado: campos desconocidos, celdas
   fuera del rótulo o traslapadas son error.
 
-`simbolos/indice.json` (se versiona) lista los símbolos de convenciones (id, descripción por
-defecto, caja y trazos medidos); `simbolos/convenciones_erco.pdf` (no se versiona: sale de un
-plano de ERCO) los trae como vectores, uno por página. Se generan con `extraer-simbolos`.
+`simbolos/indice.json` (versión 2, se versiona) lista los símbolos de convenciones: id,
+descripción por defecto, tipo (`vector`), tamaño, margen, trazos, opacidad, origen (de qué plano
+y casilla salió) y fecha. `simbolos/biblioteca/<id>.pdf` (no se versionan: salen de planos de
+ERCO) trae cada símbolo como vector, un PDF por símbolo. Se generan con `extraer-simbolos` o, uno
+por uno desde una región de un DXF, con `recortar-simbolo` (origen `"clase": "dxf_zona"`: DXF, sha256,
+ventana, escala, capas excluidas y CTB; es una foto del momento), o desde la hoja con «Sacar convención de
+la hoja» del editor (origen `"clase": "hoja_region"`: plano, hoja y rectángulo en mm); una
+biblioteca versión 1 (`convenciones_erco.pdf`) se sigue leyendo y se pasa a la 2 con
+`migrar-simbolos`. Formato del índice: [docs/formato_plano.md](docs/formato_plano.md#biblioteca-de-símbolos-versión-2-subfase-9b).
 
 Al cargarlo se valida la geometría y que la plantilla exista; la fuente se comprueba al
 componer.

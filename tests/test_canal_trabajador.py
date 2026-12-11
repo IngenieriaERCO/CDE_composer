@@ -53,7 +53,7 @@ def test_el_trabajador_se_lanza_al_primer_pedido(canal, tmp_path):
     assert t.estado == TERMINADA and t.resultado["blocks"][0]["name"] == "B1"
     assert t.avance["percent"] == 100.0 and t.generacion == 1
     e = canal.estado()
-    assert e["estado"] == LISTO and e["listo"]["protocol_version"] == "1.0"
+    assert e["estado"] == LISTO and e["listo"]["protocol_version"] == "1.3"
     assert len(canal.lanzados) == 1
 
 
@@ -115,6 +115,28 @@ def test_cancelar_a_la_fuerza_si_no_se_nota_a_tiempo(canal, tmp_path):
     siguiente = esperar(cargar(canal, dxf_falso(tmp_path / "a.dxf")))
     assert siguiente.estado == TERMINADA and siguiente.generacion > t.generacion
     assert len(canal.lanzados) == 2
+
+
+def test_cancel_no_aceptado_no_mata_al_trabajador(tmp_path):
+    """El trabajador responde «no aceptado» (su respuesta ya venía en camino): el canal espera
+    a que la tarea termine sola y NO lo detiene a la fuerza (se perdería la sesión del DXF)."""
+    lanzados = []
+
+    def fabrica():
+        t = Trabajador(comando_falso("--cancel-no-aceptado"), tmp_path / "trabajo")
+        lanzados.append(t)
+        return t
+
+    c = Canal(fabrica, espera_cancelar_s=5)
+    try:
+        t = cargar(c, dxf_falso(tmp_path / "lenta.dxf", demora_s=0.3))
+        while t.id_pedido is None or t.avance.get("stage") != "read":
+            time.sleep(0.02)
+        assert c.cancelar(t.id)
+        assert esperar(t).estado == TERMINADA and not t.forzada
+        assert len(lanzados) == 1 and lanzados[0].vivo  # el mismo trabajador, con su sesión
+    finally:
+        c.cerrar()
 
 
 def test_dos_caidas_seguidas_detienen_el_canal(canal, tmp_path):

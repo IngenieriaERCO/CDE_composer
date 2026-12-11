@@ -15,6 +15,7 @@
     "convenciones": [672.4, 137.7, 828.3, 270.5],
     "cajetin": [672.4, 12.7, 828.3, 137.7]
   },
+  "rosa_detalle": "rosa_8_puntas.json",
   "elementos_plantilla": [
     {"nombre": "rosa_vientos", "rect_mm": [615.94, 25.21, 654.92, 64.21]}
   ],
@@ -30,9 +31,13 @@
     "carpeta_firmas": ["../firmas"],
     "formato_fecha": "dd/mm/aa",
     "campos_retirados": ["disenador", "revisor"],
+    "titulo_partido": "titulo",
+    "de_cada_hoja": ["convenciones", "no_plano", "hoja", "de"],
     "campos": {
       "localizacion_escala": {"tipo": "texto", "rect_mm": [809.4, 447.6, 827.4, 454.8],
                               "alinear": "izq", "altura_mm": 2.0, "por_defecto": "DEFINIR"},
+      "localizacion_imagen": {"tipo": "imagen", "rect_mm": [673.4, 455.8, 827.3, 570.2],
+                              "ppp": 300, "campo_escala": "localizacion_escala"},
       "este": {"tipo": "texto", "rect_mm": [715.6, 425.1, 749.5, 434.0],
                "alinear": "izq", "altura_mm": 2.0},
       "norte": {"tipo": "texto", "rect_mm": [794.6, 425.1, 827.4, 434.0],
@@ -84,13 +89,13 @@
         }
       },
       "hoja": {"tipo": "texto", "rect_mm": [812.9, 38.3, 827.4, 43.6],
-               "alinear": "centro", "altura_mm": 2.0},
+               "alinear": "centro", "altura_mm": 2.0, "automatico": "hoja_actual"},
       "de": {"tipo": "texto", "rect_mm": [812.9, 32.3, 827.4, 37.6],
-             "alinear": "centro", "altura_mm": 2.0},
+             "alinear": "centro", "altura_mm": 2.0, "automatico": "total_hojas"},
       "escala": {"tipo": "texto", "rect_mm": [803.4, 21.4, 827.4, 25.6],
                  "alinear": "centro", "altura_mm": 2.0, "calculado": "escala_comun"},
       "no_plano": {"tipo": "texto", "rect_mm": [690.9, 13.5, 807.0, 20.1],
-                   "alinear": "izq", "altura_mm": 2.5},
+                   "alinear": "izq", "altura_mm": 2.5, "automatico": "numero_siguiente"},
       "rev": {"tipo": "texto", "rect_mm": [818.2, 13.5, 827.4, 20.1],
               "alinear": "centro", "altura_mm": 2.5, "calculado": "ultima_revision"}
     }

@@ -14,6 +14,15 @@ if exist ".venv\Scripts\python.exe" (
   echo No se encontró .venv\Scripts\python.exe; se usa «python» del sistema.
   set "PY=python"
 )
+rem Primero, qué le falta a este equipo (solo lee). Si falta algo, lo dice y no sigue.
+"%PY%" -m componedor.cli revisar-instalacion --config componedor.json
+if errorlevel 1 (
+  echo.
+  echo Falta algo para abrir el editor: vea la lista de arriba.
+  pause
+  exit /b 1
+)
+echo.
 "%PY%" -m componedor.cli editor --config componedor.json --sobrescribir
 if errorlevel 1 (
   echo.

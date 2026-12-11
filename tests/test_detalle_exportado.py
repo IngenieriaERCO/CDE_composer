@@ -45,3 +45,22 @@ def test_misma_forma_que_el_catalogo(carpeta):
 
 def test_ruta_para_el_editor(tmp_path):
     assert ruta_para_el_editor(tmp_path / "data" / "x.json", tmp_path / "editor") == "../data/x.json"
+
+
+def test_ventana_del_recuadro_en_el_catalogo(carpeta):
+    """Con selection.window (bloque de «Agregar bloque»), el catálogo trae el recuadro en papel
+    (como limites_dibujo_mm); sin ella, null."""
+    import json
+
+    from conftest import X0_CAD, Y0_CAD
+    manifiesto = carpeta / "input" / "dxf" / "GUAMO" / "BLOQUE1_1-5000.manifest.json"
+    datos = json.loads(manifiesto.read_text(encoding="utf-8"))
+    # En la página (Y abajo): (10, 8, 250, 112) mm; la página mide 260 × 120.
+    datos["selection"] = {"window": [X0_CAD + (10 - 17.3) / 20, Y0_CAD + 6 + (18.7 - 112) / 20,
+                                     X0_CAD + (250 - 17.3) / 20, Y0_CAD + 6 + (18.7 - 8) / 20]}
+    manifiesto.write_text(json.dumps(datos), encoding="utf-8")
+    nuevo = detalle_para_editor(importar_paquete(manifiesto), "B", carpeta / "editor", ZONA_A1, max_px=50)
+    catalogo, _ = construir_datos_editor(carpeta / "input", carpeta / "formato.json", carpeta / "editor")
+    assert nuevo["ventana_mm"] == pytest.approx([10, 8, 250, 112])  # papel: Y arriba desde abajo
+    assert catalogo["detalles"][1]["ventana_mm"] == pytest.approx([10, 8, 250, 112])
+    assert catalogo["detalles"][0]["ventana_mm"] is None

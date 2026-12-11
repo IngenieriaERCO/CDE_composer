@@ -134,18 +134,6 @@
   }
 
   /**
-   * Reemplaza las notas adicionales (en el orden dado), conservando "archivos" y cualquier
-   * otra clave que traiga "notas". Lista vacía y nada más: quita "notas".
-   */
-  function cambiarNotasAdicionales(modelo, lista) {
-    const actual = esObjeto(valor(modelo, "notas")) ? valor(modelo, "notas") : {};
-    const nuevo = Object.assign({}, actual);
-    if (lista.length) nuevo.adicionales = lista.map(notaParaGuardar);
-    else delete nuevo.adicionales;
-    cambiar(modelo, "notas", Object.keys(nuevo).length ? nuevo : undefined);
-  }
-
-  /**
    * Plano NUEVO (sin rótulo de origen): pone `valores` (campo -> valor, p. ej. los de
    * proyecto.json) como cambios, así quedan COPIADOS en el plano al guardar. En un plano
    * abierto no hace nada: lo que trae el plano manda. Devuelve los campos que puso.
@@ -221,7 +209,6 @@
     normalizarNota,
     notaParaGuardar,
     notas,
-    cambiarNotasAdicionales,
     prellenar,
     noRepresentable,
     resumenCatalogo,

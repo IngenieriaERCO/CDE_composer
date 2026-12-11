@@ -34,6 +34,25 @@ def _textos(preparado) -> dict[str, list[str]]:
     return {t.ruta: [l.texto for l in t.lineas] for t in preparado.textos}
 
 
+@requiere_arial
+@pytest.mark.parametrize("escrita, escalas, sale", [
+    ("INDICADA", [200.0], "INDICADA"),  # lo escrito manda aunque todos sean 1:200 (plano de la vía, R5)
+    ("INDICADA", [105.0, 70.0], "INDICADA"),
+    ("", [200.0], "1:200"),  # vacía: la calculada
+    (None, [50.0, 100.0], "INDICADAS"),
+])
+def test_escala_escrita_a_mano_manda(definicion, fuente, escrita, escalas, sale):
+    p = preparar_rotulo(definicion, {"escala": escrita}, escalas, fuente)
+    assert _textos(p)["escala"] == [sale] and p.valores["escala"] == sale
+
+
+@requiere_arial
+def test_rev_escrita_a_mano_sigue_siendo_error(definicion, fuente):
+    with pytest.raises(RotuloInvalido) as e:
+        preparar_rotulo(definicion, {"rev": "B"}, [50.0], fuente)
+    assert "rotulo.rev: se calcula automáticamente" in str(e.value)
+
+
 def test_escala_comun_e_indicadas():
     assert escala_comun([50.0, 50.0]) == "1:50"
     assert escala_comun([1000.0]) == "1:1.000"
@@ -71,7 +90,7 @@ def test_valores_simples_tablas_y_calculados(definicion, fuente):
             {"ver": "B", "fecha": "2026-11-06", "descripcion": "AJUSTE"},
             {"ver": "0", "fecha": "2026-10-01", "descripcion": "EMISIÓN"},
         ],
-        "firmas": {"reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR)"], "fecha": "2026-11-06"},
+        "firmas": {"reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR)"], "fecha": "2026-11-06"},
                    "dibujo": {"nombre": "LANP", "firma": "L.N."}},
     }
     p = preparar_rotulo(definicion, valores, [50.0, 1000.0], fuente)
@@ -84,7 +103,7 @@ def test_valores_simples_tablas_y_calculados(definicion, fuente):
     assert t["revisiones.B.ver"] == ["B"] and t["revisiones.B.descripcion"] == ["AJUSTE"]
     assert t["revisiones.0.ver"] == ["0"] and t["revisiones.0.fecha"] == ["2026-10-01"]
     assert not any(r.startswith(("revisiones.A.", "revisiones.C.")) for r in t)
-    assert t["firmas.reviso.nombre"] == ["ANDRÉS GÓMEZ", "(DIRECTOR)"]
+    assert t["firmas.reviso.nombre"] == ["BRUNO FÁBULA", "(DIRECTOR)"]
     assert t["firmas.dibujo.firma"] == ["L.N."]
     # Una revisión de fila B queda en la Y de la fila B (118,8 a 125,2), centrada en alto.
     (fila_b,) = [x for x in p.textos if x.ruta == "revisiones.B.fecha"]
@@ -120,7 +139,7 @@ def test_titulo_largo_se_parte_y_si_hace_falta_se_reduce_con_advertencia(definic
 def test_todos_los_problemas_juntos(definicion, fuente):
     valores = {
         "titulos": "x",  # error de tipeo
-        "escala": "1:50",  # calculado
+        "escala": True,  # se puede escribir, pero como texto
         "rev": "A",  # calculado
         "hoja": True,
         "no_plano": "ERCO\nPL",
@@ -134,9 +153,8 @@ def test_todos_los_problemas_juntos(definicion, fuente):
         preparar_rotulo(definicion, valores, [50.0], fuente)
     m = str(e.value)
     for esperado in [
-        "- rotulo.titulos: campo no reconocido (campos válidos: localizacion_escala, este,",
-        "- rotulo.escala: se calcula automáticamente (la escala de los detalles, o INDICADAS si "
-        "son distintas); no se escribe en el plano",
+        "- rotulo.titulos: campo no reconocido (campos válidos: localizacion_escala, localizacion_imagen, este,",
+        "- rotulo.escala: se esperaba un texto; tiene un booleano (true)",
         "- rotulo.rev: se calcula automáticamente (0 si hay emisión final; si no, la mayor "
         "letra llena entre C, B y A); no se escribe en el plano",
         "- rotulo.hoja: se esperaba un texto; tiene un booleano (true)",

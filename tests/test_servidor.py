@@ -13,7 +13,9 @@ from componedor.configuracion import ConfigExportador
 from componedor.servidor import (
     CABECERA_TOKEN,
     LIMITE_CUERPO,
+    LIMITE_PLANO,
     ServidorEditor,
+    limite_cuerpo,
     motivo_rechazo,
 )
 
@@ -118,6 +120,35 @@ def test_post_exige_origin_propio_y_json(servidor):
         200, {"ok": True})
 
 
+def test_limite_del_cuerpo_por_ruta():
+    """La copia automática lleva el plano entero: hasta 5 MB; el resto de la API, 64 KB."""
+    assert limite_cuerpo("/api/autoguardado/guardar") == LIMITE_PLANO == 5 * 1024 * 1024
+    assert limite_cuerpo("/api/latido") == limite_cuerpo("/api/hojas") == LIMITE_CUERPO == 64 * 1024
+    cab = {"Host": "127.0.0.1:8000", CABECERA_TOKEN: "t", "Origin": "http://127.0.0.1:8000",
+           "Content-Type": "application/json", "Content-Length": str(75 * 1024)}
+    assert motivo_rechazo("POST", "/api/autoguardado/guardar", cab, "t", 8000) is None
+    assert motivo_rechazo("POST", "/api/latido", cab, "t", 8000) == (
+        413, "Envío demasiado grande: 75 KB (el límite es 64 KB).")
+    cab["Content-Length"] = str(LIMITE_PLANO + 300 * 1024)
+    assert motivo_rechazo("POST", "/api/autoguardado/guardar", cab, "t", 8000) == (
+        413, "Envío demasiado grande: 5,3 MB (el límite es 5 MB).")
+
+
+def test_copia_automatica_de_un_plano_grande(servidor, tmp_path):
+    """Un plano de 75 KB (como el real que daba 413) se guarda; uno de más de 5 MB se rechaza."""
+    plano = {"version": 8, "hojas": [{"notas": "x" * (75 * 1024)}]}
+    cuerpo = json.dumps({"base": "Obra", "archivo": "Obra.json", "viejo": False,
+                         "texto": json.dumps(plano)}).encode()
+    assert len(cuerpo) > LIMITE_CUERPO
+    estado, r = pedido(servidor, "POST", "/api/autoguardado/guardar", cuerpo=cuerpo)
+    assert (estado, r) == (200, {"autoguardado": "Obra.autoguardado.json"})
+    guardado = json.loads((tmp_path / "Obra.autoguardado.json").read_text(encoding="utf-8"))
+    assert guardado["plano"] == plano
+    enorme = b'{"texto": "' + b"a" * LIMITE_PLANO + b'"}'
+    estado, r = pedido(servidor, "POST", "/api/autoguardado/guardar", cuerpo=enorme)
+    assert estado == 413 and "el límite es 5 MB" in r["error"]
+
+
 def test_rutas_desconocidas_y_metodos(servidor):
     assert pedido(servidor, "GET", "/editor.html")[0] == 404
     assert pedido(servidor, "GET", "/../componedor.json")[0] == 404
@@ -199,7 +230,8 @@ def _config(tmp_path, exportador=True):
              "editor": {"paquetes": "input", "salida": "editor"},
              "componer": {"resultados": "resultados"}}
     if exportador:
-        datos["exportador"] = {"comando": list(comando_falso()), "trabajo": "trabajo"}
+        # El exportador falso no trae CTB: sin tabla de impresión (con V2, el servidor no arrancaría).
+        datos["exportador"] = {"comando": list(comando_falso()), "trabajo": "trabajo", "estilo_impresion": None}
     (tmp_path / "input").mkdir(exist_ok=True)
     ruta = tmp_path / "componedor.json"
     ruta.write_text(json.dumps(datos), encoding="utf-8")
@@ -259,6 +291,55 @@ def test_vista_previa_y_su_png(servidor):
     assert esperar(servidor, r["tarea"]["id"])["estado"] == "terminada"
 
 
+def test_vista_previa_de_una_zona(servidor):
+    """Protocolo 1.1: todo el Model Space o una zona, y el PNG por la misma ruta."""
+    assert pedido(servidor, "POST", "/api/previa/zona", cuerpo=b"{}")[0] == 409  # sin DXF
+    _, r = pedido(servidor, "POST", "/api/dxf/elegir")
+    assert esperar(servidor, r["tarea"]["id"])["estado"] == "terminada"
+    estado, r = pedido(servidor, "POST", "/api/previa/zona", cuerpo=b'{"zona": [1, 2]}')
+    assert estado == 400 and "«zona» debe ser" in r["error"]
+    cuerpo = json.dumps({"zona": [1000, 2000, 1005, 2002], "excluir": ["COTAS"],
+                         "escala": 50}).encode()
+    estado, r = pedido(servidor, "POST", "/api/previa/zona", cuerpo=cuerpo)
+    assert estado == 200 and r["tarea"]["tipo"] == "previa_zona"
+    foto = esperar(servidor, r["tarea"]["id"])
+    assert foto["estado"] == "terminada", foto["error"]
+    assert foto["resultado"]["papel"]["contenido_mm"] == [100.0, 40.0]
+    estado, png = pedido(servidor, "GET", foto["resultado"]["url"])
+    assert estado == 200 and png[:4] == bytes([0x89]) + b"PNG"
+
+
+def test_exportar_una_zona(tmp_path):
+    """Fase 10c: POST /api/exportar/zona con el trabajador falso; el paquete queda en
+    paquetes/<dxf>/ y aparece en /api/exportados."""
+    ruta = dxf_falso(tmp_path / "obra.dxf", blocks=[{"name": "B1", "handle": "1A"}])
+    cfg = ConfigExportador(comando_falso(), tmp_path / "trabajo", 5.0, None,
+                           tmp_path / "paquetes", tmp_path / "_para_borrar")
+    app = AplicacionEditor(tmp_path / "editor" / "editor.html", ZONA_A1, cfg,
+                           elegir=lambda inicial: ruta)
+    s = ServidorEditor(app, token="t" * 32)
+    s.iniciar()
+    try:
+        _, r = pedido(s, "POST", "/api/dxf/elegir")
+        assert esperar(s, r["tarea"]["id"])["estado"] == "terminada"
+        estado, r = pedido(s, "POST", "/api/exportar/zona", cuerpo=b'{"zona": [0, 0, 1, 1]}')
+        assert estado == 400 and "Falta «escala»" in r["error"]
+        cuerpo = json.dumps({"zona": [1000, 2000, 1002, 2001], "escala": 50,
+                             "nombre": ""}).encode()
+        estado, r = pedido(s, "POST", "/api/exportar/zona", cuerpo=cuerpo)
+        assert estado == 200 and r["tarea"]["tipo"] == "exportar"
+        foto = esperar(s, r["tarea"]["id"])
+        assert foto["estado"] == "terminada", foto["error"]
+        assert foto["resultado"]["nombre"] == "Zona_01"
+        assert (tmp_path / "paquetes" / "obra" / "Zona_01_1-50.manifest.json").is_file()
+        _, exportados = pedido(s, "GET", "/api/exportados")
+        assert [d["manifiesto"] for d in exportados["detalles"]] == [
+            foto["resultado"]["manifiesto"]]
+    finally:
+        s.detener()
+        app.cerrar()
+
+
 def test_exportar_y_detener(tmp_path):
     """Etapa 3: POST /api/exportar con la lista de bloques; POST /api/trabajador/detener."""
     (tmp_path / "editor.html").write_text(HTML, encoding="utf-8")
@@ -290,3 +371,86 @@ def test_exportar_y_detener(tmp_path):
     finally:
         s.detener()
         app.cerrar()
+
+
+# --- ortofoto ---------------------------------------------------------------------------------
+
+@pytest.fixture
+def servidor_ortofoto(tmp_path):
+    from ortofoto_sintetica import crear_geotiff
+
+    (tmp_path / "editor.html").write_text(HTML, encoding="utf-8")
+    tif = crear_geotiff(tmp_path / "orto.tif")
+    # Sin sección «exportador»: la ortofoto no usa el trabajador y funciona igual.
+    app = AplicacionEditor(tmp_path / "editor.html", ZONA_A1, None,
+                           elegir_ortofoto=lambda inicial: tif)
+    s = ServidorEditor(app)
+    s.iniciar()
+    yield s
+    s.detener()
+    app.cerrar()
+
+
+def test_ortofoto_por_http(servidor_ortofoto):
+    from ortofoto_sintetica import ORIGEN
+
+    s = servidor_ortofoto
+    assert pedido(s, "GET", "/api/ortofoto") == (200, {"ortofoto": None})
+    estado, r = pedido(s, "POST", "/api/ortofoto/elegir")
+    assert estado == 200 and r["elegida"] == "orto.tif"
+    assert r["ortofoto"]["archivo_plano"] == "orto.tif"
+    assert pedido(s, "GET", "/api/estado")[1]["ortofoto"]["ficha"]["px"] == [400, 300]
+    x0, y1 = ORIGEN
+    cuerpo = json.dumps({"caja_cad": [x0 + 100, y1 - 200, x0 + 200, y1 - 100],
+                         "mm_por_unidad": 1000, "crs_dibujo": "EPSG:9377", "px": 64}).encode()
+    estado, previa = pedido(s, "POST", "/api/ortofoto/previa", cuerpo=cuerpo)
+    assert estado == 200 and previa["px"] == [64, 64] and previa["cobertura"] == 1.0
+    estado, png = pedido(s, "GET", previa["url"])
+    assert estado == 200 and png.startswith(b"\x89PNG")
+    assert pedido(s, "GET", previa["url"], token=False)[0] == 403  # también con token
+    assert pedido(s, "GET", "/api/ortofoto/previas/o-99")[0] == 404
+    assert pedido(s, "GET", "/api/ortofoto/previas/../x")[0] == 404
+    malo = json.dumps({"caja_cad": [0, 0, 1, 1], "crs_dibujo": "EPSG:4326"}).encode()
+    estado, r = pedido(s, "POST", "/api/ortofoto/previa", cuerpo=malo)
+    assert estado == 400 and "proyectado" in r["error"]
+    assert pedido(s, "POST", "/api/ortofoto/quitar") == (200, {"quitada": True})
+    estado, r = pedido(s, "POST", "/api/ortofoto/previa", cuerpo=cuerpo)
+    assert estado == 409 and "Cargar ortofoto" in r["error"]
+
+
+def test_las_rutas_de_la_ortofoto_piden_token_y_origen(servidor_ortofoto):
+    s = servidor_ortofoto
+    assert pedido(s, "GET", "/api/ortofoto", token=False)[0] == 403
+    assert pedido(s, "POST", "/api/ortofoto/elegir", origen=False)[0] == 403
+    assert pedido(s, "POST", "/api/ortofoto/elegir",
+                  cabeceras={"Origin": "http://evil.example"})[0] == 403
+    assert pedido(s, "GET", "/api/ortofoto/elegir")[0] == 404  # solo POST
+
+
+# --- un pedido rechazado con cuerpo ----------------------------------------------------------
+
+def test_un_rechazo_con_cuerpo_siempre_llega(servidor):
+    """Si se respondía sin leer el cuerpo, Windows cortaba ~3 de cada 100 (ConnectionAbortedError)."""
+    for _ in range(300):
+        assert pedido(servidor, "POST", "/api/latido", origen=False, cuerpo=b"{}")[0] == 403
+    for _ in range(20):
+        assert pedido(servidor, "POST", "/api/no_existe", cuerpo=b"x" * 60000)[0] == 404
+    assert pedido(servidor, "PUT", "/api/latido", cuerpo=b"{}")[0] == 405
+
+
+def test_un_cuerpo_anunciado_que_no_llega_no_retiene_al_servidor(servidor):
+    c = http.client.HTTPConnection("127.0.0.1", servidor.puerto, timeout=20)
+    inicio = time.monotonic()
+    c.putrequest("POST", "/api/latido", skip_host=True)
+    c.putheader("Host", f"127.0.0.1:{servidor.puerto}")
+    c.putheader("Content-Length", "999999999")
+    c.endheaders()
+    assert c.getresponse().status == 403 and time.monotonic() - inicio < 5
+    c.close()
+
+
+def test_las_rutas_que_se_quitaron_no_existen(servidor):
+    assert pedido(servidor, "GET", "/api/planos")[0] == 404
+    for ruta in ("/api/planos/guardar", "/api/hojas/indice", "/api/localizacion/quitar",
+                 "/api/textos/zona", "/api/zonas/nombre"):
+        assert pedido(servidor, "POST", ruta)[0] == 404, ruta

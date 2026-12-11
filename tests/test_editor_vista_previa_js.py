@@ -20,13 +20,14 @@ import pytest
 
 import componedor
 from componedor.datos_editor import preparar_editor
-from componedor.etiquetas_escala import DetalleParaEtiqueta, colocar_etiquetas
+from componedor.etiquetas_escala import DetalleParaEtiqueta, colocar, colocar_etiquetas
 from componedor.firmas import caja_firma
 from componedor.formato import cargar_formato
 from componedor.fuente import cargar_fuente
 from componedor.rotulo import RotuloInvalido, preparar_rotulo
 from componedor.rotulo_formato import Celda
 from componedor.simbolos import Simbolo, colocar_simbolo
+from componedor.titulo_detalle import TituloDetalle
 from conftest import crear_paquete_real, requiere_arial
 from test_datos_rotulo_editor import _formato_con_biblioteca
 from test_firmas import garabato
@@ -178,6 +179,8 @@ def test_plano_completo_igual_que_componer(entorno):
     ({"notas": {"adicionales": [LARGO] * 3}}, (50.0,)),
     ({"notas": {"archivos": ["../notas/generales.txt"]}}, (50.0,)),
     ({"firmas": {"aprobo": {"nombre": "PERSONA FICTICIA", "firma": {"imagen": "Persona Ficticia"}}}}, (50.0,)),
+    ({"escala": "INDICADA"}, (200.0,)),  # escrita a mano: manda sobre la calculada (1:200)
+    ({"escala": ""}, (50.0, 100.0)),  # vacía: la calculada (INDICADAS)
 ])
 def test_variaciones_iguales_que_componer(entorno, valores, escalas):
     comparar_todo(entorno, _validos(entorno, valores), escalas)
@@ -318,3 +321,89 @@ def test_etiquetas_escala_iguales_que_python(entorno):
         assert s["avisos"] == avisos
         avisos_vistos += len(avisos)
     assert avisos_vistos > 10  # el azar sí produjo etiquetas que no caben
+
+
+NOMBRES = ["PLANTA DE CIMENTACIÓN", "Vista frontal", "CORTE A-A", "DETALLE TÍPICO DE REJILLA R1 PARTE 3",
+           "ISOMÉTRICO", "PLANTA UBICACIÓN - SUBESTACIÓN GD-02"]
+
+
+def _caso_titulos(azar):
+    caso = _caso_etiquetas(azar)
+    for d in caso["detalles"]:
+        if azar.random() < 0.7:
+            titulo = {"texto": azar.choice(NOMBRES), "marco": azar.random() > 0.3}
+            if azar.random() < 0.3:
+                titulo["desplazamiento_mm"] = [azar.uniform(-80, 80), azar.uniform(-80, 80)]
+            d["titulo"] = titulo
+    return caso
+
+
+def test_titulos_iguales_que_python(entorno):
+    """El cuadro de título del editor = el de componer (etiquetas_escala.colocar): textos, avisos y
+    el marco de cada cuadro dibujado."""
+    azar = random.Random(11)
+    casos = [_caso_titulos(azar) for _ in range(250)]
+    casos.append({"detalles": [{"id": "a", "dibujo_mm": (100, 200, 300, 260), "denominador": 35.0,
+                                "con_etiqueta": True, "titulo": {"texto": "PLANTA ☃", "marco": True}}],
+                  "area": AREA, "elementos": []})
+    salida = js(ETIQUETAS, {"casos": casos, "fuente": entorno["datos"]["rotulo"]["fuente"]})
+    vistos = {"cuadros": 0, "avisos": 0, "movidos": 0}
+    for c, s in zip(casos, salida):
+        detalles = []
+        for d in c["detalles"]:
+            t = d.get("titulo")
+            titulo = None if t is None else TituloDetalle(
+                t["texto"], t["marco"], tuple(t["desplazamiento_mm"]) if "desplazamiento_mm" in t else None)
+            detalles.append(DetalleParaEtiqueta(d["id"], tuple(d["dibujo_mm"]), d["denominador"],
+                                                d["con_etiqueta"], titulo))
+        textos, avisos, cuadros = colocar(detalles, c["area"], [(n, tuple(r)) for n, r in c["elementos"]],
+                                          entorno["fuente"])
+        comparar_textos(s["textos"], textos)
+        assert s["avisos"] == avisos
+        dibujados = [q for q in s["cuadros"] if q["dibujado"]]
+        assert [q["id"] for q in dibujados] == [q.id for q in cuadros]
+        for q_js, q_py in zip(dibujados, cuadros):
+            _iguales(q_js["rect"], list(q_py.rect), q_py.id)
+            assert q_js["marco"] == q_py.marco
+        vistos["cuadros"] += len(cuadros)
+        vistos["avisos"] += sum("título" in a for a in avisos)
+        vistos["movidos"] += sum(1 for d in c["detalles"] if "desplazamiento_mm" in d.get("titulo", {}))
+    assert vistos["cuadros"] > 300 and vistos["avisos"] > 20 and vistos["movidos"] > 50
+    assert "la letra no tiene ☃" in salida[-1]["avisos"][0]
+
+
+# --- muestras de línea y relleno (subfase 9a) ---------------------------------------------------
+
+MUESTRAS = [
+    {"simbolo": "panel"},
+    {"tipo": "linea", "descripcion": "RED DE MEDIA TENSIÓN", "color": "#FF0000", "grosor_mm": 0.35,
+     "trazo": "discontinua"},
+    {"tipo": "relleno", "descripcion": ["ZONA", "VERDE"], "color": "#00A000", "opacidad": 0.5},
+    {"tipo": "linea", "descripcion": "LÍMITE"},
+]
+
+
+def test_muestras_iguales_que_componer(entorno):
+    e = comparar_todo(entorno, {"convenciones": MUESTRAS})
+    p = python(entorno, {"convenciones": MUESTRAS})
+    assert [(m["posicion"], m["tipo"]) for m in e["muestras"]] == [
+        (c.posicion, c.muestra.tipo) for c in p.muestras] == [(2, "linea"), (3, "relleno"), (4, "linea")]
+    for mj, mp in zip(e["muestras"], p.muestras):
+        _iguales(mj["dibujo_mm"], mp.dibujo, mp.posicion)
+        _iguales(mj["casilla"], mp.casilla, mp.posicion)
+        assert mj["color"] == mp.muestra.color
+    assert e["muestras"][0]["trazo"] == "discontinua" and e["muestras"][1]["opacidad"] == 0.5
+    assert {"convenciones.2.descripcion", "convenciones.3.descripcion"} <= {t["ruta"] for t in e["textos"]}
+
+
+def test_muestra_con_problema_no_se_dibuja_y_se_marca(entorno):
+    malo = [{"tipo": "linea", "descripcion": "A", "color": "rojo"}, {"tipo": "relleno"},
+            {"tipo": "relleno", "descripcion": "BIEN"}]
+    e = editor(entorno, {"convenciones": malo})
+    assert [m["posicion"] for m in e["muestras"]] == [2, 3]  # la 1 tiene color malo
+    mensajes = [p["mensaje"] for p in e["problemas"]]
+    assert any(m.startswith("rotulo.convenciones[0].color: se esperaba un color") for m in mensajes)
+    assert "rotulo.convenciones[1].descripcion: falta la descripción (una línea o un relleno no tiene " \
+           "descripción por defecto)" in mensajes
+    with pytest.raises(RotuloInvalido):
+        python(entorno, {"convenciones": malo})

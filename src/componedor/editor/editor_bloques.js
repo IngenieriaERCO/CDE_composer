@@ -32,15 +32,31 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
+  // editor_titulo.js (cuadro de título): en el navegador ya está cargado (va antes en editor.html).
+  const TT = typeof module === "object" && module.exports ? require("./editor_titulo.js") : self.EditorTitulo;
+
   const EPS_MM = 1e-6; // igual que formato.EPS_MM
-  // Igual que inventario.ESCALAS_ESTANDAR (una prueba lo compara).
-  const ESCALAS = [50, 100, 200, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 10000];
+  // Escalas normalizadas de ingeniería. Igual que inventario.ESCALAS_ESTANDAR (una prueba lo
+  // compara). Una escala escrita a mano puede no estar aquí: entero de 1 a ESCALA_MAXIMA.
+  const ESCALAS = [5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 750, 1000, 1500, 2000, 2500,
+    3000, 4000, 5000, 7500, 10000];
+  const ESCALA_MAXIMA = 100000; // igual que inventario.ESCALA_MAXIMA
 
   // ---------------------------------------------------------------------------------------
   // Tamaño, escala y si cabe (mismas reglas que Python).
   // ---------------------------------------------------------------------------------------
 
   /** Igual que bloques_dxf.pagina_mm. */
+  // El borde que queda en la HOJA alrededor del dibujo (Fase 11, componedor.json →
+  // margen_detalle_mm; 1 mm). El paquete se exporta con el margen del DXF (dxf.margen_mm, 5 mm)
+  // y componer recorta la página a su dibujo más esto: el tamaño en la hoja de un bloque o una
+  // zona sin exportar se mide con este. Lo fija editor_ui al arrancar.
+  let margenHojaMm = 1;
+  const margenHoja = () => margenHojaMm;
+  function fijarMargenHoja(m) {
+    if (typeof m === "number" && isFinite(m) && m >= 0) margenHojaMm = m;
+  }
+
   function paginaMm(tamanoM, n, margen) {
     return [tamanoM[0] * 1000 / n + 2 * margen, tamanoM[1] * 1000 / n + 2 * margen];
   }
@@ -82,11 +98,42 @@
 
   const textoEscala = (n) => "1:" + (Number.isInteger(n) ? n : String(n));
 
-  /** "1:2000" → 2000; null si no es «1:N» con N > 0 (igual que plano_dxf.leer_escala). */
+  /** "1:2000" → 2000; null si no es «1:N» con N entero de 1 a 100000 (igual que
+   *  plano_dxf.leer_escala). */
   function leerEscala(texto) {
-    const m = typeof texto === "string" ? /^1:(\d+(?:\.\d+)?)$/.exec(texto) : null;
-    const n = m ? parseFloat(m[1]) : 0;
-    return n > 0 ? n : null;
+    const m = typeof texto === "string" ? /^1:(\d+)$/.exec(texto) : null;
+    const n = m ? parseInt(m[1], 10) : 0;
+    return n >= 1 && n <= ESCALA_MAXIMA ? n : null;
+  }
+
+  const esNormalizada = (n, escalas) => (escalas || ESCALAS).includes(n);
+
+  /**
+   * Lo que el usuario escribe en «Escala»: «1:3500», «3500» o «1 : 3500». {n, aviso} o {error}.
+   * N entero de 1 a 100000; si no es normalizada, se permite con el aviso «escala no normalizada».
+   */
+  function leerEscalaEscrita(texto, escalas) {
+    const limpio = String(texto === undefined || texto === null ? "" : texto).replace(/\s+/g, "");
+    const m = /^(?:1:)?(\d+)$/.exec(limpio);
+    const n = m ? parseInt(m[1], 10) : NaN;
+    if (!(n >= 1 && n <= ESCALA_MAXIMA)) {
+      return { error: "Escala no válida: escriba 1:N o N, con N entero de 1 a " + ESCALA_MAXIMA +
+        " (por ejemplo 1:3500)." };
+    }
+    return { n, aviso: esNormalizada(n, escalas) ? null : "escala no normalizada" };
+  }
+
+  /**
+   * «Ajustar a la hoja»: la escala EXACTA más grande (N entero más chico) con la que la página
+   * cabe en la zona, aunque no sea normalizada. null si ni a 1:100000 cabe o el margen no deja
+   * lugar.
+   */
+  function escalaAjustada(tamanoM, margen, zona) {
+    const libre = [zona[2] - zona[0] - 2 * margen, zona[3] - zona[1] - 2 * margen];
+    if (libre[0] <= 0 || libre[1] <= 0) return null;
+    let n = Math.max(1, Math.ceil(Math.max(tamanoM[0] * 1000 / libre[0], tamanoM[1] * 1000 / libre[1]) - 1e-9));
+    while (n <= ESCALA_MAXIMA && !cabePorTamano(paginaMm(tamanoM, n, margen), zona)) n++; // por redondeo
+    return n <= ESCALA_MAXIMA ? n : null;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -116,6 +163,34 @@
       return Math.min(Math.max(c, z0), z1);
     };
     return [eje(centro[0], pagina[0], zona[0], zona[2]), eje(centro[1], pagina[1], zona[1], zona[3])];
+  }
+
+  // Lo más que se corrige sin avisar: el ruido de las cuentas con coordenadas CAD grandes
+  // (millones de unidades) deja la página millonésimas de mm fuera del área; muy por debajo de la
+  // tolerancia de ±0,1 mm de las medidas.
+  const REDONDEO_MM = 0.001;
+
+  /**
+   * El centro para que la página quede dentro de la zona cuando se sale SOLO por ruido numérico
+   * (hasta REDONDEO_MM por lado): se corre lo justo hacia adentro. Si está dentro, o se sale más
+   * (eso lo avisa el editor como siempre), el centro no cambia.
+   */
+  function centroAdentro(centro, pagina, zona) {
+    const r = rectCentrado(centro, pagina);
+    const fuera = Math.max(zona[0] - r[0], zona[1] - r[1], r[2] - zona[2], r[3] - zona[3]);
+    if (!(fuera > 0) || fuera > REDONDEO_MM) return centro.slice();
+    return centroLimitado(centro, pagina, zona);
+  }
+
+  /** «se movió 13,4 mm para que quepa (11,80 mm a la derecha y 6,41 mm hacia abajo)». */
+  function textoMovido(movido) {
+    const mm2 = (v) => Math.abs(v).toFixed(2).replace(".", ",");
+    const partes = [];
+    if (Math.abs(movido[0]) >= 0.005) partes.push(mm2(movido[0]) + " mm " + (movido[0] > 0 ? "a la derecha" : "a la izquierda"));
+    if (Math.abs(movido[1]) >= 0.005) partes.push(mm2(movido[1]) + " mm " + (movido[1] > 0 ? "hacia arriba" : "hacia abajo"));
+    const total = Math.hypot(movido[0], movido[1]);
+    return "se movió " + (total < 0.1 ? mm2(total) : total.toFixed(1).replace(".", ",")) + " mm para que quepa" +
+      (partes.length ? " (" + partes.join(" y ") + ")" : "");
   }
 
   /** Centro del área (donde aparece un bloque nuevo). */
@@ -189,8 +264,10 @@
   const r2 = (v) => Math.round(v * 100) / 100;
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const esNumero = (v) => typeof v === "number" && isFinite(v);
-  const CLAVES_DXF = ["archivo", "bytes", "id", "margen_mm", "sha256", "unidades"];
-  const CLAVES_PENDIENTE = ["centro_mm", "etiqueta_escala", "id", "origen"];
+  const CLAVES_DXF = ["archivo", "bytes", "id", "margen_mm", "sha256", "unidades", "zonas"];
+  const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "etiqueta_escala", "excluir", "nombre", "ortofoto",
+    "tamano_m", "titulo", "ventana", "zona"];
+  const CLAVES_PENDIENTE = ["centro_mm", "etiqueta_escala", "id", "origen", "ortofoto", "titulo"];
   const CLAVES_ORIGEN = ["bloque", "caja_exacta", "dxf", "escala", "handle", "ocurrencia", "tamano_m"];
 
   function desconocida(objeto, validas) {
@@ -213,8 +290,9 @@
   /** Nombre del archivo de una ruta del plano (con / o \). */
   const nombreArchivo = (ruta) => String(ruta).split(/[\\/]/).pop();
 
-  /** "dxf": [...] de un plano → Map(id → entrada). Problemas en `errores`. */
-  function leerListaDxf(lista, errores) {
+  /** "dxf": [...] de un plano → Map(id → entrada). Problemas en `errores`. opciones.v6: admite "zonas". */
+  function leerListaDxf(lista, errores, opciones) {
+    opciones = opciones || {};
     const dxfs = new Map();
     if (!Array.isArray(lista)) {
       errores.push("dxf: se esperaba una lista [{\"id\", \"archivo\", \"sha256\", ...}].");
@@ -232,6 +310,9 @@
         return errores.push(donde + ".sha256: se esperaba el SHA-256 del DXF (64 caracteres hexadecimales).");
       }
       if (!esNumero(d.margen_mm) || d.margen_mm < 0) return errores.push(donde + ".margen_mm: se esperaba un número ≥ 0.");
+      if (d.zonas !== undefined && !opciones.v6) {
+        return errores.push(donde + ".zonas: solo existe en la versión 6 del plano (use \"version\": 6).");
+      }
       dxfs.set(d.id, { id: d.id, archivo: d.archivo, sha256: d.sha256,
         bytes: typeof d.bytes === "number" ? d.bytes : null,
         unidades: typeof d.unidades === "string" ? d.unidades : null,
@@ -274,6 +355,11 @@
     if (item.etiqueta_escala !== undefined && typeof item.etiqueta_escala !== "boolean") {
       return errores.push(donde + ".etiqueta_escala: se esperaba true o false."), null;
     }
+    if (item.ortofoto !== undefined && typeof item.ortofoto !== "boolean") {
+      return errores.push(donde + ".ortofoto: se esperaba true o false."), null;
+    }
+    const titulo = item.titulo === undefined ? null : TT.leer(item.titulo, donde, errores);
+    if (item.titulo !== undefined && !titulo) return null;
     return {
       bloque: { dxf, nombre: o.bloque, handle: o.handle, ocurrencia: o.ocurrencia,
         tamano_m: t.slice(), caja_exacta: o.caja_exacta !== false,
@@ -282,7 +368,85 @@
       escala: n,
       centro: c.slice(),
       etiqueta_escala: item.etiqueta_escala,
+      ortofoto: item.ortofoto === true,
+      titulo,
     };
+  }
+
+  /**
+   * Las "zonas" de las entradas "dxf" de un plano versión 6 (Fase 10e3) → [{nombre, rect, capas,
+   * excluir, escala, centro, tamano_m, dxf}] (dxf: la entrada de `dxfs`). Problemas en `errores`.
+   * Igual que plano_zonas.leer_zonas en Python.
+   */
+  function leerZonas(lista, dxfs, errores, opciones) {
+    const conVentana = !!(opciones && opciones.ventana); // proyecto versión 11: borrador con pan y giro
+    const zonas = [];
+    if (!Array.isArray(lista)) return zonas;
+    lista.forEach((d, i) => {
+      if (!esObjeto(d) || d.zonas === undefined || !dxfs.has(d.id)) return;
+      if (!Array.isArray(d.zonas)) return errores.push("dxf[" + i + "].zonas: se esperaba una lista de zonas.");
+      d.zonas.forEach((z, j) => {
+        const donde = "dxf[" + i + "].zonas[" + j + "]";
+        if (!esObjeto(z)) return errores.push(donde + ": se esperaba un objeto {...}.");
+        const otra = desconocida(z, CLAVES_ZONA);
+        if (otra) return errores.push(donde + "." + otra + ": campo no reconocido.");
+        if (typeof z.nombre !== "string" || !z.nombre.trim()) return errores.push(donde + ".nombre: se esperaba un texto no vacío.");
+        const r = z.zona;
+        if (!Array.isArray(r) || r.length !== 4 || !r.every(esNumero) || !(r[2] > r[0] && r[3] > r[1])) {
+          return errores.push(donde + ".zona: se esperaba [xmin, ymin, xmax, ymax].");
+        }
+        const capas = (v) => v === null || v === undefined ? null
+          : Array.isArray(v) && v.every((c) => typeof c === "string" && c.trim()) ? v.slice() : undefined;
+        const solo = capas(z.capas);
+        const excluir = capas(z.excluir);
+        if (solo === undefined || excluir === undefined) return errores.push(donde + ": «capas» y «excluir» son listas de nombres o null.");
+        if (solo && excluir) return errores.push(donde + ": lleva «capas» y «excluir» a la vez.");
+        const n = leerEscala(z.escala);
+        if (!n) return errores.push(donde + ".escala: se esperaba «1:N».");
+        const c = z.centro_mm;
+        if (!Array.isArray(c) || c.length !== 2 || !c.every(esNumero)) return errores.push(donde + ".centro_mm: se esperaba [x, y] en mm.");
+        const t = z.tamano_m;
+        if (!Array.isArray(t) || t.length !== 2 || !t.every((v) => esNumero(v) && v > 0)) {
+          return errores.push(donde + ".tamano_m: se esperaba [ancho, alto] en m.");
+        }
+        if (zonas.some((x) => x.nombre === z.nombre)) return errores.push(donde + ".nombre: '" + z.nombre + "' está repetido.");
+        const dibujo = z.escala_dibujo === undefined || z.escala_dibujo === null ? null : leerEscala(z.escala_dibujo);
+        if (z.escala_dibujo !== undefined && z.escala_dibujo !== null && !dibujo) {
+          return errores.push(donde + ".escala_dibujo: se esperaba «1:N» o null.");
+        }
+        if (z.etiqueta_escala !== undefined && typeof z.etiqueta_escala !== "boolean") {
+          return errores.push(donde + ".etiqueta_escala: se esperaba true o false.");
+        }
+        if (z.ortofoto !== undefined && typeof z.ortofoto !== "boolean") {
+          return errores.push(donde + ".ortofoto: se esperaba true o false.");
+        }
+        const titulo = z.titulo === undefined ? null : TT.leer(z.titulo, donde, errores);
+        if (z.titulo !== undefined && !titulo) return;
+        if (z.ventana !== undefined && !conVentana) return errores.push(donde + ".ventana: solo existe en la versión 11 del proyecto.");
+        // La ventana (recuadro, pan y giro) se valida al ponerla en la hoja (EditorLogica, con EditorVentana).
+        zonas.push({ nombre: z.nombre, rect: r.slice(), capas: solo, excluir, escala: n, centro: c.slice(),
+          tamano_m: t.slice(), dxf: dxfs.get(d.id), escala_dibujo: dibujo, etiqueta_escala: z.etiqueta_escala !== false,
+          ortofoto: z.ortofoto === true, titulo, ventana: z.ventana === undefined ? null : z.ventana });
+      });
+    });
+    return zonas;
+  }
+
+  /** Una zona para la lista "zonas" del plano (versión 6). z: {nombre, rect, capas, excluir,
+   *  tamano_m}; escala: N; centro: [x, y] mm (centro de la página en la hoja). etiqueta:
+   *  false = un borrador sin la etiqueta «ESC: 1:N» (en una exportada la guarda su detalle).
+   *  ortofoto: true = un borrador con «Usar ortofoto» (en una exportada la guarda su detalle).
+   *  ventana: la de un borrador con pan y giro, ya como va en el plano (versión 11). */
+  function zonaParaGuardar(z, escala, centro, etiqueta, ortofoto, titulo, ventana) {
+    const g = { nombre: z.nombre, zona: z.rect.slice(), capas: z.capas ? z.capas.slice() : null,
+      excluir: z.excluir ? z.excluir.slice() : null, escala: textoEscala(escala),
+      centro_mm: [r2(centro[0]), r2(centro[1])], tamano_m: z.tamano_m.slice() };
+    if (z.escala_dibujo) g.escala_dibujo = textoEscala(z.escala_dibujo); // la escala a la que está dibujada
+    if (etiqueta === false) g.etiqueta_escala = false; // «Mostrar escala» desmarcado
+    if (ortofoto === true) g.ortofoto = true; // «Usar ortofoto» marcado
+    if (titulo) g.titulo = TT.paraGuardar(titulo); // cuadro de título del borrador
+    if (ventana) g.ventana = ventana; // borrador con pan y giro (versión 11)
+    return g;
   }
 
   /**
@@ -321,7 +485,8 @@
   }
 
   /** La entrada pendiente de un bloque colocado (id del DXF ya asignado). */
-  function pendienteParaGuardar(c) {
+  /** conOrtofoto: el plano tiene la sección "ortofoto" (sin ella, "ortofoto" no se escribe). */
+  function pendienteParaGuardar(c, conOrtofoto) {
     const b = c.bloque;
     const d = {
       id: c.id,
@@ -330,6 +495,8 @@
       centro_mm: [r2(c.centro[0]), r2(c.centro[1])],
     };
     if (c.etiqueta_escala === false) d.etiqueta_escala = false;
+    if (c.ortofoto === true && conOrtofoto) d.ortofoto = true; // versión 5
+    if (c.titulo) d.titulo = TT.paraGuardar(c.titulo);
     return d;
   }
 
@@ -346,9 +513,9 @@
     const pedidos = [];
     const omitidos = [];
     for (const c of colocaciones) {
-      if (!c.bloque) continue;
+      if (!c.bloque || c.bloque.zona) continue; // las zonas borrador van por su cuenta (editor_zonas)
       const b = c.bloque;
-      const pagina = paginaMm(b.tamano_m, c.escala, b.dxf.margen_mm);
+      const pagina = paginaMm(b.tamano_m, c.escala, margenHoja());
       const e = estadoCaja(c.centro, pagina, zona);
       let motivo = null;
       if (!catalogo) motivo = "cargue «" + b.dxf.nombre + "» con «Cargar DXF»";
@@ -371,8 +538,10 @@
    *  (el servidor da `desde_centro_mm`, que vale para cualquier copia a esa escala). */
   const posicionExportada = (centro, desdeCentro) => [centro[0] - desdeCentro[0], centro[1] - desdeCentro[1]];
 
-  return { EPS_MM, ESCALAS, pedidosExportar, posicionExportada, paginaMm, excesoDeTamano, escalaSugerida, escalaVecina, textoEscala,
-    leerEscala, rectCentrado, rectDibujo, centroLimitado, centroZona, estadoCaja, escalaPorTirador,
+  return {
+    margenHoja,
+    fijarMargenHoja, EPS_MM, ESCALAS, ESCALA_MAXIMA, esNormalizada, leerEscalaEscrita, escalaAjustada, pedidosExportar, posicionExportada, paginaMm, excesoDeTamano, cabePorTamano, escalaSugerida, escalaVecina, textoEscala,
+    leerEscala, rectCentrado, rectDibujo, centroLimitado, centroAdentro, textoMovido, REDONDEO_MM, centroZona, estadoCaja, escalaPorTirador,
     mmPorUnidadCad, centroCaja, cadAPapel, pxACad, imagenEnPapel, entradaDxf, nombreArchivo,
-    leerListaDxf, leerPendiente, asignarIdsDxf, listaDxf, pendienteParaGuardar };
+    leerListaDxf, leerPendiente, asignarIdsDxf, listaDxf, pendienteParaGuardar, leerZonas, zonaParaGuardar };
 });

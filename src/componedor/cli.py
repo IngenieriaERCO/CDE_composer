@@ -1,7 +1,7 @@
 """Interfaz de línea de comandos: python -m componedor.cli <subcomando> ..."""
 
 import argparse
-import json
+import os
 import sys
 import webbrowser
 from dataclasses import dataclass, replace
@@ -10,21 +10,41 @@ from pathlib import Path
 import pymupdf
 
 from componedor.aplicacion_editor import AplicacionEditor
+from componedor.biblioteca_simbolos import InformeMigracion, migrar_v1
+from componedor.cache_editor import (
+    CARPETA_CACHE,
+    VARIABLE_SIN_CACHE,
+    CacheEditor,
+    cache_apagada_por_entorno,
+)
 from componedor.cad_a_papel import limites_dibujo_en_papel, origen_para_ancla
 from componedor.coherencia import verificar_paquete
-from componedor.importador import importar_paquete
-from componedor.inventario import RECHAZADO, EntradaInventario, construir_inventario
-from componedor.colocar import DetalleInvalido, abrir_pdf, colocar_detalle, tamano_visible_mm
+from componedor.colocar import (
+    DetalleInvalido,
+    abrir_pdf,
+    colocar_detalle,
+    tamano_visible_mm,
+)
 from componedor.comando_referencia import ejecutar_referencia
 from componedor.componer import ResultadoComposicion, componer_plano
+from componedor.componer_proyecto import (
+    ResultadoProyecto,
+    componer_archivo_proyecto,
+    componer_proyecto,
+    es_indice,
+    nombre_proyecto,
+)
 from componedor.composicion import hoja_base
 from componedor.configuracion import (
     ConfigEditor,
     leer_config_componer,
     leer_config_editor,
     leer_config_exportador,
+    leer_config_ortofoto,
+    leer_config_tablas,
+    leer_config_titulos,
 )
-from componedor.editor_html import ARCHIVO_HTML, datos_incrustados, generar_editor
+from componedor.ctb_exportador import falta_ctb
 from componedor.datos_editor import (
     ARCHIVO_DATOS,
     ARCHIVO_PLANTILLA,
@@ -32,10 +52,21 @@ from componedor.datos_editor import (
     ZONA_EDITABLE,
     preparar_editor,
 )
-from componedor.elementos_plantilla import Candidato, detectar_elementos, pdf_verificacion
-from componedor.plano import Plano, leer_plano
+from componedor.editor_html import ARCHIVO_HTML, datos_incrustados, generar_editor
+from componedor.elementos_plantilla import (
+    Candidato,
+    detectar_elementos,
+    pdf_verificacion,
+)
+from componedor.estilos_impresion import elegir as elegir_estilo
 from componedor.formato import Formato, RectMM, cargar_formato
 from componedor.hoja import ORIENTACIONES, crear_hoja
+from componedor.importador import importar_paquete
+from componedor.informe import resultado_final
+from componedor.instalacion import hay_faltas
+from componedor.instalacion import revisar as revisar_instalacion
+from componedor.instalacion import texto as texto_instalacion
+from componedor.inventario import RECHAZADO, EntradaInventario, construir_inventario
 from componedor.manifiesto import Manifiesto, leer_manifiesto
 from componedor.paquete import (
     COMPLETO,
@@ -46,18 +77,33 @@ from componedor.paquete import (
     localizar_con_sueltos,
     paquete_de_manifiesto,
 )
-from componedor.informe import resultado_final
-from componedor.validacion import Comprobacion, ResultadoVerificacion
-from componedor.plantilla import TOLERANCIA_MARCO_MM, TOLERANCIA_TAMANO_MM, InformePlantilla
-from componedor.plantilla_v3 import ORIGEN as PLANTILLA_V2
+from componedor.plano import Plano, leer_plano
+from componedor.plano_proyecto import es_proyecto
+from componedor.plantilla import (
+    TOLERANCIA_MARCO_MM,
+    TOLERANCIA_TAMANO_MM,
+    InformePlantilla,
+)
 from componedor.plantilla_v3 import DESTINO as PLANTILLA_V3
+from componedor.plantilla_v3 import ORIGEN as PLANTILLA_V2
 from componedor.plantilla_v3 import crear_plantilla_v3
 from componedor.plantilla_v3 import texto_informe as texto_informe_v3
+from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
+from componedor.rosa_dxf import FUENTE_ROSA, convertir_archivo
 from componedor.rotulo_formato import CampoConvenciones
 from componedor.servidor import ServidorEditor
+from componedor.simbolo_dxf import (
+    casilla_util,
+    preparar_biblioteca_prueba,
+    recortar_simbolo,
+)
+from componedor.simbolo_dxf import texto_informe as texto_simbolo
 from componedor.simbolos import InformeExtraccion, extraer_simbolos
+from componedor.tablas_excel import leer_tabla, texto_tabla
+from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, tabla_a_pdf
 from componedor.transformaciones import PuntoMM
 from componedor.unidades import pt_a_mm
+from componedor.validacion import Comprobacion, ResultadoVerificacion
 
 
 def _exigir_que_no_exista(salida: Path, sobrescribir: bool) -> None:
@@ -150,18 +196,20 @@ def opciones_editor(args) -> tuple[ConfigEditor | None, str | None]:
     """Rutas del subcomando `editor`: del archivo --config o de la línea de comandos, nunca
     mezcladas. Devuelve (opciones, None) o (None, mensaje de error de uso)."""
     a_mano = {"carpeta": args.carpeta, "--formato": args.formato, "--salida": args.salida,
-              "--notas": args.notas, "--firmas": args.firmas, "--proyecto": args.proyecto}
+              "--notas": args.notas, "--proyecto": args.proyecto}
     if args.config is not None:
         repetidas = [nombre for nombre, valor in a_mano.items() if valor is not None]
         if repetidas:
             return None, (f"con --config las rutas salen del archivo; quite {', '.join(repetidas)} "
                           f"o no use --config.")
-        return leer_config_editor(args.config), None  # ConfigInvalida es ValueError
+        config = leer_config_editor(args.config)  # ConfigInvalida es ValueError
+        return replace(config, simbolos=carpeta_simbolos_efectiva(config.simbolos,
+                                                                  config.formato)), None
     faltan = [n for n in ("carpeta", "--formato", "--salida") if a_mano[n] is None]
     if faltan:
         return None, (f"falta {', '.join(faltan)} (o use --config componedor.json).")
-    return ConfigEditor(args.carpeta, args.formato, args.salida, args.notas, args.firmas,
-                        args.proyecto), None
+    return ConfigEditor(args.carpeta, args.formato, args.salida, args.notas,
+                        proyecto=args.proyecto), None
 
 
 CODIGO_AVISOS = 3  # componer --codigo-avisos: PDF generado, con advertencias
@@ -185,6 +233,58 @@ def opciones_componer(args, plano: Plano) -> tuple[Plano, Path | None, str | Non
     config.resultados.mkdir(parents=True, exist_ok=True)
     return (replace(plano, formato=config.formato),
             config.resultados / f"{args.plano.stem}.pdf", None)
+
+
+def componer_proyecto_cli(args) -> ResultadoProyecto | None:
+    """`componer <proyecto>.hojas.json` o `componer <proyecto versión 8>.json`: con --config, el
+    formato y la carpeta de resultados del archivo (PDF <resultados>/<proyecto>_proyecto.pdf con
+    un índice, <resultados>/<archivo>.pdf con un proyecto versión 8); sin --config, --salida."""
+    indice = es_indice(args.plano)
+    if args.config is None:
+        if args.salida is None:
+            print("Error: falta --salida (o use --config componedor.json).", file=sys.stderr)
+            return None
+        salida, formato, simbolos, margen = args.salida, None, None, MARGEN_POR_DEFECTO_MM
+    else:
+        if args.salida is not None:
+            print("Error: con --config el PDF va a la carpeta de resultados del archivo; quite "
+                  "--salida o no use --config.", file=sys.stderr)
+            return None
+        config = leer_config_componer(args.config)  # ConfigInvalida es ValueError
+        print(f"Configuración: {args.config.resolve()}")
+        config.resultados.mkdir(parents=True, exist_ok=True)
+        salida = (config.resultados / f"{nombre_proyecto(args.plano)}_proyecto.pdf" if indice
+                  else config.resultados / f"{args.plano.stem}.pdf")
+        formato, margen = config.formato, config.margen_detalle_mm
+        simbolos = carpeta_simbolos_efectiva(config.simbolos, config.formato)
+    componer_todo = componer_proyecto if indice else componer_archivo_proyecto
+    return componer_todo(args.plano, salida, args.sobrescribir,
+                         leer_config_ortofoto(args.config) if args.config else None,
+                         simbolos, margen, formato, leer_config_tablas(args.config))
+
+
+def texto_proyecto(r: ResultadoProyecto) -> str:
+    """Resumen de `componer` con un índice: cada hoja, los avisos (con su hoja) y el total."""
+    total = len(r.hojas)
+    lineas = [f"Proyecto: {r.indice} ({total} hoja(s))", ""]
+    for h in r.hojas:
+        rot = h.resultado.rotulo
+        numero = rot.get("no_plano") or "sin número"
+        tablas = len(h.resultado.tablas)
+        lineas.append(f"  Hoja {h.numero} de {total}: {h.archivo} · {len(h.resultado.detalles)} "
+                      f"detalle(s)" + (f" · {tablas} tabla(s)" if tablas else "") + f" · No. PLANO {numero} · "
+                      f"HOJA {rot.get('hoja', '-')} DE {rot.get('de', '-')}")
+    avisos = r.advertencias
+    if avisos:
+        lineas += ["", f"Advertencias ({len(avisos)}):"] + [f"  - {a}" for a in avisos]
+    else:
+        lineas += ["", "Advertencias: ninguna."]
+    con_avisos = sum(1 for h in r.hojas if h.resultado.advertencias)
+    lineas += ["", (f"{total} hoja(s), {total} página(s); {con_avisos} con advertencias. Cada hoja "
+                    f"se verificó como siempre, y el PDF del proyecto tiene una página por hoja, en "
+                    f"el orden del proyecto, igual a la de su hoja."),
+               f"PDF: {r.ruta_pdf}"]
+    return "\n".join(lineas)
 
 
 def _validar_opciones_colocar(args) -> str | None:
@@ -395,24 +495,78 @@ def texto_inventario(entradas: list[EntradaInventario], carpeta: Path, recursivo
     return "\n".join(lineas)
 
 
+def texto_ortofoto(r: ResultadoComposicion) -> list[str]:
+    """Las líneas de la ortofoto en el resumen de `componer` (nada si el plano no tiene)."""
+    o = r.ortofoto
+    if o is None:
+        return []
+    de = "la copia reducida" if o.fuente == "copia" else "el original"
+    lineas = ["", (f"Ortofoto ({de}: {o.archivo}): {len(o.mosaicos)} mosaico(s) JPEG a "
+                   f"{o.ppp} ppp, calidad {o.calidad_jpeg}, opacidad {o.opacidad * 100:.0f} %, "
+                   f"{o.bytes_jpeg / 1024 / 1024:.1f} MB.")]
+    for ident, cobertura in o.cobertura.items():
+        ancho, alto = o.px[ident]
+        lineas.append(f"  {ident}: {ancho} × {alto} px, cubre el {cobertura * 100:.0f} % de lo "
+                      f"que se ve del detalle")
+    if r.extendida:
+        lineas.append("  Extendida a toda el área de dibujo (los detalles sin ortofoto, con fondo "
+                      "blanco).")
+    for c in r.cuadriculas:
+        lineas.append(f"  Cuadrícula de {c.detalle}: cada {c.intervalo_m:g} m, {len(c.este)} "
+                      f"línea(s) de Este y {len(c.norte)} de Norte, {len(c.etiquetas)} "
+                      f"etiqueta(s)" + (f" ({c.omitidas} omitida(s))" if c.omitidas else "") + ".")
+    if r.copia is not None:
+        estado = "escrita" if r.copia.escrita else "ya estaba al día"
+        lineas.append(f"  Copia reducida {estado}: {r.copia.carpeta} ({r.copia.archivos} "
+                      f"archivo(s), {r.copia.bytes / 1024 / 1024:.1f} MB).")
+    return lineas
+
+
 def texto_composicion(plano_ruta: Path, r: ResultadoComposicion) -> str:
     """Resumen de `componer`: detalles y su posición final, advertencias y ruta del PDF."""
     lineas = [f"Plano: {plano_ruta} ({len(r.detalles)} detalle(s))",
               texto_informe_plantilla(r.plantilla), "",
               "Detalles (en orden de apilado: el último queda encima):"]
     for c in r.detalles:
-        x0, y0, x1, y1 = c.ocupado
+        x0, y0, x1, y1 = c.pagina_completa
         lineas.append(f"  {c.id}: paquete {c.prefijo}, esquina inferior izquierda "
                       f"({x0:.2f}, {y0:.2f}) mm; página X {x0:.2f} a {x1:.2f}, "
                       f"Y {y0:.2f} a {y1:.2f}")
+        if c.recorte is not None:
+            v = c.ocupado
+            lineas.append(f"    se ve X {v[0]:.2f} a {v[2]:.2f}, Y {v[1]:.2f} a {v[3]:.2f} "
+                          f"({v[2] - v[0]:.1f} × {v[3] - v[1]:.1f} mm: el dibujo y "
+                          f"{c.margen_mm:g} mm de margen)")
     lineas += texto_rosa_y_rotulo(r)
+    lineas += texto_ortofoto(r)
+    if r.tablas:
+        lineas += ["", f"Tablas de Excel ({len(r.tablas)}):"]
+        for ident, (x0, y0, x1, y1), letra in r.tablas:
+            lineas.append(f"  {ident}: X {x0:.1f} a {x1:.1f}, Y {y0:.1f} a {y1:.1f} mm ({x1 - x0:.1f} × "
+                          f"{y1 - y0:.1f} mm)" + (f"; letra más chica {letra:.2f} mm" if letra else ""))
+    if r.localizacion is not None:
+        loc = r.localizacion
+        de = "la copia" if loc.origen == "copia" else "el original"
+        reducida = (f", reducida de {loc.px_original[0]} × {loc.px_original[1]} px"
+                    if loc.px != loc.px_original else "")
+        lineas += ["", (f"Imagen de localización ({de}: {loc.archivo.name}): "
+                        f"{loc.formato.upper()} de {loc.px[0]} × {loc.px[1]} px{reducida}, a "
+                        f"{loc.ppp:.0f} ppp, en X {loc.destino[0]:.1f} a {loc.destino[2]:.1f}, "
+                        f"Y {loc.destino[1]:.1f} a {loc.destino[3]:.1f} mm.")]
     if r.advertencias:
         lineas += ["", f"Advertencias ({len(r.advertencias)}):"]
         lineas += [f"  - {a}" for a in r.advertencias]
     else:
         lineas += ["", "Advertencias: ninguna (sin traslapes entre detalles)."]
-    imagenes = (f"no hay más imágenes que las de la plantilla y las {len(r.firmas)} firma(s)"
-                if r.firmas else "no hay imágenes nuevas")
+    extras = []
+    if r.firmas:
+        extras.append(f"las {len(r.firmas)} firma(s)")
+    if r.ortofoto is not None and r.ortofoto.mosaicos:
+        extras.append(f"los {len(r.ortofoto.mosaicos)} mosaico(s) de la ortofoto")
+    if r.localizacion is not None:
+        extras.append("la imagen de localización")
+    imagenes = (f"no hay más imágenes que las de la plantilla y {' y '.join([', '.join(extras[:-1]), extras[-1]] if len(extras) > 1 else extras)} (los "
+                f"detalles siguen siendo vectores)" if extras else "no hay imágenes nuevas")
     verificado = ("el dibujo de cada detalle está donde dice el plano (±0,1 mm), el marco del "
                   f"rótulo no se movió y {imagenes}")
     if r.rosa is not None:
@@ -422,6 +576,15 @@ def texto_composicion(plano_ruta: Path, r: ResultadoComposicion) -> str:
     if r.simbolos:
         verificado += ("; cada símbolo de convenciones tiene sus trazos y está donde debía en su "
                        "casilla (±0,1 mm)")
+    if r.muestras:
+        verificado += ("; cada muestra de línea o relleno de las convenciones está en su casilla "
+                       "(±0,1 mm) con su color, grosor, trazo y opacidad")
+    if r.ortofoto is not None and r.ortofoto.mosaicos:
+        verificado += "; cada mosaico de la ortofoto es JPEG y está en su sitio (±0,1 mm)"
+    if r.localizacion is not None:
+        verificado += ("; la imagen de localización está en su recuadro (±0,1 mm) con los píxeles "
+                       "esperados" + (" y sigue siendo el JPEG original" if r.localizacion.formato
+                                      == "jpeg" else ""))
     if r.firmas:
         verificado += ("; cada firma en imagen está dentro de su caja en la columna FIRMA sin "
                        "pisar el encabezado (±0,1 mm), con su máscara de transparencia y es la "
@@ -458,6 +621,10 @@ def texto_rosa_y_rotulo(r: ResultadoComposicion) -> list[str]:
         lineas.append(f"Convenciones: {len(r.simbolos)} símbolo(s): "
                       f"{len(r.simbolos) - len(reducidos)} a escala 1:1, {len(reducidos)} "
                       f"reducido(s){detalle}.")
+    if r.muestras:
+        n_lineas = sum(m.muestra.tipo == "linea" for m in r.muestras)
+        lineas.append(f"Convenciones: {n_lineas} línea(s) y {len(r.muestras) - n_lineas} "
+                      f"relleno(s) dibujados como vector.")
     if r.firmas:
         lineas.append(f"Firmas en imagen: {len(r.firmas)} ("
                       + ", ".join(f"{f.ruta_celda}: {f.id} al {f.escala * 100:.0f} % de su tamaño "
@@ -465,6 +632,8 @@ def texto_rosa_y_rotulo(r: ResultadoComposicion) -> list[str]:
     if r.rotulo or r.etiquetas:
         ids = ", ".join(r.etiquetas) if r.etiquetas else "ninguno"
         lineas.append(f"Etiquetas \"ESC: 1:N\": {len(r.etiquetas)} ({ids}).")
+    if r.titulos:
+        lineas.append(f"Cuadros de título: {len(r.titulos)} ({', '.join(r.titulos)}).")
     return lineas
 
 
@@ -475,14 +644,95 @@ def _indice_del_formato(formato: Formato) -> Path:
     raise ValueError("El formato no tiene un campo de tipo \"convenciones\"; indique --indice.")
 
 
+def opciones_migrar(args) -> tuple[Path, Path]:
+    """(índice, carpeta para borrar) de `migrar-simbolos`."""
+    if args.config is not None:
+        if args.indice is not None:
+            raise ValueError("con --config el índice sale del archivo; quite --indice.")
+        config = leer_config_componer(args.config)
+        indice = (config.simbolos / "indice.json" if config.simbolos is not None
+                  else _indice_del_formato(cargar_formato(config.formato, usar_plantilla=False)))
+        return indice, args.para_borrar or args.config.parent / "_para_borrar"
+    if args.indice is None:
+        raise ValueError("indique --config componedor.json o --indice.")
+    return args.indice, args.para_borrar or args.indice.resolve().parent.parent / "_para_borrar"
+
+
+ENTORNO_SIMBOLOS_PRUEBA = "COMPONEDOR_SIMBOLOS_PRUEBA"
+
+
+def carpeta_simbolos_efectiva(configurada: Path | None, ruta_formato: Path) -> Path | None:
+    """La carpeta de la biblioteca de símbolos: la de componedor.json (None = la del formato) o,
+    si la variable de entorno COMPONEDOR_SIMBOLOS_PRUEBA dice una carpeta, esa biblioteca de
+    PRUEBA. La primera vez se llena con una copia de la real (que no se toca)."""
+    prueba = os.environ.get(ENTORNO_SIMBOLOS_PRUEBA, "").strip()
+    if not prueba:
+        return configurada
+    carpeta = Path(prueba).resolve()
+    real = (configurada / "indice.json" if configurada is not None
+            else _indice_del_formato(cargar_formato(ruta_formato, usar_plantilla=False)))
+    if preparar_biblioteca_prueba(carpeta, real):
+        print(f"Biblioteca de símbolos de PRUEBA creada en {carpeta} (copia de {real.parent}).")
+    print(f"Biblioteca de símbolos de PRUEBA ({ENTORNO_SIMBOLOS_PRUEBA}): {carpeta}")
+    return carpeta
+
+
+def simbolos_del_servidor(carpeta: Path | None, formato: Formato) -> dict | None:
+    """Lo que necesita el servidor para recortar símbolos (None si el formato no tiene
+    casillas de Convenciones)."""
+    try:
+        indice = carpeta / "indice.json" if carpeta is not None else _indice_del_formato(formato)
+        casilla = casilla_util(formato)
+    except ValueError:
+        return None
+    return {"indice": indice, "casilla_mm": casilla,
+            "de_prueba": bool(os.environ.get(ENTORNO_SIMBOLOS_PRUEBA, "").strip())}
+
+
+def recortar_simbolo_cli(args):
+    """`recortar-simbolo`: todo sale de componedor.json salvo lo que se da en la línea."""
+    config = leer_config_componer(args.config)
+    exportador = leer_config_exportador(args.config)
+    if exportador is None:
+        raise ValueError(f"'{args.config}' no tiene la sección \"exportador\": no se sabe cómo "
+                         f"lanzar el Exportador Vectorial.")
+    formato = cargar_formato(config.formato, usar_plantilla=False)
+    indice = args.indice or (config.simbolos / "indice.json" if config.simbolos is not None
+                             else _indice_del_formato(formato))
+    estilo = elegir_estilo(exportador.carpeta_ctb, exportador.estilo_impresion)
+    return recortar_simbolo(
+        args.dxf, args.ventana, args.ident, args.descripcion, indice, exportador.comando,
+        casilla_util(formato), excluir_capas=_lista_capas(args.excluir_capas),
+        capas=_lista_capas(args.capas), estilo=estilo,
+        imprimir_transparencia=exportador.imprimir_transparencia, reemplazar=args.reemplazar,
+        para_borrar=args.para_borrar or args.config.parent / "_para_borrar")
+
+
+def _lista_capas(texto: str) -> list[str]:
+    return [c.strip() for c in texto.split(",") if c.strip()]
+
+
+def texto_migracion(informe: InformeMigracion) -> str:
+    """Resumen de `migrar-simbolos`."""
+    return "\n".join([
+        f"Biblioteca de símbolos pasada a la versión 2: {len(informe.ids)} símbolo(s).",
+        f"Índice: {informe.ruta_indice}",
+        f"PDF de cada símbolo: {informe.carpeta_pdf}",
+        "Verificación: cada PDF nuevo es la misma página de antes, con los mismos trazos en el "
+        "mismo lugar; ningún dibujo cambió.",
+        "Movidos para borrar (bórrelos cuando lo confirme): "
+        + ", ".join(str(m) for m in informe.movidos)])
+
+
 def texto_extraccion(informe: InformeExtraccion) -> str:
     """Resumen de `extraer-simbolos`."""
-    lineas = [f"Biblioteca de símbolos: {informe.ruta_pdf} "
-              f"({informe.ruta_pdf.stat().st_size / 1024:.1f} KB, {len(informe.simbolos)} "
-              f"símbolo(s), uno por página)", f"Índice: {informe.ruta_indice}", ""]
-    for s in informe.simbolos:
+    kb = sum(s.ruta_pdf.stat().st_size for s in informe.simbolos) / 1024
+    lineas = [f"Biblioteca de símbolos (versión 2): {informe.ruta_pdf} ({kb:.1f} KB, "
+              f"{len(informe.simbolos)} símbolo(s), un PDF por símbolo)",
+              f"Índice: {informe.ruta_indice}", ""]
+    for k, s in enumerate(informe.simbolos, start=1):
         ancho, alto = s.tamano_mm
-        lineas.append(f"  {s.pagina:2d}. {s.id:<26} casilla {s.casilla_origen:2d}  "
+        lineas.append(f"  {k:2d}. {s.id:<26} casilla {s.casilla_origen:2d}  "
                       f"{ancho:6.2f} x {alto:5.2f} mm  {s.trazos:4d} trazo(s)  "
                       f"«{s.descripcion}»")
     if informe.omitidas:
@@ -490,7 +740,8 @@ def texto_extraccion(informe: InformeExtraccion) -> str:
                        + ", ".join(map(str, informe.omitidas))]
     lineas += ["", "Verificación: cada símbolo de la biblioteca tiene los mismos trazos que en el "
                    "plano y la misma caja (±0,1 mm); todo es vector.",
-               "La biblioteca (simbolos/*.pdf) sale de un plano de ERCO: no se versiona."]
+               "Los PDF de los símbolos (simbolos/biblioteca/*.pdf) salen de un plano de ERCO: no "
+               "se versionan; el índice sí."]
     return "\n".join(lineas)
 
 
@@ -539,10 +790,6 @@ def texto_rotulo_editor(datos: dict) -> list[str]:
             lineas.append(f"  - {aviso}")
     lineas.append(f"Símbolos de convenciones: {len(rotulo['simbolos'])} (PNG a 20 px/mm, solo para "
                   f"mostrar). Firmas en imagen: no se incrustan.")
-    personas = rotulo.get("personas_firmas")
-    if personas is not None:
-        lineas.append(f"Personas con firma (solo el nombre): {len(personas)}"
-                      + (": " + ", ".join(personas) if personas else "") + ".")
     proyecto = rotulo.get("proyecto")
     if proyecto is not None:
         prellena = [c for c in ("disenador", "revisor", "prefijo_no_plano") if c in proyecto]
@@ -604,7 +851,21 @@ def preparar_servidor(args) -> ServidorEditor:
                          f"(«Abrir editor.bat» lo hace, o el subcomando editor --config).")
     formato = cargar_formato(config.formato, usar_plantilla=False)
     exportador = leer_config_exportador(args.config)
-    app = AplicacionEditor(ruta_html, formato.zonas[ZONA_EDITABLE], exportador)
+    if exportador is not None:
+        # Sin la tabla de impresión elegida no se exporta bien: se para aquí, con qué falta y dónde.
+        falta = falta_ctb(exportador.carpeta_ctb, exportador.estilo_impresion)
+        if falta:
+            raise ValueError(falta)
+    app = AplicacionEditor(ruta_html, formato.zonas[ZONA_EDITABLE], exportador,
+                           intervalo_cuadricula_m=leer_config_ortofoto(
+                               args.config).cuadricula_intervalo_m,
+                           margen_hoja_mm=config.margen_detalle_mm,
+                           carpeta_bloques=config.carpeta_bloques,
+                           modelspace=config.modelspace, firmas=config.firmas,
+                           carpeta_tablas=config.carpeta_tablas,
+                           config_tablas=leer_config_tablas(args.config),
+                           simbolos=simbolos_del_servidor(
+                               carpeta_simbolos_efectiva(config.simbolos, config.formato), formato))
     registro = exportador.trabajo / "servidor.log" if exportador else None
     return ServidorEditor(app, args.puerto, registro=registro)
 
@@ -731,14 +992,20 @@ def main(argv: list[str] | None = None) -> int:
     p_html.add_argument("--notas", type=Path,
                         help="Carpeta con las notas típicas (.txt, una nota por línea; cada "
                              "subcarpeta es un grupo del catálogo).")
-    p_html.add_argument("--firmas", type=Path,
-                        help="Carpeta de firmas (una subcarpeta por persona): el editor lista "
-                             "los NOMBRES; las imágenes nunca se incrustan.")
     p_html.add_argument("--proyecto", type=Path,
                         help="proyecto.json con los datos que se repiten (diseñador, revisor, "
                              "firmas, prefijo del No. PLANO) para prellenar un plano nuevo.")
     p_html.add_argument("--sobrescribir", action="store_true",
                         help="Reemplaza lo que genera el editor si la carpeta ya tiene contenido.")
+    p_html.add_argument("--sin-cache", action="store_true",
+                        help="Con --config: no usa la caché del editor (data/cache_editor); lo "
+                             f"recalcula todo. También con la variable {VARIABLE_SIN_CACHE}=1.")
+
+    p_rev = sub.add_parser("revisar-instalacion",
+                           help="Dice qué le falta a este equipo para abrir el editor y componer "
+                                "(solo lee; lo usa Abrir editor.bat).")
+    p_rev.add_argument("--config", type=Path, default=Path("componedor.json"),
+                       help="componedor.json (por defecto, el de la carpeta actual).")
 
     p_srv = sub.add_parser("servidor",
                            help="Abre el editor con un servidor local (solo 127.0.0.1) para "
@@ -763,8 +1030,6 @@ def main(argv: list[str] | None = None) -> int:
                       help="Carpeta donde escribir editor_datos.json, plantilla.png y miniaturas/.")
     p_ed.add_argument("--notas", type=Path,
                       help="Carpeta con las notas típicas (.txt; cada subcarpeta es un grupo).")
-    p_ed.add_argument("--firmas", type=Path,
-                      help="Carpeta de firmas: solo se toman los nombres de las personas.")
     p_ed.add_argument("--proyecto", type=Path, help="proyecto.json para prellenar un plano nuevo.")
     p_ed.add_argument("--sobrescribir", action="store_true",
                       help="Reemplaza los datos del editor si la carpeta ya tiene contenido.")
@@ -789,6 +1054,18 @@ def main(argv: list[str] | None = None) -> int:
     p_det.add_argument("--sobrescribir", action="store_true",
                        help="Reemplaza el archivo de salida si ya existe.")
 
+    p_mig = sub.add_parser("migrar-simbolos",
+                           help="Pasa la biblioteca de símbolos de la versión 1 (un PDF con una "
+                                "página por símbolo) a la versión 2 (un PDF por símbolo), sin "
+                                "cambiar ningún dibujo.")
+    p_mig.add_argument("--config", type=Path,
+                       help="componedor.json: la biblioteca de carpeta_simbolos (o la del formato) "
+                            "y _para_borrar junto al archivo.")
+    p_mig.add_argument("--indice", type=Path, help="indice.json versión 1 (sin --config).")
+    p_mig.add_argument("--para-borrar", type=Path,
+                       help="Adónde se MUEVE el PDF viejo (por defecto, _para_borrar junto a "
+                            "componedor.json o dos carpetas arriba del índice).")
+
     p_sim = sub.add_parser("extraer-simbolos",
                            help="Arma la biblioteca de símbolos de convenciones (vector) a "
                                 "partir de la leyenda de un plano real.")
@@ -800,6 +1077,34 @@ def main(argv: list[str] | None = None) -> int:
                        help="Página del plano con la leyenda (desde 1; por defecto 1).")
     p_sim.add_argument("--indice", type=Path,
                        help="indice.json a escribir (por defecto, la biblioteca del formato).")
+
+    p_rec = sub.add_parser("recortar-simbolo",
+                           help="Recorta una región de un DXF (con el Exportador Vectorial) y la "
+                                "guarda como símbolo de convenciones: literal, como una captura "
+                                "(vector, con su texto), ajustado a la casilla.")
+    p_rec.add_argument("dxf", type=Path, help="DXF de donde sale el símbolo (solo se lee).")
+    p_rec.add_argument("--ventana", type=float, nargs=4, required=True,
+                       metavar=("XMIN", "YMIN", "XMAX", "YMAX"),
+                       help="Región del Model Space, en coordenadas CAD.")
+    p_rec.add_argument("--id", required=True, dest="ident",
+                       help="Id del símbolo (letras, números, «_» o «-»; nombre de su PDF).")
+    p_rec.add_argument("--descripcion", required=True,
+                       help="Texto de la columna de descripción.")
+    p_rec.add_argument("--excluir-capas", default="",
+                       help="Opcional: capas que no se dibujan (separadas por comas), p. ej. las "
+                            "de texto. Sin esto, el recorte entra tal cual, con su texto.")
+    p_rec.add_argument("--capas", default="",
+                       help="Solo estas capas (separadas por comas; por defecto, todas).")
+    p_rec.add_argument("--reemplazar", action="store_true",
+                       help="Si el id ya existe, lo reemplaza (el viejo se MUEVE a _para_borrar).")
+    p_rec.add_argument("--config", type=Path, default=Path("componedor.json"),
+                       help="componedor.json: formato, biblioteca, Exportador y tabla .ctb "
+                            "(por defecto componedor.json).")
+    p_rec.add_argument("--indice", type=Path,
+                       help="indice.json a usar en vez del de --config (p. ej. para probar).")
+    p_rec.add_argument("--para-borrar", type=Path,
+                       help="Adónde se mueve lo viejo al reemplazar (por defecto, _para_borrar "
+                            "junto a componedor.json).")
 
     p_comp = sub.add_parser("componer",
                             help="Compone un plano con varios detalles a partir de un plano.json.")
@@ -817,6 +1122,29 @@ def main(argv: list[str] | None = None) -> int:
     p_comp.add_argument("--codigo-avisos", action="store_true",
                         help=f"Termina con código {CODIGO_AVISOS} si el PDF se generó pero con "
                              f"advertencias (para los accesos directos).")
+
+    p_lt = sub.add_parser("leer-tabla",
+                          help="Lee una tabla de Excel como la pondría en el plano: rango, tamaño, celdas y avisos.")
+    p_lt.add_argument("excel", type=Path, help="El .xlsx.")
+    p_lt.add_argument("--hoja", help="La hoja (por defecto, la primera visible).")
+    p_lt.add_argument("--rango", help="El rango, p. ej. A1:H13 (por defecto, el que tiene datos).")
+    p_lt.add_argument("--config", type=Path, help="componedor.json (separadores de los números).")
+    p_tp = sub.add_parser("tabla-pdf", help="Dibuja una tabla de Excel en un PDF (como saldrá en el plano).")
+    p_tp.add_argument("excel", type=Path, help="El .xlsx.")
+    p_tp.add_argument("--salida", type=Path, required=True, help="El PDF que se escribe.")
+    p_tp.add_argument("--ancho-mm", type=float, help="Ancho en la hoja (por defecto, el del Excel al 100 %%).")
+    p_tp.add_argument("--hoja", help="La hoja (por defecto, la primera visible).")
+    p_tp.add_argument("--rango", help="El rango, p. ej. A1:H13.")
+    p_tp.add_argument("--config", type=Path, help="componedor.json (letra y separadores).")
+    p_tp.add_argument("--sobrescribir", action="store_true", help="Reemplaza el PDF si ya existe.")
+
+    p_rosa = sub.add_parser("convertir-rosa",
+                            help="Convierte el DXF de la rosa de 8 puntas a su geometría en JSON (formatos/).")
+    p_rosa.add_argument("dxf", type=Path, help="El DXF de la rosa (p. ej. data/input/ROSA_VIENTOS.dxf).")
+    p_rosa.add_argument("--salida", type=Path, required=True, help="El JSON que se escribe (formatos/rosa_8_puntas.json).")
+    p_rosa.add_argument("--fuente", type=Path, default=Path(FUENTE_ROSA),
+                        help=f"La fuente de las letras N, S, E, W (por defecto {FUENTE_ROSA}).")
+    p_rosa.add_argument("--sobrescribir", action="store_true", help="Reemplaza el JSON si ya existe.")
 
     p_inv = sub.add_parser("inventario",
                            help="Inventario de detalles: aceptados, rechazados y si caben.")
@@ -894,10 +1222,28 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
             if args.config is not None:
                 print(f"Configuración: {args.config.resolve()}")
+            # Caché por paquete (coherencia y miniatura): solo con --config, en data/cache_editor.
+            cache = None
+            if args.config is not None and not (args.sin_cache or cache_apagada_por_entorno()):
+                cache = CacheEditor(args.config.resolve().parent / CARPETA_CACHE)
             ruta_html = generar_editor(opciones.paquetes, opciones.formato, opciones.salida,
                                        args.sobrescribir, carpeta_notas=opciones.notas,
-                                       carpeta_firmas=opciones.firmas,
-                                       ruta_proyecto=opciones.proyecto)
+                                       ruta_proyecto=opciones.proyecto,
+                                       carpeta_simbolos=opciones.simbolos,
+                                       margen_detalle_mm=opciones.margen_detalle_mm,
+                                       carpeta_bloques=opciones.carpeta_bloques,
+                                       modelspace=opciones.modelspace,
+                                       correcciones_titulos=leer_config_titulos(args.config),
+                                       cache=cache)
+            if cache is not None:
+                aviso = cache.guardar()
+                de_cache, recalculados = cache.resumen()
+                print(f"Caché del editor: {de_cache} paquete(s) de la caché, "
+                      f"{recalculados} recalculado(s).")
+                if aviso:
+                    print(aviso)
+            elif args.config is not None:
+                print("Caché del editor: apagada (se recalculó todo).")
             carpeta = ruta_html.parent.resolve()
             print(f"Editor generado: {ruta_html.resolve()} "
                   f"({ruta_html.stat().st_size / 1024:.0f} KB)")
@@ -908,11 +1254,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Guarde el plano.json en la MISMA carpeta que editor.html: {carpeta}")
             print(f"Luego: python -m componedor.cli componer \"{carpeta / 'plano.json'}\" "
                   f"--salida \"{carpeta / 'plano.pdf'}\"")
+        elif args.subcomando == "revisar-instalacion":
+            lineas = revisar_instalacion(args.config)
+            print(texto_instalacion(lineas, args.config))
+            return 1 if hay_faltas(lineas) else 0
         elif args.subcomando == "servidor":
             return correr_servidor(args)
         elif args.subcomando == "preparar-editor":
             datos = preparar_editor(args.carpeta, args.formato, args.salida, args.sobrescribir,
-                                    carpeta_notas=args.notas, carpeta_firmas=args.firmas,
+                                    carpeta_notas=args.notas,
                                     ruta_proyecto=args.proyecto)
             print(texto_preparar_editor(datos, args.salida))
         elif args.subcomando == "crear-plantilla-v3":
@@ -924,21 +1274,65 @@ def main(argv: list[str] | None = None) -> int:
             candidatos = detectar_elementos(formato)
             pdf_verificacion(formato, candidatos, args.salida)
             print(texto_candidatos(candidatos, args.salida))
+        elif args.subcomando == "migrar-simbolos":
+            indice, para_borrar = opciones_migrar(args)
+            print(texto_migracion(migrar_v1(indice, para_borrar)))
         elif args.subcomando == "extraer-simbolos":
             formato = cargar_formato(args.formato, usar_plantilla=False)
             indice = args.indice or _indice_del_formato(formato)
             informe = extraer_simbolos(args.plano, formato, indice, args.pagina)
             print(texto_extraccion(informe))
+        elif args.subcomando == "recortar-simbolo":
+            print(texto_simbolo(recortar_simbolo_cli(args)))
+        elif args.subcomando == "componer" and (es_indice(args.plano) or es_proyecto(args.plano)):
+            # Un proyecto (índice .hojas.json o un archivo versión 8): todas sus hojas en UN PDF.
+            resultado = componer_proyecto_cli(args)
+            if resultado is None:
+                return 2
+            print(texto_proyecto(resultado))
+            if args.codigo_avisos and resultado.advertencias:
+                return CODIGO_AVISOS
         elif args.subcomando == "componer":
             plano = leer_plano(args.plano)
             plano, salida, error = opciones_componer(args, plano)
             if error:
                 print(f"Error: {error}", file=sys.stderr)
                 return 2
-            resultado = componer_plano(plano, salida, args.sobrescribir, args.guias)
+            config_orto = leer_config_ortofoto(args.config) if args.config else None
+            config = leer_config_componer(args.config) if args.config else None
+            resultado = componer_plano(plano, salida, args.sobrescribir, args.guias,
+                                       config_orto,
+                                       carpeta_simbolos_efectiva(config.simbolos, config.formato)
+                                       if config else None,
+                                       config.margen_detalle_mm if config
+                                       else MARGEN_POR_DEFECTO_MM, leer_config_tablas(args.config))
             print(texto_composicion(args.plano, resultado))
             if args.codigo_avisos and resultado.advertencias:
                 return CODIGO_AVISOS
+        elif args.subcomando == "leer-tabla":
+            config = leer_config_tablas(args.config)
+            print(texto_tabla(leer_tabla(args.excel, args.hoja, args.rango, config.separador_decimal,
+                                         config.separador_miles)))
+        elif args.subcomando == "tabla-pdf":
+            _exigir_que_no_exista(args.salida, args.sobrescribir)
+            config = leer_config_tablas(args.config)
+            tabla = leer_tabla(args.excel, args.hoja, args.rango, config.separador_decimal, config.separador_miles)
+            fuentes = cargar_fuentes(config)
+            m = maquetar_tabla(tabla, args.ancho_mm, fuentes)
+            args.salida.parent.mkdir(parents=True, exist_ok=True)
+            with tabla_a_pdf(m, fuentes) as doc:
+                doc.save(args.salida)
+            print(f"Tabla «{tabla.nombre}» ({tabla.rango}): {m.ancho_mm:.1f} × {m.alto_mm:.1f} mm, letra más chica "
+                  f"{m.letra_min_mm or 0:.2f} mm → {args.salida}")
+            for a in m.avisos:
+                print(f"  Aviso: {a}")
+        elif args.subcomando == "convertir-rosa":
+            _exigir_que_no_exista(args.salida, args.sobrescribir)
+            geo = convertir_archivo(args.dxf, args.salida, args.fuente)
+            print(f"Rosa convertida: {len(geo['lineas'])} líneas, {len(geo['arcos'])} arcos, "
+                  f"{len(geo['rellenos'])} rellenos y {len(geo['letras'])} letras (enderezada "
+                  f"{geo['origen']['enderezada_grados']:+.4f}°; diámetro por defecto "
+                  f"{geo['diametro_por_defecto_mm']:g} mm) → {args.salida}")
         elif args.subcomando == "inventario":
             formato = (cargar_formato(args.formato, usar_plantilla=False)
                        if args.formato else None)

@@ -54,8 +54,8 @@ def test_varias_lineas_se_parten_por_palabras(fuente):
 
 def test_lineas_explicitas_no_se_parten(fuente):
     celda = _celda(rect=(0.0, 0.0, 60.0, 12.0), lineas=2)
-    t = maquetar(celda, ["ANDRÉS GÓMEZ", "(DIRECTOR)"], fuente, RELLENO, INTERLINEADO)
-    assert [l.texto for l in t.lineas] == ["ANDRÉS GÓMEZ", "(DIRECTOR)"]
+    t = maquetar(celda, ["BRUNO FÁBULA", "(DIRECTOR)"], fuente, RELLENO, INTERLINEADO)
+    assert [l.texto for l in t.lineas] == ["BRUNO FÁBULA", "(DIRECTOR)"]
 
 
 def test_salto_de_linea_en_el_texto_inicia_otra_linea(fuente):

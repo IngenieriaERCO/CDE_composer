@@ -68,7 +68,7 @@ def test_escala_vecina_texto_y_lectura():
                       B.escalaVecina(10000, -1), B.escalaVecina(300, +1), B.escalaVecina(300, -1),
                       B.textoEscala(2000), B.leerEscala("1:2000"), B.leerEscala("1:0"),
                       B.leerEscala("1/50"), B.leerEscala("1:12.5")];""")
-    assert r == [50, 200, 50, 10000, 250, 500, "1:2000", 2000, None, None, 12.5]
+    assert r == [75, 200, 25, 10000, 250, 500, "1:2000", 2000, None, None, None]
 
 
 # --- la caja en la hoja ---------------------------------------------------------------------------
@@ -116,7 +116,8 @@ def test_la_vista_previa_cae_sobre_la_caja(tmp_path):
     t.iniciar()
     try:
         carga = t.pedir("load", {"dxf": str(ruta), "units": None, "margin_mm": 5.0})
-        previa = leer_previa(t.pedir("preview", pedido_previa(carga["session"], "B#1")),
+        previa = leer_previa(t.pedir("preview", pedido_previa(carga["session"],
+                                                               carga["blocks"][0]["handle"])),
                              tmp_path / "trabajo" / "previews")
     finally:
         t.cerrar()
@@ -235,7 +236,7 @@ def test_el_editor_rechaza_un_plano_v3_mal_escrito(entorno_editor):
     assert "origen.escala: se esperaba «1:N»" in r["escala"]["errores"][0]
     assert r["fuera"]["errores"] == []
     assert r["fuera"]["avisos"] == [("'B' se salía del área de dibujo: su centro se movió a "
-                                     "(557.40, 200.00) mm.")]
+                                     "(561.40, 200.00) mm.")]  # con 1 mm de margen en la hoja
 
 
 def test_ids_de_dxf_al_guardar():
@@ -277,7 +278,8 @@ def test_que_bloques_se_piden_al_exportar():
     colocaciones = [
         {"id": "exportado", "detalle": {}, "pos": [0, 0]},
         c("ok", "50CA", 5000, (342.55, 297.0)),
-        c("grande", "50CA", 2500, (342.55, 297.0)),
+        # 1350 m a 1:2000 = 675 mm: no cabe (a 1:2500, con 1 mm de margen en la hoja, sí).
+        c("grande", "50CA", 2000, (342.55, 297.0)),
         c("afuera", "1A3", 50, (30, 30), tamano=(10, 4)),
         c("ajeno", "50CA", 5000, (342.55, 297.0), d=otro),
         c("viejo", "50CA", 5000, (342.55, 297.0), d=cambiado),
@@ -288,7 +290,7 @@ def test_que_bloques_se_piden_al_exportar():
     assert r["pedidos"] == [{"id": "ok", "handle": "50CA", "sha256": SHA, "escala": 5000,
                              "centro_mm": [342.55, 297.0]}]
     assert {o["id"]: o["motivo"] for o in r["omitidos"]} == {
-        "grande": "no cabe a 1:2500: cambie la escala",
+        "grande": "no cabe a 1:2000: cambie la escala",
         "afuera": "se sale del área de dibujo: muévalo",
         "ajeno": "es de «otro.dxf» y el cargado es «GUAMO_prueba.dxf»",
         "viejo": "el DXF cambió desde que se colocó: «Volver a cargar» primero",
@@ -300,3 +302,89 @@ def test_que_bloques_se_piden_al_exportar():
     assert sin[:2] == ["cargue «GUAMO_prueba.dxf» con «Cargar DXF»",
                        "vuelva a cargar el DXF («Volver a cargar»)"]
     assert sin[2] == pytest.approx([241.832, 156.9981])
+
+
+# --- escalas escritas a mano y «Ajustar a la hoja» -----------------------------------------------
+
+def test_escala_escrita():
+    r = js("""return ["1:3500", "3500", " 1 : 3500 ", "1:3000", "1", "100000",
+                      "0", "100001", "1:12.5", "abc", "", "-50", "1/50"].map((t) => B.leerEscalaEscrita(t));""")
+    assert r[:6] == [{"n": 3500, "aviso": "escala no normalizada"}] * 3 + [
+        {"n": 3000, "aviso": None}, {"n": 1, "aviso": "escala no normalizada"},
+        {"n": 100000, "aviso": "escala no normalizada"}]
+    for x in r[6:]:
+        assert x == {"error": "Escala no válida: escriba 1:N o N, con N entero de 1 a 100000 "
+                              "(por ejemplo 1:3500)."}
+
+
+def test_teclas_desde_una_escala_escrita():
+    r = js("return [B.escalaVecina(3500, +1), B.escalaVecina(3500, -1), B.escalaVecina(3, +1), "
+           "B.escalaVecina(3, -1), B.escalaVecina(50000, +1)];")
+    assert r == [3000, 4000, 3, 5, 10000]  # a la anterior o siguiente de la lista
+
+
+def test_ajustar_a_la_hoja_es_la_exacta_mas_grande():
+    """N entero más chico con el que cabe (contra Python: a N cabe y a N − 1 no)."""
+    casos = [(957.18, 1350.019), (10.0, 4.0), (31.0, 4.0), (0.398, 0.768), (5000.0, 10.0)]
+    r = js("return entrada.casos.map((t) => B.escalaAjustada(t, 5, entrada.zona));",
+           {"casos": casos, "zona": ZONA_A1})
+    assert r[0] == 2507  # BLOQUE1: más grande que 1:3000, la normalizada
+    for t, n in zip(casos, r):
+        assert exceso_de_tamano(pagina_mm(t, n, 5.0), ZONA_A1) == (0.0, 0.0)
+        if n > 1:
+            assert exceso_de_tamano(pagina_mm(t, n - 1, 5.0), ZONA_A1) != (0.0, 0.0)
+    assert js("return B.escalaAjustada([1e9, 1], 5, entrada);", ZONA_A1) is None
+
+
+def test_escala_no_normalizada_en_el_plano_v3(entorno_editor):
+    carpeta, datos = entorno_editor
+    texto = js("""
+      const dxf = B.entradaDxf(entrada.catalogo);
+      const c = Object.assign(entrada.c, {bloque: Object.assign(entrada.c.bloque, {dxf})});
+      return L.serializarPlano([c], entrada.datos);""", {
+        "catalogo": CATALOGO, "datos": datos,
+        "c": colocado("BLOQUE1", "BLOQUE1", "50CA", 3500, (342.55, 297.0), (957.18, 1350.019))})
+    assert json.loads(texto)["detalles"][0]["origen"]["escala"] == "1:3500"  # tal cual
+    ruta = carpeta / "editor" / "plano.json"
+    ruta.write_text(texto, encoding="utf-8")
+    assert leer_plano(ruta).pendientes[0].escala == 3500.0
+    r = js("return L.leerPlano(entrada.texto, entrada.datos).colocaciones[0].escala;",
+           {"texto": texto, "datos": datos})
+    assert r == 3500
+
+
+def test_centro_adentro_corrige_solo_el_ruido_del_borde():
+    """Un exportado pegado al borde del área (x = 22,7), al volver a borrador con «Ajustar recuadro»,
+    queda 0,000007 mm afuera por el ruido de las coordenadas CAD grandes y «Exportar» lo omitía. Se
+    corre lo justo hacia adentro; dentro, o afuera de verdad (eso se avisa), el centro no cambia."""
+    r = js("""
+      const area = [22.7, 22.7, 662.4, 571.3];
+      const pagina = [448.74012, 524.23777];
+      const izq = 22.699993070339133;  // el caso medido en Edge
+      const ruido = [izq + pagina[0] / 2, 296.99999];
+      const arriba = [400, 571.3 + 0.0004 - pagina[1] / 2];  // arriba, 0,0004 mm afuera
+      const dentro = [300, 297];
+      const lejos = [22.7 - 0.5 + pagina[0] / 2, 297];  // 0,5 mm afuera: se avisa, no se toca
+      const res = {};
+      for (const [k, c] of Object.entries({ruido, arriba, dentro, lejos})) {
+        const n = B.centroAdentro(c, pagina, area);
+        res[k] = {antes: B.estadoCaja(c, pagina, area).dentro, despues: B.estadoCaja(n, pagina, area).dentro,
+          dx: n[0] - c[0], dy: n[1] - c[1], izq: B.rectCentrado(n, pagina)[0], igual: n[0] === c[0] && n[1] === c[1]};
+      }
+      // Exportar ya no lo omite: el pedido sale.
+      const cat = {dxf: {sha256: "ab", nombre: "a.dxf"}, sesion_activa: true, bloques: [{handle: "H"}]};
+      const borrador = (centro) => [{id: "x", escala: 500, centro,
+        bloque: {dxf: {sha256: "ab"}, handle: "H", tamano_m: [(pagina[0] - 2) * 0.5, (pagina[1] - 2) * 0.5], caja_exacta: true}}];
+      res.omitido = B.pedidosExportar(borrador(ruido), cat, area).omitidos.length;
+      res.omitidoArreglado = B.pedidosExportar(borrador(B.centroAdentro(ruido, pagina, area)), cat, area).omitidos.length;
+      res.tope = B.REDONDEO_MM;
+      return res;""")
+    assert r["ruido"]["antes"] is False and r["ruido"]["despues"] is True
+    assert 0 < r["ruido"]["dx"] < 1e-5 and r["ruido"]["dy"] == 0
+    assert r["ruido"]["izq"] >= 22.7 - 1e-9  # el redondeo queda dentro del área
+    assert r["arriba"]["antes"] is False and r["arriba"]["despues"] is True
+    assert -0.0005 < r["arriba"]["dy"] < 0 and r["arriba"]["dx"] == 0
+    assert r["dentro"]["igual"] is True and r["dentro"]["despues"] is True
+    assert r["lejos"]["igual"] is True and r["lejos"]["despues"] is False
+    assert r["omitido"] == 1 and r["omitidoArreglado"] == 0
+    assert r["tope"] == 0.001

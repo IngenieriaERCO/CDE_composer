@@ -12,10 +12,11 @@ from pathlib import Path
 import pymupdf
 
 from componedor.cad_a_papel import limites_dibujo_en_papel
-from componedor.colocar import exceso_de_tamano
 from componedor.comprobacion_dibujo import tiene_fondo_de_pagina
+from componedor.estilos_impresion import leer_estilo_del_manifiesto
 from componedor.formato import RectMM
 from componedor.importador import PaqueteAceptado
+from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM, cabe_recortado
 
 MAX_PX_MINIATURA = 1400  # igual que datos_editor.MAX_PX_MINIATURA
 
@@ -29,9 +30,11 @@ def ruta_para_el_editor(ruta: Path, carpeta_editor: Path) -> str:
 
 
 def detalle_para_editor(aceptado: PaqueteAceptado, ident: str, carpeta_editor: Path,
-                        zona: RectMM, max_px: int = MAX_PX_MINIATURA) -> dict:
-    """{id, manifiesto, bloque, escala, tamano_pagina_mm, limites_dibujo_mm, cabe, tiene_fondo,
-    notas, miniatura: {data_url, ancho_px, alto_px}}."""
+                        zona: RectMM, max_px: int = MAX_PX_MINIATURA,
+                        margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM) -> dict:
+    """{id, manifiesto, bloque, escala, tamano_pagina_mm, limites_dibujo_mm, cad_a_pagina,
+    mm_por_unidad, ventana_mm, cabe, tiene_fondo, notas, estilo, miniatura: {data_url, ancho_px, alto_px}}.
+    `estilo`: {ctb, sha256, transparencia} de las opciones del manifiesto."""
     paquete = aceptado.paquete
     m = paquete.manifiesto
     ancho, alto = m.pdf.tamano_pagina_mm
@@ -49,9 +52,17 @@ def detalle_para_editor(aceptado: PaqueteAceptado, ident: str, carpeta_editor: P
         "tamano_pagina_mm": [ancho, alto],
         "limites_dibujo_mm": list(limites_dibujo_en_papel(m.pdf.dibujo.limites_pagina_mm, alto,
                                                           (0.0, 0.0))),
-        "cabe": exceso_de_tamano((ancho, alto), zona) == (0.0, 0.0),
+        "cad_a_pagina": [m.pdf.dibujo.matriz.a, m.pdf.dibujo.matriz.b, m.pdf.dibujo.matriz.c,
+                         m.pdf.dibujo.matriz.d, m.pdf.dibujo.matriz.e, m.pdf.dibujo.matriz.f],
+        "mm_por_unidad": m.unidades.milimetros_por_unidad,
+        # El recuadro exportado (papel, como limites_dibujo_mm): con ortofoto se recorta a él.
+        "ventana_mm": list(limites_dibujo_en_papel(m.pdf.dibujo.ventana_mm, alto, (0.0, 0.0)))
+        if m.pdf.dibujo.ventana_mm else None,
+        "cabe": cabe_recortado((ancho, alto), m.pdf.dibujo.limites_pagina_mm, margen_hoja_mm,
+                               zona),
         "tiene_fondo": fondo,
         "notas": [],
+        "estilo": leer_estilo_del_manifiesto(paquete.ruta_manifiesto),
         "miniatura": {"data_url": "data:image/png;base64," + base64.b64encode(png).decode("ascii"),
                       "ancho_px": pix.width, "alto_px": pix.height},
     }

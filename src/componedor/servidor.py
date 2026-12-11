@@ -14,12 +14,18 @@ Controles de cada pedido (`motivo_rechazo`), en este orden:
    viene, debe ser `same-origin` (o `none`: la barra de direcciones, solo para la página).
 5. POST: cuerpo JSON (`Content-Type: application/json`) de hasta 64 KB.
 
-Ninguna ruta entrega archivos del disco salvo editor.html y el PNG de una vista previa
+Ninguna ruta entrega archivos del disco salvo editor.html, el PNG de una vista previa
 terminada (y solo si está dentro de la carpeta de vistas previas del trabajador: lo comprueba
-`aplicacion_editor`); ninguna recibe rutas ni opciones para el comando del exportador. Lo único
-que el editor manda en un cuerpo es el `ref` de un bloque de la carpeta ya cargada y, para
-«Exportar», la lista de bloques del plano (id, handle, sha256, escala, centro): la carpeta de
-salida y los nombres de paquete los decide el servidor.
+`aplicacion_editor`) y el PNG de una vista previa de la ortofoto (hecho en memoria); ninguna
+recibe rutas ni opciones para el comando del exportador. Lo único que el editor manda en un
+cuerpo es el `ref` de un bloque de la carpeta ya cargada; para «Exportar», la lista de bloques
+del plano (id, handle, sha256, escala, centro): la carpeta de salida y los nombres de paquete
+los decide el servidor; para la vista previa de una zona del Model Space, números y nombres de
+capa (zona, vista, capas o excluir, escala); para exportar una zona, lo mismo más su nombre
+y su centro en la hoja (la carpeta y el nombre del paquete los decide el servidor); para «Agregar
+bloque», nada (lo elige el cuadro nativo, solo dentro de carpeta_bloques) o el SHA-256 de un
+bloque de esa carpeta; y para la vista previa de la ortofoto, números y códigos EPSG (la caja
+CAD de un detalle, mm por unidad, sistemas): la ortofoto la eligió el cuadro nativo.
 """
 
 import json
@@ -33,21 +39,52 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from componedor.aplicacion_editor import AplicacionEditor, ErrorAplicacion
+from componedor.localizacion_editor import ErrorLocalizacion
+from componedor.ortofoto_editor import ErrorOrtofoto
 
 HOST = "127.0.0.1"
 CABECERA_TOKEN = "X-Componedor-Token"
 LIMITE_CUERPO = 64 * 1024
+# La copia automática manda el plano entero como texto: un proyecto con varias hojas, notas y
+# tablas pasa de 64 KB (uno real pesaba 75 KB y el servidor lo rechazaba con 413 en silencio).
+LIMITE_PLANO = 5 * 1024 * 1024
+RUTAS_CON_PLANO = ("/api/autoguardado/guardar", "/api/simbolos/hoja")
+# Lo que se lee y descarta de un pedido rechazado (`_descartar_cuerpo`).
+TOPE_DESCARTE = 1024 * 1024
+ESPERA_DESCARTE_S = 1.0
 RUTA_TAREA = re.compile(r"^/api/tareas/(t-\d+)$")
 RUTA_CANCELAR = re.compile(r"^/api/tareas/(t-\d+)/cancelar$")
 RUTA_PNG = re.compile(r"^/api/previas/(t-\d+)$")
-RUTAS_GET = ("/", "/api/estado", "/api/exportados")
-RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/exportar",
-              "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido")
+RUTA_PNG_ORTOFOTO = re.compile(r"^/api/ortofoto/previas/(o-\d+)$")
+RUTA_PNG_TABLA = re.compile(r"^/api/tablas/previa/(x-\d+)$")
+RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
+              "/api/localizacion/imagen", "/api/estilos", "/api/autoguardados",
+              "/api/personas", "/api/tablas", "/api/simbolos")
+RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previa/zona",
+              "/api/exportar", "/api/exportar/zona",
+              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/tablas/abrir", "/api/tablas/vista",
+              "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
+              "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
+              "/api/localizacion/elegir", "/api/simbolos/hoja", "/api/simbolos/guardar",
+              "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar")
+
+
+def limite_cuerpo(ruta: str) -> int:
+    """Bytes máximos del cuerpo de un POST a `ruta`: 5 MB si lleva un plano; 64 KB el resto."""
+    return LIMITE_PLANO if ruta in RUTAS_CON_PLANO else LIMITE_CUERPO
+
+
+def _tamano(n: int) -> str:
+    """«75 KB», «5,3 MB» (para los avisos)."""
+    if n >= 1024 * 1024:
+        return f"{n / (1024 * 1024):.1f} MB".replace(".", ",").replace(",0 MB", " MB")
+    return f"{-(-n // 1024)} KB"
 
 
 def ruta_conocida(metodo: str, ruta: str) -> bool:
     if metodo == "GET":
-        return ruta in RUTAS_GET or bool(RUTA_TAREA.match(ruta) or RUTA_PNG.match(ruta))
+        return ruta in RUTAS_GET or bool(RUTA_TAREA.match(ruta) or RUTA_PNG.match(ruta)
+                                         or RUTA_PNG_ORTOFOTO.match(ruta) or RUTA_PNG_TABLA.match(ruta))
     if metodo == "POST":
         return ruta in RUTAS_POST or bool(RUTA_CANCELAR.match(ruta))
     return False
@@ -83,8 +120,9 @@ def motivo_rechazo(metodo: str, url: str, cabeceras, token: str, puerto: int
             largo = int(cabeceras.get("Content-Length") or 0)
         except ValueError:
             return 400, "Content-Length inválido."
-        if largo > LIMITE_CUERPO:
-            return 413, "Cuerpo demasiado grande."
+        limite = limite_cuerpo(partes.path)
+        if largo > limite:
+            return 413, f"Envío demasiado grande: {_tamano(largo)} (el límite es {_tamano(limite)})."
     return None
 
 
@@ -155,14 +193,37 @@ def _manejador(servidor: ServidorEditor):
             self._atender("POST")
 
         def do_PUT(self):
+            self._descartar_cuerpo()
             self._responder(405, {"error": "Método no permitido."})
 
         do_DELETE = do_PATCH = do_PUT
+
+        def _descartar_cuerpo(self) -> None:
+            """Lee y descarta el cuerpo de un pedido rechazado. Si se cierra con algo sin leer,
+            Windows puede cortar la conexión antes de que llegue la respuesta. Con tope de tamaño
+            y de tiempo: un cuerpo enorme, o anunciado y que no llega, no retiene el hilo."""
+            try:
+                falta = min(int(self.headers.get("Content-Length") or 0), TOPE_DESCARTE)
+            except ValueError:
+                return
+            fin = time.monotonic() + ESPERA_DESCARTE_S
+            try:
+                while falta > 0 and (queda := fin - time.monotonic()) > 0:
+                    self.connection.settimeout(queda)
+                    leido = self.rfile.read1(min(falta, 64 * 1024))
+                    if not leido:
+                        break
+                    falta -= len(leido)
+            except OSError:
+                pass  # se cortó o no llegó a tiempo: se responde igual
+            finally:
+                self.connection.settimeout(None)
 
         def _atender(self, metodo: str) -> None:
             rechazo = motivo_rechazo(metodo, self.path, self.headers, servidor.token,
                                      servidor.puerto)
             if rechazo is not None:
+                self._descartar_cuerpo()
                 self._responder(rechazo[0], {"error": rechazo[1]})
                 return
             ruta = urlsplit(self.path).path
@@ -186,8 +247,17 @@ def _manejador(servidor: ServidorEditor):
                 if m := RUTA_PNG.match(ruta):
                     self._enviar(200, servidor.app.png_previa(m.group(1)), "image/png")
                     return
+                if m := RUTA_PNG_ORTOFOTO.match(ruta):
+                    self._enviar(200, servidor.app.ortofoto.png(m.group(1)), "image/png")
+                    return
+                if m := RUTA_PNG_TABLA.match(ruta):
+                    self._enviar(200, servidor.app.tablas.png(m.group(1)), "image/png")
+                    return
+                if ruta == "/api/localizacion/imagen":
+                    self._enviar(200, *servidor.app.localizacion.imagen())
+                    return
                 self._responder(200, self._api(metodo, ruta, cuerpo))
-            except ErrorAplicacion as e:
+            except (ErrorAplicacion, ErrorOrtofoto, ErrorLocalizacion) as e:
                 self._responder(e.estado_http, {"error": e.mensaje})
             except Exception as e:  # noqa: BLE001 - un pedido no tumba el servidor
                 servidor.anotar(f"error interno en {metodo} {ruta}: {e!r}")
@@ -199,22 +269,88 @@ def _manejador(servidor: ServidorEditor):
                 return app.estado()
             if metodo == "GET" and ruta == "/api/exportados":
                 return app.exportados()
+            if metodo == "GET" and ruta == "/api/estilos":
+                return app.estilos()
             if metodo == "GET" and (m := RUTA_TAREA.match(ruta)):
                 return app.tarea(m.group(1))
             if ruta == "/api/dxf/elegir":
-                return app.elegir_y_cargar()
+                return app.elegir_y_cargar(cuerpo.get("estilo"))
             if ruta == "/api/dxf/recargar":
-                return app.recargar()
+                return app.recargar(cuerpo.get("estilo"))
             if ruta == "/api/previa":
-                return app.pedir_previa(cuerpo.get("ref"))
+                return app.pedir_previa(cuerpo.get("ref"), cuerpo.get("estilo"))
+            if ruta == "/api/previa/zona":
+                return app.pedir_previa_zona(
+                    cuerpo.get("zona"), cuerpo.get("vista"), cuerpo.get("capas"),
+                    cuerpo.get("excluir"), cuerpo.get("escala"), cuerpo.get("estilo"),
+                    cuerpo.get("sha256"))
+            if ruta == "/api/exportar/zona":
+                return app.exportar_zona(
+                    cuerpo.get("zona"), cuerpo.get("capas"), cuerpo.get("excluir"),
+                    cuerpo.get("escala"), cuerpo.get("nombre"), cuerpo.get("centro_mm"),
+                    cuerpo.get("estilo"), cuerpo.get("sha256"), cuerpo.get("ventana"))
+            if metodo == "GET" and ruta == "/api/personas":
+                return app.personas()
+            if metodo == "GET" and ruta == "/api/tablas":
+                return app.tablas.listar()
+            if ruta == "/api/tablas/vista":
+                return app.tablas.vista_hoja(cuerpo.get("archivo"), cuerpo.get("hoja"))
+            if ruta == "/api/tablas/abrir":
+                return app.tablas.abrir(cuerpo.get("archivo"), cuerpo.get("hoja"), cuerpo.get("rango"))
+            if ruta == "/api/personas/matricula":
+                return app.matricula(cuerpo.get("nombre"))
+            if ruta == "/api/bloque/elegir":
+                return app.elegir_bloque(cuerpo.get("estilo"))
+            if ruta == "/api/bloque/abrir":
+                return app.abrir_bloque(cuerpo.get("sha256"), cuerpo.get("estilo"))
             if ruta == "/api/exportar":
-                return app.exportar(cuerpo.get("bloques"))
+                return app.exportar(cuerpo.get("bloques"), cuerpo.get("estilo"))
             if ruta == "/api/trabajador/detener":
                 return app.detener()
             if ruta == "/api/trabajador/reiniciar":
                 return app.reiniciar()
             if ruta == "/api/latido":
                 return app.latido()
+            if ruta == "/api/ortofoto":
+                return {"ortofoto": app.ortofoto.estado()}
+            if ruta == "/api/ortofoto/elegir":
+                return app.ortofoto.elegir(cuerpo.get("archivo_plano"))
+            if ruta == "/api/ortofoto/abrir":
+                return app.ortofoto.abrir(cuerpo.get("archivo_plano"), cuerpo.get("bytes"),
+                                          cuerpo.get("modificado"))
+            if ruta == "/api/ortofoto/quitar":
+                return app.ortofoto.quitar()
+            if ruta == "/api/ortofoto/previa":
+                return app.ortofoto.previa(cuerpo)
+            if ruta == "/api/localizacion":
+                return {"localizacion": app.localizacion.estado()}
+            if ruta == "/api/localizacion/elegir":
+                return app.localizacion.elegir(cuerpo.get("archivo_plano"))
+            # Símbolo de convenciones sacado de la hoja.
+            if metodo == "GET" and ruta == "/api/simbolos":
+                return app.biblioteca_simbolos()
+            if ruta == "/api/simbolos/hoja":  # «Sacar convención de la hoja»
+                return app.capturar_simbolo_hoja(cuerpo.get("texto"), cuerpo.get("hoja"),
+                                                 cuerpo.get("rect"), cuerpo.get("archivo"))
+            if ruta == "/api/simbolos/guardar":
+                return app.guardar_simbolo(cuerpo.get("token"), cuerpo.get("id"),
+                                           cuerpo.get("descripcion"), cuerpo.get("reemplazar"))
+            # Varias hojas de un proyecto (plano versión 7): planos_editor.py.
+            if ruta == "/api/planos/leer":
+                return app.planos.leer(cuerpo.get("archivo"))
+            if ruta == "/api/hojas":
+                return app.planos.hojas(cuerpo.get("archivo"), cuerpo.get("rotulo"),
+                                        cuerpo.get("campos"))
+            # Copia automática del trabajo sin guardar (8d).
+            if metodo == "GET" and ruta == "/api/autoguardados":
+                return app.planos.autoguardados()
+            if ruta == "/api/autoguardado/guardar":
+                return app.planos.guardar_autoguardado(cuerpo.get("base"), cuerpo.get("archivo"),
+                                                       cuerpo.get("viejo") is True, cuerpo.get("texto"))
+            if ruta == "/api/autoguardado/leer":
+                return app.planos.leer_autoguardado(cuerpo.get("base"))
+            if ruta == "/api/autoguardado/borrar":
+                return app.planos.borrar_autoguardado(cuerpo.get("base"))
             m = RUTA_CANCELAR.match(ruta)
             return app.cancelar(m.group(1))
 

@@ -11,10 +11,11 @@ import pytest
 
 from componedor import componer
 from componedor.cli import main
-from componedor.componer import PlanoNoComponible, componer_plano
+from componedor.componer import PlanoNoComponible
 from componedor.plano import leer_plano
 from componedor.transformaciones import rect_pdf_a_papel
 from componedor.unidades import mm_a_pt
+from conftest import componer_pagina_entera as componer_plano  # sin recorte
 from conftest import crear_paquete_real, crear_plantilla_sintetica, escribir_formato
 
 TOL = 0.1
@@ -216,8 +217,8 @@ def test_conteo_de_trazos_que_no_cuadra(entorno, monkeypatch):
 def test_verificacion_detecta_detalle_corrido(entorno, monkeypatch):
     original = componer.insertar_pagina
 
-    def insertar_corrido(hoja, formato, doc, pagina, posicion):
-        return original(hoja, formato, doc, pagina, (posicion[0] + 1.0, posicion[1]))
+    def insertar_corrido(hoja, formato, doc, pagina, posicion, recorte=None):
+        return original(hoja, formato, doc, pagina, (posicion[0] + 1.0, posicion[1]), recorte)
 
     monkeypatch.setattr(componer, "insertar_pagina", insertar_corrido)
     plano = leer_plano(_plano(entorno, [_d("d1", "a", (30, 430))]))
@@ -240,7 +241,9 @@ def test_cli_desde_otra_carpeta(entorno, tmp_path_factory, monkeypatch, capsys):
     assert (otra / "salida.pdf").is_file()
     assert "Plano: " in out and "(2 detalle(s))" in out
     assert "  d1: paquete a, esquina inferior izquierda (30.00, 430.00) mm" in out
-    assert "  d2: paquete b, esquina inferior izquierda (212.55, 237.00) mm" in out
+    # Centrado = lo que se ve (dibujo + 1 mm) centrado en el área: X 241,55..443,55 (342,55).
+    assert "  d2: paquete b, esquina inferior izquierda (205.25, 235.70) mm" in out
+    assert "se ve X 241.55 a 443.55, Y 256.00 a 338.00 (202.0 × 82.0 mm: el dibujo y 1 mm" in out
     assert "Advertencias: ninguna" in out
     assert "PDF: salida.pdf" in out
 
@@ -258,3 +261,42 @@ def test_cli_errores(entorno, capsys):
     assert "Use --sobrescribir" in capsys.readouterr().err
     assert main(["componer", str(plano), "--salida", str(entorno / "p.pdf"),
                  "--sobrescribir", "--guias"]) == 0
+
+
+# --- La verificación final compara con los trazos del PROPIO PDF del detalle ------------------
+
+def test_caja_declarada_algo_mayor_que_los_trazos_compone_bien(entorno):
+    """El exportador puede declarar page_bounds_mm algo mayor que lo dibujado (el recuadro de un
+    texto, el ancho de una línea…): la coherencia h lo admite hasta ±0,5 mm. Con la caja 0,2 mm
+    más abajo que los trazos, el detalle compone: la verificación final mide la colocación
+    contra los trazos de su PDF, no contra la caja (antes fallaba por 0,2 > 0,1 mm)."""
+    from conftest import LIMITES_RECT_PAGINA_MM, RECT_CAD
+
+    x0, y0, x1, y1 = LIMITES_RECT_PAGINA_MM
+    crear_paquete_real(entorno / "input", "caja", sin_fondo=True, cambiar={
+        "pdf.drawing.page_bounds_mm": {"x0": x0, "y0": y0, "x1": x1, "y1": y1 + 0.2},
+        # La caja CAD, coherente con la de la página (1:50 en m: 0,2 mm = 0,01 m).
+        "pdf.drawing.cad_bounds": {"min": [RECT_CAD[0], RECT_CAD[1] - 0.01], "max": [RECT_CAD[2], RECT_CAD[3]]}})
+    plano = leer_plano(_plano(entorno, [_d("d1", "caja", (30, 430))]))
+    resultado = componer_plano(plano, entorno / "p.pdf")
+    (colocado,) = resultado.detalles
+    assert colocado.dibujo[1] == pytest.approx(colocado.trazos[1] - 0.2, abs=1e-3)  # la caja, 0,2 más abajo
+    assert (entorno / "p.pdf").is_file()
+
+
+def test_detalle_realmente_corrido_medio_milimetro_falla(entorno, monkeypatch):
+    """Si el detalle queda de verdad 0,5 mm fuera de su sitio, la verificación lo detecta
+    (la tolerancia sigue siendo ±0,1 mm)."""
+    original = componer.insertar_pagina
+
+    def insertar_corrido(hoja, formato, doc, pagina, posicion, recorte=None):
+        return original(hoja, formato, doc, pagina, (posicion[0], posicion[1] + 0.5), recorte)
+
+    monkeypatch.setattr(componer, "insertar_pagina", insertar_corrido)
+    plano = leer_plano(_plano(entorno, [_d("d1", "a", (30, 430))]))
+    with pytest.raises(PlanoNoComponible) as e:
+        componer_plano(plano, entorno / "p.pdf")
+    texto = str(e.value)
+    assert "detalle 'd1': el dibujo quedó en" in texto and "según el plano, debía quedar en" in texto
+    assert "diferencia máx. 0.500 mm, tolerancia ±0.1 mm" in texto
+    assert not (entorno / "p.pdf").exists()

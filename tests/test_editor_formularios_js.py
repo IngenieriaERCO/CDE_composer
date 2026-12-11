@@ -89,7 +89,7 @@ def _python(entorno, valores) -> list[str]:
 
 MALOS = {
     "titulos": "x",
-    "escala": "1:50",
+    "escala": True,
     "rev": "A",
     "hoja": True,
     "de": 2.5,
@@ -118,12 +118,25 @@ def test_los_mismos_problemas_que_python(entorno):
 @pytest.mark.parametrize("valores", [
     {"titulo": "PLANTA GENERAL", "hoja": 1, "de": "3", "revisor": ["A", "B"]},
     {"revisiones": [{"ver": 0, "fecha": "06/11/26"}, {"ver": "C"}]},
-    {"firmas": {"reviso": {"nombre": ["ANDRÉS GÓMEZ", "(DIRECTOR)"], "firma": "AG"}}},
+    {"firmas": {"reviso": {"nombre": ["BRUNO FÁBULA", "(DIRECTOR)"], "firma": "AG"}}},
     {"titulo": "VÍA SUÁREZ – LA GLORIA “TRAMO 1” … €"},
+    {"escala": "INDICADA"},  # la ESCALA se puede escribir a mano (R5)
+    {"escala": ""},  # vacía: la calculada
 ])
 def test_valores_validos_sin_problemas_en_los_dos(entorno, valores):
     assert _python(entorno, valores) == []
     assert js(VALIDAR, {"datos": entorno["datos"], "rotulo": valores})["errores"] == []
+
+
+def test_rev_escrita_sigue_siendo_error_y_escala_no(entorno):
+    """Solo la ESCALA se puede escribir a mano; REV. sigue calculándose siempre (como Python)."""
+    valores = {"escala": "INDICADA", "rev": "B"}
+    r = js(VALIDAR, {"datos": entorno["datos"], "rotulo": valores})
+    assert r["errores"] == _python(entorno, valores)
+    assert len(r["errores"]) == 1 and r["errores"][0].startswith("rotulo.rev: se calcula automáticamente")
+    assert js("return [F.escritoAMano({calculado: 'escala_comun'}, 'INDICADA'), "
+              "F.escritoAMano({calculado: 'escala_comun'}, ''), F.escritoAMano({calculado: 'escala_comun'}, null), "
+              "F.escritoAMano({calculado: 'ultima_revision'}, 'A')];", {}) == [True, False, False, False]
 
 
 def test_caracteres_faltantes_con_los_rangos_de_la_fuente(entorno):
@@ -190,13 +203,11 @@ def test_fechas_en_el_formato_del_rotulo():
           malas: [F.fechaIso("31/02/26", "dd/mm/aa"), F.fechaIso("9/11/26", "dd/mm/aa"),
                   F.fechaIso("09-11-26", "dd/mm/aa"), F.fechaIso("", "dd/mm/aa"),
                   F.formatearFecha("2026-11-09", "dd/mm"), F.formatearFecha("", "dd/mm/aa")],
-          hoy: F.hoyIso(new Date(2026, 0, 5)),
         };
     """)
     assert r["escritas"] == ["09/11/26", "2026-11-09", "11.09.2026", "26/11/09"]
     assert r["leidas"] == ["2026-03-07"] * 4
     assert r["malas"] == [""] * 6
-    assert r["hoy"] == "2026-01-05"
 
 
 # --- valores del formulario -------------------------------------------------------------------
@@ -221,10 +232,11 @@ def test_texto_del_formulario_respeta_la_forma():
 
 def test_campos_simples_del_formulario(entorno):
     r = js("return F.camposSimples(entrada.rotulo.definicion);", entorno["datos"])
-    assert [c["campo"] for c in r] == ["titulo", "no_plano", "hoja", "de", "este", "norte",
-                                       "localizacion_escala"]  # sin diseñador ni revisor
-    assert r[0]["etiqueta"] == "Título" and r[0]["celda"]["lineas_max"] == 3
-    assert r[6]["por_defecto"] == "DEFINIR"
+    # En el orden del rótulo, de arriba hacia abajo (sin diseñador ni revisor).
+    assert [c["campo"] for c in r] == ["localizacion_escala", "este", "norte", "titulo", "hoja", "de",
+                                       "no_plano"]
+    assert r[3]["etiqueta"] == "Título" and r[3]["celda"]["lineas_max"] == 3
+    assert r[0]["por_defecto"] == "DEFINIR"
 
 
 def test_revisiones_agregar_cambiar_quitar(entorno):
@@ -287,7 +299,7 @@ EDITAR = """
     R.cambiar(m, "revisiones", F.revisionesParaGuardar(rev));
     // Firmas: REVISÓ sigue siendo lista de líneas; APROBÓ pasa de texto a persona.
     let f = F.cambiarCeldaFirma(v("firmas"), "reviso", "nombre",
-                                F.valorDeTexto("ANDRÉS GÓMEZ\\n(DIRECTOR)", v("firmas").reviso.nombre));
+                                F.valorDeTexto("BRUNO FÁBULA\\n(DIRECTOR)", v("firmas").reviso.nombre));
     f = F.cambiarCeldaFirma(f, "aprobo", "firma", {imagen: "Persona Uno"});
     R.cambiar(m, "firmas", f);
     const texto = L.serializarPlano(r.colocaciones, entrada.datos,
@@ -309,7 +321,7 @@ def test_editar_campos_solo_cambia_lo_tocado(entorno):
     del rot["norte"]
     rot["revisiones"][2]["descripcion"] = "AJUSTE FINAL"
     rot["revisiones"].append({"ver": "C", "fecha": "09/11/26"})
-    rot["firmas"]["reviso"]["nombre"] = ["ANDRÉS GÓMEZ", "(DIRECTOR)"]  # sigue siendo lista
+    rot["firmas"]["reviso"]["nombre"] = ["BRUNO FÁBULA", "(DIRECTOR)"]  # sigue siendo lista
     rot["firmas"]["aprobo"]["firma"] = {"imagen": "Persona Uno"}
     assert r["guardado"] == esperado
     assert list(r["guardado"]["rotulo"]) == [k for k in plano["rotulo"] if k != "norte"]
@@ -325,7 +337,6 @@ def test_editar_campos_solo_cambia_lo_tocado(entorno):
 def test_ida_y_vuelta_sin_tocar_sigue_identica(entorno):
     """La de la 4.3a, con los datos que ahora traen rangos de la fuente y personas."""
     datos = copy.deepcopy(entorno["datos"])
-    datos["rotulo"]["personas_firmas"] = ["Ficticia Núñez"]
     r = js(IDA_Y_VUELTA, {"planos": PLANOS, "datos": datos})
     for nombre, plano in PLANOS.items():
         assert r[nombre]["guardado"] == plano, nombre
@@ -336,7 +347,7 @@ def test_ida_y_vuelta_sin_tocar_sigue_identica(entorno):
 PROYECTO = {"version": 1, "nombre": "FICTICIO", "disenador": "DISEÑO S.A.S.",
             "revisor": ["INTERVENTORÍA", "ÑANDÚ"], "prefijo_no_plano": "ERCO-PSF-CIV-PL-",
             "firmas": {"dibujo": {"nombre": "LANP", "matricula": "PRACTICANTE"},
-                       "reviso": {"nombre": ["A. GÓMEZ", "(DIRECTOR)"]}}}
+                       "reviso": {"nombre": ["B. FÁBULA", "(DIRECTOR)"]}}}
 
 
 def test_proyecto_prellena_un_plano_nuevo_y_queda_copiado(entorno):
@@ -366,3 +377,68 @@ def test_proyecto_vacio_o_sin_definicion_no_prellena(entorno):
                          F.valoresProyecto({version: 1}, entrada.rotulo.definicion),
                          F.valoresProyecto({disenador: "X"}, null)];""",
               entorno["datos"]) == [{}, {}, {}]
+
+
+def test_campos_simples_en_el_orden_del_rotulo_a1():
+    """Formato real A1 ERCO: los campos que se escriben a mano, de arriba hacia abajo como en el
+    rótulo; los calculados (ESCALA, REV.) no están aquí (van al final, aparte)."""
+    from componedor.datos_rotulo_editor import definicion_editor
+    definicion = definicion_editor(cargar_formato("formatos/A1_ERCO.json", usar_plantilla=False).rotulo)
+    r = js("return F.camposSimples(entrada).map((c) => [c.campo, c.etiqueta, c.celda.rect_mm]);",
+           definicion)
+    assert [(c, e) for c, e, _ in r] == [
+        ("localizacion_escala", "ESC. de localización"), ("este", "Coordenada ESTE"),
+        ("norte", "Coordenada NORTE"), ("titulo", "Título"), ("hoja", "HOJA"), ("de", "DE"),
+        ("no_plano", "No. PLANO")]
+    arriba = [rect[3] for _, _, rect in r]
+    assert arriba == sorted(arriba, reverse=True)  # cada uno más abajo (o igual) que el anterior
+    assert r[1][2][0] < r[2][2][0]  # ESTE y NORTE a la misma altura: de izquierda a derecha
+
+
+def test_campos_simples_siguen_al_formato():
+    """El orden sale de las celdas: misma altura → izquierda primero; si una celda se mueve, el
+    orden cambia. Los calculados y los de otro tipo no entran."""
+    campos = {
+        "b": {"tipo": "texto", "rect_mm": [700, 50, 720, 60], "altura_mm": 2},
+        "a": {"tipo": "texto", "rect_mm": [680, 50.05, 690, 60.05], "altura_mm": 2},
+        "abajo": {"tipo": "texto", "rect_mm": [680, 10, 690, 20], "altura_mm": 2},
+        "arriba": {"tipo": "texto", "rect_mm": [680, 90, 690, 100], "altura_mm": 2},
+        "calc": {"tipo": "texto", "rect_mm": [680, 200, 690, 210], "altura_mm": 2,
+                 "calculado": "escala_comun"},
+    }
+    r = js("""const d = {campos: entrada};
+              const antes = F.camposSimples(d).map((c) => c.campo);
+              d.campos.abajo.rect_mm = [680, 300, 690, 310];
+              return [antes, F.camposSimples(d).map((c) => c.campo)];""", campos)
+    assert r[0] == ["arriba", "a", "b", "abajo"]
+    assert r[1] == ["abajo", "arriba", "a", "b"]
+
+
+def test_todo_el_formulario_en_el_orden_del_rotulo_a1():
+    """Todo el formulario (campos, calculados, imagen, notas, convenciones y tablas) sale del
+    formato A1 de arriba hacia abajo. FIRMAS y HOJA están en la misma fila (43,5 y 43,6 mm):
+    izquierda primero; lo mismo No. PLANO y REV."""
+    from componedor.datos_rotulo_editor import definicion_editor
+    definicion = definicion_editor(cargar_formato("formatos/A1_ERCO.json", usar_plantilla=False).rotulo)
+    r = js("return F.bloquesRotulo(entrada).map((b) => [b.campo, b.tipo, b.calculado, b.rect_mm]);",
+           definicion)
+    assert [(c, t, k) for c, t, k, _ in r] == [
+        ("localizacion_imagen", "imagen", False), ("localizacion_escala", "texto", False),
+        ("este", "texto", False), ("norte", "texto", False), ("notas", "notas", False),
+        ("convenciones", "convenciones", False), ("revisiones", "tabla", False),
+        ("titulo", "texto", False), ("firmas", "tabla", False), ("hoja", "texto", False),
+        ("de", "texto", False), ("escala", "texto", True), ("no_plano", "texto", False),
+        ("rev", "texto", True)]
+    cajas = {c: rect for c, _, _, rect in r}
+    # Recuadros de las tablas y de las convenciones: la unión de sus celdas.
+    assert cajas["revisiones"] == pytest.approx([672.4, 112.5, 828.2, 137.7])
+    assert cajas["firmas"] == pytest.approx([685.9, 20.9, 802.6, 43.5])
+    assert cajas["convenciones"][3] == pytest.approx(259.88, abs=0.01)
+
+
+def test_ordenar_por_filas():
+    r = js("""const it = [["c", [50, 0, 60, 9.5]], ["a", [10, 0, 20, 10]], ["b", [30, 0, 40, 9.2]],
+                         ["d", [0, 0, 5, 8.9]], ["e", [0, 0, 5, 30]]];
+              return F.ordenarPorFilas(it, (x) => x[1]).map((x) => x[0]);""")
+    # e arriba; a, b y c en la misma fila (≤ 1 mm del borde de a): izquierda a derecha; d abajo.
+    assert r == ["e", "a", "b", "c", "d"]

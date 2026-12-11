@@ -31,6 +31,18 @@
   // editor_bloques.js: en el navegador ya está cargado (va antes en editor.html).
   const B = typeof module === "object" && module.exports
     ? require("./editor_bloques.js") : self.EditorBloques;
+  // editor_ortofoto.js (plano versión 4), igual.
+  const O = typeof module === "object" && module.exports
+    ? require("./editor_ortofoto.js") : self.EditorOrtofoto;
+  // Varias hojas (versión 7): "copiado_de" y la hoja vacía.
+  const H = typeof module === "object" && module.exports
+    ? require("./editor_hojas.js") : self.EditorHojas;
+  // Cuadro de título de cada detalle (editor_titulo.js).
+  const TT = typeof module === "object" && module.exports
+    ? require("./editor_titulo.js") : self.EditorTitulo;
+  // Ventana de un detalle: pan y giro (proyecto versión 10, editor_ventana.js).
+  const V = typeof module === "object" && module.exports
+    ? require("./editor_ventana.js") : self.EditorVentana;
 
   const EPS_MM = 1e-6; // igual que formato.EPS_MM: solo ruido numérico
   const ZONA_EDITABLE = "area_dibujo";
@@ -93,6 +105,80 @@
     return [pos[0] + l[0], pos[1] + l[1], pos[0] + l[2], pos[1] + l[3]];
   }
 
+  // ---------------------------------------------------------------------------------------
+  // Recorte (Fase 11, igual que recorte_detalle.py): en la hoja se ve el dibujo más un margen,
+  // no la página entera del paquete. c.pos sigue siendo la esquina de la PÁGINA (posicion_mm):
+  // el dibujo no se mueve al cambiar el margen. Lo visible es lo que debe caber en el área.
+  // ---------------------------------------------------------------------------------------
+
+  const MARGEN_POR_DEFECTO_MM = 1;
+  const MARGEN_MAXIMO_MM = 50;
+
+  /** El margen de una colocación: el suyo (c.margen) o el de componedor.json (datos). */
+  function margenDe(c, datos) {
+    if (c && typeof c.margen === "number") return c.margen;
+    return datos && typeof datos.margen_detalle_mm === "number" ? datos.margen_detalle_mm : MARGEN_POR_DEFECTO_MM;
+  }
+
+  /** Lo visible relativo a la esquina de la página (papel, Y arriba): el dibujo agrandado
+   *  `margen` por lado, sin salirse de la página. margen null: la página entera. */
+  function recorteDetalle(detalle, margen) {
+    const [ancho, alto] = detalle.tamano_pagina_mm;
+    if (margen === null || margen === undefined || !detalle.limites_dibujo_mm) return [0, 0, ancho, alto];
+    const l = detalle.recorte_base_mm || detalle.limites_dibujo_mm;
+    return [Math.max(0, l[0] - margen), Math.max(0, l[1] - margen),
+      Math.min(ancho, l[2] + margen), Math.min(alto, l[3] + margen)];
+  }
+
+  /** El detalle para medir lo que se ve: con ortofoto y recuadro exportado (ventana_mm), su recuadro
+   *  y su dibujo juntos (recorte_detalle.recorte_ventana): el recuadro puede ir más allá del dibujo y
+   *  ahí va la foto, pero lo dibujado nunca se corta. Sin ortofoto, el mismo detalle. */
+  function detalleRecortado(detalle, conFoto) {
+    if (!(conFoto && detalle && detalle.ventana_mm && detalle.limites_dibujo_mm)) return detalle;
+    const v = detalle.ventana_mm;
+    const l = detalle.limites_dibujo_mm;
+    return Object.assign({}, detalle, { recorte_base_mm: [Math.min(v[0], l[0]), Math.min(v[1], l[1]), Math.max(v[2], l[2]), Math.max(v[3], l[3])] });
+  }
+
+  /** Lo que se ve en la hoja de un exportado con ortofoto, como componer: su dibujo más el margen y,
+   *  junto, su recuadro más el margen sin salir de `zona` (un plano viejo no queda fuera del área). */
+  function visibleConFoto(detalle, pos, margen, zona) {
+    const dibujo = visibleEnPapel(detalle, pos, margen);
+    if (!detalle.ventana_mm || margen === null || margen === undefined) return dibujo;
+    const v = visibleEnPapel(Object.assign({}, detalle, { recorte_base_mm: detalle.ventana_mm }), pos, margen);
+    const w = [Math.max(v[0], zona[0]), Math.max(v[1], zona[1]), Math.min(v[2], zona[2]), Math.min(v[3], zona[3])];
+    if (w[2] <= w[0] || w[3] <= w[1]) return dibujo;
+    return [Math.min(dibujo[0], w[0]), Math.min(dibujo[1], w[1]), Math.max(dibujo[2], w[2]), Math.max(dibujo[3], w[3])];
+  }
+
+  /** Lo que se ve del detalle en papel con la página en pos. */
+  function visibleEnPapel(detalle, pos, margen) {
+    const r = recorteDetalle(detalle, margen);
+    return [pos[0] + r[0], pos[1] + r[1], pos[0] + r[2], pos[1] + r[3]];
+  }
+
+  /** [tamaño visible, zona corrida]: con ellos clampAZona, posicionCentrada y redondearDentro
+   *  dan la esquina de la PÁGINA que deja lo visible dentro (o centrado) de la zona. */
+  function geometriaVisible(detalle, margen, zona) {
+    const r = recorteDetalle(detalle, margen);
+    return [[r[2] - r[0], r[3] - r[1]], [zona[0] - r[0], zona[1] - r[1], zona[2] - r[0], zona[3] - r[1]]];
+  }
+  const clampDetalle = (pos, detalle, margen, zona) => clampAZona(pos, ...geometriaVisible(detalle, margen, zona));
+  const centrarDetalle = (detalle, margen, zona) => posicionCentrada(...geometriaVisible(detalle, margen, zona));
+  const redondearDetalle = (pos, detalle, margen, zona) => redondearDentro(pos, ...geometriaVisible(detalle, margen, zona));
+  /** ¿Cabe lo que se ve (dibujo + margen) en la zona? */
+  function cabeDetalle(detalle, margen, zona) {
+    const [t] = geometriaVisible(detalle, margen, zona);
+    return t[0] <= zona[2] - zona[0] + EPS_MM && t[1] <= zona[3] - zona[1] + EPS_MM;
+  }
+  /** «Mostrar escala» al agregar una zona: false (desmarcado) si su dibujo ya trae la misma
+   *  escala con que se exporta; true si no la trae o si trae otra (diría una escala falsa). */
+  function etiquetaInicial(escalaDibujo, escala) {
+    return !(escalaDibujo && escala && Math.abs(escalaDibujo - escala) < 1e-9);
+  }
+
+  const margenValido = (v) => typeof v === "number" && isFinite(v) && v >= 0 && v <= MARGEN_MAXIMO_MM;
+
   /** Igual que colocar.posicion_centrada (mismas operaciones, mismo resultado). */
   function posicionCentrada(tamano, zona) {
     const [ancho, alto] = tamano;
@@ -136,16 +222,6 @@
       ajustar(pos[0], zona[0], zona[2] - ancho),
       ajustar(pos[1], zona[1], zona[3] - alto),
     ];
-  }
-
-  /** Igual que colocar.motivo_fuera_de_zona en lo esencial: ¿la página queda dentro? */
-  function dentroDeZona(rect, zona) {
-    return (
-      zona[0] - rect[0] <= EPS_MM &&
-      zona[1] - rect[1] <= EPS_MM &&
-      rect[2] - zona[2] <= EPS_MM &&
-      rect[3] - zona[3] <= EPS_MM
-    );
   }
 
   // ---------------------------------------------------------------------------------------
@@ -257,7 +333,7 @@
   }
 
   // ---------------------------------------------------------------------------------------
-  // plano.json (versiones 1, 2 y 3, docs/formato_plano.md).
+  // plano.json (versiones 1 a 7, docs/formato_plano.md).
   // ---------------------------------------------------------------------------------------
 
   /** id, id_2, id_3… el primero que no esté en `usados`. */
@@ -266,6 +342,35 @@
     let n = 2;
     while (usados.has(base + "_" + n)) n++;
     return base + "_" + n;
+  }
+
+  /**
+   * Registra en `catalogo` (se modifica) los detalles que devolvió una exportación. Uno nuevo se agrega
+   * con un id único. Uno cuyo manifiesto ya está se REEMPLAZA en el mismo objeto, conservando su id:
+   * volver a exportar a la misma escala da el mismo nombre de paquete, pero con otra página, dibujo,
+   * ventana y miniatura; como las colocaciones apuntan a ese objeto, todas quedan al día.
+   * Devuelve {entradas, nuevos, cambiados}.
+   */
+  function registrarEnCatalogo(catalogo, detalles) {
+    const entradas = [];
+    let nuevos = 0;
+    let cambiados = 0;
+    for (const d of detalles || []) {
+      let e = catalogo.find((x) => normalizarRuta(x.manifiesto) === normalizarRuta(d.manifiesto));
+      if (!e) {
+        e = Object.assign({}, d, { id: idUnico(d.id, new Set(catalogo.map((x) => x.id))) });
+        catalogo.push(e);
+        nuevos++;
+      } else {
+        const id = e.id;
+        const antes = JSON.stringify(Object.assign({}, e, { id: null }));
+        for (const k of Object.keys(e)) delete e[k];
+        Object.assign(e, d, { id });
+        if (JSON.stringify(Object.assign({}, e, { id: null })) !== antes) cambiados++;
+      }
+      entradas.push(e);
+    }
+    return { entradas, nuevos, cambiados };
   }
 
   function zonaEditable(datos) {
@@ -283,7 +388,9 @@
    * cual (el editor no lo edita). Con alguna de esas claves, o con "etiqueta_escala": false
    * en un detalle, el plano es versión 2; si no, versión 1. Con bloques de un DXF sin
    * exportar ({id, bloque, escala, centro}), versión 3: la lista "dxf" y cada bloque con
-   * "origen" y "centro_mm" (sin manifiesto).
+   * "origen" y "centro_mm" (sin manifiesto). Con extra.ortofoto ({archivo, bytes, crs,
+   * crs_dibujo, opacidad}), versión 5: la sección "ortofoto" y, en cada detalle que la usa
+   * (c.ortofoto === true), "ortofoto": true.
    */
   function serializarPlano(colocaciones, datos, extra) {
     return JSON.stringify(objetoPlano(colocaciones, datos, extra), null, 2)
@@ -298,36 +405,71 @@
    * con "centrar"), el formato y la plantilla originales, la rosa si su estado no cambió, y el
    * rótulo tal cual (o el que devuelve el modelo del rótulo). Abrir y guardar sin tocar nada
    * da un JSON idéntico. La rosa solo se escribe si el plano ya la traía o si dejó de estar
-   * visible y en su lugar.
+   * visible y en su lugar (oculta y en su lugar, sin haberla traído: {"visible": false}).
    */
   function objetoPlano(colocaciones, datos, extra) {
     extra = extra || {};
     const original = esObjeto(extra.original) ? extra.original : null;
     const zona = zonaEditable(datos);
     let v2 = false;
-    const pendientes = colocaciones.filter((c) => c.bloque);
-    B.asignarIdsDxf(pendientes.map((c) => c.bloque.dxf));
+    // Versión 6: las zonas (borradores y exportadas) van en la lista "dxf"; los borradores no
+    // son detalles todavía.
+    const conZona = colocaciones.filter((c) => (c.bloque && c.bloque.zona) || (c.zona && c.detalle));
+    const pendientes = colocaciones.filter((c) => c.bloque && !c.bloque.zona);
+    const dxfsZonas = conZona.map((c) => (c.bloque ? c.bloque.dxf : c.zona.dxf));
+    B.asignarIdsDxf(pendientes.map((c) => c.bloque.dxf).concat(dxfsZonas));
+    colocaciones = colocaciones.filter((c) => !(c.bloque && c.bloque.zona));
+    const conOrtofoto = !!extra.ortofoto;
+    // "ortofoto" del detalle tal como se escribirá (solo con la sección "ortofoto").
+    const usaOrtofoto = (c) => conOrtofoto && c.ortofoto === true;
+    const igualOrtofoto = (c) => usaOrtofoto(c) === (c.original.ortofoto === true);
+    const igualTitulo = (c) => TT.igual(c.titulo, c.tituloOriginal);
     const detalles = colocaciones.map((c) => {
       const etiqueta = c.etiqueta_escala === false ? false : undefined;
       const etiquetaOriginal = c.original && c.original.etiqueta_escala === false ? false : undefined;
       if (c.bloque) { // sin exportar: centro y escala (no se movió ni cambió: tal como vino)
         if (c.original && mismaPos(c.centro, c.centroOriginal) && c.escala === c.escalaOriginal &&
-            etiqueta === etiquetaOriginal) {
+            etiqueta === etiquetaOriginal && igualOrtofoto(c) && igualTitulo(c)) {
           return JSON.parse(JSON.stringify(c.original));
         }
-        return B.pendienteParaGuardar(c);
+        return B.pendienteParaGuardar(c, conOrtofoto);
       }
-      if (c.original && mismaPos(c.pos, c.posOriginal) && etiqueta === etiquetaOriginal) {
-        if (etiqueta === false) v2 = true;
+      if (c.ventana) { // versión 10: recuadro fijo con pan y giro (sin posicion_mm ni margen)
+        if (c.original && c.ventanaLeida && V.igual(c.ventana, c.ventanaLeida) && etiqueta === etiquetaOriginal &&
+            igualOrtofoto(c) && igualTitulo(c) && (c.cuadricula === true) === (c.original.cuadricula === true)) {
+          return JSON.parse(JSON.stringify(c.original));
+        }
+        const d = { id: c.id, manifiesto: c.detalle.manifiesto, ventana: V.paraGuardar(c.ventana, zona) };
+        if (etiqueta === false) d.etiqueta_escala = false;
+        if (usaOrtofoto(c)) d.ortofoto = true;
+        if (c.cuadricula === true) d.cuadricula = true; // la cuadrícula de la hoja, aunque no use la ortofoto
+        if (c.zona) d.origen = { zona: c.zona.nombre };
+        if (c.titulo) d.titulo = TT.paraGuardar(c.titulo);
+        return d;
+      }
+      const margen = typeof c.margen === "number" ? c.margen : undefined;
+      if (c.original && mismaPos(c.pos, c.posOriginal) && etiqueta === etiquetaOriginal &&
+          igualOrtofoto(c) && margen === c.original.margen_mm && igualTitulo(c)) {
+        if (etiqueta === false || margen !== undefined || c.titulo) v2 = true;
         return JSON.parse(JSON.stringify(c.original));
       }
       const d = {
         id: c.id,
         manifiesto: c.detalle.manifiesto,
-        posicion_mm: redondearDentro(c.pos, c.detalle.tamano_pagina_mm, zona),
+        posicion_mm: redondearDetalle(c.pos, detalleRecortado(c.detalle, usaOrtofoto(c)), margenDe(c, datos), zona),
       };
       if (etiqueta === false) {
         d.etiqueta_escala = false;
+        v2 = true;
+      }
+      if (margen !== undefined) { // versión 2: el margen propio de este detalle (Fase 11)
+        d.margen_mm = margen;
+        v2 = true;
+      }
+      if (usaOrtofoto(c)) d.ortofoto = true;
+      if (c.zona) d.origen = { zona: c.zona.nombre }; // versión 6: exportado desde esa zona
+      if (c.titulo) { // cuadro de título (versión 2 en adelante)
+        d.titulo = TT.paraGuardar(c.titulo);
         v2 = true;
       }
       return d;
@@ -338,8 +480,22 @@
         normalizarRuta(original.formato) === normalizarRuta(datos.formato) ? original.formato : datos.formato,
       plantilla: original && "plantilla" in original ? original.plantilla : null,
     };
-    if (pendientes.length) nuevo.dxf = dxfParaGuardar(pendientes, original);
+    if (pendientes.length || conZona.length) {
+      nuevo.dxf = dxfParaGuardar(pendientes.map((c) => c.bloque.dxf).concat(dxfsZonas), original);
+      const zonas = zonasParaGuardar(conZona, conOrtofoto, zona);
+      for (const d of nuevo.dxf) {
+        if (zonas.has(d.id)) d.zonas = zonas.get(d.id);
+        else delete d.zonas;
+      }
+    }
     nuevo.detalles = detalles;
+    if (extra.ortofoto) {
+      const o = O.ortofotoParaGuardar(extra.ortofoto);
+      const previa = original && esObjeto(original.ortofoto) ? original.ortofoto : null;
+      // Sin cambios: tal como vino (abrir y guardar da el mismo JSON).
+      nuevo.ortofoto = previa && JSON.stringify(O.ortofotoParaGuardar(
+        O.leerOrtofoto(previa, []) || {})) === JSON.stringify(o) ? JSON.parse(JSON.stringify(previa)) : o;
+    }
     const rosa = rosaParaGuardar(extra.rosa, datos, zona, original);
     if (rosa !== undefined) {
       nuevo.rosa_vientos = rosa;
@@ -351,15 +507,21 @@
     }
     if (v2) nuevo.version = 2;
     if (pendientes.length) nuevo.version = 3;
+    if (extra.ortofoto) nuevo.version = 5; // la 4 (ortofoto en todos) se migra a la 5 al guardar
+    if (conZona.length) nuevo.version = 6; // zonas del Model Space
+    // Versión 7: una hoja sin nada en el área de dibujo, o con campos copiados por revisar.
+    const copiado = extra.copiado && extra.copiado.revisar && extra.copiado.revisar.length ? extra.copiado : null;
+    if (copiado) nuevo.copiado_de = { hoja: copiado.hoja, revisar: copiado.revisar.slice() };
+    if (copiado || (!detalles.length && !conZona.length)) nuevo.version = 7;
     // No se baja de versión (un plano 3 sin bloques pendientes sigue siendo válido).
-    if (original && (original.version === 2 || original.version === 3) &&
+    if (original && [2, 3, 4, 5, 6, 7].includes(original.version) &&
         original.version > nuevo.version) nuevo.version = original.version;
     if (!original) return nuevo;
     // Mismo orden de claves que el original; lo que no estaba, al final.
     const salida = {};
     for (const clave of Object.keys(original)) {
       if (clave in nuevo) salida[clave] = nuevo[clave];
-      else if (!["rosa_vientos", "rotulo", "dxf"].includes(clave)) salida[clave] = original[clave];
+      else if (!["rosa_vientos", "rotulo", "dxf", "ortofoto", "copiado_de"].includes(clave)) salida[clave] = original[clave];
     }
     for (const clave of Object.keys(nuevo)) {
       // "plantilla": null es lo mismo que no tenerla: si el original no la traía, no se agrega.
@@ -369,9 +531,9 @@
   }
 
   /** La lista "dxf": las entradas del plano abierto que no cambiaron salen tal como vinieron. */
-  function dxfParaGuardar(pendientes, original) {
+  function dxfParaGuardar(entradas, original) {
     const previas = original && Array.isArray(original.dxf) ? original.dxf : [];
-    return B.listaDxf(pendientes.map((c) => c.bloque.dxf)).map((d) => {
+    return B.listaDxf(entradas).map((d) => {
       const previa = previas.find((x) => esObjeto(x) && x.id === d.id && x.sha256 === d.sha256);
       return previa ? JSON.parse(JSON.stringify(previa)) : d;
     });
@@ -393,6 +555,9 @@
       }
     } else if (enSuSitio) {
       return undefined; // visible y en su lugar: es lo mismo que no escribirla
+    } else if (estado.visible === false && mismaPos(estado.pos, [r[0], r[1]])) {
+      // Plano u hoja nuevos (la rosa de la hoja empieza oculta desde 2026-12-11): solo «oculta».
+      return { visible: false };
     }
     return {
       visible: estado.visible !== false,
@@ -451,13 +616,18 @@
    * Lee un plano.json contra el catálogo del editor. Devuelve
    * {colocaciones, errores, avisos, rosa, rotulo}: con errores no se carga nada; los avisos
    * (p. ej. un detalle fuera del área que se ajustó) se cargan igual. rosa: {visible, pos} o
-   * null (sin "rosa_vientos"); rotulo: el objeto "rotulo" tal cual, o null.
+   * null (sin "rosa_vientos"); rotulo: el objeto "rotulo" tal cual, o null; ortofoto: la
+   * sección "ortofoto" de un plano versión 4 ({archivo, bytes, crs, crs_dibujo, opacidad}) o null.
    */
-  function leerPlano(texto, datos) {
+  function leerPlano(texto, datos, opciones) {
+    // opciones.ventanas: la hoja es de un proyecto versión 10 (sus detalles pueden llevar "ventana").
+    // opciones.ventanaEnZonas: versión 11 (también sus zonas borrador: un pendiente con pan y giro).
+    const conVentanas = !!(opciones && opciones.ventanas);
     const errores = [];
     const avisos = [];
     let plano;
-    const vacio = (lista) => ({ colocaciones: [], errores: lista, avisos, rosa: null, rotulo: null });
+    const vacio = (lista) => ({ colocaciones: [], errores: lista, avisos, rosa: null, rotulo: null, ortofoto: null,
+      copiado: null });
     try {
       plano = JSON.parse(texto);
     } catch (e) {
@@ -466,16 +636,25 @@
     if (!esObjeto(plano)) {
       return vacio(["El plano debe ser un objeto JSON {...}."]);
     }
-    if (![1, 2, 3].includes(plano.version)) {
+    if (![1, 2, 3, 4, 5, 6, 7].includes(plano.version)) {
       errores.push("version: versión " + JSON.stringify(plano.version) +
-        " no soportada; el editor entiende las versiones 1, 2 y 3.");
+        " no soportada; el editor entiende las versiones 1 a 7.");
     }
-    const v3 = plano.version === 3;
-    const v2 = plano.version === 2 || v3; // la 3 incluye todo lo de la 2
+    const v7 = plano.version === 7; // varias hojas: hoja vacía y "copiado_de"
+    const v6 = plano.version === 6 || v7; // zonas del Model Space (Fase 10e3)
+    const v5 = plano.version === 5 || v6;
+    const v4 = plano.version === 4 || v5;
+    const v3 = plano.version === 3 || v4; // cada versión incluye todo lo de la anterior
+    const v2 = plano.version === 2 || v3;
+    if (!v4 && plano.ortofoto !== undefined) {
+      errores.push("ortofoto: solo existe en la versión 4 del plano (use \"version\": 4).");
+    }
+    const ortofoto = v4 && plano.ortofoto !== undefined ? O.leerOrtofoto(plano.ortofoto, errores) : null;
     if (!v3 && plano.dxf !== undefined) {
       errores.push("dxf: solo existe en la versión 3 del plano (use \"version\": 3).");
     }
-    const dxfs = v3 && plano.dxf !== undefined ? B.leerListaDxf(plano.dxf, errores) : new Map();
+    const dxfs = v3 && plano.dxf !== undefined ? B.leerListaDxf(plano.dxf, errores, { v6 }) : new Map();
+    const zonas = v6 ? B.leerZonas(plano.dxf, dxfs, errores, { ventana: !!(opciones && opciones.ventanaEnZonas) }) : [];
     for (const clave of ["rotulo", "rosa_vientos"]) {
       if (!v2 && plano[clave] !== undefined) {
         errores.push(clave + ": solo existe en la versión 2 del plano (use \"version\": 2).");
@@ -491,7 +670,12 @@
       avisos.push("El plano usa el formato '" + plano.formato + "' y el editor '" +
         datos.formato + "': se usará el del editor.");
     }
-    if (!Array.isArray(plano.detalles) || plano.detalles.length === 0) {
+    if (!v7 && plano.copiado_de !== undefined) {
+      errores.push("copiado_de: solo existe en la versión 7 del plano (use \"version\": 7).");
+    }
+    const copiado = v7 ? H.leerCopiado(plano.copiado_de, errores) : null;
+    // Versión 6: un plano solo con zonas borrador no tiene detalles todavía; versión 7: hoja vacía.
+    if (!Array.isArray(plano.detalles) || (plano.detalles.length === 0 && !zonas.length && !v7)) {
       errores.push("detalles: se esperaba una lista con al menos un detalle.");
       return vacio(errores);
     }
@@ -515,10 +699,10 @@
         return;
       }
       ids.add(item.id);
-      if (v3 && "origen" in item) { // bloque de un DXF sin exportar
+      if (v3 && "origen" in item && !(v6 && "manifiesto" in item)) { // bloque de un DXF sin exportar
         const b = B.leerPendiente(item, donde + " ('" + item.id + "')", dxfs, errores);
         if (!b) return;
-        const pagina = B.paginaMm(b.bloque.tamano_m, b.escala, b.bloque.dxf.margen_mm);
+        const pagina = B.paginaMm(b.bloque.tamano_m, b.escala, margenDe(null, datos));
         const centro = B.centroLimitado(b.centro, pagina, zona);
         const igual = centro[0] === b.centro[0] && centro[1] === b.centro[1];
         if (!igual) {
@@ -528,6 +712,7 @@
         const colocacion = { id: item.id, bloque: b.bloque, escala: b.escala, centro, original: item,
           centroOriginal: igual ? centro.slice() : null, escalaOriginal: b.escala };
         if (b.etiqueta_escala === false) colocacion.etiqueta_escala = false;
+        if (b.titulo) colocacion.titulo = colocacion.tituloOriginal = b.titulo;
         colocaciones.push(colocacion);
         return;
       }
@@ -540,21 +725,49 @@
           : "el manifiesto '" + item.manifiesto + "' no está en el catálogo del editor."));
         return;
       }
-      if (!detalle.cabe) {
-        errores.push(donde + " ('" + item.id + "'): el detalle '" + detalle.id +
-          "' no cabe en el área de dibujo.");
-        return;
+      let colocacion = null;
+      if (item.cuadricula !== undefined) { // versión 10, solo con ventana (como plano._detalle)
+        if (!conVentanas) {
+          errores.push(donde + ".cuadricula: solo existe en la versión 10 del proyecto.");
+          return;
+        }
+        if (typeof item.cuadricula !== "boolean") {
+          errores.push(donde + ".cuadricula: se esperaba true o false.");
+          return;
+        }
+        if (item.cuadricula && item.ventana === undefined) {
+          errores.push(donde + ".cuadricula: solo va en un detalle con \"ventana\" (la cuadrícula se recorta a su recuadro).");
+          return;
+        }
       }
-      let pos;
-      const tienePos = Array.isArray(item.posicion_mm) && item.posicion_mm.length === 2 &&
-        item.posicion_mm.every((v) => typeof v === "number" && isFinite(v));
-      if (item.centrar === true && item.posicion_mm === undefined) {
-        pos = posicionCentrada(detalle.tamano_pagina_mm, zona);
-      } else if (tienePos && item.centrar !== true) {
-        pos = item.posicion_mm.slice();
-      } else {
-        errores.push(donde + " ('" + item.id + "'): lleva posicion_mm [x, y] o centrar: true (uno de los dos).");
-        return;
+      if (item.ventana !== undefined) { // versión 10: recuadro fijo con pan y giro
+        colocacion = colocacionConVentana(item, donde, detalle, zona, conVentanas, errores, avisos);
+        if (!colocacion) return;
+      }
+      let margen = null;
+      let pos = null;
+      if (!colocacion) {
+        if (item.margen_mm !== undefined && (!v2 || !margenValido(item.margen_mm))) {
+          errores.push(donde + ".margen_mm: " + (v2 ? "se esperaba un número de 0 a " + MARGEN_MAXIMO_MM + " mm."
+            : "solo existe en la versión 2 del plano (use \"version\": 2)."));
+          return;
+        }
+        margen = item.margen_mm !== undefined ? item.margen_mm : margenDe(null, datos);
+        if (!cabeDetalle(detalle, margen, zona)) {
+          errores.push(donde + " ('" + item.id + "'): el detalle '" + detalle.id +
+            "' no cabe en el área de dibujo (su dibujo y " + margen + " mm de margen).");
+          return;
+        }
+        const tienePos = Array.isArray(item.posicion_mm) && item.posicion_mm.length === 2 &&
+          item.posicion_mm.every((v) => typeof v === "number" && isFinite(v));
+        if (item.centrar === true && item.posicion_mm === undefined) {
+          pos = centrarDetalle(detalle, margen, zona);
+        } else if (tienePos && item.centrar !== true) {
+          pos = item.posicion_mm.slice();
+        } else {
+          errores.push(donde + " ('" + item.id + "'): lleva posicion_mm [x, y] o centrar: true (uno de los dos).");
+          return;
+        }
       }
       if (item.etiqueta_escala !== undefined &&
           (!v2 || typeof item.etiqueta_escala !== "boolean")) {
@@ -562,19 +775,181 @@
           : "solo existe en la versión 2 del plano (use \"version\": 2)."));
         return;
       }
-      const ajustada = clampAZona(pos, detalle.tamano_pagina_mm, zona);
-      if (ajustada[0] !== pos[0] || ajustada[1] !== pos[1]) {
-        avisos.push("'" + item.id + "' se salía del área de dibujo: se movió a (" +
-          ajustada[0].toFixed(2) + ", " + ajustada[1].toFixed(2) + ") mm.");
+      let titulo = null;
+      if (item.titulo !== undefined) {
+        if (!v2) {
+          errores.push(donde + ".titulo: solo existe en la versión 2 del plano o posteriores.");
+          return;
+        }
+        titulo = TT.leer(item.titulo, donde, errores);
+        if (!titulo) return;
       }
-      // original / posOriginal: para guardar el detalle tal como vino si no se mueve (4.3a).
-      const colocacion = { id: item.id, detalle: detalle, pos: ajustada, original: item,
-        posOriginal: ajustada[0] === pos[0] && ajustada[1] === pos[1] ? ajustada.slice() : null };
+      if (!colocacion) {
+        const ajustada = clampDetalle(pos, detalle, margen, zona);
+        if (ajustada[0] !== pos[0] || ajustada[1] !== pos[1]) {
+          avisos.push("'" + item.id + "' se salía del área de dibujo: se movió a (" +
+            ajustada[0].toFixed(2) + ", " + ajustada[1].toFixed(2) + ") mm.");
+        }
+        // original / posOriginal: para guardar el detalle tal como vino si no se mueve (4.3a).
+        colocacion = { id: item.id, detalle: detalle, pos: ajustada, original: item,
+          posOriginal: ajustada[0] === pos[0] && ajustada[1] === pos[1] ? ajustada.slice() : null };
+      }
+      if (item.origen !== undefined) { // versión 6: exportado desde una zona del Model Space
+        const z = v6 && esObjeto(item.origen) ? zonas.find((x) => x.nombre === item.origen.zona) : null;
+        if (!z) {
+          errores.push(donde + ".origen: se esperaba {\"zona\": <nombre de una zona de la lista \"dxf\">}.");
+          return;
+        }
+        colocacion.zona = zonaDeColocacion(z);
+      }
       if (item.etiqueta_escala === false) colocacion.etiqueta_escala = false;
+      if (item.margen_mm !== undefined) colocacion.margen = item.margen_mm;
+      if (titulo) colocacion.titulo = colocacion.tituloOriginal = titulo;
       colocaciones.push(colocacion);
     });
     if (errores.length) return vacio(errores);
-    return { colocaciones, errores, avisos, rosa, rotulo, original: plano };
+    // Ortofoto por detalle (versión 5). Una versión 4 con ortofoto la llevaba detrás de TODOS:
+    // se migra marcándolos a todos (y al guardar pasa a la 5).
+    for (const [i, c] of colocaciones.entries()) {
+      const item = plano.detalles[i];
+      if (!v5 && item.ortofoto !== undefined) {
+        errores.push("detalles[" + i + "].ortofoto: solo existe en la versión 5 del plano (use \"version\": 5).");
+      } else if (item.ortofoto !== undefined && typeof item.ortofoto !== "boolean") {
+        errores.push("detalles[" + i + "].ortofoto: se esperaba true o false.");
+      }
+      c.ortofoto = v5 ? item.ortofoto === true : !!ortofoto;
+      if (c.ortofoto && !ortofoto) {
+        errores.push("detalles[" + i + "] ('" + c.id + "'): lleva \"ortofoto\": true, pero el plano no tiene la sección \"ortofoto\".");
+      }
+    }
+    if (errores.length) return vacio(errores);
+    // Versión 6: las zonas que ningún detalle nombra son borradores (vuelven a la hoja).
+    const exportadas = new Set(colocaciones.filter((c) => c.zona).map((c) => c.zona.nombre));
+    for (const z of zonas) {
+      if (exportadas.has(z.nombre)) continue;
+      if (colocaciones.some((c) => c.id === z.nombre)) {
+        errores.push("zonas: '" + z.nombre + "' tiene el mismo nombre que un detalle del plano.");
+        continue;
+      }
+      const pagina = B.paginaMm(z.tamano_m, z.escala, margenDe(null, datos));
+      // Con ventana (versión 11) lo que debe caber es el recuadro: su página puede ser mayor que el área.
+      const ventana = z.ventana ? ventanaDeBorrador(z, zona, errores, avisos) : null;
+      if (z.ventana && !ventana) continue;
+      const centro = ventana ? z.centro.slice() : B.centroLimitado(z.centro, pagina, zona);
+      const borrador = { id: z.nombre, escala: z.escala, centro, bloque: Object.assign(zonaDeColocacion(z).bloque,
+        { sugerida: B.escalaSugerida(z.tamano_m, margenDe(null, datos), zona) }) };
+      if (ventana) borrador.ventana = ventana; // pan y giro antes de exportar
+      if (z.etiqueta_escala === false) borrador.etiqueta_escala = false; // «Mostrar escala» desmarcado
+      if (z.titulo) borrador.titulo = z.titulo; // su cuadro de título
+      if (z.ortofoto === true) { // «Usar ortofoto» marcado
+        if (!ortofoto) {
+          errores.push("zonas: '" + z.nombre + "' lleva \"ortofoto\": true, pero el plano no tiene la sección \"ortofoto\".");
+          continue;
+        }
+        borrador.ortofoto = true;
+      }
+      colocaciones.push(borrador);
+    }
+    if (errores.length) return vacio(errores);
+    if (ortofoto && plano.version === 4) {
+      avisos.push("Plano versión 4: la ortofoto iba detrás de todos los detalles. Ahora se elige por " +
+        "detalle («Usar ortofoto»): quedan todos marcados. Se guardará en versión 5.");
+    }
+    return { colocaciones, errores, avisos, rosa, rotulo, ortofoto, original: plano, copiado };
+  }
+
+  /**
+   * Un detalle con "ventana" (versión 10) → su colocación {id, detalle, ventana, ventanaLeida, pos,
+   * original}, o null (los problemas van a `errores`). `pos` es la esquina de la página SIN girar
+   * (sale de la ventana; la ortofoto de una ventana sin giro la usa). Si el recuadro se salía del área
+   * de dibujo, se corre lo mínimo y se avisa (como los demás detalles).
+   */
+  function colocacionConVentana(item, donde, detalle, zona, conVentanas, errores, avisos) {
+    if (!conVentanas) {
+      errores.push(donde + ".ventana: solo existe en la versión 10 del proyecto.");
+      return null;
+    }
+    const sobran = ["posicion_mm", "centrar", "margen_mm"].filter((k) => item[k] !== undefined);
+    if (sobran.length) {
+      errores.push(donde + ": con \"ventana\" no van " + sobran.join(", ") + " (el recuadro de la ventana decide dónde va y qué se ve).");
+      return null;
+    }
+    const v = V.leer(item.ventana, donde, errores);
+    if (!v) return null;
+    if (!V.puedeVentana(detalle)) {
+      errores.push(donde + " ('" + item.id + "'): el catálogo del editor no trae la matriz CAD de su paquete " +
+        "(vuelva a generar el editor con «Abrir editor.bat»).");
+      return null;
+    }
+    const dentro = V.dentroDe(v, zona);
+    if (!dentro) {
+      errores.push(donde + " ('" + item.id + "'): el recuadro de su ventana (" + v.tamano[0] + " × " + v.tamano[1] +
+        " mm) no cabe en el área de dibujo.");
+      return null;
+    }
+    const movida = !V.igual(dentro, v);
+    if (movida) {
+      avisos.push("'" + item.id + "': el recuadro de su ventana se salía del área de dibujo: su centro se movió a (" +
+        dentro.centro[0].toFixed(2) + ", " + dentro.centro[1].toFixed(2) + ") mm.");
+    }
+    const c = { id: item.id, detalle, ventana: dentro, ventanaLeida: movida ? null : V.clonar(dentro),
+      pos: V.origenPagina(dentro, detalle), original: item, posOriginal: null };
+    if (item.cuadricula === true) c.cuadricula = true; // «Cuadrícula» (aunque no use la ortofoto)
+    return c;
+  }
+
+  /** La ventana de una zona borrador (versión 11), con el recuadro dentro del área (si se salía, se
+   *  corre lo mínimo y se avisa); null si no vale (los problemas, a `errores`). */
+  function ventanaDeBorrador(z, zona, errores, avisos) {
+    const donde = "zonas: '" + z.nombre + "'";
+    const v = V.leer(z.ventana, donde, errores);
+    if (!v) return null;
+    const dentro = V.dentroDe(v, zona);
+    if (!dentro) {
+      errores.push(donde + ": el recuadro de su ventana (" + v.tamano[0] + " × " + v.tamano[1] + " mm) no cabe en el área de dibujo.");
+      return null;
+    }
+    if (!V.igual(dentro, v)) {
+      avisos.push("'" + z.nombre + "': el recuadro de su ventana se salía del área de dibujo: su centro se movió a (" +
+        dentro.centro[0].toFixed(2) + ", " + dentro.centro[1].toFixed(2) + ") mm.");
+    }
+    return dentro;
+  }
+
+  /**
+   * Lo que guarda una colocación de una zona leída del plano: {nombre, rect, capas, excluir,
+   * modo, desmarcadas, tamano_m, dxf} y, para un borrador, `bloque` (como agregarZona del editor).
+   */
+  function zonaDeColocacion(z) {
+    const datosZona = { rect: z.rect.slice(), capas: z.capas, excluir: z.excluir,
+      modo: z.capas ? "solo" : "excluir", desmarcadas: (z.excluir || []).slice(), escala_dibujo: z.escala_dibujo || null };
+    return Object.assign({ nombre: z.nombre, tamano_m: z.tamano_m.slice(), dxf: z.dxf }, datosZona, {
+      bloque: { dxf: z.dxf, nombre: z.nombre, etiqueta: z.nombre, handle: null, ocurrencia: 1, total_ocurrencias: 1,
+        tamano_m: z.tamano_m.slice(), caja_exacta: true, sugerida: null, escalas: B.ESCALAS, zona: datosZona } });
+  }
+
+  /** Las zonas del plano para guardar: por id de DXF, la lista "zonas" (versión 6). conOrtofoto: el
+   *  plano tiene la sección "ortofoto" (sin ella, un borrador no escribe "ortofoto"). area: el área de
+   *  dibujo (la ventana de un borrador se guarda con el recuadro redondeado hacia dentro). */
+  function zonasParaGuardar(colocaciones, conOrtofoto, area) {
+    const porDxf = new Map();
+    for (const c of colocaciones) {
+      let z;
+      if (c.bloque && c.bloque.zona) { // borrador: su escala, su centro y «Usar ortofoto»
+        z = { dxf: c.bloque.dxf, guardar: B.zonaParaGuardar(Object.assign({ nombre: c.bloque.nombre,
+          tamano_m: c.bloque.tamano_m }, c.bloque.zona), c.escala, c.centro, c.etiqueta_escala,
+          !!conOrtofoto && c.ortofoto === true, c.titulo, c.ventana ? V.paraGuardar(c.ventana, area) : null) };
+      } else if (c.zona && c.detalle) { // exportada: la escala y el centro del detalle de hoy
+        const t = c.detalle.tamano_pagina_mm;
+        z = { dxf: c.zona.dxf, guardar: B.zonaParaGuardar(c.zona, c.detalle.escala,
+          [c.pos[0] + t[0] / 2, c.pos[1] + t[1] / 2]) };
+      } else {
+        continue;
+      }
+      if (!porDxf.has(z.dxf.id)) porDxf.set(z.dxf.id, []);
+      porDxf.get(z.dxf.id).push(z.guardar);
+    }
+    return porDxf;
   }
 
   return {
@@ -590,17 +965,30 @@
     rectPapelAPantalla,
     paginaEnPapel,
     dibujoEnPapel,
+    MARGEN_POR_DEFECTO_MM,
+    MARGEN_MAXIMO_MM,
+    margenDe,
+    margenValido,
+    etiquetaInicial,
+    recorteDetalle,
+    detalleRecortado,
+    visibleConFoto,
+    visibleEnPapel,
+    clampDetalle,
+    centrarDetalle,
+    redondearDetalle,
+    cabeDetalle,
     posicionCentrada,
     clampAZona,
     ajustarAPaso,
     redondearDentro,
-    dentroDeZona,
     interseccion,
     textoAdvertencia,
     claveTraslapeDetalles,
     claveSobreElemento,
     advertencias,
     idUnico,
+    registrarEnCatalogo,
     zonaEditable,
     serializarPlano,
     objetoPlano,

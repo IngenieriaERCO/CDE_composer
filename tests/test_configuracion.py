@@ -10,9 +10,11 @@ from componedor.cli import CODIGO_AVISOS, main
 from componedor.configuracion import (
     ConfigExportador,
     ConfigInvalida,
+    ConfigOrtofoto,
     leer_config_componer,
     leer_config_editor,
     leer_config_exportador,
+    leer_config_ortofoto,
 )
 from conftest import crear_paquete_real, crear_plantilla_sintetica, escribir_formato
 
@@ -135,8 +137,14 @@ def test_sin_verificar_rutas(tmp_path):
     assert leer_config_editor(ruta, verificar_rutas=False).paquetes == tmp_path / "x"
 
 
-def test_componedor_json_del_repositorio():
-    """El componedor.json de la raíz: rutas de la estructura acordada y el formato existe."""
+def test_componedor_json_del_repositorio(monkeypatch, tmp_path):
+    """El componedor.json de la raíz (sin los ajustes de este equipo): rutas de la estructura
+    acordada y el formato existe."""
+    import componedor.configuracion as configuracion
+
+    monkeypatch.setattr(configuracion, "ruta_local", lambda ruta: tmp_path / "no_hay.json")
+    # La carpeta de la CTB sale del Exportador instalado (aquí, una fija).
+    monkeypatch.setattr(configuracion, "carpeta_ctb_del_exportador", lambda comando: tmp_path / "ctb")
     c = leer_config_editor(RAIZ / "componedor.json", verificar_rutas=False)
     assert c.paquetes == RAIZ / "data" / "input"
     assert c.formato == RAIZ / "formatos" / "A1_ERCO.json" and c.formato.is_file()
@@ -146,7 +154,8 @@ def test_componedor_json_del_repositorio():
     assert (k.formato, k.resultados) == (c.formato, RAIZ / "resultados")
     x = leer_config_exportador(RAIZ / "componedor.json")
     assert x == ConfigExportador(("cde-exporter",), RAIZ / "data" / "cache_exportador", 5.0,
-                                 None, RAIZ / "data" / "input" / "dxf", RAIZ / "_para_borrar")
+                                 None, RAIZ / "data" / "input" / "dxf", RAIZ / "_para_borrar",
+                                 100, tmp_path / "ctb", "CTB_ERCO_V2.ctb", False)
 
 
 # --- sección exportador («Cargar DXF») ----------------------------------------------------------
@@ -158,9 +167,11 @@ def test_exportador_ausente_es_none(entorno):
 def test_exportador_completo_y_por_defecto(entorno):
     ruta = _config(entorno, EDITOR, COMPONER,
                    exportador={"comando": ["py", "-m", "cde"], "trabajo": "w", "margen_mm": 7.5})
-    assert leer_config_exportador(ruta) == ConfigExportador(
+    x = leer_config_exportador(ruta)
+    # Por defecto, la CTB oficial de ERCO (V2), en la carpeta del Exportador (si se encuentra).
+    assert x == ConfigExportador(
         ("py", "-m", "cde"), entorno / "w", 7.5, None, entorno / "data" / "input" / "dxf",
-        entorno / "_para_borrar")
+        entorno / "_para_borrar", carpeta_ctb=x.carpeta_ctb, estilo_impresion="CTB_ERCO_V2.ctb")
     ruta = _config(entorno, EDITOR, COMPONER, exportador={"comando": "cde-exporter",
                                                           "trabajo": "w"})
     assert leer_config_exportador(ruta).margen_mm == 5.0
@@ -180,6 +191,15 @@ def test_exportador_completo_y_por_defecto(entorno):
     assert leer_config_editor(ruta).paquetes == entorno / "input"
 
 
+def test_umbral_de_bloques_anonimos(entorno):
+    """exportador.anonimos_min_entidades: 100 por defecto; va en load (anonymous_min_entities)."""
+    ruta = _config(entorno, EDITOR, COMPONER, exportador={"comando": "c", "trabajo": "w"})
+    assert leer_config_exportador(ruta).anonimos_min_entidades == 100
+    ruta = _config(entorno, EDITOR, COMPONER, exportador={"comando": "c", "trabajo": "w",
+                                                          "anonimos_min_entidades": 40})
+    assert leer_config_exportador(ruta).anonimos_min_entidades == 40
+
+
 @pytest.mark.parametrize("seccion, mensaje", [
     ("x", '"exportador" debe ser un objeto'),
     ({"comando": "", "trabajo": "w"}, "exportador.comando: se esperaba el comando"),
@@ -192,10 +212,49 @@ def test_exportador_completo_y_por_defecto(entorno):
     ({"comando": "c", "trabajo": "w", "cache_previas_mb": 2.5}, "exportador.cache_previas_mb"),
     ({"comando": "c", "trabajo": "w", "paquetes": ""}, "exportador.paquetes: se esperaba una ruta"),
     ({"comando": "c", "trabajo": "w", "para_borrar": 3}, "exportador.para_borrar: se esperaba"),
+    ({"comando": "c", "trabajo": "w", "anonimos_min_entidades": 0},
+     "exportador.anonimos_min_entidades: se esperaba un entero ≥ 1"),
+    ({"comando": "c", "trabajo": "w", "anonimos_min_entidades": 50.5},
+     "exportador.anonimos_min_entidades"),
+    ({"comando": "c", "trabajo": "w", "anonimos_min_entidades": True},
+     "exportador.anonimos_min_entidades"),
+    ({"comando": "c", "trabajo": "w", "anonimos_min_entidades": None},
+     "exportador.anonimos_min_entidades"),
 ])
 def test_exportador_invalido(entorno, seccion, mensaje):
     with pytest.raises(ConfigInvalida, match=mensaje):
         leer_config_exportador(_config(entorno, EDITOR, COMPONER, exportador=seccion))
+
+
+# --- sección ortofoto ----------------------------------------------------------------------------
+
+def test_ortofoto_por_defecto_y_del_repositorio(entorno):
+    assert leer_config_ortofoto(_config(entorno, EDITOR, COMPONER)) == ConfigOrtofoto(300, 85, 50.0)
+    assert leer_config_ortofoto(RAIZ / "componedor.json") == ConfigOrtofoto(300, 85, 50.0)
+    assert leer_config_ortofoto(_config(entorno, EDITOR, COMPONER, ortofoto={
+        "cuadricula_intervalo_m": 25})).cuadricula_intervalo_m == 25.0
+    ruta = _config(entorno, EDITOR, COMPONER, ortofoto={"ppp": 200, "calidad_jpeg": 70})
+    assert leer_config_ortofoto(ruta) == ConfigOrtofoto(200, 70)
+    assert leer_config_ortofoto(_config(entorno, EDITOR, COMPONER, ortofoto={"ppp": 150})).calidad_jpeg == 85
+    # Con la sección nueva, las demás se leen igual.
+    assert leer_config_editor(ruta).paquetes == entorno / "input"
+
+
+@pytest.mark.parametrize("seccion, mensaje", [
+    ("x", '"ortofoto" debe ser un objeto'),
+    ({"ppp": 50}, "ortofoto.ppp: se esperaba un entero de 72 a 1200"),
+    ({"ppp": 2000}, "ortofoto.ppp"),
+    ({"ppp": 300.5}, "ortofoto.ppp"),
+    ({"ppp": True}, "ortofoto.ppp"),
+    ({"calidad_jpeg": 0}, "ortofoto.calidad_jpeg: se esperaba un entero de 1 a 100"),
+    ({"calidad_jpeg": 101}, "ortofoto.calidad_jpeg"),
+    ({"dpi": 300}, "ortofoto.dpi: clave desconocida"),
+    ({"cuadricula_intervalo_m": 0}, "ortofoto.cuadricula_intervalo_m: se esperaba"),
+    ({"cuadricula_intervalo_m": "50"}, "ortofoto.cuadricula_intervalo_m"),
+])
+def test_ortofoto_invalida(entorno, seccion, mensaje):
+    with pytest.raises(ConfigInvalida, match=mensaje):
+        leer_config_ortofoto(_config(entorno, EDITOR, COMPONER, ortofoto=seccion))
 
 
 # --- editor --config ----------------------------------------------------------------------------
@@ -281,10 +340,12 @@ def test_cli_componer_usa_el_formato_de_la_config(entorno, capsys):
 
 
 def test_cli_componer_codigo_de_avisos(entorno, capsys):
-    """Con advertencias (páginas que se traslapan): 0 sin la opción, 3 con --codigo-avisos."""
+    """Con advertencias (páginas que se traslapan): 0 sin la opción, 3 con --codigo-avisos.
+    margen_detalle_mm 50: se ve la página entera (con 1 mm solo se ven los dibujos, que no se
+    tocan)."""
     detalles = [_d("d1", "a", (30, 300)), _d("d2", "b", (280, 300))]
     plano = _plano(entorno / "planos", "traslape.json", detalles, formato="../formato.json")
-    ruta = _config(entorno, componer=COMPONER)
+    ruta = _config(entorno, componer=COMPONER, margen_detalle_mm=50)
     assert main(["componer", str(plano), "--config", str(ruta)]) == 0
     assert "Advertencias (1)" in capsys.readouterr().out
     assert main(["componer", str(plano), "--config", str(ruta), "--sobrescribir",
@@ -342,3 +403,14 @@ def test_acceso_directo_componer():
     i_avisos, i_abrir = lineas.index(":avisos"), lineas.index(":abrir")
     assert "pause" in lineas[i_avisos:i_abrir]
     assert lineas[lineas.index('if "%CODIGO%"=="3" goto :avisos') + 1:i_avisos].count("pause") == 1
+
+
+def test_margen_detalle(entorno):
+    """margen_detalle_mm (Fase 11): opcional, 1 mm sin la clave, de 0 a 50; para los dos."""
+    assert leer_config_componer(_config(entorno, componer=COMPONER)).margen_detalle_mm == 1.0
+    ruta = _config(entorno, editor=EDITOR, componer=COMPONER, margen_detalle_mm=0)
+    assert leer_config_componer(ruta).margen_detalle_mm == 0.0
+    assert leer_config_editor(ruta).margen_detalle_mm == 0.0
+    for malo in (-1, 51, "1", True):
+        with pytest.raises(ConfigInvalida, match="margen_detalle_mm: se esperaba un número de 0 a 50"):
+            leer_config_componer(_config(entorno, componer=COMPONER, margen_detalle_mm=malo))

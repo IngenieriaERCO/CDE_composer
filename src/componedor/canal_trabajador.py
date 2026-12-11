@@ -27,6 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from componedor.mensajes_trabajador import para_el_usuario
 from componedor.trabajador import (
     ErrorTrabajador,
     Trabajador,
@@ -47,9 +48,11 @@ SIN_INICIAR, ARRANCANDO, LISTO, OCUPADO, DETENIDO = (
 class FalloDeTarea(ValueError):
     """Lo lanza `procesar` para que la tarea falle con SU código (p. ej. EXPORT_FAILED)."""
 
-    def __init__(self, codigo: str, mensaje: str, consejo: str | None = None):
+    def __init__(self, codigo: str, mensaje: str, consejo: str | None = None,
+                 detalle: str | None = None, registro: str | None = None):
         super().__init__(mensaje)
         self.codigo, self.mensaje, self.consejo = codigo, mensaje, consejo
+        self.detalle, self.registro = detalle, registro
 
 
 @dataclass
@@ -59,10 +62,13 @@ class Tarea:
     comando: str
     datos: dict
     procesar: Callable[[dict, "Tarea"], Any] | None = None
+    # Lo que hay que hacer antes, en el mismo turno (p. ej. cargar el DXF que toca): recibe
+    # `pedir(comando, datos)` y la tarea, y devuelve los datos del pedido.
+    preparar: Callable[[Callable[[str, dict], dict], "Tarea"], dict] | None = None
     estado: str = EN_COLA
     avance: dict = field(default_factory=dict)  # percent, stage, message
     resultado: Any = None
-    error: dict | None = None  # {codigo, mensaje, consejo}
+    error: dict | None = None  # {codigo, mensaje, consejo, detalle, registro}
     id_pedido: str | None = None
     generacion: int | None = None  # del trabajador que la atendió
     ultima_noticia: float = field(default_factory=time.monotonic)
@@ -80,8 +86,10 @@ class Tarea:
 
 class Canal:
     def __init__(self, fabrica: Callable[[], Trabajador],
-                 espera_cancelar_s: float = ESPERA_CANCELAR_S, max_caidas: int = MAX_CAIDAS):
+                 espera_cancelar_s: float = ESPERA_CANCELAR_S, max_caidas: int = MAX_CAIDAS,
+                 al_evento: Callable[[str, dict], None] | None = None):
         self._fabrica = fabrica
+        self._al_evento = al_evento  # eventos del trabajador (protocolo 1.2), de cualquiera
         self.espera_cancelar_s = espera_cancelar_s
         self.max_caidas = max_caidas
         self._cola: deque[Tarea] = deque()
@@ -101,11 +109,14 @@ class Canal:
     # --- API (la usa el servidor desde sus hilos) ----------------------------------------------
 
     def encolar(self, tipo: str, comando: str, datos: dict,
-                procesar: Callable[[dict, Tarea], Any] | None = None) -> Tarea:
+                procesar: Callable[[dict, Tarea], Any] | None = None,
+                preparar: Callable[[Callable[[str, dict], dict], Tarea], dict] | None = None
+                ) -> Tarea:
         """Pone una tarea al final de la cola. `procesar(data, tarea)` convierte el resultado
-        del trabajador en lo que verá el editor (si lanza ValueError, la tarea falla)."""
+        del trabajador en lo que verá el editor (si lanza ValueError, la tarea falla).
+        `preparar(pedir, tarea)`: pedidos previos en el mismo turno (ver `Tarea.preparar`)."""
         with self._cv:
-            tarea = Tarea(f"t-{next(self._ids)}", tipo, comando, datos, procesar)
+            tarea = Tarea(f"t-{next(self._ids)}", tipo, comando, datos, procesar, preparar)
             self._tareas[tarea.id] = tarea
             if self._estado == DETENIDO:
                 self._fallar(tarea, "DETENIDO", self._mensaje or "El trabajador está detenido.",
@@ -219,35 +230,42 @@ class Canal:
         if trabajador is None:
             return
         tarea.generacion = self.generacion
-        for intento in (1, 2):
-            tarea.id_pedido = trabajador.nuevo_id()
-            if tarea.cancelando:  # se pidió cancelar mientras arrancaba el trabajador
-                self._terminar_cancelada(tarea, "Cancelado.")
-                return
-            try:
-                data = trabajador.pedir(tarea.comando, tarea.datos,
-                                        al_avance=lambda d: self._avance(tarea, d),
-                                        id_pedido=tarea.id_pedido)
-            except ErrorTrabajador as e:
-                if e.codigo == "BUSY" and intento == 1:
-                    trabajador.anotar(f"BUSY inesperado en {tarea.id_pedido}; se reintenta")
-                    time.sleep(0.5)
-                    continue
-                if e.codigo == "CANCELLED":
-                    self._terminar_cancelada(tarea, e.mensaje)
-                else:
-                    self._fallar(tarea, e.codigo, e.mensaje, e.consejo)
-                with self._cv:
-                    self._estado, self._caidas = LISTO, 0
-                return
-            except TrabajadorCaido as e:
-                self._caida(tarea, trabajador, str(e))
-                return
-            break
+
+        def pedir(comando: str, datos: dict) -> dict:
+            return self._pedir(trabajador, tarea, comando, datos)
+
+        try:
+            datos = tarea.preparar(pedir, tarea) if tarea.preparar else tarea.datos
+            data = pedir(tarea.comando, datos)
+        except ErrorTrabajador as e:
+            if e.codigo == "CANCELLED":
+                self._terminar_cancelada(tarea, e.mensaje)
+            else:  # mensaje claro; el texto técnico, en «detalle» (mensajes_trabajador)
+                tarea.error = para_el_usuario(tarea.tipo, e.codigo, e.mensaje, e.consejo,
+                                              e.detalles, trabajador.ruta_registro)
+                tarea.estado = FALLIDA
+            with self._cv:
+                self._estado, self._caidas = LISTO, 0
+            return
+        except TrabajadorCaido as e:
+            self._caida(tarea, trabajador, str(e))
+            return
+        except FalloDeTarea as e:  # lo lanzó `preparar`
+            self._fallar(tarea, e.codigo, e.mensaje, e.consejo, e.detalle, e.registro)
+            with self._cv:
+                self._estado, self._caidas = LISTO, 0
+            return
+        except Exception as e:  # noqa: BLE001 - en `preparar`: el hilo del canal no puede morir
+            self._fallar(tarea, "RESPUESTA_INVALIDA",
+                         f"La respuesta del trabajador no se puede usar: {e}",
+                         "Revise que el Exportador Vectorial y el Componedor estén al día.")
+            with self._cv:
+                self._estado, self._caidas = LISTO, 0
+            return
         try:
             tarea.resultado = tarea.procesar(data, tarea) if tarea.procesar else data
         except FalloDeTarea as e:
-            self._fallar(tarea, e.codigo, e.mensaje, e.consejo)
+            self._fallar(tarea, e.codigo, e.mensaje, e.consejo, e.detalle, e.registro)
         except ValueError as e:
             self._fallar(tarea, "RESPUESTA_INVALIDA",
                          f"La respuesta del trabajador no se puede usar: {e}",
@@ -256,6 +274,23 @@ class Canal:
             tarea.estado = TERMINADA
         with self._cv:
             self._estado, self._caidas = LISTO, 0
+
+    def _pedir(self, trabajador: Trabajador, tarea: Tarea, comando: str, datos: dict) -> dict:
+        """Un pedido al trabajador dentro del turno de la tarea (con el reintento de BUSY)."""
+        for intento in (1, 2):
+            tarea.id_pedido = trabajador.nuevo_id()
+            if tarea.cancelando:  # se pidió cancelar antes de este pedido
+                raise ErrorTrabajador("CANCELLED", "Cancelado.")
+            try:
+                return trabajador.pedir(comando, datos,
+                                        al_avance=lambda d: self._avance(tarea, d),
+                                        id_pedido=tarea.id_pedido)
+            except ErrorTrabajador as e:
+                if e.codigo != "BUSY" or intento == 2:
+                    raise
+                trabajador.anotar(f"BUSY inesperado en {tarea.id_pedido}; se reintenta")
+                time.sleep(0.5)
+        raise AssertionError("inalcanzable")
 
     def _asegurar_trabajador(self, tarea: Tarea) -> Trabajador | None:
         with self._cv:
@@ -266,6 +301,7 @@ class Canal:
         tarea.avance = {"percent": 0.0, "stage": "start",
                         "message": "Arrancando el trabajador del exportador…"}
         trabajador = self._fabrica()
+        trabajador.al_evento = self._al_evento
         try:
             listo = trabajador.iniciar()
         except TrabajadorNoDisponible as e:
@@ -308,13 +344,23 @@ class Canal:
                          "Vuelva a intentarlo; el próximo pedido arranca otro trabajador.")
 
     def _cancelar_en_curso(self, tarea: Tarea, trabajador: Trabajador | None) -> None:
+        """Manda `cancel` y espera a que la tarea termine; si no termina, a la fuerza.
+
+        Solo si el trabajador NO RESPONDE al `cancel` se lo detiene enseguida. Si responde que
+        no lo acepta (el pedido ya estaba terminando y su respuesta viene en camino, o todavía
+        no había empezado), se espera lo mismo que con uno aceptado: matarlo perdería la sesión
+        (con un DXF grande, más de un minuto de carga) por una tarea que termina sola. Esto
+        pasa a menudo con la rueda de «Zonas del modelo», que cancela la vista que esperaba.
+        """
         aceptado = False
+        respondio = False
         if trabajador is not None and tarea.id_pedido is not None:
             try:
                 aceptado = trabajador.cancelar(tarea.id_pedido)
+                respondio = True
             except (TimeoutError, TrabajadorCaido, ErrorTrabajador, OSError):
                 aceptado = False  # no responde: a la fuerza ya
-        limite = time.monotonic() + (self.espera_cancelar_s if aceptado else 0)
+        limite = time.monotonic() + (self.espera_cancelar_s if respondio else 0)
         while tarea.estado == EN_CURSO and time.monotonic() < limite:
             time.sleep(0.05)
         if tarea.estado == EN_CURSO and trabajador is not None:
@@ -324,8 +370,10 @@ class Canal:
 
     # --- terminar ------------------------------------------------------------------------------
 
-    def _fallar(self, tarea: Tarea, codigo: str, mensaje: str, consejo: str | None) -> None:
-        tarea.error = {"codigo": codigo, "mensaje": mensaje, "consejo": consejo}
+    def _fallar(self, tarea: Tarea, codigo: str, mensaje: str, consejo: str | None,
+                detalle: str | None = None, registro: str | None = None) -> None:
+        tarea.error = {"codigo": codigo, "mensaje": mensaje, "consejo": consejo,
+                       "detalle": detalle, "registro": registro}
         tarea.estado = FALLIDA
 
     def _terminar_cancelada(self, tarea: Tarea, mensaje: str) -> None:

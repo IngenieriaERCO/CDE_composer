@@ -3,7 +3,7 @@
 ## Qué es este proyecto
 
 Aplicación en Python que arma planos físicos exactos (por ahora A1) a partir de los
-detalles vectoriales que entrega el **Exportador Vectorial** (repositorio CDE_manager).
+detalles vectoriales que entrega el **Exportador Vectorial** (repositorio `CDE_Extractor`, antes CDE_manager).
 Hace lo que hoy se hace a mano en AutoCAD (Layout + ventanas gráficas + rótulo + plot a PDF),
 pero sin abrir CAD.
 
@@ -34,14 +34,27 @@ lee sus paquetes de salida (PDF + manifiesto JSON).
    `Fase N: ...`. No hacer push sin que el usuario lo pida.
 7. No subir archivos de `data/` ni planos de ERCO al repositorio (confidenciales).
 8. Mantener el `README.md` y `pyproject.toml` al día con lo que realmente existe.
-9. Mantener `docs/estado_proyecto.md` actualizado al cerrar cada subfase
-   (qué se hizo, pruebas, pendientes).
+9. Mantener `docs/estado_proyecto.md` actualizado al cerrar cada subfase (estado de hoy, pruebas,
+   pendientes); el detalle de lo hecho va en `docs/historial_proyecto.md`.
+
+## Git (desde el 2026-11-18)
+
+Repositorios: el Componedor es `CDE_composer` (GitHub `IngenieriaERCO/CDE_composer`); el
+exportador sigue en el suyo, renombrado `CDE_Extractor`. En los dos `main` está protegido.
+
+- **Trabajar en la rama `dev`.** Nunca en `main`.
+- **Nunca hacer push a `main`.**
+- **No hacer push sin la orden del usuario** (tampoco commits: regla 6).
+- **Antes de cualquier push**, revisar `git remote -v` y la rama actual (`git branch
+  --show-current`) y decírselos al usuario.
 
 ## Stack (mínimo a propósito)
 
 - Python 3.12, entorno `.venv`.
 - **PyMuPDF** (`import pymupdf`) para crear páginas, dibujar y colocar PDFs como
   vector (`Page.show_pdf_page`).
+- **rasterio** (trae GDAL y numpy) para leer las ortofotos GeoTIFF por ventanas y reproyectarlas.
+- **openpyxl** para leer las tablas de Excel (.xlsx) que se ponen en el plano (autorizado 2026-12-02).
 - **pytest** para pruebas.
 - No agregar otras dependencias sin justificarlo y preguntar.
 
@@ -83,47 +96,50 @@ CTB_ERCO_V2.ctb. Coordenadas en mm, origen inferior izquierdo de la hoja horizon
 
 Separaciones: el área de dibujo queda a 10 mm del marco y a 10 mm de la columna del rótulo.
 
-## Fases vigentes
+## Fases
 
-**Fase 1 — Núcleo de composición PDF**: hoja A1 vacía (horizontal y vertical), marco
-y márgenes, colocar un PDF vectorial en una región conocida, transformaciones
-CAD (m) → papel (mm) → PDF (pt), validación con geometría de referencia.
+Hechas: 1 (núcleo PDF), 2 (ingesta), 3 (`componer` y editor), 4 (rótulo, servidor y «Exportar»), 5
+(ortofoto y cuadrícula), 6 (localización), 7 (estilo de impresión CTB), 8 (formulario y proyecto v8),
+9 (convenciones), 10 (zonas; su cuadro se retiró), 12 («Agregar bloque»), 13 (cuadrícula por hoja) y 14
+(nombre y matrícula, copiar el rótulo); tablas de Excel (T1–T3; las imágenes en las celdas, T4, después). El estado y los pendientes están en `docs/estado_proyecto.md`.
 
-**Fase 2 — Ingesta y validación del extractor**: localizar PDF + manifiesto JSON,
-verificar integridad (hash) y coherencia, leer escala, dimensiones y matriz
-CAD → página, rechazar entradas inválidas con mensajes claros, inventario de detalles.
+El flujo de hoy es **«Agregar bloque»**: un DXF por bloque. `"modelspace": false` apaga «Cargar DXF»
+en la barra; se conserva para exportar planos del flujo viejo.
 
-Fuera de alcance por ahora: otros tamaños de hoja, cuadrícula de coordenadas,
-localización automática (QGIS), estilos de impresión CTB, Microsoft Graph/SharePoint.
+Fuera de alcance por ahora: otros tamaños de hoja, localización automática (QGIS), tablas de
+cantidades y escala de colores de cortes y rellenos, Microsoft Graph/SharePoint.
 
 ## Estructura del repositorio
 
 ```
 Componedor/   (carpeta raíz, en Documents)
-  componedor.json        # configuración única: formato y secciones editor, componer, exportador [git]
-  Abrir editor.bat       # doble clic: genera editor/ y lo abre con el servidor local (CRLF) [git]
-  Componer.bat           # arrastrar un plano.json: PDF en resultados\<plano>.pdf (CRLF)     [git]
-  src/componedor/        # paquete (src/componedor/editor/: HTML, CSS y JS del editor)        [git]
-  tests/                 # pruebas pytest                                                     [git]
-  formatos/              # definiciones de hoja (A1_ERCO.json)                                [git]
-  simbolos/              # indice.json [git]; convenciones_erco.pdf (de ERCO)                 [no]
-  plantillas/            # PDF del rótulo de ERCO                                             [no]
-  docs/                  # guías, contrato del paquete y estado_proyecto.md                   [git]
-  firmas/<persona>/      # firma.png por persona (datos personales)                           [no]
-  notas/<grupo>/*.txt    # catálogo de notas típicas (vuelve a git si Alan lo decide)         [no]
-  planos/                # plano.json del usuario                                             [no]
-  editor/                # SOLO editor.html (todo incrustado; se regenera) + planos guardados [no]
-  resultados/            # PDF que deja Componer.bat / componer --config                      [no]
-  data/input/            # paquetes del exportador (hoy de prueba; ruta en componedor.json)   [no]
-  data/input/dxf/<dxf>/  # los que publica «Exportar» del editor (el editor mira subcarpetas)  [no]
+  componedor.json        # configuración única (rutas genéricas)                                    [git]
+  componedor.local.json  # ajustes de ESTE equipo, encima de componedor.json (aquí: ninguno)       [no]
+  Abrir editor.bat       # doble clic: revisar-instalacion, genera editor/ y lo abre con el servidor [git]
+  Componer.bat           # arrastrar un plano.json: PDF en resultados\<plano>.pdf (CRLF)             [git]
+  src/componedor/        # paquete (src/componedor/editor/: HTML, CSS y JS del editor)                [git]
+  tests/                 # pruebas pytest                                                             [git]
+  formatos/              # definiciones de hoja (A1_ERCO.json)                                        [git]
+  simbolos/              # indice.json v2 [git]; biblioteca/<id>.pdf (de ERCO)                        [README]
+  plantillas/            # rotulo_A1_ERCO_v3.pdf (el que usa el formato) [git]; las viejas            [no]
+  docs/                  # guías, contrato, estado_proyecto.md e historial_proyecto.md                [git]
+  firmas/<persona>/      # firma.png y matricula.txt por persona (datos personales)                   [README]
+  notas/<grupo>/*.txt    # catálogo de notas típicas                                                  [README]
+  planos/                # plano.json del usuario                                                     [README]
+  editor/                # editor.html (se regenera) + planos guardados                               [README]
+  resultados/            # PDF que deja Componer.bat / componer --config                              [README]
+  data/input/            # paquetes del exportador; dxf/, bloques/, tablas/, ortofotos/, localizacion/ [README]
+  data/cache_exportador/ # trabajador del exportador y sus registros                                  [README]
+  data/cache_editor/     # caché del editor por paquete (coherencia y miniatura); NO es la del exportador [README]
   data/pruebas/          # paquetes y planos de prueba (una prueba lee planos/ejemplo_rotulo_v2.json) [no]
-  data/verificacion/     # scripts .mjs y capturas de las verificaciones en Edge              [no]
-  data/cache_exportador/ # trabajador del exportador («Cargar DXF») y sus registros          [no]
-  _para_borrar/          # lo que se va a eliminar espera aquí la confirmación del usuario    [no]
-  CLAUDE.md  README.md  pyproject.toml  .gitignore  .gitattributes                            [git]
+  data/verificacion/     # scripts .mjs y capturas de las verificaciones en Edge                      [no]
+  _para_borrar/          # lo que se va a eliminar espera aquí la confirmación del usuario            [README]
+  CLAUDE.md  README.md  pyproject.toml  .gitignore  .gitattributes                                    [git]
 ```
 
-- `[no]` = en `.gitignore`. Las carpetas de la raíz van con «/» al inicio (`/editor/`, no
+- `[README]` = en git va SOLO su `README.md`; el contenido está en `.gitignore` (`/carpeta/*` y
+  `!/carpeta/README.md`). Una carpeta nueva de datos: las dos líneas y su README.
+- `[no]` = en `.gitignore`, entera. Las carpetas de la raíz van con «/» al inicio (`/editor/`, no
   `editor/`), para no ignorar `src/componedor/editor/`.
 - `data/output/` ya no existe: los PDF van a `resultados/`.
 - Los `.bat` van con CRLF (`*.bat text eol=crlf` en `.gitattributes`); el resto, LF.
@@ -133,10 +149,12 @@ Componedor/   (carpeta raíz, en Documents)
 Reglas de esta estructura:
 
 - **Commits**: ninguno hasta que el usuario lo diga. Antes de cada commit, revisar con
-  `git status` (también los ignorados) que no entre nada de `data/`, `firmas/`, `notas/`,
-  `planos/`, `editor/`, `resultados/` ni `_para_borrar/`.
+  `git status` (también los ignorados) que de `data/`, `firmas/`, `notas/`, `planos/`, `editor/`,
+  `resultados/`, `plantillas/`, `simbolos/biblioteca/` y `_para_borrar/` solo entre su `README.md`, y
+  que no entre `componedor.local.json`.
 - **Firmas**: las imágenes de `firmas/` **nunca** se incrustan en `editor.html` ni se copian
-  al plano.json. El editor solo recibe los NOMBRES de las personas, y el plano.json solo guarda
+  al plano.json. En `editor.html` no va ningún dato de personas: los nombres y la matrícula
+  (`matricula.txt`) los da el servidor local al usarlos. El plano.json solo guarda
   `{"imagen": "<persona>"}`. La imagen la lee `componer` desde `firmas/` y solo va al PDF.
   `formatos/A1_ERCO.json` busca firmas únicamente en `../firmas`.
 - **Borrar**: lo que se elimine pasa primero por `_para_borrar/`, y solo se borra de verdad

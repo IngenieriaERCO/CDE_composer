@@ -196,8 +196,8 @@ def test_revisar_png_mismos_textos_que_python():
 
 
 @pytest.mark.parametrize("nombre", [
-    "Luis Ángel Núñez", "María_José-2", "Ñandú", "A", " Luis", "Luis ", "../x", "a/b", "a.b",
-    "C:\\x", "a\\b", "", "Luis  Núñez", "-x-",
+    "Líber Álamo Peñón", "María_José-2", "Ñandú", "A", " Líber", "Líber ", "../x", "a/b", "a.b",
+    "C:\\x", "a\\b", "", "Líber  Peñón", "-x-",
 ])
 def test_nombre_de_persona_como_firmas_py(nombre):
     problema = js("return E.problemaNombre(entrada);", nombre)

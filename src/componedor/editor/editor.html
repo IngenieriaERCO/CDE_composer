@@ -14,7 +14,10 @@
   <button id="btn-abrir" type="button" title="Cargar un plano.json guardado">Abrir plano.json</button>
   <input id="archivo-plano" type="file" accept=".json,application/json" hidden>
   <button id="btn-guardar" type="button" class="principal" title="Guardar el plano (Ctrl+S)">Guardar plano</button>
+  <button id="btn-agregar-bloque" type="button" hidden disabled>Agregar bloque</button>
+  <button id="btn-agregar-tabla" type="button" hidden disabled title="Poner en la hoja una tabla de Excel de la carpeta de tablas">Agregar tabla</button>
   <button id="btn-cargar-dxf" type="button" disabled>Cargar DXF</button>
+  <button id="btn-cargar-ortofoto" type="button" disabled>Cargar ortofoto</button>
   <span class="separador"></span>
   <button id="btn-alejar" type="button" title="Alejar">−</button>
   <button id="btn-acercar" type="button" title="Acercar">+</button>
@@ -34,6 +37,7 @@
   <span class="separador"></span>
   <span id="cursor" class="lectura">Cursor: —</span>
 </header>
+<nav id="pestanas-hojas" class="pestanas" aria-label="Hojas del proyecto"></nav>
 
 <main>
   <aside class="panel izquierda">
@@ -55,12 +59,28 @@
     <div id="propiedades" class="propiedades"></div>
     <h2>Rótulo</h2>
     <div id="panel-rotulo" class="form-rotulo"></div>
-    <h2>Notas</h2>
-    <div id="panel-notas" class="form-rotulo"></div>
-    <h2>Convenciones</h2>
-    <div id="panel-convenciones" class="form-rotulo"></div>
-    <h2>Rosa de los vientos</h2>
+    <!-- El panel Rótulo coloca estas tres secciones en su lugar del rótulo (de arriba hacia abajo). -->
+    <details id="bloque-localizacion" class="seccion bloque-panel">
+      <summary>Imagen de localización</summary>
+      <div id="panel-localizacion" class="panel-ortofoto"></div>
+    </details>
+    <details id="bloque-notas" class="seccion bloque-panel">
+      <summary>Notas</summary>
+      <div id="panel-notas" class="form-rotulo"></div>
+    </details>
+    <details id="bloque-convenciones" class="seccion bloque-panel">
+      <summary>Convenciones</summary>
+      <div class="sacar-convencion">
+        <button type="button" id="btn-sacar-convencion" aria-pressed="false"
+          title="Dibuje un rectángulo sobre la hoja: lo que se ve dentro se guarda como símbolo de la biblioteca (vector, literal, como Impr Pant).">Sacar convención de la hoja</button>
+        <div id="info-sacar-convencion" class="medida"></div>
+      </div>
+      <div id="panel-convenciones" class="form-rotulo"></div>
+    </details>
+    <h2>Rosas de 8 puntas</h2>
     <div id="panel-rosa" class="propiedades"></div>
+    <h2>Ortofoto <small>(detrás de los detalles)</small></h2>
+    <div id="panel-ortofoto" class="panel-ortofoto"></div>
     <h2>En el plano <small>(el último queda encima)</small></h2>
     <ol id="lista-plano" class="lista-plano"></ol>
     <h2>Advertencias</h2>
@@ -82,7 +102,43 @@
 
 <script id="datos-editor" type="application/json">@@DATOS_EDITOR@@</script>
 <script>
+/*@@JS_SIN_AUTORRELLENO@@*/
+</script>
+<script>
+/*@@JS_TITULO@@*/
+</script>
+<script>
 /*@@JS_BLOQUES@@*/
+</script>
+<script>
+/*@@JS_BLOQUE_ARCHIVO@@*/
+</script>
+<script>
+/*@@JS_RECUADRO@@*/
+</script>
+<script>
+/*@@JS_TABLAS@@*/
+</script>
+<script>
+/*@@JS_ROSAS@@*/
+</script>
+<script>
+/*@@JS_ORTOFOTO@@*/
+</script>
+<script>
+/*@@JS_LOCALIZACION@@*/
+</script>
+<script>
+/*@@JS_AMBITO@@*/
+</script>
+<script>
+/*@@JS_PERSONAS@@*/
+</script>
+<script>
+/*@@JS_HOJAS@@*/
+</script>
+<script>
+/*@@JS_VENTANA@@*/
 </script>
 <script>
 /*@@JS_LOGICA@@*/
@@ -112,6 +168,9 @@
 /*@@JS_PANEL_NOTAS@@*/
 </script>
 <script>
+/*@@JS_MUESTRAS@@*/
+</script>
+<script>
 /*@@JS_CONVENCIONES@@*/
 </script>
 <script>
@@ -124,6 +183,12 @@
 /*@@JS_PANEL_CONVENCIONES@@*/
 </script>
 <script>
+/*@@JS_PROYECTO@@*/
+</script>
+<script>
+/*@@JS_DESHACER@@*/
+</script>
+<script>
 /*@@JS_UI@@*/
 </script>
 <script>
@@ -133,7 +198,40 @@
 /*@@JS_DXF@@*/
 </script>
 <script>
+/*@@JS_ZONAS@@*/
+</script>
+<script>
 /*@@JS_PANEL_DXF@@*/
+</script>
+<script>
+/*@@JS_PANEL_BLOQUES@@*/
+</script>
+<script>
+/*@@JS_PANEL_TABLAS@@*/
+</script>
+<script>
+/*@@JS_SIMBOLO_HOJA@@*/
+</script>
+<script>
+/*@@JS_PANEL_SIMBOLO_HOJA@@*/
+</script>
+<script>
+/*@@JS_PANEL_ORTOFOTO@@*/
+</script>
+<script>
+/*@@JS_PANEL_LOCALIZACION@@*/
+</script>
+<script>
+/*@@JS_PANEL_PERSONAS@@*/
+</script>
+<script>
+/*@@JS_PANEL_COPIAR_ROTULO@@*/
+</script>
+<script>
+/*@@JS_PANEL_HOJAS@@*/
+</script>
+<script>
+/*@@JS_AUTOGUARDADO@@*/
 </script>
 </body>
 </html>

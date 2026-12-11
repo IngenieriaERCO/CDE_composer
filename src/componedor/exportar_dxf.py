@@ -5,13 +5,18 @@ la orden `export` del trabajador.
   (`paquetes` = `exportador.paquetes`, por defecto `data/input/dxf`). Nombre del paquete:
   `nombres_paquete.nombre_paquete`.
 - **Caché**: si ese paquete ya está publicado y es el de este bloque (mismo SHA-256 del DXF,
-  mismo handle, misma escala y mismo margen) y pasa `importar_paquete`, se usa sin exportar.
+  mismo handle, misma escala, mismo margen y mismo estilo de impresión: CTB por su SHA-256 y
+  transparencia) y pasa `importar_paquete`, se usa sin exportar.
+- **Estilo de impresión** (estilos_impresion.py): el nombre lleva la marca `_p<sha6>` / `_t`,
+  así un paquete con CTB no pisa el viejo sin CTB del mismo bloque y escala.
 - **Paquetes viejos**: si en su lugar hay otro (de otra versión del DXF, a medio publicar…), sus
   archivos se MUEVEN a `_para_borrar/paquetes_<fecha>/<ruta relativa>` (nunca se borran) y
   recién entonces se exporta.
 - **Verificación**: cada paquete exportado pasa por `importar_paquete` (completo, íntegro y
   coherente, escala física garantizada) y además debe ser el pedido: SHA-256 del DXF, handle,
-  escala y margen, y una página que no pase de la caja que se vio en el editor.
+  escala y margen, y una página que no pase de la caja que se vio en el editor. Una zona del
+  Model Space (Fase 10c, `exportar_zona.py`) no tiene handle: se compara que sea del Model
+  Space, su ventana y su filtro de capas.
 - **Colocación por el centro CAD**: el punto CAD que estaba en el centro de la caja del editor
   (centro de la caja de `load`) va a `centro_mm`. Con la matriz `cad_to_page` del manifiesto
   (mm de página, origen arriba a la izquierda, Y abajo):
@@ -30,23 +35,32 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from componedor.estilos_impresion import estilo_del_manifiesto, texto_estilo
 from componedor.importador import PaqueteAceptado, PaqueteRechazado, importar_paquete
 from componedor.nombres_paquete import limpiar, nombre_paquete
 
 EXTENSIONES = (".manifest.json", ".pdf", ".txt")
 TOL_MM = 0.1  # tolerancia de medidas del proyecto
 TOL_RELATIVA = 1e-9
+TOL_ZONA = 1e-9  # relativa: la ventana del manifiesto es la zona pedida (salvo coma flotante)
 
 
 @dataclass(frozen=True)
 class Pedido:
-    """Lo que se espera del paquete de un bloque."""
+    """Lo que se espera del paquete de un bloque, o de una zona del Model Space (`zona`)."""
     sha256: str  # del DXF cargado
-    handle: str
+    handle: str  # del INSERT; "" en una zona
     denominador: float  # N de 1:N
     margen_mm: float
     pagina_max_mm: tuple[float, float]  # la caja del editor (con caja aproximada, un máximo)
     caja_exacta: bool = True
+    ctb_sha256: str | None = None  # la tabla de estilos pedida (None: sin CTB)
+    imprimir_transparencia: bool = True
+    # Zona del Model Space (exportar_zona.py): la ventana y el filtro de capas pedidos. Con
+    # zona no se mira el handle sino source.block_name, selection.kind/window/layers.
+    zona: tuple[float, float, float, float] | None = None
+    capas: tuple[str, ...] = ()
+    excluir: tuple[str, ...] = ()
 
 
 class PaqueteNoValido(ValueError):
@@ -62,9 +76,9 @@ def carpeta_del_dxf(paquetes: Path, nombre_dxf: str) -> Path:
     return Path(paquetes) / limpiar(Path(nombre_dxf).stem)
 
 
-def nombre_del_paquete(file_stem: str, denominador: float) -> str:
+def nombre_del_paquete(file_stem: str, denominador: float, marca: str = "") -> str:
     n = int(denominador) if float(denominador).is_integer() else denominador
-    return nombre_paquete(file_stem, n)
+    return nombre_paquete(file_stem, n, marca)
 
 
 def archivos_del_paquete(carpeta: Path, paquete: str) -> list[Path]:
@@ -100,9 +114,13 @@ def motivos_de_otro_pedido(datos: dict, pedido: Pedido) -> list[str]:
     if sha != pedido.sha256:
         motivos.append(f"es de otra versión del DXF (SHA-256 {str(sha)[:12]}…, se esperaba "
                        f"{pedido.sha256[:12]}…)")
-    handle = _get(datos, "source.reference.handle")
-    if handle != pedido.handle:
-        motivos.append(f"es de otra referencia (handle {handle}, se esperaba {pedido.handle})")
+    if pedido.zona is None:
+        handle = _get(datos, "source.reference.handle")
+        if handle != pedido.handle:
+            motivos.append(f"es de otra referencia (handle {handle}, se esperaba "
+                           f"{pedido.handle})")
+    else:
+        motivos += motivos_de_otra_zona(datos, pedido)
     n = _get(datos, "scale.denominator")
     if not (_numero(n) and abs(n - pedido.denominador) <= TOL_RELATIVA * pedido.denominador):
         motivos.append(f"está a otra escala (1:{n}, se esperaba 1:{pedido.denominador:g})")
@@ -119,6 +137,34 @@ def motivos_de_otro_pedido(datos: dict, pedido: Pedido) -> list[str]:
             elif pedido.caja_exacta and medido < maximo - TOL_MM:
                 motivos.append(f"la página mide {medido:.2f} mm de {eje} y la caja exacta "
                                f"{maximo:.2f} mm")
+    estilo = estilo_del_manifiesto(datos)
+    if estilo["sha256"] != pedido.ctb_sha256:
+        motivos.append(f"tiene otro estilo de impresión ({texto_estilo(estilo)}; se pidió "
+                       + (f"la CTB {pedido.ctb_sha256[:6]}…)" if pedido.ctb_sha256 else "sin CTB)"))
+    if estilo["transparencia"] != pedido.imprimir_transparencia:
+        motivos.append("imprime la transparencia de los rellenos y se pidió que no"
+                       if estilo["transparencia"] else
+                       "no imprime la transparencia de los rellenos y se pidió que sí")
+    return motivos
+
+
+def motivos_de_otra_zona(datos: dict, pedido: Pedido) -> list[str]:
+    """Por qué el manifiesto no es el de la zona pedida: Model Space, misma ventana (la zona en
+    unidades del dibujo) y el mismo filtro de capas (si no, la caché daría otra zona)."""
+    if (_get(datos, "source.block_name") != "Model_Space"
+            or _get(datos, "selection.kind") != "modelspace"):
+        return ["no es una zona del Model Space"]
+    motivos = []
+    ventana = _get(datos, "selection.window")
+    if not (isinstance(ventana, list) and len(ventana) == 4 and all(_numero(v) for v in ventana)
+            and all(abs(a - b) <= TOL_ZONA * max(1.0, abs(b))
+                    for a, b in zip(ventana, pedido.zona))):
+        motivos.append(f"es de otra zona ({ventana}, se esperaba {list(pedido.zona)})")
+    for clave, nombre, esperadas in (("layers", "capas", pedido.capas),
+                                     ("exclude_layers", "capas excluidas", pedido.excluir)):
+        tiene = _get(datos, f"selection.{clave}") or []
+        if [str(c).lower() for c in tiene] != [c.lower() for c in esperadas]:
+            motivos.append(f"tiene otras {nombre} ({tiene}, se esperaba {list(esperadas)})")
     return motivos
 
 
@@ -183,3 +229,46 @@ def posicion_por_centro(ruta_manifiesto: Path, centro_cad: tuple[float, float],
     px = a * centro_cad[0] + c * centro_cad[1] + e
     py = b * centro_cad[0] + d * centro_cad[1] + f
     return (centro_mm[0] - px, centro_mm[1] - (pagina[1] - py))
+
+
+# --- preparación: el paquete viejo no se toca hasta que el nuevo esté publicado y verificado --
+
+PREFIJO_PREPARACION = ".componedor-nuevo-"  # la ignora localizar_paquetes (paquete.es_temporal)
+
+
+def carpeta_de_preparacion(carpeta: Path, id_tarea: str) -> Path:
+    """Donde el trabajador publica el paquete nuevo (dentro de la carpeta del DXF: mismo disco,
+    así mover a su lugar es atómico)."""
+    preparacion = Path(carpeta) / f"{PREFIJO_PREPARACION}{id_tarea}"
+    preparacion.mkdir(parents=True, exist_ok=True)
+    return preparacion
+
+
+def instalar(preparacion: Path, carpeta: Path, paquete: str, raiz: Path,
+             para_borrar: Path) -> tuple[Path, list[Path]]:
+    """El paquete nuevo (ya verificado en `preparacion`) a su lugar: primero el viejo a
+    `_para_borrar`, luego los archivos nuevos (el manifiesto el último). (manifiesto, movidos)."""
+    movidos = mover_a_para_borrar(archivos_del_paquete(carpeta, paquete), raiz, para_borrar)
+    for ext in (".pdf", ".txt", ".manifest.json"):
+        origen = Path(preparacion) / f"{paquete}{ext}"
+        if origen.exists():
+            origen.replace(Path(carpeta) / f"{paquete}{ext}")
+    limpiar_preparacion(preparacion, raiz, para_borrar)
+    return Path(carpeta) / f"{paquete}.manifest.json", movidos
+
+
+def limpiar_preparacion(preparacion: Path, raiz: Path, para_borrar: Path) -> list[Path]:
+    """Deja la carpeta de preparación como si no hubiera existido: lo publicado que no se usó
+    (p. ej. un paquete que no pasó la verificación) se MUEVE a `_para_borrar`; las carpetas
+    vacías se quitan. Las `.cde-tmp-*` del trabajador se respetan (puede estar usándolas)."""
+    preparacion = Path(preparacion)
+    if not preparacion.is_dir():
+        return []
+    sueltos = [f for f in preparacion.iterdir() if f.is_file()]
+    movidos = mover_a_para_borrar(sueltos, raiz, para_borrar) if sueltos else []
+    for sub in sorted(preparacion.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        if sub.is_dir() and not any(sub.iterdir()):
+            sub.rmdir()
+    if not any(preparacion.iterdir()):
+        preparacion.rmdir()
+    return movidos

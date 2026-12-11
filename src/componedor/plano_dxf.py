@@ -27,12 +27,16 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from componedor.titulo_detalle import TituloDetalle, leer_titulo
+
 CLAVES_DXF = {"id", "archivo", "sha256", "bytes", "unidades", "margen_mm"}
-CLAVES_PENDIENTE = {"id", "origen", "centro_mm", "etiqueta_escala"}
+CLAVES_PENDIENTE = {"id", "origen", "centro_mm", "etiqueta_escala", "titulo"}
+CLAVES_PENDIENTE_V5 = CLAVES_PENDIENTE | {"ortofoto"}  # versión 5: ortofoto por detalle
 CLAVES_ORIGEN = {"dxf", "bloque", "handle", "ocurrencia", "escala", "tamano_m", "caja_exacta"}
 RE_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 RE_HANDLE = re.compile(r"^[0-9A-F]+$")
-RE_ESCALA = re.compile(r"^1:(\d+(?:\.\d+)?)$")
+RE_ESCALA = re.compile(r"^1:(\d+)$")
+ESCALA_MAXIMA = 100000  # igual que inventario.ESCALA_MAXIMA
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,8 @@ class BloquePendiente:
     centro_mm: tuple[float, float]
     caja_exacta: bool = True
     etiqueta_escala: bool = True
+    ortofoto: bool = False  # versión 5
+    titulo: TituloDetalle | None = None  # cuadro de título (titulo_detalle.py)
 
 
 def _numero(v) -> bool:
@@ -73,8 +79,10 @@ def _desconocidas(valor: dict, validas: set[str], donde: str, errores: list[str]
                        f"{', '.join(sorted(validas))})")
 
 
-def leer_lista_dxf(valor, carpeta: Path, errores: list[str]) -> dict[str, DxfPlano]:
-    """"dxf": [...] → {id: DxfPlano}. Los problemas van a `errores`."""
+def leer_lista_dxf(valor, carpeta: Path, errores: list[str],
+                   v6: bool = False) -> dict[str, DxfPlano]:
+    """"dxf": [...] → {id: DxfPlano}. Los problemas van a `errores`. Desde la versión 6, cada
+    entrada puede traer "zonas" (las lee plano_zonas.py)."""
     if not isinstance(valor, list):
         errores.append("dxf: se esperaba una lista [{\"id\", \"archivo\", \"sha256\", ...}]")
         return {}
@@ -85,7 +93,10 @@ def leer_lista_dxf(valor, carpeta: Path, errores: list[str]) -> dict[str, DxfPla
             errores.append(f"{donde}: se esperaba un objeto {{...}}")
             continue
         n = len(errores)
-        _desconocidas(item, CLAVES_DXF, donde, errores)
+        if "zonas" in item and not v6:
+            errores.append(f"{donde}.zonas: solo existe en la versión 6 del plano (use "
+                           f"\"version\": 6)")
+        _desconocidas({k: v for k, v in item.items() if k != "zonas"}, CLAVES_DXF, donde, errores)
         ident = item.get("id")
         if not _texto(ident):
             errores.append(f"{donde}.id: se esperaba un texto no vacío")
@@ -116,17 +127,22 @@ def leer_lista_dxf(valor, carpeta: Path, errores: list[str]) -> dict[str, DxfPla
 
 
 def leer_escala(texto) -> float | None:
-    """"1:2000" → 2000.0; None si no es «1:N» con N > 0."""
+    """"1:2000" → 2000.0; None si no es «1:N» con N entero de 1 a 100000 (puede no ser
+    normalizada: el usuario la escribió a mano)."""
     m = RE_ESCALA.match(texto) if isinstance(texto, str) else None
     n = float(m.group(1)) if m else 0.0
-    return n if n > 0 else None
+    return n if 1 <= n <= ESCALA_MAXIMA else None
 
 
 def leer_pendiente(item: dict, donde: str, dxfs: dict[str, DxfPlano],
-                   errores: list[str]) -> BloquePendiente | None:
+                   errores: list[str], v5: bool = False) -> BloquePendiente | None:
     """Un detalle pendiente (con "origen"). Los problemas van a `errores`."""
     n = len(errores)
-    _desconocidas(item, CLAVES_PENDIENTE, donde, errores)
+    if not v5 and "ortofoto" in item:
+        errores.append(f"{donde}.ortofoto: solo existe en la versión 5 del plano (use "
+                       f"\"version\": 5)")
+    _desconocidas({k: v for k, v in item.items() if k != "ortofoto"} if not v5 else item,
+                  CLAVES_PENDIENTE_V5 if v5 else CLAVES_PENDIENTE, donde, errores)
     ident = item.get("id")
     if not _texto(ident):
         errores.append(f"{donde}.id: se esperaba un texto no vacío")
@@ -144,10 +160,14 @@ def leer_pendiente(item: dict, donde: str, dxfs: dict[str, DxfPlano],
     etiqueta = item.get("etiqueta_escala", True)
     if not isinstance(etiqueta, bool):
         errores.append(f"{donde}.etiqueta_escala: se esperaba true o false")
+    usa = item.get("ortofoto", False)
+    if not isinstance(usa, bool):
+        errores.append(f"{donde}.ortofoto: se esperaba true o false")
+    titulo = leer_titulo(item["titulo"], donde, errores) if "titulo" in item else None
     if len(errores) > n:
         return None
     return BloquePendiente(ident, centro_mm=(float(centro[0]), float(centro[1])),
-                           etiqueta_escala=etiqueta, **datos)
+                           etiqueta_escala=etiqueta, ortofoto=usa, titulo=titulo, **datos)
 
 
 def _origen(origen: dict, donde: str, dxfs: dict[str, DxfPlano], errores: list[str]) -> dict:
@@ -169,8 +189,8 @@ def _origen(origen: dict, donde: str, dxfs: dict[str, DxfPlano], errores: list[s
         errores.append(f"{donde}.ocurrencia: se esperaba un entero ≥ 1")
     escala = leer_escala(origen.get("escala"))
     if escala is None:
-        errores.append(f"{donde}.escala: se esperaba «1:N» (p. ej. \"1:50\"); tiene "
-                       f"{origen.get('escala')!r}")
+        errores.append(f"{donde}.escala: se esperaba «1:N» con N entero de 1 a 100000 (p. ej. "
+                       f"\"1:50\"); tiene {origen.get('escala')!r}")
     tamano = origen.get("tamano_m")
     if not (isinstance(tamano, list) and len(tamano) == 2
             and all(_numero(v) and v >= 0 for v in tamano)):
