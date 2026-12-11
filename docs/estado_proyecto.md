@@ -492,7 +492,8 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
    segundo apellido, con cargo en segunda línea como REVISÓ).
 5. **Versionado al subir el repositorio**: qué entra y qué no. Hoy están **fuera de git**
    (`.gitignore`): `plantillas/*.pdf` (rótulo de ERCO), la biblioteca de símbolos
-   `simbolos/*.pdf` (`simbolos/indice.json` sí está versionado), las firmas (`firmas/`, datos
+   `simbolos/` (índice y PDF: es local de cada equipo y empieza vacía; desde 2026-12-11 tampoco
+   `simbolos/indice.json` va a git), las firmas (`firmas/`, datos
    personales), las notas típicas (`notas/`; vuelven a git si se decide), los planos
    (`planos/`), el editor generado (`editor/`), los PDF (`resultados/`) y todo `data/`. ¿Cuáles
    deben entrar, y dónde viven los que no (¿SharePoint?, ¿carpeta compartida?)?

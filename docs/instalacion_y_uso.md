@@ -107,7 +107,7 @@ vienen, cada una con un `README.md` que dice qué va ahí. La plantilla del rót
 
 | Copiar a | Qué es | Sin él |
 |---|---|---|
-| `simbolos\biblioteca\*.pdf` | La biblioteca de símbolos de convenciones, un PDF por símbolo (`simbolos\indice.json` sí está en git). Si le pasan la versión vieja, `simbolos\convenciones_erco.pdf`, cópiela ahí y corra `python -m componedor.cli migrar-simbolos --config componedor.json` | No se pueden poner símbolos en las convenciones (líneas y rellenos sí) |
+| `simbolos\biblioteca\*.pdf` | La biblioteca de símbolos de convenciones, un PDF por símbolo, con su índice `simbolos\indice.json`. Es local de cada equipo (nada de ella va a git): en un equipo nuevo empieza vacía y el índice se crea al guardar el primer símbolo («Sacar convención de la hoja», o `recortar-simbolo`). Si le pasan la versión vieja, `simbolos\convenciones_erco.pdf`, cópiela ahí y corra `python -m componedor.cli migrar-simbolos --config componedor.json` | No se pueden poner símbolos en las convenciones (líneas y rellenos sí) |
 | `firmas\<persona>\firma.png` | Una carpeta por persona con su firma. El nombre de la carpeta es el que sale en el rótulo | Las firmas no salen en imagen |
 | `firmas\<persona>\matricula.txt` | La matrícula de esa persona, en una sola línea (UTF-8) | La matrícula se escribe a mano |
 | `notas\…\*.txt` | El catálogo de notas típicas | El editor no ofrece notas típicas |

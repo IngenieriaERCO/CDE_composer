@@ -13,7 +13,8 @@ __pycache__/
 /plantillas/*
 !/plantillas/README.md
 !/plantillas/rotulo_A1_ERCO_v3.pdf
-# simbolos/indice.json sí va; la biblioteca (un PDF por símbolo, de un plano de ERCO) no.
+# La biblioteca de símbolos es local de cada equipo: ni el índice ni los PDF (de planos de ERCO) van.
+/simbolos/indice.json
 /simbolos/*.pdf
 /simbolos/biblioteca/*
 !/simbolos/biblioteca/README.md

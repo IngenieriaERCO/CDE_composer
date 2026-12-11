@@ -126,7 +126,7 @@ Componedor/   (carpeta raíz, en Documents)
   src/componedor/        # paquete (src/componedor/editor/: HTML, CSS y JS del editor)                [git]
   tests/                 # pruebas pytest                                                             [git]
   formatos/              # definiciones de hoja (A1_ERCO.json)                                        [git]
-  simbolos/              # indice.json v2 [git]; biblioteca/<id>.pdf (de ERCO)                        [README]
+  simbolos/              # biblioteca local del equipo: indice.json v2 + biblioteca/<id>.pdf           [README]
   plantillas/            # rotulo_A1_ERCO_v3.pdf (el que usa el formato) [git]; las viejas            [no]
   docs/                  # guías, contrato, estado_proyecto.md e historial_proyecto.md                [git]
   firmas/<persona>/      # firma.png y matricula.txt por persona (datos personales)                   [README]

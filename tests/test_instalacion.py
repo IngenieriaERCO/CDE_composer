@@ -55,11 +55,11 @@ def test_cada_carpeta_trae_su_readme(carpeta):
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git no está instalado")
 def test_git_ignora_el_contenido_pero_no_el_readme():
-    dentro = [f"{c}/README.md" for c in CARPETAS] + ["simbolos/indice.json", "formatos/A1_ERCO.json",
+    dentro = [f"{c}/README.md" for c in CARPETAS] + ["formatos/A1_ERCO.json",
                                                     "plantillas/rotulo_A1_ERCO_v3.pdf"]
     fuera = ["firmas/Ana/matricula.txt", "firmas/Ana/firma.png", "notas/x.txt", "planos/p.json",
              "editor/editor.html", "resultados/p.pdf", "_para_borrar/x/y.pdf", "plantillas/r.pdf", "plantillas/rotulo_A1_ERCO_v2.pdf",
-             "simbolos/biblioteca/corte.pdf", "simbolos/viejo.pdf", "data/input/a.pdf",
+             "simbolos/indice.json", "simbolos/biblioteca/corte.pdf", "simbolos/viejo.pdf", "data/input/a.pdf",
              "data/input/dxf/D/a.manifest.json", "data/input/bloques/b.dxf", "data/cache_exportador/x.log",
              "data/pruebas/README.md", "data/verificacion/README.md", "data/x.json",
              "componedor.local.json"]
