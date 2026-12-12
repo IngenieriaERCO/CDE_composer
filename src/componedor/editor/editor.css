@@ -696,3 +696,95 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .rosa8.aviso .caja-rosa8, .rosa8.fuerte .caja-rosa8, .rosa8.muy_fuerte .caja-rosa8, .rosa8.sel .caja-rosa8 { stroke-dasharray: 4 3; }
 .rosa8 .trazo-rosa8 { fill: none; stroke: var(--pdf-negro); stroke-linecap: round; stroke-linejoin: round; }
 .rosa8 .relleno-rosa8 { fill: var(--pdf-negro); stroke: none; }
+
+/* ===========================================================================================
+   Fase D1 de la estética: panel izquierdo, hoja, cuadros de diálogo y avisos. Solo aspecto: las reglas de
+   abajo afinan bordes, radios, fondos y sombras de clases que ya existían; no cambian qué se ve ni dónde.
+   =========================================================================================== */
+
+/* Barras de desplazamiento delgadas y suaves en los paneles y los cuadros de diálogo. */
+.panel, dialog { scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
+
+/* Tarjetas de detalle (catálogo, «No caben», rechazados). */
+.tarjeta { background: var(--panel); border: 1px solid var(--borde-suave); border-radius: 12px; padding: 10px; gap: 10px; }
+.tarjeta img { border: 1px solid var(--borde-suave); border-radius: 8px; background: var(--fondo-suave); }
+.tarjeta .nombre { font-weight: 600; }
+.tarjeta .dato { line-height: 1.45; }
+.tarjeta button { border-radius: 8px; border-color: var(--verde); color: var(--verde); background: var(--panel); font-weight: 600; }
+.tarjeta button:hover:not(:disabled) { border-color: var(--verde); background: var(--verde-claro); }
+.tarjeta button:disabled { border-color: var(--borde); color: var(--suave); }
+.tarjeta.deshabilitada { background: var(--fondo-suave); }
+.rechazado { border-radius: 12px; padding: 8px 10px; }
+
+/* Estilo de impresión (CTB y transparencia). */
+.estilo-dxf { background: var(--fondo-suave); border: 1px solid var(--borde-suave); border-radius: 12px; padding: 8px 10px; }
+.estilo-dxf .nombre { font-weight: 600; }
+.estilo-dxf .dato { color: var(--suave); line-height: 1.5; margin-top: 4px; }
+.estilo-dxf select { border: 1px solid var(--borde); border-radius: 8px; padding: 3px 6px; background: var(--panel); }
+
+/* Exportar: tarjeta con un trabajo por bloque. Verde = terminado, rojo = falló, gris = cancelado. */
+.exportar-dxf { border: 1px solid var(--borde-suave); border-radius: 12px; padding: 10px; gap: 6px; }
+.exportar-dxf button { border-radius: 8px; }
+.trabajo-exportar { border: 1px solid var(--borde-suave); border-radius: 10px; padding: 6px 8px; background: var(--panel);
+  display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.trabajo-exportar > button { align-self: flex-start; }
+.trabajo-exportar .dato { color: var(--suave); }
+.trabajo-exportar.terminada { border-color: var(--ok-borde); background: var(--ok-fondo); }
+.trabajo-exportar.terminada .dato { color: var(--ok-texto); }
+.trabajo-exportar.fallida { border-color: var(--error-borde); background: var(--error-fondo); }
+.trabajo-exportar.fallida .dato { color: var(--error-oscuro); }
+.trabajo-exportar.cancelada { border-color: var(--borde); background: var(--fondo-gris); }
+/* «Detener a la fuerza»: rojo y apartado a la derecha de «Cancelar todo». */
+.exportar-dxf .botones { align-items: center; }
+.exportar-dxf .botones button.peligro { margin-left: auto; }
+.exportar-dxf button.peligro:hover:not(:disabled) { background: var(--error-fondo); }
+/* Barra de avance azul con esquinas redondeadas. Solo la que tiene valor: la de «en cola» (sin valor) sigue con
+   la animación del navegador. */
+.panel.izquierda progress[value], .dialogo-bloque progress[value] {
+  -webkit-appearance: none; appearance: none; height: 8px; border: none; border-radius: 4px;
+  background: var(--seleccion-claro); overflow: hidden; }
+.panel.izquierda progress[value]::-webkit-progress-bar, .dialogo-bloque progress[value]::-webkit-progress-bar {
+  background: var(--seleccion-claro); border-radius: 4px; }
+.panel.izquierda progress[value]::-webkit-progress-value, .dialogo-bloque progress[value]::-webkit-progress-value {
+  background: var(--seleccion-medio); border-radius: 4px; }
+
+/* Carpeta del DXF, bloques, avisos y errores del panel. */
+.carpeta-dxf { border-color: var(--borde-suave); border-radius: 12px; padding: 8px 10px; }
+.bloque-dxf { border-color: var(--borde-suave); border-radius: 10px; padding: 6px 8px; }
+.bloque-dxf button, .carpeta-dxf button, .aviso-dxf button, .error-dxf button { border-radius: 8px; }
+.miniatura-dxf { border-color: var(--borde-suave); border-radius: 8px; background: var(--fondo-suave); }
+.aviso-dxf, .error-dxf { border-radius: 10px; padding: 8px 10px; line-height: 1.45; }
+.aviso-dxf { color: var(--aviso-texto); }
+.error-dxf { color: var(--error-oscuro); }
+.preparacion-dxf { border-radius: 10px; }
+.detalle-error pre { border-color: var(--borde-suave); border-radius: 6px; }
+
+/* La hoja: sombra suave sobre la zona del plano (el rectángulo blanco de la hoja es el primero del SVG).
+   Recuadros, manijas y colores del PDF no cambian. */
+#hoja > rect:first-of-type { filter: drop-shadow(0 1px 4px var(--sombra-suave)); }
+
+/* Cuadros de diálogo: radio, sombra, títulos en seminegrita, botones y campos con borde suave. El botón
+   principal (clase «principal») ya es verde ERCO con texto blanco. */
+.dialogo-tabla, .dialogo-bloque, .dialogo-firma, .dialogo-rotulo, .dialogo-simbolo {
+  border: 1px solid var(--borde-suave); border-radius: 14px; box-shadow: 0 18px 48px var(--sombra); background: var(--panel); }
+.dialogo-tabla h3, .dialogo-bloque h3, .dialogo-firma h3, .dialogo-rotulo h3, .dialogo-simbolo h3 { font-weight: 600; }
+.dialogo-tabla button, .dialogo-bloque button, .dialogo-firma button, .dialogo-rotulo button, .dialogo-simbolo button {
+  border-radius: 8px; }
+.dialogo-tabla :is(input[type="text"], input[type="search"], input:not([type]), select),
+.dialogo-bloque :is(input[type="text"], input[type="search"], input:not([type]), select),
+.dialogo-firma :is(input[type="text"], input[type="search"], input:not([type]), select),
+.dialogo-rotulo :is(input[type="text"], input[type="search"], input:not([type]), select),
+.dialogo-simbolo :is(input[type="text"], input[type="search"], input:not([type]), select) {
+  border: 1px solid var(--borde); border-radius: 8px; padding: 4px 8px; background: var(--panel); }
+.dialogo-tabla #rango-tabla.invalido, .dialogo-firma .campo input.invalido { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+/* «Agregar tabla (Excel)»: la lista filtrable y la vista. */
+.dialogo-tabla .lista-tablas ul { border-color: var(--borde-suave); border-radius: 10px; }
+.dialogo-tabla .lista-tablas li button { border-radius: 0; }
+.dialogo-tabla .vista-tabla, .dialogo-tabla .hoja-excel { border-color: var(--borde-suave); border-radius: 8px; }
+.dialogo-bloque .vista-bloque { border-color: var(--borde-suave); border-radius: 10px; }
+.dialogo-bloque .mensaje-escala, .dialogo-rotulo .aviso-firmas, .dialogo-firma .privacidad { border-radius: 0 8px 8px 0; }
+
+/* Avisos temporales (toasts): verde ERCO si salió bien, rojo si falló. */
+.mensaje { border-radius: 10px; box-shadow: 0 10px 28px var(--sombra); }
+.mensaje.ok { background: var(--verde); }
+.mensaje.error { background: var(--error-texto); }

@@ -15,6 +15,9 @@ previa, paso y cursor); «Vista previa del rótulo» se ve como interruptor; en 
 dos renglones. El pie también es negro y crece cuando aparece «Para generar el PDF».
 Pestañas de hoja (fase C): abajo, sobre el pie; la activa con subrayado lima. Con muchas hojas se desplazan de lado
 (Shift + rueda o la barra delgada) y ◀ ▶ Duplicar Borrar quedan siempre a la vista a la derecha.
+Panel izquierdo, hoja y cuadros (fase D1): tarjetas con «Agregar al plano» en verde; en «Exportar», cada trabajo
+queda verde al terminar, rojo si falla y gris si se cancela, y «Detener a la fuerza» va aparte a la derecha; la hoja
+lleva una sombra suave; cuadros de diálogo y avisos con esquinas redondeadas.
 
 ## 1. Generar el editor
 

@@ -56,6 +56,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Estética A | Editor: paleta ERCO y tipografía, solo `editor.css` (colores en variables; selección sigue azul). Siguen B (barra y logo), C (pestañas abajo) y D (paneles); la suite completa queda pendiente antes del push | commit «Editor: paleta ERCO y tipografía (fase A, solo estilo)» |
 | Estética B | Barra superior negra con logo (embebido en el CSS), botones agrupados, interruptor de vista previa y pie negro; `editor.css` y contenedores en `editor.html` (sin JS) | commit «Editor: barra superior negra con logo y botones agrupados (fase B, solo estilo)» |
 | Estética C | Pestañas de hoja abajo, sobre el pie (se movió el `<nav>`); con muchas hojas se desplazan y los botones de la derecha quedan fijos | commit «Editor: pestañas de hoja abajo, sobre el pie (fase C, solo estilo)» |
+| Estética D1 | Tarjetas, «Estilo de impresión», «Exportar», avisos del DXF, cuadros de diálogo, toasts y sombra de la hoja; solo `editor.css`. Falta D2 (panel derecho) | commit «Editor: tarjetas, exportar, diálogos, avisos y sombra de la hoja (fase D1, solo estilo)» |
 
 ## Microsoft Graph / SharePoint — subfase 1: inicio de sesión y lectura (2026-12-11, sin commit)
 

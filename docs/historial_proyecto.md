@@ -3909,3 +3909,16 @@ en rojo. Con muchas hojas las pestañas se desplazan de lado y ◀ ▶ Duplicar 
 pantalla) y un script sintético de pestañas fuera del repositorio (11 de 11); sin suite completa (ver fase A).
 - `data/verificacion/verificar_hojas_8b.mjs` (no versionado) está **obsoleto**: necesita `editor/Pruebadecambio.json`,
   que ya no existe.
+
+## Estética del editor — fase D1: panel izquierdo, hoja, cuadros y avisos (2026-12-11)
+
+Solo `editor.css` (bloque «Fase D1» al final): tarjetas de detalle con radio y «Agregar al plano» en verde ERCO;
+«Estilo de impresión» en caja suave con la ayuda más aireada; «Exportar» con un trabajo por tarjeta (verde terminado,
+rojo fallido, gris cancelado), barra de avance azul redondeada (solo la que tiene valor; la de «en cola» conserva la
+animación) y «Detener a la fuerza» apartado a la derecha; carpeta DXF, bloques, avisos y errores con el mismo
+lenguaje; sombra suave de la hoja (`#hoja > rect:first-of-type`, el rectángulo blanco que el JS crea primero);
+cuadros de diálogo con radio 14 px, sombra y campos suaves; toasts con radio (verde ERCO / rojo); barras de
+desplazamiento delgadas en los paneles y diálogos. Sin HTML ni JS. Pruebas: las del editor (901),
+`verificar_simbolo_hoja.mjs` y el script sintético de pestañas (11 de 11); sin suite completa (ver fase A).
+- Pendiente: la píldora verde «Cabe en el área de dibujo» en las tarjetas. Necesita que el JS le ponga una clase
+  propia a esa línea (p. ej. `dato cabe`); con CSS solo se podría por su posición en la tarjeta, que es frágil.
