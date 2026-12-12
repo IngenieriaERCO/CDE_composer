@@ -3898,3 +3898,14 @@ grupo de la derecha. Barra negra de 60 px (dos renglones si la ventana es angost
 de teclado visibles, «Vista previa del rótulo» como interruptor (la misma casilla), pie negro que crece con el comando
 y el toast debajo de la barra. Sin JS, ids ni textos cambiados. Pruebas: las del editor (901) y
 `verificar_simbolo_hoja.mjs` en Edge; sin suite completa (ver la nota de la fase A).
+
+## Estética del editor — fase C: pestañas de hoja abajo (2026-12-11)
+
+En `editor.html` solo se movió `<nav id="pestanas-hojas">` de encima de `<main>` a debajo (sobre el pie); el resto es
+`editor.css`. Fila de 44 px, activa con subrayado lima, «+» punteado, contador de avisos como píldora ámbar, Borrar
+en rojo. Con muchas hojas las pestañas se desplazan de lado y ◀ ▶ Duplicar Borrar quedan fijos a la derecha
+(`position: sticky`; antes, a 1000 px con 12 hojas, quedaban fuera de la pantalla). Alto útil del lienzo a
+1600 × 900: 737 → 726 px. Sin JS. Pruebas: las del editor (901), `verificar_simbolo_hoja.mjs` (42 OK, mide la hoja en
+pantalla) y un script sintético de pestañas fuera del repositorio (11 de 11); sin suite completa (ver fase A).
+- `data/verificacion/verificar_hojas_8b.mjs` (no versionado) está **obsoleto**: necesita `editor/Pruebadecambio.json`,
+  que ya no existe.

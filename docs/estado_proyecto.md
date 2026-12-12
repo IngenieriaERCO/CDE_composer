@@ -55,6 +55,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Sacar convención de la hoja | Botón en Convenciones: un rectángulo sobre la hoja armada se guarda como símbolo (literal, vector); reemplaza a «Recortar símbolo…» del editor | sin commit (2026-12-10) |
 | Estética A | Editor: paleta ERCO y tipografía, solo `editor.css` (colores en variables; selección sigue azul). Siguen B (barra y logo), C (pestañas abajo) y D (paneles); la suite completa queda pendiente antes del push | commit «Editor: paleta ERCO y tipografía (fase A, solo estilo)» |
 | Estética B | Barra superior negra con logo (embebido en el CSS), botones agrupados, interruptor de vista previa y pie negro; `editor.css` y contenedores en `editor.html` (sin JS) | commit «Editor: barra superior negra con logo y botones agrupados (fase B, solo estilo)» |
+| Estética C | Pestañas de hoja abajo, sobre el pie (se movió el `<nav>`); con muchas hojas se desplazan y los botones de la derecha quedan fijos | commit «Editor: pestañas de hoja abajo, sobre el pie (fase C, solo estilo)» |
 
 ## Microsoft Graph / SharePoint — subfase 1: inicio de sesión y lectura (2026-12-11, sin commit)
 
