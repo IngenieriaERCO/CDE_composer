@@ -79,6 +79,7 @@ MARCADORES = {
     "/*@@JS_PANEL_COPIAR_ROTULO@@*/": "editor_panel_copiar_rotulo.js",
     "/*@@JS_PANEL_HOJAS@@*/": "editor_panel_hojas.js",  # proyectos con índice en pestañas
     "/*@@JS_AUTOGUARDADO@@*/": "editor_autoguardado.js",  # copia automática (8d)
+    "/*@@JS_BUSCAR@@*/": "editor_buscar.js",  # buscador de «Detalles disponibles» (E1); al final: el DOM ya está
 }
 MARCADOR_DATOS = "@@DATOS_EDITOR@@"
 # Lo que dejaban versiones anteriores junto a editor.html; se quita al regenerar.

@@ -52,7 +52,19 @@
   <aside class="panel izquierda">
     <h2>Detalles disponibles</h2>
     <div id="panel-dxf" class="panel-dxf" hidden></div>
-    <div id="catalogo" class="lista-detalles"></div>
+    <!-- El buscador queda pegado arriba del panel solo mientras se recorre esta lista (sticky dentro de la zona). -->
+    <div class="zona-catalogo">
+      <div class="buscador-fijo">
+        <div class="buscar-detalles" role="search">
+          <input id="buscar-detalle" type="text" placeholder="Buscar bloque…" autocomplete="off" spellcheck="false"
+            aria-label="Buscar detalle por nombre" title="Filtra la lista por nombre (sin distinguir mayúsculas ni tildes). Esc: borrar.">
+          <button id="btn-limpiar-busqueda" type="button" title="Borrar la búsqueda" aria-label="Borrar la búsqueda" hidden>×</button>
+        </div>
+        <div id="contador-busqueda" class="contador-busqueda" aria-live="polite" hidden></div>
+      </div>
+      <div id="catalogo" class="lista-detalles"></div>
+      <div id="sin-coincidencias" class="vacio" hidden>Ningún detalle coincide</div>
+    </div>
     <h2>No caben en el área de dibujo</h2>
     <div id="no-caben" class="lista-detalles"></div>
     <h2>Rechazados</h2>
@@ -242,6 +254,9 @@
 </script>
 <script>
 /*@@JS_AUTOGUARDADO@@*/
+</script>
+<script>
+/*@@JS_BUSCAR@@*/
 </script>
 </body>
 </html>

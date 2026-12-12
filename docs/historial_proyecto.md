@@ -3944,3 +3944,22 @@ después de este commit (al terminar B, C y D, como se decidió en la fase A).
 - `data/verificacion/verificar_simbolo_hoja.mjs` espera solo 120 s a que arranque el servidor; tras un cambio de
   código tarda ~140 s y falla con «el servidor no arrancó». Conviene subir esa espera. `verificar_hojas_8b.mjs` sigue
   obsoleto (ver fase C).
+
+## Buscador de detalles — fase E1 (2026-12-12)
+
+Función nueva (autorizada: HTML y JS solo lo necesario). «Buscar bloque…» con «×» y contador «N de M», justo encima
+de la lista de «Detalles disponibles» (`#catalogo`, debajo de la caja de `#panel-dxf`: estilo, Exportar, avisos), y
+«Ningún detalle coincide» debajo de la lista. Filtra las tarjetas por nombre sin distinguir mayúsculas ni tildes;
+con varias palabras, todas deben estar en el nombre, en cualquier orden. Esc y la «×» borran la búsqueda. Solo
+oculta tarjetas (`hidden`): no cambia el catálogo, lo que hay en el plano, los contadores ni los botones de Exportar,
+ni «No caben» ni «Rechazados». No se guarda en el plano ni en ningún archivo.
+- Módulo nuevo `editor/editor_buscar.js` (un bloque `<script>` más al final de `editor.html`, marcador
+  `JS_BUSCAR`). No toca `editor_ui.js`: un MutationObserver sobre los hijos de `#catalogo` vuelve a aplicar el
+  filtro cada vez que `pintarCatalogo()` redibuja la lista (al arrancar y al llegar paquetes nuevos o cambiados).
+- Pegajoso: buscador, lista y aviso van en `.zona-catalogo`; `.buscador-fijo` con `position: sticky; top: -8px`
+  (el que desplaza es `aside.panel.izquierda`, con 8 px de relleno: con `top: 0` se asomaban las tarjetas por
+  arriba). Se queda arriba mientras se recorre la lista y se va con ella al llegar a «No caben».
+- Pruebas: `tests/test_editor_buscar_js.py` (Node con DOM de mentira: coincidencia, contador, aviso, Esc y «×», el
+  filtro tras redibujar, el lugar en `editor.html`, que solo ese módulo lee el cuadro); las del editor (56
+  archivos), `verificar_simbolo_hoja.mjs`, el script de pestañas (11 de 11) y 20 comprobaciones en Edge con datos
+  sintéticos (fuera del repositorio).

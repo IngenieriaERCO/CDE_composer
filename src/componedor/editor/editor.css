@@ -889,3 +889,21 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .lista-plano li { padding: 3px 8px; border-radius: 6px; }
 .lista-plano li:hover { background: var(--fondo-suave); }
 .lista-plano li.sel { background: var(--seleccion-fondo); }
+
+/* Fase E1: buscador de «Detalles disponibles». Campo con borde suave, radio 9 y fondo suave; la «×» dentro, a
+   la derecha; el contador «N de M» pequeño debajo. Las tarjetas que no coinciden llevan hidden. */
+.buscar-detalles { position: relative; }
+/* Pegajoso dentro de .zona-catalogo (el que desplaza es aside.panel.izquierda): arriba del panel mientras se
+   recorre la lista; al llegar a «No caben» se va con ella. Fondo blanco a todo el ancho del panel (los 12 px de
+   relleno a cada lado) para que las tarjetas pasen por debajo sin asomarse. */
+.zona-catalogo { margin-top: 6px; }
+.buscador-fijo { position: sticky; top: -8px; z-index: 2; margin: 0 -12px 6px; padding: 8px 12px 4px; background: var(--panel); }
+.buscar-detalles input { width: 100%; box-sizing: border-box; padding: 6px 30px 6px 10px; border: 1px solid var(--borde);
+  border-radius: 9px; background: var(--fondo-suave); color: var(--texto); }
+.buscar-detalles input::placeholder { color: var(--suave); }
+.buscar-detalles input:focus-visible { outline: 2px solid var(--verde); outline-offset: 0; background: var(--panel); }
+.buscar-detalles button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px;
+  padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--suave); font-size: 16px; line-height: 1; }
+.buscar-detalles button:hover:not(:disabled) { background: var(--fondo-gris); color: var(--texto); }
+.contador-busqueda { font-size: 11px; color: var(--suave); margin: 4px 0 0 2px; font-variant-numeric: tabular-nums; }
+#sin-coincidencias { margin: 6px 2px; }

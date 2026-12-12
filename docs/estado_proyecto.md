@@ -58,6 +58,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Estética C | Pestañas de hoja abajo, sobre el pie (se movió el `<nav>`); con muchas hojas se desplazan y los botones de la derecha quedan fijos | commit «Editor: pestañas de hoja abajo, sobre el pie (fase C, solo estilo)» |
 | Estética D1 | Tarjetas, «Estilo de impresión», «Exportar», avisos del DXF, cuadros de diálogo, toasts y sombra de la hoja; solo `editor.css`. Falta D2 (panel derecho) | commit «Editor: tarjetas, exportar, diálogos, avisos y sombra de la hoja (fase D1, solo estilo)» |
 | Estética D2 | Panel derecho: Selección, secciones del rótulo, firmas, ortofoto, «En el plano» y avisos; «Quitar» en rojo; sin barra de lado con textos largos; solo `editor.css`. Pendientes con JS: píldora «Cabe» y clase de «Quitar» | commit «Editor: panel derecho, rótulo, ortofoto y avisos (fase D2, solo estilo)» |
+| Buscador E1 | «Buscar bloque…» encima de la lista de «Detalles disponibles» (pegajoso): filtra por nombre sin tildes ni mayúsculas, con varias palabras; «N de M», «Ningún detalle coincide», Esc y «×». No se guarda en el plano. `editor_buscar.js` (un `<script>` más) con un MutationObserver sobre `#catalogo` | commit «Editor: buscador de detalles en el panel izquierdo (fase E1)» |
 
 ## Microsoft Graph / SharePoint — subfase 1: inicio de sesión y lectura (2026-12-11, sin commit)
 

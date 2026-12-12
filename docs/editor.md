@@ -21,6 +21,10 @@ lleva una sombra suave; cuadros de diálogo y avisos con esquinas redondeadas.
 Panel derecho (fase D2): secciones del rótulo plegables con borde y flecha; «Quitar» (y «Quitar ortofoto» /
 «Quitar imagen de localización») en rojo; avisos con franja de color (ámbar, naranja, rojo; verde sin problemas);
 los textos largos parten la línea en vez de sacar una barra de desplazamiento de lado.
+Buscador de detalles (fase E1): «Buscar bloque…», justo encima de la lista de «Detalles disponibles» (debajo de la
+caja de estilo / Exportar) y pegado arriba del panel al desplazarse. Filtra las tarjetas por nombre sin distinguir
+mayúsculas ni tildes; con varias palabras, todas deben estar en el nombre, en cualquier orden. Muestra «N de M» y,
+si nada coincide, «Ningún detalle coincide»; Esc o la «×» lo borran. No se guarda en el plano.
 
 ## 1. Generar el editor
 
@@ -89,7 +93,8 @@ Vuelva a generar el editor cuando cambien los paquetes de la carpeta de entrada.
 
 1. Abra `editor.html` (doble clic).
 2. En el panel izquierdo, **Detalles disponibles**: pulse **Agregar al plano**. El detalle
-   aparece centrado en el área de dibujo. Puede agregar el mismo detalle varias veces: cada
+   aparece centrado en el área de dibujo (con muchos detalles, escriba parte del nombre en
+   **Buscar bloque…** para filtrar la lista). Puede agregar el mismo detalle varias veces: cada
    copia lleva un id único (`perfil_k0010`, `perfil_k0010_2`, …) y se corre 10 mm para que se
    vea.
 3. **Arrastre** el detalle con el mouse. Su PÁGINA completa siempre queda dentro del área de
