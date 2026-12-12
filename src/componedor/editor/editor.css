@@ -1,33 +1,111 @@
-/* Editor de planos: sobrio, para trabajo técnico. Sin animaciones. */
+/* Editor de planos: sobrio, para trabajo técnico. Sin animaciones.
+   Colores (fase A de la estética, 2026-12-11): paleta ERCO. Todos los colores van en estas variables;
+   los de significado conservan su familia (azul = selección, morado = pendiente, ámbar/naranja = avisos,
+   rojo = errores y peligro, verde = OK/exportado). Los «--pdf-*» deben coincidir con el PDF: no cambiarlos. */
 :root {
-  --fondo: #f3f4f6;
+  --letra: "Inter", "Segoe UI", system-ui, sans-serif; /* Inter si está instalada; sin descargas */
+  /* Neutros ERCO */
+  --fondo: #f3f6f3;
   --panel: #ffffff;
-  --borde: #d1d5db;
-  --texto: #1f2937;
-  --suave: #6b7280;
-  --acento: #1d4ed8;
+  --borde: #d3dad4;
+  --borde-suave: #e1e6e1;
+  --texto: #1b2a21;
+  --suave: #5e6e64;
+  --zona-plano: #e7ece8;
+  --fondo-suave: #f6f8f6;
+  --fondo-gris: #eef2ee;
+  --gris-medio: #8e9a92;
+  --gris-trazo: #66746b;
+  --negro-erco: #161617;
+  --texto-sobre-oscuro: #ffffff;
+  --velo: rgba(22, 22, 23, 0.45);
+  --sombra: rgba(0, 0, 0, 0.25);
+  --sombra-suave: rgba(22, 22, 23, 0.18);
+  /* Verde ERCO */
+  --verde: #36801f;
+  --verde-oscuro: #2c6b1a;
+  --verde-claro: #eaf4e0;
+  --lima: #a8d030; /* solo acento (se usa desde la fase B, en la barra negra) */
+  /* Botones: el principal y el pulsado van en verde ERCO (--acento lo exige test_editor_html). */
+  --acento: var(--verde);
+  --acento-texto: var(--texto-sobre-oscuro);
+  --pulsado-fondo: var(--verde-claro);
+  --pulsado-texto: var(--verde-oscuro);
+  /* Azul = selección y recuadros del área de dibujo (no cambia de familia). */
+  --seleccion: #1d4ed8;
+  --seleccion-medio: #2563eb;
+  --seleccion-texto: #1e40af;
+  --seleccion-claro: #dbeafe;
+  --seleccion-fondo: #eff6ff;
+  --seleccion-borde: #bfdbfe;
+  --seleccion-velo: rgba(37, 99, 235, 0.08);
+  --firma-velo: rgba(29, 78, 216, 0.05);
+  --recuadro-dibujo: #0ea5e9;
+  /* Morado = bloque pendiente de exportar; verde azulado = tabla de Excel. */
+  --pendiente: #7c3aed;
+  --pendiente-texto: #6d28d9;
+  --pendiente-velo: rgba(124, 58, 237, 0.03);
+  --tabla: #0f766e;
+  --tabla-velo: rgba(15, 118, 110, 0.06);
+  /* Ámbar = aviso; naranja = aviso fuerte y elementos fijos de la plantilla. */
   --aviso: #ca8a04;
+  --aviso-texto: #92400e;
+  --aviso-texto-fuerte: #b45309;
+  --aviso-fondo: #fffbeb;
+  --aviso-borde: #fde68a;
+  --ambar: #d97706;
+  --ambar-claro: #f59e0b;
+  --ambar-velo: rgba(217, 119, 6, 0.15);
   --fuerte: #ea580c;
-  --muy-fuerte: #dc2626;
+  --fuerte-texto: #c2410c;
+  --fuerte-fondo: #fff7ed;
   --fijo: #f97316;
+  --fijo-texto: #c2410c;
+  --fijo-velo: rgba(249, 115, 22, 0.08);
+  /* Rojo = error y acciones peligrosas. */
+  --muy-fuerte: #dc2626;
+  --error-texto: #b91c1c;
+  --error-oscuro: #991b1b;
+  --error-fondo: #fef2f2;
+  --error-borde: #fecaca;
+  --error-borde-medio: #fca5a5;
+  --error-velo: rgba(220, 38, 38, 0.08);
+  --error-velo-medio: rgba(220, 38, 38, 0.12);
+  --error-velo-fuerte: rgba(220, 38, 38, 0.18);
+  --peligro-texto: var(--muy-fuerte);
+  --peligro-borde: var(--error-borde-medio);
+  /* Verde = sin problemas / exportado (familia ERCO). */
+  --ok: var(--verde);
+  --ok-texto: var(--verde-oscuro);
+  --ok-fondo: var(--verde-claro);
+  --ok-borde: #c8e3b4;
+  --ok-velo: rgba(54, 128, 31, 0.12);
+  /* Como en el PDF: no cambiar. */
+  --pdf-negro: #000;
+  --pdf-blanco: #fff;
+  /* Hoja de Excel del cuadro «Agregar tabla». */
+  --excel-encabezado: #eef2ef;
+  --excel-esquina: #dfe5e0;
+  --excel-linea: #c9d2cb;
+  --excel-texto: #33443a;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* que ningún display de abajo lo anule */
 html, body { height: 100%; margin: 0; }
 body {
   display: flex; flex-direction: column;
-  font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+  font: 13px/1.4 var(--letra);
   color: var(--texto); background: var(--fondo);
 }
 button, select, input, textarea { font: inherit; }
 button {
   padding: 4px 10px; border: 1px solid var(--borde); border-radius: 4px;
-  background: #fff; color: var(--texto); cursor: pointer;
+  background: var(--panel); color: var(--texto); cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: var(--acento); }
 button:disabled { opacity: .5; cursor: not-allowed; }
-button.principal { background: var(--acento); border-color: var(--acento); color: #fff; }
-button[aria-pressed="true"] { background: #e0e7ff; border-color: var(--acento); color: var(--acento); }
+button.principal { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); }
+button[aria-pressed="true"] { background: var(--pulsado-fondo); border-color: var(--acento); color: var(--pulsado-texto); }
 
 .barra {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -50,7 +128,7 @@ main { flex: 1; display: flex; min-height: 0; }
 }
 .panel h2 small { text-transform: none; letter-spacing: 0; }
 
-.lienzo { flex: 1; position: relative; min-width: 0; background: #e5e7eb; }
+.lienzo { flex: 1; position: relative; min-width: 0; background: var(--zona-plano); }
 #hoja { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
 #hoja.paneando { cursor: grabbing; }
 
@@ -59,13 +137,13 @@ main { flex: 1; display: flex; min-height: 0; }
   display: grid; grid-template-columns: 76px 1fr; gap: 8px; align-items: center;
   border: 1px solid var(--borde); border-radius: 4px; padding: 6px;
 }
-.tarjeta img { width: 76px; height: 48px; object-fit: contain; background: #fff; border: 1px solid #eee; }
+.tarjeta img { width: 76px; height: 48px; object-fit: contain; background: var(--panel); border: 1px solid var(--borde-suave); }
 .tarjeta .nombre { font-weight: 600; word-break: break-all; }
 .tarjeta .dato { color: var(--suave); font-size: 12px; }
 .tarjeta button { margin-top: 4px; }
-.tarjeta.deshabilitada { opacity: .75; background: #fafafa; }
-.tarjeta .nota-detalle { grid-column: 1 / -1; font-size: 12px; color: var(--fuerte); }
-.rechazado { border: 1px solid #fecaca; background: #fef2f2; border-radius: 4px; padding: 6px; }
+.tarjeta.deshabilitada { opacity: .75; background: var(--fondo-suave); }
+.tarjeta .nota-detalle { grid-column: 1 / -1; font-size: 12px; color: var(--fuerte-texto); }
+.rechazado { border: 1px solid var(--error-borde); background: var(--error-fondo); border-radius: 4px; padding: 6px; }
 .rechazado ul { margin: 4px 0 0; padding-left: 16px; font-size: 12px; }
 .vacio { color: var(--suave); font-style: italic; }
 
@@ -81,11 +159,11 @@ main { flex: 1; display: flex; min-height: 0; }
 .form-rotulo .campo { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
 .form-rotulo .etiqueta { color: var(--suave); font-size: 12px; }
 .form-rotulo input, .form-rotulo textarea, .form-rotulo select {
-  width: 100%; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; background: #fff;
+  width: 100%; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; background: var(--panel);
 }
 .form-rotulo textarea { resize: vertical; }
-.form-rotulo .invalido { border-color: var(--muy-fuerte); background: #fef2f2; }
-.form-rotulo .calculado { background: #f3f4f6; color: var(--texto); font-weight: 600; }
+.form-rotulo .invalido { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+.form-rotulo .calculado { background: var(--fondo-gris); color: var(--texto); font-weight: 600; }
 .form-rotulo .fecha { display: grid; grid-template-columns: 1fr 34px; gap: 4px; }
 .form-rotulo .fecha input[type="date"] { padding: 3px 2px; color: transparent; }
 .form-rotulo .firma { display: grid; grid-template-columns: 86px 1fr; gap: 4px; }
@@ -107,57 +185,57 @@ main { flex: 1; display: flex; min-height: 0; }
 .form-rotulo .nota-catalogo { display: grid; grid-template-columns: 18px 1fr; align-items: start; gap: 4px; margin: 3px 0; cursor: pointer; font-size: 12px; }
 .form-rotulo .nota-catalogo input { width: auto; margin-top: 2px; }
 .form-rotulo .vineta { padding-left: 10px; color: var(--suave); }
-.form-rotulo .aviso-nota { font-size: 11px; color: var(--aviso); }
-.form-rotulo .repetida { border-color: var(--aviso); background: #fffbeb; }
+.form-rotulo .aviso-nota { font-size: 11px; color: var(--aviso-texto); }
+.form-rotulo .repetida { border-color: var(--aviso); background: var(--aviso-fondo); }
 .form-rotulo .nota-catalogo.incluida { cursor: default; color: var(--suave); }
-.form-rotulo .etiqueta-incluida { font-size: 11px; font-style: italic; color: #16a34a; }
+.form-rotulo .etiqueta-incluida { font-size: 11px; font-style: italic; color: var(--ok); }
 .form-rotulo .nota-plano { border-top: 1px dashed var(--borde); padding: 6px 0; display: flex; flex-direction: column; gap: 4px; }
 .form-rotulo .nota-plano .cabeza { display: flex; align-items: center; gap: 4px; }
 .form-rotulo .nota-plano .numero { min-width: 26px; }
 .form-rotulo .nota-plano .origen { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .form-rotulo button.mini { padding: 1px 7px; }
 /* Quitar: siempre rojo (Notas, Convenciones y Revisiones). */
-.form-rotulo button.quitar { color: var(--muy-fuerte); border-color: #fca5a5; font-weight: 700; }
-.form-rotulo button.quitar:hover:not(:disabled) { border-color: var(--muy-fuerte); background: #fef2f2; }
+.form-rotulo button.quitar { color: var(--peligro-texto); border-color: var(--peligro-borde); font-weight: 700; }
+.form-rotulo button.quitar:hover:not(:disabled) { border-color: var(--peligro-texto); background: var(--error-fondo); }
 
 /* Firma (4.3b2): «Cargar firma…» y el diálogo. */
 .form-rotulo .firma .cargar-firma { grid-column: 1 / -1; padding: 1px 8px; font-size: 12px; justify-self: start; }
 .dialogo-firma { width: min(720px, 94vw); max-height: 94vh; overflow-y: auto; border: 1px solid var(--borde);
   border-radius: 6px; padding: 12px 16px; color: var(--texto); }
-.dialogo-firma::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-firma::backdrop { background: var(--velo); }
 .dialogo-firma h3 { margin: 0 0 4px; font-size: 15px; }
-.dialogo-firma .privacidad { margin: 0 0 8px; font-size: 12px; color: #166534; background: #f0fdf4;
-  border-left: 4px solid #16a34a; padding: 4px 8px; }
+.dialogo-firma .privacidad { margin: 0 0 8px; font-size: 12px; color: var(--ok-texto); background: var(--ok-fondo);
+  border-left: 4px solid var(--ok); padding: 4px 8px; }
 .dialogo-firma .paso { font-weight: 600; margin: 10px 0 4px; }
 .dialogo-firma .fila-carga, .dialogo-firma .fila-tinta, .dialogo-firma .botones { display: flex; gap: 10px;
   align-items: center; flex-wrap: wrap; }
 .dialogo-firma .lienzo-origen { display: block; max-width: 100%; margin: 6px 0; border: 1px solid var(--borde);
-  cursor: crosshair; touch-action: none; background: #fff; }
+  cursor: crosshair; touch-action: none; background: var(--panel); }
 .dialogo-firma .fila-umbral { display: grid; grid-template-columns: 120px 1fr 36px; gap: 8px; align-items: center; }
 /* Fondo cuadriculado: lo transparente se ve como tablero. */
 .dialogo-firma .cuadricula-firma { margin: 6px 0; padding: 8px; border: 1px solid var(--borde); min-height: 60px;
   display: flex; align-items: center; justify-content: center;
-  background-color: #fff; background-image: linear-gradient(45deg, #d1d5db 25%, transparent 25%),
-    linear-gradient(-45deg, #d1d5db 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d1d5db 75%),
-    linear-gradient(-45deg, transparent 75%, #d1d5db 75%);
+  background-color: var(--panel); background-image: linear-gradient(45deg, var(--borde) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--borde) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--borde) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--borde) 75%);
   background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
 .dialogo-firma .lienzo-resultado { max-width: 100%; height: auto; }
 .dialogo-firma .info-firma { font-size: 12px; font-variant-numeric: tabular-nums; }
 .dialogo-firma .advertencias { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 4px; }
-.dialogo-firma .advertencias li { border-left: 4px solid var(--aviso); padding: 3px 8px; background: #fffbeb; font-size: 12px; }
-.dialogo-firma .advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: #fef2f2; }
-.dialogo-firma .advertencias li.ninguna { border-color: #16a34a; background: #f0fdf4; }
+.dialogo-firma .advertencias li { border-left: 4px solid var(--aviso); padding: 3px 8px; background: var(--aviso-fondo); font-size: 12px; }
+.dialogo-firma .advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+.dialogo-firma .advertencias li.ninguna { border-color: var(--ok); background: var(--ok-fondo); }
 .dialogo-firma .campo { display: flex; flex-direction: column; gap: 2px; }
 .dialogo-firma .campo input { padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; }
-.dialogo-firma .campo input.invalido { border-color: var(--muy-fuerte); background: #fef2f2; }
+.dialogo-firma .campo input.invalido { border-color: var(--muy-fuerte); background: var(--error-fondo); }
 .dialogo-firma .etiqueta, .dialogo-firma .medida { font-size: 12px; color: var(--suave); }
 .dialogo-firma .nota-detalle { font-size: 12px; color: var(--muy-fuerte); }
 .dialogo-firma .mensaje-firma { margin-top: 6px; font-size: 12px; white-space: pre-line; }
-.dialogo-firma .mensaje-firma.ok { color: #166534; }
+.dialogo-firma .mensaje-firma.ok { color: var(--ok-texto); }
 .dialogo-firma .mensaje-firma.error { color: var(--muy-fuerte); }
 /* Panel «Convenciones» (4.3d). */
 .form-rotulo .miniatura-simbolo { width: 64px; height: 26px; flex: none; display: flex; align-items: center;
-  justify-content: center; background: #eef0f3; border: 1px solid #c4c9d1; border-radius: 3px; }
+  justify-content: center; background: var(--fondo-gris); border: 1px solid var(--borde); border-radius: 3px; }
 .form-rotulo .miniatura-simbolo img { max-width: 60px; max-height: 22px; }
 .form-rotulo .simbolo-catalogo { display: grid; grid-template-columns: 18px 64px 1fr; align-items: center; gap: 6px;
   margin: 4px 0; cursor: pointer; font-size: 12px; }
@@ -168,27 +246,27 @@ main { flex: 1; display: flex; min-height: 0; }
 .form-rotulo .convencion-plano .numero { min-width: 26px; }
 .form-rotulo .convencion-plano .origen { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .form-rotulo .convencion-plano.desconocida .id-simbolo { color: var(--muy-fuerte); font-weight: 600; }
-.form-rotulo .de-archivos { background: #f9fafb; border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
+.form-rotulo .de-archivos { background: var(--fondo-suave); border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
 .form-rotulo .botones { display: flex; gap: 6px; margin: 6px 0; }
 .form-rotulo .medida { font-size: 12px; color: var(--suave); }
-.form-rotulo .nota-detalle { font-size: 12px; color: var(--fuerte); }
+.form-rotulo .nota-detalle { font-size: 12px; color: var(--fuerte-texto); }
 .form-rotulo .subtitulo { font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
-.problemas-rotulo li.error { border-color: var(--muy-fuerte); background: #fef2f2; }
-.problemas-rotulo li.aviso { border-color: var(--aviso); background: #fffbeb; }
+.problemas-rotulo li.error { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+.problemas-rotulo li.aviso { border-color: var(--aviso); background: var(--aviso-fondo); }
 /* 4.3e: «no cabe» (rojo) y «se reducirá» (ámbar) junto al campo, como en la lista de Problemas. */
-.form-rotulo .reducido { border-color: var(--aviso); background: #fffbeb; }
+.form-rotulo .reducido { border-color: var(--aviso); background: var(--aviso-fondo); }
 .junto-campo { margin: 3px 0 4px; }
 .junto-campo li { font-size: 11px; padding: 2px 6px; overflow-wrap: anywhere; }
 
 .lista-plano { margin: 0; padding-left: 22px; }
 .lista-plano li { cursor: pointer; padding: 2px 0; }
-.lista-plano li.sel { font-weight: 700; color: var(--acento); }
+.lista-plano li.sel { font-weight: 700; color: var(--seleccion); }
 
 .advertencias { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.advertencias li { border-left: 4px solid var(--aviso); padding: 4px 8px; background: #fffbeb; font-size: 12px; }
-.advertencias li.fuerte { border-color: var(--fuerte); background: #fff7ed; }
-.advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: #fef2f2; }
-.advertencias li.ninguna { border-color: #16a34a; background: #f0fdf4; }
+.advertencias li { border-left: 4px solid var(--aviso); padding: 4px 8px; background: var(--aviso-fondo); font-size: 12px; }
+.advertencias li.fuerte { border-color: var(--fuerte); background: var(--fuerte-fondo); }
+.advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+.advertencias li.ninguna { border-color: var(--ok); background: var(--ok-fondo); }
 
 .pie {
   padding: 6px 12px; background: var(--panel); border-top: 1px solid var(--borde);
@@ -197,37 +275,37 @@ main { flex: 1; display: flex; min-height: 0; }
 .donde-guardar { font-size: 13px; }
 .donde-guardar code { font-size: 12px; }
 .comando { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.comando code { background: #f3f4f6; padding: 3px 6px; border-radius: 4px; font-size: 12px; }
+.comando code { background: var(--fondo-gris); padding: 3px 6px; border-radius: 4px; font-size: 12px; }
 .nota { font-size: 11px; color: var(--suave); }
 
 .mensaje {
   position: fixed; top: 56px; left: 50%; transform: translateX(-50%); max-width: 720px;
-  padding: 10px 14px; border-radius: 6px; background: #1f2937; color: #fff;
-  box-shadow: 0 4px 16px rgba(0,0,0,.25); white-space: pre-line; z-index: 10; cursor: pointer;
+  padding: 10px 14px; border-radius: 6px; background: var(--negro-erco); color: var(--texto-sobre-oscuro);
+  box-shadow: 0 4px 16px var(--sombra); white-space: pre-line; z-index: 10; cursor: pointer;
 }
-.mensaje.error { background: #991b1b; }
-.mensaje.ok { background: #166534; }
+.mensaje.error { background: var(--error-oscuro); }
+.mensaje.ok { background: var(--verde-oscuro); }
 
 /* Lienzo SVG (tamaños en píxeles de la imagen de la hoja; el trazo no escala). */
 .zona-bloqueada { fill: url(#rayado); stroke: none; pointer-events: none; }
-.zona-activa { fill: none; stroke: var(--acento); stroke-width: 2; stroke-dasharray: 8 4; pointer-events: none; vector-effect: non-scaling-stroke; }
-.elemento-fijo { fill: rgba(249,115,22,.08); stroke: var(--fijo); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; vector-effect: non-scaling-stroke; }
-.elemento-fijo.tapado { fill: rgba(220,38,38,.12); }
-.etiqueta-fijo { fill: var(--fijo); font-size: 9px; font-weight: 600; pointer-events: none; }
+.zona-activa { fill: none; stroke: var(--seleccion); stroke-width: 2; stroke-dasharray: 8 4; pointer-events: none; vector-effect: non-scaling-stroke; }
+.elemento-fijo { fill: var(--fijo-velo); stroke: var(--fijo); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; vector-effect: non-scaling-stroke; }
+.elemento-fijo.tapado { fill: var(--error-velo-medio); }
+.etiqueta-fijo { fill: var(--fijo-texto); font-size: 9px; font-weight: 600; pointer-events: none; }
 /* La rosa de la plantilla de un plano guardado: fija (2026-12-11), el clic pasa a lo de debajo. */
 .rosa { pointer-events: none; }
 .rosa .rosa-marco { fill: none; }
-.rosa .rosa-marco.tapado { fill: rgba(220,38,38,.12); }
+.rosa .rosa-marco.tapado { fill: var(--error-velo-medio); }
 .propiedades .casilla { width: auto; color: var(--texto); display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .propiedades .casilla input { width: auto; }
 .detalle { cursor: move; }
-.detalle .pagina { fill: none; stroke: #64748b; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.detalle .dibujo { fill: none; stroke: #0ea5e9; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.detalle .pagina { fill: none; stroke: var(--gris-trazo); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.detalle .dibujo { fill: none; stroke: var(--recuadro-dibujo); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .detalle.aviso .pagina { stroke: var(--aviso); stroke-width: 2; }
 .detalle.fuerte .pagina { stroke: var(--fuerte); stroke-width: 2; }
 .detalle.muy_fuerte .pagina { stroke: var(--muy-fuerte); stroke-width: 2.5; }
-.detalle.sel .pagina { stroke: var(--acento); stroke-width: 3; }
-.detalle .etiqueta { fill: var(--acento); font-size: 9px; font-weight: 700; pointer-events: none; }
+.detalle.sel .pagina { stroke: var(--seleccion); stroke-width: 3; }
+.detalle .etiqueta { fill: var(--seleccion); font-size: 9px; font-weight: 700; pointer-events: none; }
 
 /* Vista limpia: solo plantilla + detalles, como saldrá impreso. Se ocultan las ayudas de
    edición (el arrastre sigue funcionando: las miniaturas siguen ahí). */
@@ -243,12 +321,12 @@ main { flex: 1; display: flex; min-height: 0; }
 /* Vista previa del rótulo (4.3f): textos como los escribe componer (Arial, negro, sin kerning). */
 .barra .interruptor { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
 .vp-capa { pointer-events: none; }
-.vp-texto { font-family: Arial, "Liberation Sans", sans-serif; fill: #000; white-space: pre;
+.vp-texto { font-family: Arial, "Liberation Sans", sans-serif; fill: var(--pdf-negro); white-space: pre;
   font-kerning: none; font-variant-ligatures: none; font-feature-settings: "kern" 0, "liga" 0; text-rendering: geometricPrecision; }
-.vp-caja-firma { fill: rgba(29,78,216,.05); stroke: #1d4ed8; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
-.vp-rotulo-firma { font-family: Arial, sans-serif; fill: #1d4ed8; text-anchor: middle; font-style: italic; }
-.vp-problema { fill: rgba(220,38,38,.18); stroke: #dc2626; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.vp-problema.aviso { fill: rgba(217,119,6,.15); stroke: #d97706; stroke-dasharray: 5 3; }
+.vp-caja-firma { fill: var(--firma-velo); stroke: var(--seleccion); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.vp-rotulo-firma { font-family: Arial, sans-serif; fill: var(--seleccion); text-anchor: middle; font-style: italic; }
+.vp-problema { fill: var(--error-velo-fuerte); stroke: var(--muy-fuerte); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.vp-problema.aviso { fill: var(--ambar-velo); stroke: var(--ambar); stroke-dasharray: 5 3; }
 #hoja.vista-limpia .vp-ayuda { display: none; }
 
 /* Carpeta del DXF («Cargar DXF», con servidor local) */
@@ -258,20 +336,20 @@ main { flex: 1; display: flex; min-height: 0; }
 .carpeta-dxf .nombre { font-weight: 600; word-break: break-word; }
 .carpeta-dxf .dato { color: var(--suave); font-size: 12px; }
 .bloques-dxf { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.bloque-dxf { border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px 6px; }
+.bloque-dxf { border: 1px solid var(--borde-suave); border-radius: 4px; padding: 4px 6px; }
 .notas-bloque, .avisos-dxf, .movidos-dxf, .problemas-dxf, .omitidos { margin: 2px 0 0; padding-left: 16px; font-size: 12px; }
-.notas-bloque, .problemas-dxf { color: var(--fuerte); }
+.notas-bloque, .problemas-dxf { color: var(--fuerte-texto); }
 .omitidos-dxf { margin-top: 6px; font-size: 12px; }
 .progreso-dxf { display: flex; flex-direction: column; gap: 4px; }
 .progreso-dxf progress { width: 100%; }
-.aviso-dxf { border: 1px solid #fde68a; background: #fffbeb; border-radius: 4px; padding: 6px; font-size: 12px; }
-.error-dxf { border: 1px solid #fecaca; background: #fef2f2; border-radius: 4px; padding: 6px; font-size: 12px; }
+.aviso-dxf { border: 1px solid var(--aviso-borde); background: var(--aviso-fondo); border-radius: 4px; padding: 6px; font-size: 12px; }
+.error-dxf { border: 1px solid var(--error-borde); background: var(--error-fondo); border-radius: 4px; padding: 6px; font-size: 12px; }
 .error-dxf button { display: block; margin-top: 4px; }
 .aviso-dxf button { display: block; margin-top: 4px; }
 .bloque-dxf button { margin-top: 4px; }
 .bloque-dxf .botones { display: flex; flex-wrap: wrap; gap: 4px; }
 .bloque-dxf.anonimo { border-style: dashed; }
-.miniatura-dxf { margin-top: 4px; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff;
+.miniatura-dxf { margin-top: 4px; border: 1px solid var(--borde-suave); border-radius: 4px; background: var(--panel);
   min-height: 24px; display: flex; align-items: center; justify-content: center; padding: 2px; }
 .miniatura-dxf img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; }
 .anonimos-dxf { margin-top: 8px; border-top: 1px solid var(--borde); padding-top: 6px; }
@@ -280,18 +358,18 @@ main { flex: 1; display: flex; min-height: 0; }
 .anonimos-dxf input[type="search"] { width: 100%; box-sizing: border-box; margin-top: 6px; }
 
 /* Bloques de un DXF sin exportar (etapa 2): caja exacta punteada, vista previa PNG encima. */
-.detalle.bloque .pagina { stroke: #7c3aed; stroke-width: 1.5; stroke-dasharray: 6 3; fill: rgba(124,58,237,.03); }
-.detalle.bloque.sel .pagina { stroke: var(--acento); stroke-width: 3; }
-.detalle.bloque.no-cabe .pagina { stroke: var(--muy-fuerte); stroke-width: 3; fill: rgba(220,38,38,.08); }
-.detalle.bloque .etiqueta { fill: #6d28d9; }
+.detalle.bloque .pagina { stroke: var(--pendiente); stroke-width: 1.5; stroke-dasharray: 6 3; fill: var(--pendiente-velo); }
+.detalle.bloque.sel .pagina { stroke: var(--seleccion); stroke-width: 3; }
+.detalle.bloque.no-cabe .pagina { stroke: var(--muy-fuerte); stroke-width: 3; fill: var(--error-velo); }
+.detalle.bloque .etiqueta { fill: var(--pendiente-texto); }
 .detalle .estado-bloque { fill: var(--muy-fuerte); font-size: 9px; font-weight: 700; pointer-events: none; }
 .detalle .previa-bloque { pointer-events: none; }
 .detalle .previa-bloque.vieja { opacity: 0.75; }
 /* «Ajustar recuadro»: 8 tiradores cuadrados en los lados y esquinas, de otro color. */
-.detalle .tirador.recuadro { fill: #fde68a; stroke: #b45309; }
+.detalle .tirador.recuadro { fill: var(--aviso-borde); stroke: var(--aviso-texto-fuerte); }
 .detalle.ajustando .pagina { stroke-dasharray: 6 3; }
-#propiedades .ajuste-recuadro { border: 1px solid #f59e0b; border-radius: 4px; padding: 4px 6px; background: #fffbeb; }
-.detalle .tirador { fill: #fff; stroke: var(--acento); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nesw-resize; }
+#propiedades .ajuste-recuadro { border: 1px solid var(--ambar-claro); border-radius: 4px; padding: 4px 6px; background: var(--aviso-fondo); }
+.detalle .tirador { fill: var(--panel); stroke: var(--seleccion); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nesw-resize; }
 .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
 #hoja.vista-limpia .detalle .estado-bloque,
 #hoja.vista-limpia .detalle .tirador { display: none; }
@@ -300,28 +378,28 @@ main { flex: 1; display: flex; min-height: 0; }
 .exportar-dxf { border: 1px solid var(--borde); border-radius: 4px; background: var(--panel); padding: 6px;
   display: flex; flex-direction: column; gap: 4px; }
 .exportar-dxf .nombre { font-weight: 600; word-break: break-word; }
-.trabajo-exportar { border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px 6px; font-size: 12px; }
+.trabajo-exportar { border: 1px solid var(--borde-suave); border-radius: 4px; padding: 4px 6px; font-size: 12px; }
 .trabajo-exportar progress { width: 100%; }
-.trabajo-exportar.terminada { border-color: #bbf7d0; background: #f0fdf4; }
-.trabajo-exportar.fallida { border-color: #fecaca; background: #fef2f2; }
-.trabajo-exportar.cancelada { border-color: #fde68a; background: #fffbeb; }
+.trabajo-exportar.terminada { border-color: var(--ok-borde); background: var(--ok-fondo); }
+.trabajo-exportar.fallida { border-color: var(--error-borde); background: var(--error-fondo); }
+.trabajo-exportar.cancelada { border-color: var(--aviso-borde); background: var(--aviso-fondo); }
 .exportar-dxf .botones { display: flex; gap: 4px; flex-wrap: wrap; }
-.exportar-dxf button.peligro { color: var(--muy-fuerte); border-color: var(--muy-fuerte); }
-.medida.aviso-escala { color: var(--aviso); font-weight: 600; }
+.exportar-dxf button.peligro { color: var(--peligro-texto); border-color: var(--peligro-texto); }
+.medida.aviso-escala { color: var(--aviso-texto); font-weight: 600; }
 .detalle-error { margin-top: 4px; }
 .detalle-error summary { cursor: pointer; color: var(--suave); }
 .detalle-error pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; max-height: 200px;
-  overflow: auto; background: #fff; border: 1px solid #e5e7eb; padding: 4px; margin: 4px 0 0; }
+  overflow: auto; background: var(--panel); border: 1px solid var(--borde-suave); padding: 4px; margin: 4px 0 0; }
 
 /* Ortofoto (panel derecho): ficha, avisos por nivel, sistemas, opacidad y estado por detalle. */
 .panel-ortofoto { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .panel-ortofoto .ayuda { color: var(--suave); margin: 0; }
-.ficha-ortofoto { border: 1px solid var(--borde); border-radius: 4px; padding: 6px; background: #f9fafb;
+.ficha-ortofoto { border: 1px solid var(--borde); border-radius: 4px; padding: 6px; background: var(--fondo-suave);
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.aviso-ortofoto { border: 1px solid #d1d5db; border-radius: 4px; padding: 6px; }
-.aviso-ortofoto.elegir, .aviso-ortofoto.aviso { border-color: #fde68a; background: #fffbeb; }
-.aviso-ortofoto.error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
-.aviso-ortofoto.info { border-color: #bfdbfe; background: #eff6ff; }
+.aviso-ortofoto { border: 1px solid var(--borde); border-radius: 4px; padding: 6px; }
+.aviso-ortofoto.elegir, .aviso-ortofoto.aviso { border-color: var(--aviso-borde); background: var(--aviso-fondo); }
+.aviso-ortofoto.error { border-color: var(--error-borde); background: var(--error-fondo); color: var(--error-oscuro); }
+.aviso-ortofoto.info { border-color: var(--seleccion-borde); background: var(--seleccion-fondo); }
 .aviso-ortofoto button { display: block; margin-top: 4px; }
 .campo-sistema { display: flex; flex-direction: column; gap: 2px; }
 .campo-sistema select, .campo-sistema input { width: 100%; box-sizing: border-box; }
@@ -333,15 +411,15 @@ main { flex: 1; display: flex; min-height: 0; }
 /* Cuadrícula de coordenadas (como el plano de AutoCAD de PRGD) y fondo blanco de los detalles sin
    ortofoto cuando la foto se extiende a toda el área de dibujo. */
 .capa-cuadricula { pointer-events: none; }
-.etiqueta-cuadricula { font-family: Arial, Helvetica, sans-serif; fill: #000; }
-.fondo-blanco { fill: #fff; stroke: none; }
+.etiqueta-cuadricula { font-family: Arial, Helvetica, sans-serif; fill: var(--pdf-negro); }
+.fondo-blanco { fill: var(--pdf-blanco); stroke: none; }
 .campo-intervalo { display: flex; align-items: center; gap: 4px; font-size: 13px; }
 .campo-intervalo input { width: 70px; }
 /* Imagen de localización: la imagen en su recuadro, o un recuadro punteado si no está cargada. */
 .capa-localizacion { pointer-events: none; }
-.localizacion-pendiente { fill: none; stroke: #6b7280; stroke-dasharray: 4 3; stroke-width: 1; }
+.localizacion-pendiente { fill: none; stroke: var(--gris-trazo); stroke-dasharray: 4 3; stroke-width: 1; }
 /* Estilo de impresión al exportar (CTB y transparencia). */
-.estilo-dxf { border: 1px solid var(--borde, #d1d5db); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.estilo-dxf { border: 1px solid var(--borde); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
 .estilo-dxf .fila { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
 .estilo-dxf select { flex: 1; min-width: 0; }
 .estilo-dxf .casilla-transparencia { display: block; margin: 4px 0; }
@@ -360,77 +438,77 @@ main { flex: 1; display: flex; min-height: 0; }
   border-radius: 4px; border: 1px solid var(--borde); }
 .preparacion-dxf[hidden] { display: none; }
 .preparacion-dxf progress { width: 90px; flex: none; }
-.preparacion-dxf.preparando { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
-.preparacion-dxf.lista { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
-.preparacion-dxf.fallida { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.preparacion-dxf.preparando { background: var(--seleccion-fondo); border-color: var(--seleccion-borde); color: var(--seleccion-texto); }
+.preparacion-dxf.lista { background: var(--ok-fondo); border-color: var(--ok-borde); color: var(--ok-texto); }
+.preparacion-dxf.fallida { background: var(--aviso-fondo); border-color: var(--aviso-borde); color: var(--aviso-texto); }
 
 /* La ortofoto no cubre (o cubre en parte) un detalle con «Usar ortofoto» */
-.aviso-ortofoto-marco { fill: none; stroke: #d97706; stroke-width: 2; stroke-dasharray: 6 3; pointer-events: none; }
-.aviso-ortofoto-marco.aviso { stroke: #f59e0b; stroke-dasharray: 3 3; }
-.aviso-ortofoto-hoja { font-family: system-ui, sans-serif; font-weight: 700; fill: #b45309; paint-order: stroke;
-  stroke: #fff; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.aviso-ortofoto-marco { fill: none; stroke: var(--ambar); stroke-width: 2; stroke-dasharray: 6 3; pointer-events: none; }
+.aviso-ortofoto-marco.aviso { stroke: var(--ambar-claro); stroke-dasharray: 3 3; }
+.aviso-ortofoto-hoja { font-family: var(--letra); font-weight: 700; fill: var(--aviso-texto-fuerte); paint-order: stroke;
+  stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 .aviso-ortofoto-seleccion { font-size: 12px; margin: 4px 0; padding: 4px 6px; border-radius: 4px;
-  background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+  background: var(--aviso-fondo); border: 1px solid var(--aviso-borde); color: var(--aviso-texto); }
 
 /* Hojas del proyecto (versión 8): una pestaña por hoja, «+» y las acciones de la activa. */
-.pestanas { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid #cbd5e1;
-  background: #f1f5f9; overflow-x: auto; }
-.pestana { border: 1px solid #cbd5e1; border-bottom: none; border-radius: 6px 6px 0 0; padding: 4px 12px;
-  background: #e2e8f0; cursor: pointer; white-space: nowrap; }
-.pestana.activa { background: #fff; font-weight: 600; position: relative; top: 1px; }
-.pestana-avisos { color: #b45309; font-size: 0.8em; }
-.pestana-mas { border: 1px dashed #94a3b8; border-radius: 6px; padding: 2px 10px; background: transparent; cursor: pointer; }
+.pestanas { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid var(--borde);
+  background: var(--fondo); overflow-x: auto; }
+.pestana { border: 1px solid var(--borde); border-bottom: none; border-radius: 6px 6px 0 0; padding: 4px 12px;
+  background: var(--zona-plano); cursor: pointer; white-space: nowrap; }
+.pestana.activa { background: var(--panel); font-weight: 600; position: relative; top: 1px; }
+.pestana-avisos { color: var(--aviso-texto-fuerte); font-size: 0.8em; }
+.pestana-mas { border: 1px dashed var(--gris-medio); border-radius: 6px; padding: 2px 10px; background: transparent; cursor: pointer; }
 .pestanas-acciones { margin-left: auto; display: flex; gap: 4px; }
 .pestanas-acciones button { font-size: 0.85em; padding: 2px 8px; }
 /* «Agregar bloque»: el cuadro para ver el DXF completo y elegir la escala. */
 .dialogo-bloque { width: min(860px, 94vw); max-height: 94vh; overflow-y: auto; border: 1px solid var(--borde);
   border-radius: 6px; padding: 12px 16px; color: var(--texto); }
-.dialogo-bloque::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-bloque::backdrop { background: var(--velo); }
 .dialogo-bloque h3 { margin: 0 0 8px; font-size: 15px; }
 .dialogo-bloque progress { width: 100%; }
 .dialogo-bloque .vista-bloque { display: flex; align-items: center; justify-content: center; min-height: 160px;
-  background: #fff; border: 1px solid var(--borde); color: var(--suave); font-size: 12px; }
+  background: var(--panel); border: 1px solid var(--borde); color: var(--suave); font-size: 12px; }
 .dialogo-bloque .vista-bloque img { max-width: 100%; max-height: 48vh; }
 .dialogo-bloque .mensaje-escala { margin: 10px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
-  background: #fffbeb; }
-.dialogo-bloque .mensaje-escala.una, .dialogo-bloque .mensaje-escala.real { border-color: #16a34a; background: #f0fdf4; }
+  background: var(--aviso-fondo); }
+.dialogo-bloque .mensaje-escala.una, .dialogo-bloque .mensaje-escala.real { border-color: var(--ok); background: var(--ok-fondo); }
 .dialogo-bloque .fila-escala, .dialogo-bloque .opciones-escala, .dialogo-bloque .botones { display: flex; gap: 8px;
   align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .dialogo-bloque .fila-escala input { width: 110px; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; }
-.dialogo-bloque .opciones-escala .elegida { outline: 2px solid #2563eb; }
+.dialogo-bloque .opciones-escala .elegida { outline: 2px solid var(--seleccion-medio); }
 .dialogo-bloque .medida { font-size: 12px; color: var(--suave); }
 .dialogo-bloque .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
-.dialogo-bloque .medida.aviso-escala { color: #92400e; }
+.dialogo-bloque .medida.aviso-escala { color: var(--aviso-texto); }
 /* Ortofoto: lo del proyecto y lo de cada hoja (Fase 13). */
 .subtitulo-ortofoto { font-weight: 600; margin: 8px 0 2px; }
-.ortofoto-hoja { border-left: 3px solid #2563eb; padding-left: 8px; margin: 8px 0; }
+.ortofoto-hoja { border-left: 3px solid var(--seleccion-medio); padding-left: 8px; margin: 8px 0; }
 /* Personas del rótulo y «Copiar el rótulo a todas las hojas» (Fase 14). */
 .form-rotulo .nombre-persona { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .form-rotulo .nombre-persona input { width: 100%; box-sizing: border-box; }
 .form-rotulo .con-lista { position: relative; }
 .form-rotulo .lista-personas { position: absolute; z-index: 5; top: 100%; left: 0; min-width: 100%; width: max-content;
-  max-width: 260px; max-height: 190px; overflow-y: auto; margin: 2px 0 0; padding: 2px 0; list-style: none; background: #fff;
-  border: 1px solid var(--borde); border-radius: 4px; box-shadow: 0 4px 12px rgba(17, 24, 39, 0.18); }
+  max-width: 260px; max-height: 190px; overflow-y: auto; margin: 2px 0 0; padding: 2px 0; list-style: none; background: var(--panel);
+  border: 1px solid var(--borde); border-radius: 4px; box-shadow: 0 4px 12px var(--sombra-suave); }
 .form-rotulo .lista-personas li { padding: 4px 8px; cursor: pointer; }
-.form-rotulo .lista-personas li:hover, .form-rotulo .lista-personas li.marcada { background: #dbeafe; }
+.form-rotulo .lista-personas li:hover, .form-rotulo .lista-personas li.marcada { background: var(--seleccion-claro); }
 .dialogo-rotulo { width: min(820px, 94vw); max-height: 92vh; overflow-y: auto; border: 1px solid var(--borde);
   border-radius: 6px; padding: 12px 16px; color: var(--texto); }
-.dialogo-rotulo::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-rotulo::backdrop { background: var(--velo); }
 .dialogo-rotulo h3 { margin: 0 0 8px; font-size: 15px; }
 .dialogo-rotulo .medida { font-size: 12px; color: var(--suave); }
-.dialogo-rotulo .aviso-matricula { color: #92400e; font-size: 12px; }
+.dialogo-rotulo .aviso-matricula { color: var(--aviso-texto); font-size: 12px; }
 .dialogo-rotulo .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .dialogo-rotulo .aviso-firmas { display: block; margin: 8px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
-  background: #fffbeb; }
+  background: var(--aviso-fondo); }
 
 /* Tablas de Excel (T3): en la hoja y el cuadro «Agregar tabla». */
-.detalle.tabla .pagina { stroke: #0f766e; stroke-width: 1.5; fill: none; }
-.detalle.tabla .etiqueta { fill: #0f766e; }
-.detalle.tabla .fondo-tabla { fill: rgba(15, 118, 110, 0.06); }
+.detalle.tabla .pagina { stroke: var(--tabla); stroke-width: 1.5; fill: none; }
+.detalle.tabla .etiqueta { fill: var(--tabla); }
+.detalle.tabla .fondo-tabla { fill: var(--tabla-velo); }
 .dialogo-tabla { width: min(1200px, 96vw); height: 88vh; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 6px;
   box-sizing: border-box; }
 .dialogo-tabla[open] { display: flex; flex-direction: column; }
-.dialogo-tabla::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-tabla::backdrop { background: var(--velo); }
 .dialogo-tabla .cabeza-tabla { display: flex; justify-content: space-between; align-items: center; }
 .dialogo-tabla .cabeza-tabla h3 { margin: 0; font-size: 15px; }
 .dialogo-tabla .cuerpo-tabla { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; gap: 12px; margin-top: 8px; }
@@ -438,86 +516,86 @@ main { flex: 1; display: flex; min-height: 0; }
 .dialogo-tabla .lista-tablas ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--borde); flex: 1; }
 .dialogo-tabla .lista-tablas li button { width: 100%; text-align: left; border: 0; background: none; padding: 4px 6px; font-size: 12px;
   cursor: pointer; overflow-wrap: anywhere; }
-.dialogo-tabla .lista-tablas li.sel button, .dialogo-tabla .lista-tablas li button:hover { background: #dbeafe; }
+.dialogo-tabla .lista-tablas li.sel button, .dialogo-tabla .lista-tablas li button:hover { background: var(--seleccion-claro); }
 .dialogo-tabla .detalle-tabla { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
 .dialogo-tabla .detalle-tabla .fila { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.dialogo-tabla .vista-tabla { border: 1px solid var(--borde); background: #f8fafc; overflow: auto; max-height: 220px; }
+.dialogo-tabla .vista-tabla { border: 1px solid var(--borde); background: var(--fondo-suave); overflow: auto; max-height: 220px; }
 .dialogo-tabla .vista-tabla img { max-width: 100%; max-height: 210px; display: block; }
 /* La hoja de Excel para elegir el rango: letras arriba y números a la izquierda, fijos al desplazar. */
 .dialogo-tabla .hoja-excel { border: 1px solid var(--borde); overflow: auto; flex: 0 0 auto; max-height: 46vh; min-height: 140px;
-  background: #fff; user-select: none; }
+  background: var(--panel); user-select: none; }
 .dialogo-tabla .lienzo-excel { position: relative; }
-.dialogo-tabla .enc-columnas { position: sticky; top: 0; z-index: 2; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; }
-.dialogo-tabla .esquina-excel { position: sticky; left: 0; width: 34px; height: 100%; background: #e2e8f0; z-index: 3; }
-.dialogo-tabla .enc-columnas .enc { position: absolute; top: 0; height: 100%; border-right: 1px solid #cbd5e1; font-size: 11px;
-  text-align: center; line-height: 20px; color: #334155; overflow: hidden; box-sizing: border-box; }
+.dialogo-tabla .enc-columnas { position: sticky; top: 0; z-index: 2; background: var(--excel-encabezado); border-bottom: 1px solid var(--excel-linea); }
+.dialogo-tabla .esquina-excel { position: sticky; left: 0; width: 34px; height: 100%; background: var(--excel-esquina); z-index: 3; }
+.dialogo-tabla .enc-columnas .enc { position: absolute; top: 0; height: 100%; border-right: 1px solid var(--excel-linea); font-size: 11px;
+  text-align: center; line-height: 20px; color: var(--excel-texto); overflow: hidden; box-sizing: border-box; }
 .dialogo-tabla .cuerpo-excel { display: flex; }
-.dialogo-tabla .enc-filas { position: sticky; left: 0; z-index: 1; width: 34px; flex: none; background: #f1f5f9;
-  border-right: 1px solid #cbd5e1; }
-.dialogo-tabla .enc-filas .enc { position: absolute; left: 0; width: 100%; border-bottom: 1px solid #cbd5e1; font-size: 11px;
-  display: flex; align-items: center; justify-content: center; color: #334155; overflow: hidden; box-sizing: border-box; }
-.dialogo-tabla .enc.sel { background: #bbf7d0; color: #14532d; font-weight: 600; }
-.dialogo-tabla .enc.oculta { background: #334155; border: 0; }
+.dialogo-tabla .enc-filas { position: sticky; left: 0; z-index: 1; width: 34px; flex: none; background: var(--excel-encabezado);
+  border-right: 1px solid var(--excel-linea); }
+.dialogo-tabla .enc-filas .enc { position: absolute; left: 0; width: 100%; border-bottom: 1px solid var(--excel-linea); font-size: 11px;
+  display: flex; align-items: center; justify-content: center; color: var(--excel-texto); overflow: hidden; box-sizing: border-box; }
+.dialogo-tabla .enc.sel { background: var(--ok-borde); color: var(--ok-texto); font-weight: 600; }
+.dialogo-tabla .enc.oculta { background: var(--excel-texto); border: 0; }
 .dialogo-tabla .area-excel { position: relative; flex: none; }
 .dialogo-tabla .area-excel img { display: block; }
 .dialogo-tabla .seleccion-excel { position: absolute; left: 0; top: 0; cursor: cell; touch-action: none; }
-.dialogo-tabla .seleccion-excel .recuadro { fill: rgba(22, 163, 74, 0.12); stroke: #16a34a; stroke-width: 2.5; }
-.dialogo-tabla .seleccion-excel .oculta { stroke: #334155; stroke-width: 3; }
-.dialogo-tabla #rango-tabla.invalido { border-color: #b91c1c; background: #fef2f2; }
-.dialogo-tabla .nota-rango { font-size: 12px; color: #b45309; }
+.dialogo-tabla .seleccion-excel .recuadro { fill: var(--ok-velo); stroke: var(--ok); stroke-width: 2.5; }
+.dialogo-tabla .seleccion-excel .oculta { stroke: var(--excel-texto); stroke-width: 3; }
+.dialogo-tabla #rango-tabla.invalido { border-color: var(--error-texto); background: var(--error-fondo); }
+.dialogo-tabla .nota-rango { font-size: 12px; color: var(--aviso-texto-fuerte); }
 .dialogo-tabla .ficha-tabla { display: flex; flex-direction: column; gap: 4px; }
-.dialogo-tabla .aviso-tabla { font-size: 12px; color: #92400e; }
-.dialogo-tabla .error-tabla { color: #b91c1c; }
+.dialogo-tabla .aviso-tabla { font-size: 12px; color: var(--aviso-texto); }
+.dialogo-tabla .error-tabla { color: var(--error-texto); }
 #propiedades .archivo-tabla { overflow-wrap: anywhere; }
 
 /* «Sacar convención de la hoja»: cruz como Impr Pant, el rectángulo con su medida y el cuadro con la vista
    previa dentro del contorno de la casilla. */
 svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .captura-hoja { pointer-events: none; }
-.captura-hoja rect { fill: rgba(37, 99, 235, 0.08); stroke: #2563eb; }
-.captura-hoja text { fill: #1e40af; font-family: system-ui, sans-serif; font-weight: 600; paint-order: stroke;
-  stroke: #fff; stroke-width: 3px; }
+.captura-hoja rect { fill: var(--seleccion-velo); stroke: var(--seleccion-medio); }
+.captura-hoja text { fill: var(--seleccion-texto); font-family: var(--letra); font-weight: 600; paint-order: stroke;
+  stroke: var(--panel); stroke-width: 3px; }
 .sacar-convencion { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
-#btn-sacar-convencion[aria-pressed="true"] { background: #dbeafe; border-color: #2563eb; }
+#btn-sacar-convencion[aria-pressed="true"] { background: var(--seleccion-claro); border-color: var(--seleccion-medio); }
 .dialogo-simbolo .avisos-simbolo { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
 .dialogo-simbolo { width: min(640px, 96vw); max-height: 90vh; padding: 10px 12px; border: 1px solid var(--borde);
   border-radius: 6px; box-sizing: border-box; }
-.dialogo-simbolo::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-simbolo::backdrop { background: var(--velo); }
 .dialogo-simbolo .cabeza-simbolo { display: flex; justify-content: space-between; align-items: center; }
 .dialogo-simbolo .cabeza-simbolo h3 { margin: 0; font-size: 15px; }
 .dialogo-simbolo .cuerpo-simbolo { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .dialogo-simbolo .fila { display: flex; gap: 6px; align-items: center; }
 .dialogo-simbolo .fila label { width: 90px; }
 .dialogo-simbolo .fila input { flex: 1; }
-.dialogo-simbolo .casilla-simbolo { display: flex; align-items: center; justify-content: center; border: 1px dashed #64748b;
-  background: #fff; align-self: flex-start; }
+.dialogo-simbolo .casilla-simbolo { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--gris-trazo);
+  background: var(--panel); align-self: flex-start; }
 .dialogo-simbolo .casilla-simbolo img { display: block; flex: none; }
 .dialogo-simbolo .aviso-simbolo.ilegible { font-weight: 600; }
-.dialogo-simbolo .estado-simbolo { color: #1e40af; }
-.dialogo-simbolo .error-simbolo { color: #b91c1c; white-space: pre-line; }
-.dialogo-simbolo .aviso-simbolo { color: #92400e; }
-.dialogo-simbolo .ok-simbolo { color: #166534; }
-.dialogo-simbolo .biblioteca-prueba { color: #92400e; font-weight: 600; }
+.dialogo-simbolo .estado-simbolo { color: var(--seleccion-texto); }
+.dialogo-simbolo .error-simbolo { color: var(--error-texto); white-space: pre-line; }
+.dialogo-simbolo .aviso-simbolo { color: var(--aviso-texto); }
+.dialogo-simbolo .ok-simbolo { color: var(--ok-texto); }
+.dialogo-simbolo .biblioteca-prueba { color: var(--aviso-texto); font-weight: 600; }
 
 /* Cuadro de título de cada detalle: marco negro con fondo blanco, como en el PDF. Sin marco, una
    caja invisible para poder arrastrarlo. El que NO sale en el PDF, en rojo punteado. */
 .titulo-detalle { cursor: move; }
-.titulo-detalle .titulo-marco { fill: #fff; stroke: #000; }
+.titulo-detalle .titulo-marco { fill: var(--pdf-blanco); stroke: var(--pdf-negro); }
 .titulo-detalle .titulo-sin-marco { fill: transparent; stroke: none; }
 .titulo-detalle:hover .titulo-sin-marco,
-.titulo-detalle.sel .titulo-sin-marco { stroke: #2563eb; stroke-dasharray: 1 0.6; }
-.titulo-detalle.sel .titulo-marco { stroke: #2563eb; }
-.titulo-detalle.no-dibujado rect { fill: rgba(220, 38, 38, 0.08); stroke: #dc2626; stroke-dasharray: 1 0.6; }
+.titulo-detalle.sel .titulo-sin-marco { stroke: var(--seleccion-medio); stroke-dasharray: 1 0.6; }
+.titulo-detalle.sel .titulo-marco { stroke: var(--seleccion-medio); }
+.titulo-detalle.no-dibujado rect { fill: var(--error-velo); stroke: var(--muy-fuerte); stroke-dasharray: 1 0.6; }
 .casillas-titulo { margin-top: 4px; }
 .casillas-titulo .fila-titulo { display: flex; gap: 6px; align-items: center; margin: 4px 0; width: 100%; box-sizing: border-box; }
 .casillas-titulo .fila-titulo input { flex: 1; min-width: 0; }
 .casillas-titulo button { margin: 2px 0 4px; }
 /* Ventana de un detalle (versión 10, R2): el recuadro fijo; seleccionada, el contorno de la página
    del paquete (girada) y la manija redonda para girar el dibujo. */
-.detalle .pagina-girada { fill: none; stroke: #0ea5e9; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none;
+.detalle .pagina-girada { fill: none; stroke: var(--recuadro-dibujo); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none;
   vector-effect: non-scaling-stroke; }
-.detalle .manija-giro { fill: #fff; stroke: var(--acento); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
-.detalle .manija-giro-linea { stroke: var(--acento); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none;
+.detalle .manija-giro { fill: var(--panel); stroke: var(--seleccion); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
+.detalle .manija-giro-linea { stroke: var(--seleccion); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none;
   vector-effect: non-scaling-stroke; }
 #hoja.vista-limpia .detalle .pagina-girada,
 #hoja.vista-limpia .detalle .manija-giro,
@@ -530,5 +608,5 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .rosa8 { cursor: move; }
 .rosa8 .caja-rosa8 { fill: transparent; stroke: none; }
 .rosa8.aviso .caja-rosa8, .rosa8.fuerte .caja-rosa8, .rosa8.muy_fuerte .caja-rosa8, .rosa8.sel .caja-rosa8 { stroke-dasharray: 4 3; }
-.rosa8 .trazo-rosa8 { fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; }
-.rosa8 .relleno-rosa8 { fill: #000; stroke: none; }
+.rosa8 .trazo-rosa8 { fill: none; stroke: var(--pdf-negro); stroke-linecap: round; stroke-linejoin: round; }
+.rosa8 .relleno-rosa8 { fill: var(--pdf-negro); stroke: none; }

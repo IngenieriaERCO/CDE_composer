@@ -7,6 +7,10 @@ el Layout de AutoCAD. Guarda un `plano.json`; el PDF final lo genera `componer`.
 > El editor es solo una ayuda. `componer` vuelve a validar todo; si hay una diferencia con
 > lo que muestra el editor, manda `componer`.
 
+Colores y letra (estética, fase A, 2026-12-11): paleta ERCO en variables al inicio de `editor.css`; los colores
+con significado se conservan (azul = selección, morado = pendiente, ámbar/naranja = avisos, rojo = errores y
+peligro, verde = OK/exportado). Letra Inter si está instalada, si no Segoe UI.
+
 ## 1. Generar el editor
 
 > - `data/input`: los paquetes del Exportador Vectorial (PDF + manifiesto) que el editor ofrece

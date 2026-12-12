@@ -53,6 +53,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Deshacer | Ctrl+Z / Ctrl+Y (o Ctrl+Shift+Z) en el editor, 100 pasos | c45c55d |
 | Símbolo de un DXF (etapa 1) | `recortar-simbolo`: una región de un DXF como símbolo de convenciones (vector, a la casilla) | 9fb7a33 |
 | Sacar convención de la hoja | Botón en Convenciones: un rectángulo sobre la hoja armada se guarda como símbolo (literal, vector); reemplaza a «Recortar símbolo…» del editor | sin commit (2026-12-10) |
+| Estética A | Editor: paleta ERCO y tipografía, solo `editor.css` (colores en variables; selección sigue azul). Siguen B (barra y logo), C (pestañas abajo) y D (paneles); la suite completa queda pendiente antes del push | commit «Editor: paleta ERCO y tipografía (fase A, solo estilo)» |
 
 ## Microsoft Graph / SharePoint — subfase 1: inicio de sesión y lectura (2026-12-11, sin commit)
 

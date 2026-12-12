@@ -3880,3 +3880,12 @@ que trae dibujada la plantilla del rótulo deja de editarse en el editor. No cam
   igual, hoja «+» oculta y «Duplicar hoja» igual; plano sin la clave: visible y se guarda sin ella; sin errores
   de JavaScript).
 - `data/verificacion/verificar_rosa.mjs` (no versionado) quedó viejo: usaba las funciones que se quitaron.
+
+## Estética del editor — fase A: paleta ERCO y tipografía (2026-12-11)
+
+Solo `editor.css`: los 69 colores sueltos pasan a variables en `:root` con la paleta ERCO; `--acento` (botón
+principal) es verde ERCO y la selección usa `--seleccion` (sigue azul); los textos de aviso se oscurecen para
+leerse (contraste ≥ 4,4:1); letra Inter con Segoe UI de respaldo. Sin cambios de tamaños, HTML ni JS. Pruebas: las
+del editor (`tests/*editor*.py` y las que leen `editor.css`/`editor.html`) y `verificar_simbolo_hoja.mjs` en Edge.
+**Este commit se hizo sin la suite completa, a propósito (decisión del usuario); la suite completa queda
+pendiente antes del push.**
