@@ -11,19 +11,29 @@
 <body>
 <header class="barra">
   <strong class="titulo">Editor de planos</strong>
+  <span class="separador"></span>
+  <span class="grupo-barra">
   <button id="btn-abrir" type="button" title="Cargar un plano.json guardado">Abrir plano.json</button>
   <input id="archivo-plano" type="file" accept=".json,application/json" hidden>
   <button id="btn-guardar" type="button" class="principal" title="Guardar el plano (Ctrl+S)">Guardar plano</button>
+  </span>
+  <span class="separador"></span>
+  <span class="grupo-barra">
   <button id="btn-agregar-bloque" type="button" hidden disabled>Agregar bloque</button>
   <button id="btn-agregar-tabla" type="button" hidden disabled title="Poner en la hoja una tabla de Excel de la carpeta de tablas">Agregar tabla</button>
   <button id="btn-cargar-dxf" type="button" disabled>Cargar DXF</button>
   <button id="btn-cargar-ortofoto" type="button" disabled>Cargar ortofoto</button>
+  </span>
   <span class="separador"></span>
+  <span class="grupo-barra">
   <button id="btn-alejar" type="button" title="Alejar">−</button>
   <button id="btn-acercar" type="button" title="Acercar">+</button>
   <button id="btn-ajustar" type="button" title="Ver la hoja completa">Ajustar</button>
   <button id="btn-vista-limpia" type="button" aria-pressed="false"
           title="Ver solo la plantilla y los detalles, como saldrá impreso (o mantenga pulsada la tecla V)">Vista limpia</button>
+  </span>
+  <span class="separador"></span>
+  <span class="grupo-barra grupo-derecha">
   <label class="interruptor" title="Dibujar en la hoja los textos del rótulo, las notas, las convenciones, las cajas de las firmas y las etiquetas «ESC: 1:N» donde los pondrá componer">
     <input id="vista-previa" type="checkbox" checked> Vista previa del rótulo</label>
   <label class="paso">Paso
@@ -34,8 +44,8 @@
       <option value="10">10 mm</option>
     </select>
   </label>
-  <span class="separador"></span>
   <span id="cursor" class="lectura">Cursor: —</span>
+  </span>
 </header>
 <nav id="pestanas-hojas" class="pestanas" aria-label="Hojas del proyecto"></nav>
 

@@ -3887,5 +3887,14 @@ Solo `editor.css`: los 69 colores sueltos pasan a variables en `:root` con la pa
 principal) es verde ERCO y la selección usa `--seleccion` (sigue azul); los textos de aviso se oscurecen para
 leerse (contraste ≥ 4,4:1); letra Inter con Segoe UI de respaldo. Sin cambios de tamaños, HTML ni JS. Pruebas: las
 del editor (`tests/*editor*.py` y las que leen `editor.css`/`editor.html`) y `verificar_simbolo_hoja.mjs` en Edge.
-**Este commit se hizo sin la suite completa, a propósito (decisión del usuario); la suite completa queda
-pendiente antes del push.**
+**Este commit (17ec4da) se hizo sin la suite completa, a propósito (decisión del usuario); la suite completa y
+el push quedan para cuando terminen las fases B, C y D.**
+
+## Estética del editor — fase B: barra superior negra, logo y botones (2026-12-11)
+
+`editor.css` y, en `editor.html`, solo contenedores (`span.grupo-barra`) y separadores en la barra; `#cursor` pasa al
+grupo de la derecha. Barra negra de 60 px (dos renglones si la ventana es angosta), logo ERCO como PNG en base64 en
+`.barra .titulo::before` (≈10,4 KB; sin archivo nuevo), «Guardar plano» en lima, botones apagados, ratón encima y foco
+de teclado visibles, «Vista previa del rótulo» como interruptor (la misma casilla), pie negro que crece con el comando
+y el toast debajo de la barra. Sin JS, ids ni textos cambiados. Pruebas: las del editor (901) y
+`verificar_simbolo_hoja.mjs` en Edge; sin suite completa (ver la nota de la fase A).

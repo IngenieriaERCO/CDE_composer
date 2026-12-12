@@ -10,6 +10,9 @@ el Layout de AutoCAD. Guarda un `plano.json`; el PDF final lo genera `componer`.
 Colores y letra (estética, fase A, 2026-12-11): paleta ERCO en variables al inicio de `editor.css`; los colores
 con significado se conservan (azul = selección, morado = pendiente, ámbar/naranja = avisos, rojo = errores y
 peligro, verde = OK/exportado). Letra Inter si está instalada, si no Segoe UI.
+Barra superior (fase B): negra, con el logo ERCO y los botones en grupos (plano · agregar · zoom y vista · vista
+previa, paso y cursor); «Vista previa del rótulo» se ve como interruptor; en una ventana angosta la barra pasa a
+dos renglones. El pie también es negro y crece cuando aparece «Para generar el PDF».
 
 ## 1. Generar el editor
 

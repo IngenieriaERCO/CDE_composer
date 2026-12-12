@@ -80,6 +80,21 @@
   --ok-fondo: var(--verde-claro);
   --ok-borde: #c8e3b4;
   --ok-velo: rgba(54, 128, 31, 0.12);
+  /* Barra superior y pie (fase B): fondo negro ERCO. */
+  --oscuro-borde: #3a3a3a;
+  --oscuro-borde-hover: #6b6f6c;
+  --oscuro-hover: rgba(255, 255, 255, 0.08);
+  --oscuro-campo: #232325;
+  --oscuro-separador: rgba(255, 255, 255, 0.16);
+  --oscuro-suave: #a8b3ab;
+  --oscuro-apagado: #7d847f;
+  --oscuro-apagado-borde: #2c2c2e;
+  --oscuro-codigo: rgba(255, 255, 255, 0.1);
+  --lima-hover: #b9dc4f;
+  --lima-texto: var(--negro-erco);
+  --lima-velo: rgba(168, 208, 48, 0.16);
+  --foco-oscuro: var(--lima);
+  --interruptor-apagado: #4a4d4b;
   /* Como en el PDF: no cambiar. */
   --pdf-negro: #000;
   --pdf-blanco: #fff;
@@ -107,14 +122,52 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 button.principal { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); }
 button[aria-pressed="true"] { background: var(--pulsado-fondo); border-color: var(--acento); color: var(--pulsado-texto); }
 
+/* Barra superior (fase B): negra, con el logo, botones en grupos. Si la ventana es angosta, los grupos pasan
+   enteros a otro renglón (nunca se parte un grupo ni el texto de un botón). */
 .barra {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--borde);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 60px;
+  padding: 8px 16px; background: var(--negro-erco); color: var(--texto-sobre-oscuro);
+  border-bottom: 1px solid var(--negro-erco);
 }
 .titulo { font-size: 15px; margin-right: 8px; }
+.barra .titulo { display: inline-flex; align-items: center; gap: 12px; margin-right: 0; white-space: nowrap; }
+/* Logo ERCO (PNG 112 × 38 px de la referencia, embebido: no es un archivo del repositorio). Su fondo es
+   el mismo negro de la barra. */
+.barra .titulo::before {
+  content: ""; flex: none; width: 83px; height: 28px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAAAmCAIAAACTVYj2AAAWfmNhQlgAABZ+anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFlhqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjdkNzY4Nzk5LWY2YWYtNDJlZi1iZjI3LTA0NzFiNDYxYzUzYQAAAAOTanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuGp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNohff3LOnDhWKGw4QGqT+DOQAAAGxjYm9yo2lkYzpmb3JtYXRpaW1hZ2UvcG5namluc3RhbmNlSUR4LHhtcDppaWQ6N2M1ODhjMjktMjBlYS00MmJkLWFiMDQtYmUzY2MzZWRjYTM1bHJlbGF0aW9uc2hpcGhwYXJlbnRPZgAAAeJqdW1iAAAAQWp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuYWN0aW9ucy52MgAAAAAYYzJzaGPDMG0hGIJCYByPk9z1rH4AAAGZY2JvcqJnYWN0aW9uc4KiZmFjdGlvbmtjMnBhLm9wZW5lZGpwYXJhbWV0ZXJzoWtpbmdyZWRpZW50c4GiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIJbSNM4UWf2vmHhVg8h09m17hp5rVsPNTKhqggEmaER0pGZhY3Rpb254HWNvbS5hbnRocm9waWMuY2xhdWRlLnByb3ZpZGVkanBhcmFtZXRlcnOheB9jb20uYW50aHJvcGljLm9yaWdpbi1jb25maWRlbmNlZ3Vua25vd25rZGVzY3JpcHRpb254ZkNsYXVkZSBwcm92aWRlZCB0aGlzIGZpbGUgYXQgdGhlIHJlcXVlc3Qgb2YgYSB1c2VyIGFuZCBtYXkgaGF2ZSBjcmVhdGVkIG9yIG1vZGlmaWVkIHRoZSBmaWxlIGNvbnRlbnRzLm1zb2Z0d2FyZUFnZW50oWRuYW1lZkNsYXVkZXJhbGxBY3Rpb25zSW5jbHVkZWT1AAAAyGp1bWIAAABAanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5oYXNoLmRhdGEAAAAAGGMyc2hT08GIN1EgUmhM26NkkwWeAAAAgGNib3KlY2FsZ2ZzaGEyNTZjcGFkTQAAAAAAAAAAAAAAAABkaGFzaFggHhz5nHDZjNFn6vwkZyF/lz5OFpM+zBkk+J2PofSqFh1kbmFtZW5qdW1iZiBtYW5pZmVzdGpleGNsdXNpb25zgaJlc3RhcnQYIWZsZW5ndGgZFooAAAI+anVtYgAAACdqdW1kYzJjbAARABCAAACqADibcQNjMnBhLmNsYWltLnYyAAAAAg9jYm9ypWNhbGdmc2hhMjU2aXNpZ25hdHVyZXhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYTo3ZDc2ODc5OS1mNmFmLTQyZWYtYmYyNy0wNDcxYjQ2MWM1M2EvYzJwYS5zaWduYXR1cmVqaW5zdGFuY2VJRHgseG1wOmlpZDpkZDM0MzgyMS0xODRhLTRiMjMtYmZiMy01MjAyNTRlOWVjYjFyY3JlYXRlZF9hc3NlcnRpb25zg6JjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggltI0zhRZ/a+YeFWDyHT2bXuGnmtWw81MqGqCASZoRHSiY3VybHgqc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5hY3Rpb25zLnYyZGhhc2hYIOsY6VxLuC3HAcQsPBhWyD5ZiskrYcnwQBc0Qrr7s4eMomN1cmx4KXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaGFzaC5kYXRhZGhhc2hYIKVbePZX9HmSp67p/OmVUnGgn8MFI0s1orAIM4H2+PBFdGNsYWltX2dlbmVyYXRvcl9pbmZvo2RuYW1lb0FudGhyb3BpYyBGaWxlc2d2ZXJzaW9uZTEuMC4wa3NwZWNWZXJzaW9uZTIuNC4wAAAQOGp1bWIAAAAoanVtZGMyY3MAEQAQgAAAqgA4m3EDYzJwYS5zaWduYXR1cmUAAAAQCGNib3LShFkCEqIBJhghWQIKMIICBjCCAY2gAwIBAgIUQOWgCu7COdC+uIP6BkIFPWdVEwAwCgYIKoZIzj0EAwMwSTEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxLjAsBgNVBAMTJUFudGhyb3BpYyBDb250ZW50IENyZWRlbnRpYWxzIFJvb3QgQ0EwHhcNMjYwODA3MTg0MzU2WhcNMjgwODA2MTk0MzU2WjBEMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEpMCcGA1UEAxMgQW50aHJvcGljIENsYXVkZSBDb250ZW50IFNpZ25pbmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASYegpry1AYBRTVNL1CpTlbROnY3dey+UrsF9C3phYrATN3ZHf93Mo8RQN0KOUuOn19P4oWNFWe5n2/She9N7eTo1gwVjAOBgNVHQ8BAf8EBAMCB4AwFQYDVR0lBA4wDAYKKwYBBAGD6F4CATAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFM5R4gSBTmRbI/jjxM+aPpzB11zCMAoGCCqGSM49BAMDA2cAMGQCMDFzHRSeAXrSy1WOzkbhPZ6Km2wGTmZ/2gK18k8BQGXyqz88Rdrz6CTX9flAnYNVxgIwcF9c3fVhqmJKpi+UhasNUMko69cyX6STPfta3Q8EjyzDjzoyrol46FP6VFHhvUcJoWNwYWRZDZ4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2WEDwoIEaQ8DAMgOD7Xf/p0lTt+LJwBCGs9K7Uk2PZPuOpUloXT+PGtg2I2YDqQ1oSPnGWO6QD5D0zvGmIZOcO6+ZQSSS5QAACExJREFUeF7tmXtQU9kdx3/35iaBhITwMEwSVkBeQ1EXdOqDRdEFHZeCPGRqqwuKO7NS/AOmQ32Nu92qO/0D2KW+UFSs44oMD3WrUyvMKq/tgtQBKoxmgSpDN5BIEoKBJOTepJNeDJDcPJiNdDvm8x+cc37nnu899/cKwucHgBvXgbrOlBsTbkFdjFtQF+MW1MW4BXUxbkFdDOa8PZSBcILpRiMCAFoZPq0inF/79uBYUBRDBJvZ3uFM7ygmipnUJJno18l7tLL2KXzS8Pbo5RCEMrHncpF167CGBj3Dh7ayaAnTl2bLkF5tGPhqXNGjcbjTWwL1Df34Y48dmfSuLgIPwOyoCQB0LzQqz1fyQP2iTmU02hMtOjra29vbeVkVCsWzZ8/I+UuWLAkPD7e1dmBgQCaT2bEsFAqCg0MoJzx//nxkZMRiiMVi7dz5S39//7n/Hx2V1tTU6HQ6+0egFnTFclOw2rwZq6nRTQzouGFM+1aE73vRGMjA9XFb08LDwx48+Ma+EWsSEjaRmlZWXl6zZo2t5TqdrrS09OzZcziOW8wJDg4+dOhgeno6ilKHX7FYvHFjgnkVjUYrKCg4cCDfy8vLertjx46VlZWVl5fbOQiFoBiGhIaatt/1a+bdu/rvryhjjvAxLwf5QEA8W6c0DP91gnKzly/HlEqlj4+P85qOj4+Pjo6S80dHpXYWMpnMo0ePxsfH79z5K4Nh1qGvXr26rq6WxWLZWSuXK+aOXrp0MTk5GQA0Gk13d4/x9Ufn48OLjIzk8bw/++z3ISHBBw8esmWTwoeuX499UTrzEN99h//uoIYZgK34rT/GdpxjSf8+9bxWRWgXL0z5+fkVFRXt25cLAPn5B+rr68mjcjic1tYWgUAAAFVVVc3NLdZuwWAgOjv/QRAz6Up2dnZJSTEAPHr0aO/eXLlcPlc1oVBYXX0jMjISAD78MLuxsZFSUwpBP/3E44MPGObZbd/ihw9rMB4auc+Xs2z2/zY/QDnR/UcpPmnXobqaW7duxsXFtbd3pKWlkbaPHDlcWFgIAPv3592+fduZDbu7uwQCgUQysmHDBrVabb2Ex+O1trbw+fzHjx8nJ/+C0ibFpUtIoM+dGv8elruXoZMTT0pe9v9ZqRLrwEorXGNQ9U+/GtIbCCPTjyZI4DhzABdSVXUDAJYvjzbbzMzMBICOjg4n1YyIiCCvc3FxMaWaACYvdO3aNQCIjY2ldLIAVj5UIEBZrNlkkyQnh3nz1rRCYZR1TMk6plAG4vUOgyXEaEx08ge9RqrXKQlSZQRFWEIMVy/eJ09COru5ITgwMBAAmpqanXxt5HwA6OrqsrOkvb3D1KND0aCgoL6+PuuZlkGJz6e4s3Q6ZO1gVFycyRgM08aJQd3EoOlPBIXAUCxsE1sQhPnwaTqt8crnSsIy2L5xdu/eTfo+cicEQciwbuuuWYOiM9cIx/V2Htf8zuj0ed+xGUtBEYTa92VkMC5XThPEvNFVCR4puRy+aJ6RZdGM/p5pi2fi8/ltba0LzUMTExMlknlJokgkCgoKmmvc399v165dcXHrDQZDSUnpG391jrAUVKmkFpTHQwIDkaGhmVFPNppzyHvFeg9r+1qqcMRisRakJgD4+vrS6ZYxsLGxwc/Pj/JQZ86c7e3tdXTeN46loMPDBp0OmFSJvEiEDg2ZnKMHCy067R/wDnU9OjZC0TR58eJFQsImX19f5w80Pj4+NDRkMV8mk1kL+uTJk/PnL5gTpv8tloIaDNDSot+yhcJBeLxWef9xH1tqDon1Ghu9EnMd+WNISUktKSnOyMggjZw7d+7kyc/NiaQZc0LOYFB7OmsIYiaQoqjNxoWp1H7tOq03JaEIQXfuUnvliVemBfEp7PB3bWaj3W1vtkuiVqvz8n5TWFio0Zg2ys/Pv3PnL0Kh0FogMo1fuXKlk+9vbGyMnBkSQl31k0REzLQUpFLq4o1C0M5OvLeP4rMdHiYYHkhqLkWRSzKlNrR8PeXkAX4MN25UJyUlicViAFN92dzclJa23cLgw4dNAJCamhoVFeXMXk+fPp2cnASAwsICBLFMHEnodHpurqkkGx4ettWOoa4mS0s1c2piEzKZUSo1vvueB5trswC9d02t0yxSgTQwMJiUtOXq1asAwOVyKyoqysrKPD09zdqdPn0Kx3EURevqarOysvh8vn1ZcRy/fv06mbSfOXPaOoRyudyysi8jIiIA4MKFClvWqPuhAJD4PnbiBMv8qmprp7/4UrvnMO/nibMPPZeHNyfry6k7IwCm/kVbW+vSpUuduSwk/f0D27Ztc5hIJicnnzr1Jw7HVJv19/fHx28wb2Guze3Q0NCQnZ1DTvDy8mpouB8aGgpg0lcsFqtUMyei0dBVq1aRDrSzszM9PcO6s0ViU1AA2LiR/uknHmw2guPGzB2TqgnjyWo+i6rt9LB+8uaFCTv90JiYmPv3/2bvZFRs3bq1p+efDleJRKLKyssxMTFarTYsLFyvn40BKSkpx4//QSQS2TIikYzExsaaRwMCAi5erFi7dq2t+ffu3SsoKFSpVAu+oSR8PlJQ4NnYqG9q0mflczdlsC0MKaTEnSuvOr9xHIs++mjfgtImpVJ56dJlh2qSYBi2Z0+OXK6wrtwxDNu+fXto6DJrUwRhqK6ulkgkFkNxcXH/fdp5Ca9E8kN5+XmHqa69GzqX5euYeSdms0iFjOhp1fZ8qxns0xsXu3D/SeP4RzoAYHGQvUd8CML4ffd0+33Nv3p1ypduFalx6oYiCIT8jPHvQf20dpGC+P8vTgnqxnkc/6rhZkG4BXUxbkFdjFtQF+MW1MW4BXUx/wFmNQ0F4FZLAgAAAABJRU5ErkJggg==") center / contain no-repeat;
+}
 .separador { width: 1px; height: 22px; background: var(--borde); margin: 0 4px; }
+.barra .separador { height: 28px; margin: 0; background: var(--oscuro-separador); }
+.grupo-barra { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+.barra .grupo-derecha { margin-left: auto; }
 .lectura { font-variant-numeric: tabular-nums; color: var(--suave); }
+.barra .lectura { color: var(--oscuro-suave); white-space: nowrap; min-width: 190px; }
 .paso select { margin-left: 4px; }
+.barra label { white-space: nowrap; }
+
+/* Botones sobre fondo negro (barra y pie): borde gris oscuro, fondo transparente, texto blanco. */
+.barra button, .pie button {
+  padding: 6px 10px; border-radius: 8px; border-color: var(--oscuro-borde);
+  background: transparent; color: var(--texto-sobre-oscuro); white-space: nowrap;
+}
+.barra button:hover:not(:disabled), .pie button:hover:not(:disabled) {
+  border-color: var(--oscuro-borde-hover); background: var(--oscuro-hover);
+}
+.barra button:disabled, .pie button:disabled {
+  opacity: 1; color: var(--oscuro-apagado); border-color: var(--oscuro-apagado-borde);
+}
+.barra button:focus-visible, .pie button:focus-visible, .barra select:focus-visible, .barra input:focus-visible {
+  outline: 2px solid var(--foco-oscuro); outline-offset: 2px;
+}
+.barra button.principal { background: var(--lima); border-color: var(--lima); color: var(--lima-texto); font-weight: 600; }
+.barra button.principal:hover:not(:disabled) { background: var(--lima-hover); border-color: var(--lima-hover); }
+.barra button[aria-pressed="true"] { background: var(--lima-velo); border-color: var(--lima); color: var(--lima); }
+.barra select {
+  padding: 5px 6px; border: 1px solid var(--oscuro-borde); border-radius: 8px;
+  background: var(--oscuro-campo); color: var(--texto-sobre-oscuro);
+}
+.barra select option { background: var(--panel); color: var(--texto); }
 
 main { flex: 1; display: flex; min-height: 0; }
 .panel {
@@ -268,20 +321,28 @@ main { flex: 1; display: flex; min-height: 0; }
 .advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: var(--error-fondo); }
 .advertencias li.ninguna { border-color: var(--ok); background: var(--ok-fondo); }
 
+/* Pie (fase B): negro; crece cuando aparece «Para generar el PDF» (nunca se esconde texto). */
 .pie {
-  padding: 6px 12px; background: var(--panel); border-top: 1px solid var(--borde);
-  display: flex; flex-direction: column; gap: 4px;
+  padding: 6px 16px; background: var(--negro-erco); color: var(--texto-sobre-oscuro); border-top: 1px solid var(--negro-erco);
+  display: flex; flex-direction: column; gap: 4px; min-height: 32px;
 }
 .donde-guardar { font-size: 13px; }
 .donde-guardar code { font-size: 12px; }
+.pie code { color: var(--texto-sobre-oscuro); background: var(--oscuro-codigo); padding: 1px 5px; border-radius: 4px;
+  overflow-wrap: anywhere; }
 .comando { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.comando code { background: var(--fondo-gris); padding: 3px 6px; border-radius: 4px; font-size: 12px; }
-.nota { font-size: 11px; color: var(--suave); }
+.comando code { background: var(--oscuro-codigo); padding: 3px 6px; border-radius: 4px; font-size: 12px; }
+.nota { font-size: 11px; color: var(--oscuro-suave); }
 
 .mensaje {
-  position: fixed; top: 56px; left: 50%; transform: translateX(-50%); max-width: 720px;
+  position: fixed; top: 68px; left: 50%; transform: translateX(-50%); max-width: 720px;
   padding: 10px 14px; border-radius: 6px; background: var(--negro-erco); color: var(--texto-sobre-oscuro);
   box-shadow: 0 4px 16px var(--sombra); white-space: pre-line; z-index: 10; cursor: pointer;
+  border: 1px solid var(--oscuro-separador);
+}
+/* Ventana angosta: la barra ocupa dos renglones; el aviso va debajo de los dos. */
+@media (max-width: 1350px) {
+  .mensaje { top: 108px; }
 }
 .mensaje.error { background: var(--error-oscuro); }
 .mensaje.ok { background: var(--verde-oscuro); }
@@ -320,6 +381,19 @@ main { flex: 1; display: flex; min-height: 0; }
 
 /* Vista previa del rótulo (4.3f): textos como los escribe componer (Arial, negro, sin kerning). */
 .barra .interruptor { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
+/* «Vista previa del rótulo» como interruptor (fase B): es la misma casilla, solo con otro dibujo. */
+.barra .interruptor { gap: 8px; }
+.barra .interruptor input {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 34px; height: 20px;
+  margin: 0; border-radius: 10px; background: var(--interruptor-apagado); cursor: pointer;
+}
+.barra .interruptor input::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--texto-sobre-oscuro);
+}
+.barra .interruptor input:checked { background: var(--lima); }
+.barra .interruptor input:checked::before { left: 16px; background: var(--negro-erco); }
+.barra .interruptor input:disabled { opacity: 0.45; cursor: not-allowed; }
 .vp-capa { pointer-events: none; }
 .vp-texto { font-family: Arial, "Liberation Sans", sans-serif; fill: var(--pdf-negro); white-space: pre;
   font-kerning: none; font-variant-ligatures: none; font-feature-settings: "kern" 0, "liga" 0; text-rendering: geometricPrecision; }
