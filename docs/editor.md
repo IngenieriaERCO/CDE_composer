@@ -18,6 +18,9 @@ Pestañas de hoja (fase C): abajo, sobre el pie; la activa con subrayado lima. C
 Panel izquierdo, hoja y cuadros (fase D1): tarjetas con «Agregar al plano» en verde; en «Exportar», cada trabajo
 queda verde al terminar, rojo si falla y gris si se cancela, y «Detener a la fuerza» va aparte a la derecha; la hoja
 lleva una sombra suave; cuadros de diálogo y avisos con esquinas redondeadas.
+Panel derecho (fase D2): secciones del rótulo plegables con borde y flecha; «Quitar» (y «Quitar ortofoto» /
+«Quitar imagen de localización») en rojo; avisos con franja de color (ámbar, naranja, rojo; verde sin problemas);
+los textos largos parten la línea en vez de sacar una barra de desplazamiento de lado.
 
 ## 1. Generar el editor
 

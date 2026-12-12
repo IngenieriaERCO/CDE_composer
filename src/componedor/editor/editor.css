@@ -58,7 +58,7 @@
   --ambar-velo: rgba(217, 119, 6, 0.15);
   --fuerte: #ea580c;
   --fuerte-texto: #c2410c;
-  --fuerte-fondo: #fff7ed;
+  --fuerte-fondo: #fff7ed; --fuerte-borde: #fed7aa;
   --fijo: #f97316;
   --fijo-texto: #c2410c;
   --fijo-velo: rgba(249, 115, 22, 0.08);
@@ -788,3 +788,104 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .mensaje { border-radius: 10px; box-shadow: 0 10px 28px var(--sombra); }
 .mensaje.ok { background: var(--verde); }
 .mensaje.error { background: var(--error-texto); }
+
+/* ===========================================================================================
+   Fase D2 de la estética: panel derecho (Selección, Rótulo, Rosas, Ortofoto, En el plano, Advertencias).
+   Solo aspecto: radios, bordes, fondos y espacios de clases que ya existían. Los colores de estado (rojo,
+   ámbar, verde, azul de selección) se conservan; las clases de estado (.invalido, .calculado, .repetida,
+   .reducido) siguen ganando porque son más específicas que las reglas de campos de abajo.
+   =========================================================================================== */
+
+/* Títulos de cada parte: versalitas espaciadas en gris. */
+.panel.derecha h2 { font-size: 11px; font-weight: 600; letter-spacing: .08em; margin: 18px 0 8px; }
+.panel.derecha h2:first-child { margin-top: 10px; }
+.propiedades .subtitulo { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--suave); margin: 12px 0 4px; }
+
+/* Nada se sale de lado: los textos largos (nombres de bloque, rutas, rangos) parten la línea dentro del panel. */
+.panel.derecha :is(.medida, .ayuda, .nota-detalle, .vineta, .aviso-ortofoto, .ficha-ortofoto, li) { overflow-wrap: anywhere; }
+.propiedades .fila > :is(.medida, span, strong) { min-width: 0; }
+
+/* Selección: el nombre del objeto arriba, en grande; su descripción («· detalle · 1:N») sigue a su lado
+   si cabe y, si no, pasa entera al renglón de abajo en vez de partirse en pedazos. */
+#propiedades > .fila:first-child { flex-wrap: wrap; column-gap: 6px; row-gap: 0; margin: 2px 0 8px; }
+#propiedades > .fila:first-child > strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Campos: borde suave y radio. Mismo relleno de lado que antes, para que las filas que hoy caben sigan
+   cabiendo en un renglón. */
+.propiedades input { border-radius: 9px; padding: 4px 6px; background: var(--panel); }
+.propiedades select { border: 1px solid var(--borde); border-radius: 9px; padding: 3px 6px; background: var(--panel); }
+.form-rotulo input, .form-rotulo textarea, .form-rotulo select { border-radius: 9px; padding: 4px 6px; }
+.campo-sistema select, .campo-sistema input { border: 1px solid var(--borde); border-radius: 9px; padding: 3px 6px; background: var(--panel); }
+.panel.derecha :is(input, select, textarea):focus-visible { outline: 2px solid var(--verde); outline-offset: 0; }
+/* Casillas, opciones y la barra de opacidad en verde ERCO, alineadas con su texto. */
+.panel.derecha :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--verde); }
+.panel.derecha input[type="checkbox"] { margin: 0; vertical-align: middle; }
+.propiedades .casilla, .casilla-ortofoto { align-items: center; gap: 8px; }
+
+/* Botones: borde suave y radio 8. «Quitar» (siempre el último de la fila de acciones de Selección y Rosas)
+   en el rojo de siempre con borde rojo suave. Una fila de un solo botón («Ajustar recuadro») no cuenta. */
+.panel.derecha button { border-radius: 8px; }
+.propiedades .botones { gap: 6px; margin-top: 10px; }
+#propiedades > .botones > button:last-child:not(:only-child) { color: var(--peligro-texto); border-color: var(--peligro-borde); }
+#propiedades > .botones > button:last-child:not(:only-child):hover:not(:disabled) {
+  border-color: var(--peligro-texto); background: var(--error-fondo); }
+/* «Quitar ortofoto del proyecto» y «Quitar imagen de localización»: el mismo rojo suave que «Quitar». */
+#btn-quitar-ortofoto, #btn-quitar-localizacion { color: var(--peligro-texto); border-color: var(--peligro-borde); }
+#btn-quitar-ortofoto:hover:not(:disabled), #btn-quitar-localizacion:hover:not(:disabled) {
+  border-color: var(--peligro-texto); background: var(--error-fondo); }
+#propiedades .ajuste-recuadro { border-radius: 10px; padding: 8px 10px; }
+
+/* Rótulo: cada sección es un renglón con borde y radio; la flecha de plegar es discreta y gira al abrir. */
+.panel.derecha details.seccion { border: 1px solid var(--borde-suave); border-radius: 10px; padding: 0 10px;
+  margin: 6px 0; background: var(--panel); }
+.panel.derecha details.seccion > summary { list-style: none; display: flex; align-items: center; gap: 8px;
+  padding: 8px 0; font-weight: 600; cursor: pointer; }
+.panel.derecha details.seccion > summary::-webkit-details-marker { display: none; }
+.panel.derecha details.seccion > summary::before { content: "\203A"; flex: none; width: 10px; text-align: center;
+  font-size: 15px; line-height: 1; color: var(--gris-medio); transition: transform .15s; }
+.panel.derecha details.seccion[open] > summary::before { transform: rotate(90deg); }
+.panel.derecha details.seccion > summary:hover::before { color: var(--verde); }
+.panel.derecha details.seccion[open] > summary { border-bottom: 1px solid var(--borde-suave); margin-bottom: 4px; }
+.panel.derecha details.seccion[open] { padding-bottom: 6px; }
+/* Secciones dentro de otra (Notas típicas, Notas del plano, Símbolos disponibles…): un poco más claras. */
+.panel.derecha details.seccion details.seccion { background: var(--fondo-suave); border-radius: 8px; }
+.panel.derecha details.seccion details.seccion > summary { font-size: 12px; padding: 6px 0; }
+.form-rotulo .grupo-notas > summary { cursor: pointer; padding: 2px 0; }
+
+/* Revisiones y firmas: cada renglón de la tabla como tarjeta suave; notas y convenciones del plano con
+   separador suave. */
+.form-rotulo .tarjeta-tabla { border: 1px solid var(--borde-suave); border-radius: 10px; padding: 6px 8px;
+  margin: 6px 0; background: var(--fondo-suave); }
+.form-rotulo .nota-plano, .form-rotulo .convencion-plano { border-top: 1px solid var(--borde-suave); }
+.form-rotulo .de-archivos { border-radius: 8px; padding: 6px 8px; }
+.form-rotulo .miniatura-simbolo { border-radius: 6px; }
+.form-rotulo .lista-personas { border-color: var(--borde-suave); border-radius: 8px; padding: 4px 0;
+  box-shadow: 0 8px 20px var(--sombra-suave); }
+.form-rotulo .lista-personas li { border-radius: 6px; margin: 0 4px; }
+.form-rotulo .subtitulo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 10px 0 4px; }
+
+/* Avisos (Problemas del rótulo y Advertencias): borde y fondo suaves del color del aviso, con la franja
+   izquierda fuerte. Ámbar = aviso, naranja = fuerte, rojo = error, verde = sin problemas. */
+.panel.derecha .advertencias li { border: 1px solid var(--aviso-borde); border-left: 4px solid var(--aviso);
+  border-radius: 8px; padding: 6px 10px; background: var(--aviso-fondo); line-height: 1.45; }
+.panel.derecha .advertencias li.fuerte { border-color: var(--fuerte-borde); border-left-color: var(--fuerte); background: var(--fuerte-fondo); }
+.panel.derecha .advertencias li:is(.muy_fuerte, .error) { border-color: var(--error-borde); border-left-color: var(--muy-fuerte);
+  background: var(--error-fondo); }
+.panel.derecha .advertencias li.aviso { border-color: var(--aviso-borde); border-left-color: var(--aviso); background: var(--aviso-fondo); }
+.panel.derecha .advertencias li.ninguna { border-color: var(--ok-borde); border-left-color: var(--ok); background: var(--ok-fondo);
+  color: var(--ok-texto); }
+
+/* Ortofoto y localización: fichas y avisos con radio y aire. */
+.ficha-ortofoto { border-color: var(--borde-suave); border-radius: 10px; padding: 8px 10px; line-height: 1.5; }
+.aviso-ortofoto { border-radius: 10px; padding: 8px 10px; line-height: 1.45; }
+.aviso-ortofoto button { margin-top: 6px; }
+.aviso-ortofoto-seleccion { border-radius: 8px; padding: 6px 10px; }
+.ortofoto-hoja { border: 1px solid var(--borde-suave); border-left: 3px solid var(--seleccion-medio);
+  border-radius: 0 10px 10px 0; padding: 6px 10px; }
+.subtitulo-ortofoto { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+
+/* En el plano: renglones con algo de aire; el elegido sigue en azul, ahora con fondo azul claro. */
+.lista-plano li { padding: 3px 8px; border-radius: 6px; }
+.lista-plano li:hover { background: var(--fondo-suave); }
+.lista-plano li.sel { background: var(--seleccion-fondo); }

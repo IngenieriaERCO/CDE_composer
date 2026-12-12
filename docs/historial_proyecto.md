@@ -3922,3 +3922,25 @@ desplazamiento delgadas en los paneles y diálogos. Sin HTML ni JS. Pruebas: las
 `verificar_simbolo_hoja.mjs` y el script sintético de pestañas (11 de 11); sin suite completa (ver fase A).
 - Pendiente: la píldora verde «Cabe en el área de dibujo» en las tarjetas. Necesita que el JS le ponga una clase
   propia a esa línea (p. ej. `dato cabe`); con CSS solo se podría por su posición en la tarjeta, que es frágil.
+
+## Estética del editor — fase D2: panel derecho (2026-12-11)
+
+Solo `editor.css` (bloque «Fase D2» al final y la variable `--fuerte-borde`): títulos en versalitas grises; campos con
+radio 9 (mismo relleno de lado: las filas que cabían siguen en un renglón); casillas y opacidad en verde ERCO; botones
+con radio 8; «Quitar» de Selección/Rosas, «Quitar ortofoto del proyecto» y «Quitar imagen de localización» en el rojo
+de siempre con borde rojo suave; secciones del rótulo (`details.seccion`) como renglones con borde, flecha discreta
+que gira y encabezado seminegrita; revisiones y firmas como tarjetas suaves; «Problemas del rótulo» y «Advertencias»
+con borde y fondo suaves por tipo y franja izquierda fuerte; ortofoto y «En el plano» (el elegido sigue azul, con
+fondo azul claro) con el mismo lenguaje. Arreglos solo con CSS: los textos largos sin espacios (nombre de bloque,
+«Exportado desde el bloque «…»») ya no sacan barra de desplazamiento de lado (medido: 748 → 369 px, el ancho del
+panel), y la descripción del título pasa entera al renglón de abajo si no cabe. Sin HTML ni JS. Pruebas: las del
+editor (901), `verificar_simbolo_hoja.mjs` (42 OK) y el script sintético de pestañas (11 de 11); suite completa
+después de este commit (al terminar B, C y D, como se decidió en la fase A).
+- Pendientes (necesitan una clase puesta desde el JS): la píldora «Cabe en el área de dibujo» (fase D1) y el rojo de
+  «Quitar» en Selección, que hoy depende de que sea el último botón de su fila (`#propiedades > .botones >
+  button:last-child:not(:only-child)`): si se agrega un botón después, ese saldría rojo.
+- La primera apertura del editor tras un cambio de CSS o de código tarda más (~2 min): la caché del editor
+  (`data/cache_editor`) se invalida con la huella del código y se regenera.
+- `data/verificacion/verificar_simbolo_hoja.mjs` espera solo 120 s a que arranque el servidor; tras un cambio de
+  código tarda ~140 s y falla con «el servidor no arrancó». Conviene subir esa espera. `verificar_hojas_8b.mjs` sigue
+  obsoleto (ver fase C).
