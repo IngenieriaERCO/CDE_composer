@@ -943,3 +943,25 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
   color: var(--texto); font-size: 12px; }
 .zoom-abajo .paso select { margin-left: 0; }
 .zoom-abajo :is(button, select):focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
+
+/* Fase E2c: pestañas «Selección» y «Rótulo» del panel derecho. Control segmentado fijo arriba al desplazar (el que
+   desplaza es el <aside>, con 8 px de relleno arriba: top -8px y margen -8px, como el buscador, para que no se asome
+   nada por encima). La pestaña inactiva (.oculta) se oculta SIN display:none: invisible, sin alto y sin recibir
+   clics ni foco, pero con su ancho, así las cajas de texto que crecen solas se miden bien con la pestaña cerrada. */
+.pestanas-panel-fijas { position: sticky; top: -8px; z-index: 3; margin: -8px -12px 0; padding: 8px 12px 6px;
+  background: var(--panel); }
+/* Lo que el navegador lleva a la vista (foco con Tab, scrollIntoView) queda debajo de las pestañas fijas, no tapado. */
+.panel.derecha { scroll-padding-top: 56px; }
+.pestanas-panel { display: flex; gap: 4px; padding: 4px; background: var(--fondo-suave); border: 1px solid var(--borde-suave);
+  border-radius: 10px; }
+.panel.derecha .pestanas-panel [role="tab"] { flex: 1 1 0; padding: 6px 10px; border: none; border-radius: 8px; background: transparent;
+  color: var(--suave); font-size: 13px; font-weight: 500; cursor: pointer; }
+.panel.derecha .pestanas-panel [role="tab"]:hover { color: var(--texto); }
+.panel.derecha .pestanas-panel [role="tab"][aria-selected="true"] { background: var(--panel); color: var(--texto); font-weight: 600;
+  box-shadow: 0 1px 3px var(--sombra-suave); }
+.panel.derecha .pestanas-panel [role="tab"]:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
+.seccion-pestana.oculta { visibility: hidden; height: 0; overflow: hidden; }
+/* Etapa 2: cuántas advertencias hay, en la pestaña «Selección» (mismo aspecto que el contador de las pestañas de hoja). */
+.panel.derecha .pestanas-panel [role="tab"][data-avisos]::after { content: attr(data-avisos); display: inline-block; margin-left: 6px;
+  padding: 0 6px; border: 1px solid var(--aviso-borde); border-radius: 9px; background: var(--aviso-fondo);
+  color: var(--aviso-texto-fuerte); font-size: 0.8em; font-weight: 600; line-height: 1.5; }

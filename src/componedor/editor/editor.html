@@ -60,36 +60,51 @@
   </section>
 
   <aside class="panel derecha">
-    <h2>Selección</h2>
-    <div id="propiedades" class="propiedades"></div>
-    <h2>Rótulo</h2>
-    <div id="panel-rotulo" class="form-rotulo"></div>
-    <!-- El panel Rótulo coloca estas tres secciones en su lugar del rótulo (de arriba hacia abajo). -->
-    <details id="bloque-localizacion" class="seccion bloque-panel">
-      <summary>Imagen de localización</summary>
-      <div id="panel-localizacion" class="panel-ortofoto"></div>
-    </details>
-    <details id="bloque-notas" class="seccion bloque-panel">
-      <summary>Notas</summary>
-      <div id="panel-notas" class="form-rotulo"></div>
-    </details>
-    <details id="bloque-convenciones" class="seccion bloque-panel">
-      <summary>Convenciones</summary>
-      <div class="sacar-convencion">
-        <button type="button" id="btn-sacar-convencion" aria-pressed="false"
-          title="Dibuje un rectángulo sobre la hoja: lo que se ve dentro se guarda como símbolo de la biblioteca (vector, literal, como Impr Pant).">Sacar convención de la hoja</button>
-        <div id="info-sacar-convencion" class="medida"></div>
+    <!-- Pestañas del panel derecho (fase E2c): «Selección» y «Rótulo». Fijas arriba al desplazar; editor_pestanas_panel.js
+         las cambia (clic y flechas). La inactiva se oculta sin display:none (editor.css): las cajas que crecen se miden igual. -->
+    <div class="pestanas-panel-fijas">
+      <div class="pestanas-panel" role="tablist" aria-label="Panel derecho">
+        <button id="pestana-panel-seleccion" type="button" role="tab" aria-selected="true" aria-controls="seccion-seleccion"
+                data-pestana="seleccion">Selección</button>
+        <button id="pestana-panel-rotulo" type="button" role="tab" aria-selected="false" aria-controls="seccion-rotulo"
+                data-pestana="rotulo" tabindex="-1">Rótulo</button>
       </div>
-      <div id="panel-convenciones" class="form-rotulo"></div>
-    </details>
-    <h2>Rosas de 8 puntas</h2>
-    <div id="panel-rosa" class="propiedades"></div>
-    <h2>Ortofoto <small>(detrás de los detalles)</small></h2>
-    <div id="panel-ortofoto" class="panel-ortofoto"></div>
-    <h2>En el plano <small>(el último queda encima)</small></h2>
-    <ol id="lista-plano" class="lista-plano"></ol>
-    <h2>Advertencias</h2>
-    <ul id="advertencias" class="advertencias"></ul>
+    </div>
+    <section id="seccion-seleccion" class="seccion-pestana" role="tabpanel" aria-labelledby="pestana-panel-seleccion">
+      <h2>Selección</h2>
+      <div id="propiedades" class="propiedades"></div>
+      <h2>Rosas de 8 puntas</h2>
+      <div id="panel-rosa" class="propiedades"></div>
+      <h2>Ortofoto <small>(detrás de los detalles)</small></h2>
+      <div id="panel-ortofoto" class="panel-ortofoto"></div>
+      <h2>En el plano <small>(el último queda encima)</small></h2>
+      <ol id="lista-plano" class="lista-plano"></ol>
+      <h2>Advertencias</h2>
+      <ul id="advertencias" class="advertencias"></ul>
+    </section>
+    <section id="seccion-rotulo" class="seccion-pestana oculta" role="tabpanel" aria-labelledby="pestana-panel-rotulo"
+             aria-hidden="true">
+      <h2>Rótulo</h2>
+      <div id="panel-rotulo" class="form-rotulo"></div>
+      <!-- El panel Rótulo coloca estas tres secciones en su lugar del rótulo (de arriba hacia abajo). -->
+      <details id="bloque-localizacion" class="seccion bloque-panel">
+        <summary>Imagen de localización</summary>
+        <div id="panel-localizacion" class="panel-ortofoto"></div>
+      </details>
+      <details id="bloque-notas" class="seccion bloque-panel">
+        <summary>Notas</summary>
+        <div id="panel-notas" class="form-rotulo"></div>
+      </details>
+      <details id="bloque-convenciones" class="seccion bloque-panel">
+        <summary>Convenciones</summary>
+        <div class="sacar-convencion">
+          <button type="button" id="btn-sacar-convencion" aria-pressed="false"
+            title="Dibuje un rectángulo sobre la hoja: lo que se ve dentro se guarda como símbolo de la biblioteca (vector, literal, como Impr Pant).">Sacar convención de la hoja</button>
+          <div id="info-sacar-convencion" class="medida"></div>
+        </div>
+        <div id="panel-convenciones" class="form-rotulo"></div>
+      </details>
+    </section>
   </aside>
 </main>
 <!-- Fila de abajo: las pestañas de hoja (el <nav> lo llena el JS) y, a la derecha y fuera de él, el zoom y el «Paso». -->
@@ -259,6 +274,9 @@
 </script>
 <script>
 /*@@JS_BUSCAR@@*/
+</script>
+<script>
+/*@@JS_PESTANAS_PANEL@@*/
 </script>
 </body>
 </html>

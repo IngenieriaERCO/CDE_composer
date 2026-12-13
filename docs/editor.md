@@ -28,6 +28,15 @@ si nada coincide, «Ningún detalle coincide»; Esc o la «×» lo borran. No se
 Barra y fila de abajo (fases E2a y E2b): −, +, Ajustar, Vista limpia y «Paso» están en la fila de las pestañas de
 hoja, a la derecha. Bajo 1307 px de ancho la barra negra se compacta (letra de 12 px, sin separadores) y cabe en un
 renglón hasta 1080 px (1164 con «Cargar DXF»); más angosta pasa a dos renglones y el aviso baja (corte 1163 px).
+Pestañas del panel derecho (fase E2c): arriba, «Selección» y «Rótulo» (fijas al desplazar; clic o ← → con el
+foco en ellas; al abrir, «Selección»). «Selección» tiene Selección, Rosas de 8 puntas, Ortofoto, En el plano y
+Advertencias; «Rótulo», el rótulo con Imagen de localización, Notas y Convenciones. Al seleccionar algo nuevo en la
+misma hoja (clic en la hoja, «Agregar al plano», «En el plano») pasa sola a «Selección» y, si venía de «Rótulo»,
+muestra el comienzo de las propiedades; no salta al quitar la selección, al escribir en el rótulo ni al cambiar de
+hoja. Un clic en «En el plano» (`seleccionarDesdeLista`) lleva siempre las propiedades a la vista. Cada pestaña
+recuerda hasta dónde estaba desplazada, y «Selección» muestra cuántas advertencias hay. La pestaña oculta NO usa
+`display:none` (queda invisible y sin alto, con su ancho): las cajas de texto que crecen solas (Notas) se miden aunque
+se dibujen con la pestaña cerrada; con `display:none` quedarían aplastadas. Código: `editor_pestanas_panel.js`.
 
 ## 1. Generar el editor
 

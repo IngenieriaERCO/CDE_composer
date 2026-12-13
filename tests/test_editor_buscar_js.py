@@ -179,8 +179,9 @@ def test_el_editor_trae_el_buscador_y_el_modulo_al_final(tmp_path):
     # Lo que exige test_editor_dxf_js sigue igual.
     assert '<div id="panel-dxf" class="panel-dxf" hidden></div>' in html
     # El módulo, una vez y después de la interfaz (cuando se conecta, el DOM y la lista ya están).
-    assert html.count("function conectar(documento, Observador)") == 1
-    assert html.index("function pintarCatalogo") < html.index("function conectar(documento, Observador)")
+    # (Se busca por «raiz.EditorBuscar»: el módulo de las pestañas del panel derecho, E2c, también tiene «conectar».)
+    assert html.count("raiz.EditorBuscar = api") == 1
+    assert html.index("function pintarCatalogo") < html.index("raiz.EditorBuscar = api")
     # Ningún id repetido.
     ids = re.findall(r'\bid="([^"]+)"', html.split("<script>")[0])
     assert len(ids) == len(set(ids))

@@ -3978,3 +3978,24 @@ E2b: `#btn-alejar`, `#btn-acercar`, `#btn-ajustar`, `#btn-vista-limpia` y `label
 - Pruebas: las del editor (56 archivos), `verificar_simbolo_hoja.mjs` y, en Edge con datos sintéticos (fuera del
   repositorio), 35 comprobaciones de la barra, 51 de pestañas y zoom (1 y 12 hojas a 1536, 1229, 1024 y 1000 px;
   −, +, Ajustar, Vista limpia, Paso y Ctrl+S) y 20 del buscador.
+
+## Pestañas «Selección» y «Rótulo» en el panel derecho — fase E2c (2026-12-12)
+
+HTML, CSS y JS (autorizado). Ningún id existente cambió. Dos etapas, cada una probada a mano.
+- Etapa 1: `.pestanas-panel` (role tablist) con `#pestana-panel-seleccion` y `#pestana-panel-rotulo`, fija arriba
+  (sticky `top: -8px`, como el buscador) y `scroll-padding-top: 56px` en el panel, para que el foco y
+  `scrollIntoView` no dejen campos tapados. Las secciones existentes van en `#seccion-seleccion` y `#seccion-rotulo`
+  (role tabpanel). Módulo nuevo `editor_pestanas_panel.js` (marcador `JS_PESTANAS_PANEL`): clic, ← → Inicio Fin.
+- La pestaña oculta (`.seccion-pestana.oculta`): `visibility: hidden; height: 0; overflow: hidden`, no `display:none`.
+  `crecer()` mide el alto del texto: con la pestaña cerrada y `display:none` las cajas de Notas quedaban de 10 px en
+  vez de 65 (probado en Edge); así miden lo mismo que a la vista y no hace falta volver a medir al abrirla.
+- Etapa 2: `pintarPropiedades` pasa a «Selección» cuando la selección cambia a algo no nulo en la misma hoja (no al
+  cambiar de hoja) y, si venía de «Rótulo», lleva el comienzo de las propiedades a la vista; «En el plano» lo hace
+  siempre (`seleccionarDesdeLista`; antes quedaban fuera de la vista, también en HEAD). Cada pestaña recuerda su
+  desplazamiento. «Selección» muestra cuántas advertencias hay (observador sobre `#advertencias`, `data-avisos`).
+- Pruebas: `tests/test_editor_pestanas_panel_js.py` (32, Node); `test_editor_buscar_js` ajustada (buscaba el módulo
+  por «function conectar(documento, Observador)», que ahora también tiene el de pestañas); las del editor (57
+  archivos, 950); en Edge con datos sintéticos: 30 de la etapa 1, 27 de la etapa 2, barra, pestañas de hoja y
+  buscador; `verificar_simbolo_hoja` y `verificar_desplegables`. 18 scripts de `data/verificacion` abren la pestaña
+  «Rótulo» al cargar (originales en `data/verificacion/_antes_E2c/`, fuera de git). `verificar_personas` y
+  `verificar_deshacer` fallan igual con HEAD: pendiente aparte.

@@ -60,6 +60,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Estética D2 | Panel derecho: Selección, secciones del rótulo, firmas, ortofoto, «En el plano» y avisos; «Quitar» en rojo; sin barra de lado con textos largos; solo `editor.css`. Pendientes con JS: píldora «Cabe» y clase de «Quitar» | commit «Editor: panel derecho, rótulo, ortofoto y avisos (fase D2, solo estilo)» |
 | Buscador E1 | «Buscar bloque…» encima de la lista de «Detalles disponibles» (pegajoso): filtra por nombre sin tildes ni mayúsculas, con varias palabras; «N de M», «Ningún detalle coincide», Esc y «×». No se guarda en el plano. `editor_buscar.js` (un `<script>` más) con un MutationObserver sobre `#catalogo` | commit «Editor: buscador de detalles en el panel izquierdo (fase E1)» |
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
+| Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
 ## Microsoft Graph / SharePoint — subfase 1: inicio de sesión y lectura (2026-12-11, sin commit)
 
@@ -464,6 +465,14 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 
 ## Pendientes
 
+- **Scripts de Edge que fallan desde antes de E2c (no son errores del editor).** `verificar_personas` está
+  desactualizado: la sección «Firmas» arranca cerrada desde el 2026-12-09, y usa `personas.json` y `.estado-persona`,
+  que ya no existen: reescribirlo o retirarlo. `verificar_deshacer` choca con la carpeta de bloques configurada:
+  `componedor.local.json` la pone en la carpeta del proyecto y el script elige de `data/input/bloques` (el editor la
+  rechaza, con razón); se arreglaría en `servidor_ventana_pendiente.py`, que comparten otros scripts.
+- **Títulos repetidos en el panel derecho.** «Selección» y «Rótulo» salen en la pestaña y otra vez como título dentro
+  de su sección: decidir si se quitan.
+- **Logo oficial en SVG.** El de la barra está embebido en el CSS; falta el vectorial oficial.
 - **Versionar algunos scripts de Edge (sin empezar).** Hoy `data/verificacion/*.mjs` (55 scripts y 29 `.py`
   de apoyo) están fuera de git: uno tiene nombres y una matrícula reales (`verificar_personas.mjs`), varios
   nombran proyectos y archivos de ERCO, 32 leen `data/input/` y 4 planos de `editor/`, la ruta de Edge está
