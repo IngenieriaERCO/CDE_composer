@@ -3963,3 +3963,18 @@ ni «No caben» ni «Rechazados». No se guarda en el plano ni en ningún archiv
   filtro tras redibujar, el lugar en `editor.html`, que solo ese módulo lee el cuadro); las del editor (56
   archivos), `verificar_simbolo_hoja.mjs`, el script de pestañas (11 de 11) y 20 comprobaciones en Edge con datos
   sintéticos (fuera del repositorio).
+
+## Barra compacta y zoom en la fila de pestañas — fases E2a y E2b (2026-12-12)
+
+Solo `editor.css` y `editor.html` (sin JS; ningún id, clase ni texto cambiado). E2a: `@media (max-width: 1307px)`
+compacta la barra negra (menos relleno, letra de 12 px, sin separadores, «Cursor» de ancho fijo para que no salte).
+E2b: `#btn-alejar`, `#btn-acercar`, `#btn-ajustar`, `#btn-vista-limpia` y `label.paso` pasan a `.zoom-abajo`, dentro de
+`.fila-abajo`, a la derecha del `<nav id="pestanas-hojas">` y fuera de él (lo llena el JS). El aviso (`.mensaje`) baja a
+84 px bajo 1163 px; con E2a tapaba la barra entre 1351 y 1576 px.
+- Renglones de la barra por ancho (antes → después): 1920: 1 → 1; 1536: 2 → 1; 1396: 2 → 1; 1366: 2 → 1; 1229: 2 → 1;
+  1024 y 1000: 2 → 2. Un renglón hasta 1080 px (antes 1576 sin E2a), 1164 con «Cargar DXF»; tres desde 660 px.
+- Límite conocido: a ~1024 px (zoom 150 % del navegador con la escala de Windows al 125 %) la barra sigue en dos
+  renglones; le faltan ~56 px y no se oculta ningún control.
+- Pruebas: las del editor (56 archivos), `verificar_simbolo_hoja.mjs` y, en Edge con datos sintéticos (fuera del
+  repositorio), 35 comprobaciones de la barra, 51 de pestañas y zoom (1 y 12 hojas a 1536, 1229, 1024 y 1000 px;
+  −, +, Ajustar, Vista limpia, Paso y Ctrl+S) y 20 del buscador.

@@ -25,25 +25,9 @@
   <button id="btn-cargar-ortofoto" type="button" disabled>Cargar ortofoto</button>
   </span>
   <span class="separador"></span>
-  <span class="grupo-barra">
-  <button id="btn-alejar" type="button" title="Alejar">−</button>
-  <button id="btn-acercar" type="button" title="Acercar">+</button>
-  <button id="btn-ajustar" type="button" title="Ver la hoja completa">Ajustar</button>
-  <button id="btn-vista-limpia" type="button" aria-pressed="false"
-          title="Ver solo la plantilla y los detalles, como saldrá impreso (o mantenga pulsada la tecla V)">Vista limpia</button>
-  </span>
-  <span class="separador"></span>
   <span class="grupo-barra grupo-derecha">
   <label class="interruptor" title="Dibujar en la hoja los textos del rótulo, las notas, las convenciones, las cajas de las firmas y las etiquetas «ESC: 1:N» donde los pondrá componer">
     <input id="vista-previa" type="checkbox" checked> Vista previa del rótulo</label>
-  <label class="paso">Paso
-    <select id="paso" title="Paso de ajuste al arrastrar y con las flechas">
-      <option value="0.1">0,1 mm</option>
-      <option value="1" selected>1 mm</option>
-      <option value="5">5 mm</option>
-      <option value="10">10 mm</option>
-    </select>
-  </label>
   <span id="cursor" class="lectura">Cursor: —</span>
   </span>
 </header>
@@ -108,7 +92,25 @@
     <ul id="advertencias" class="advertencias"></ul>
   </aside>
 </main>
+<!-- Fila de abajo: las pestañas de hoja (el <nav> lo llena el JS) y, a la derecha y fuera de él, el zoom y el «Paso». -->
+<div class="fila-abajo">
 <nav id="pestanas-hojas" class="pestanas" aria-label="Hojas del proyecto"></nav>
+<div class="zoom-abajo" role="toolbar" aria-label="Vista de la hoja">
+  <button id="btn-alejar" type="button" title="Alejar">−</button>
+  <button id="btn-acercar" type="button" title="Acercar">+</button>
+  <button id="btn-ajustar" type="button" title="Ver la hoja completa">Ajustar</button>
+  <button id="btn-vista-limpia" type="button" aria-pressed="false"
+          title="Ver solo la plantilla y los detalles, como saldrá impreso (o mantenga pulsada la tecla V)">Vista limpia</button>
+  <label class="paso">Paso
+    <select id="paso" title="Paso de ajuste al arrastrar y con las flechas">
+      <option value="0.1">0,1 mm</option>
+      <option value="1" selected>1 mm</option>
+      <option value="5">5 mm</option>
+      <option value="10">10 mm</option>
+    </select>
+  </label>
+</div>
+</div>
 
 <footer class="pie">
   <div id="donde-guardar" class="donde-guardar"></div>

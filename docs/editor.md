@@ -25,6 +25,9 @@ Buscador de detalles (fase E1): «Buscar bloque…», justo encima de la lista d
 caja de estilo / Exportar) y pegado arriba del panel al desplazarse. Filtra las tarjetas por nombre sin distinguir
 mayúsculas ni tildes; con varias palabras, todas deben estar en el nombre, en cualquier orden. Muestra «N de M» y,
 si nada coincide, «Ningún detalle coincide»; Esc o la «×» lo borran. No se guarda en el plano.
+Barra y fila de abajo (fases E2a y E2b): −, +, Ajustar, Vista limpia y «Paso» están en la fila de las pestañas de
+hoja, a la derecha. Bajo 1307 px de ancho la barra negra se compacta (letra de 12 px, sin separadores) y cabe en un
+renglón hasta 1080 px (1164 con «Cargar DXF»); más angosta pasa a dos renglones y el aviso baja (corte 1163 px).
 
 ## 1. Generar el editor
 

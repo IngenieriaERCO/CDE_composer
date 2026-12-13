@@ -340,9 +340,11 @@ main { flex: 1; display: flex; min-height: 0; }
   box-shadow: 0 4px 16px var(--sombra); white-space: pre-line; z-index: 10; cursor: pointer;
   border: 1px solid var(--oscuro-separador);
 }
-/* Ventana angosta: la barra ocupa dos renglones; el aviso va debajo de los dos. */
-@media (max-width: 1350px) {
-  .mensaje { top: 108px; }
+/* Ventana angosta: la barra ocupa dos renglones; el aviso va debajo de los dos. El corte es el ancho en que la
+   barra compacta (fases E2a y E2b, al final) deja de caber en un renglón en el peor caso, con «Cargar DXF» visible
+   (1164 px; con los botones del flujo «Agregar bloque», 1080 px). */
+@media (max-width: 1163px) {
+  .mensaje { top: 84px; }
 }
 .mensaje.error { background: var(--error-oscuro); }
 .mensaje.ok { background: var(--verde-oscuro); }
@@ -907,3 +909,37 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .buscar-detalles button:hover:not(:disabled) { background: var(--fondo-gris); color: var(--texto); }
 .contador-busqueda { font-size: 11px; color: var(--suave); margin: 4px 0 0 2px; font-variant-numeric: tabular-nums; }
 #sin-coincidencias { margin: 6px 2px; }
+
+/* Fase E2a: barra negra compacta para ventanas angostas o zoom alto del navegador. Mismos elementos y en el mismo
+   orden; solo menos relleno y espacio, letra de 12 px, sin separadores y «Cursor» más angosto (justo lo que mide
+   «Cursor: X 841,00  Y 594,00 mm», para que la barra no salte al mover el mouse). Por encima del corte la barra se ve
+   igual que antes. Corte (fase E2b, sin el zoom en la barra): la barra normal cabe en un renglón hasta 1216 px, o
+   1308 px con «Cargar DXF»; por debajo de 1308 se compacta y cabe hasta 1080 px (1164 con «Cargar DXF»). */
+@media (max-width: 1307px) {
+  .barra { padding: 6px 10px; gap: 6px; min-height: 52px; }
+  .barra .grupo-barra { gap: 4px; }
+  .barra .titulo { font-size: 14px; gap: 8px; }
+  .barra button { padding: 5px 8px; font-size: 12px; }
+  .barra select { padding: 4px; font-size: 12px; }
+  .barra label { font-size: 12px; }
+  .barra .separador { display: none; }
+  .barra .lectura { font-size: 12px; min-width: 170px; }
+}
+
+/* Fase E2b: el zoom (−, +, Ajustar, Vista limpia) y el «Paso» bajan a la fila de las pestañas, a la derecha y FUERA
+   del <nav> (lo llena el JS). La fila lleva el borde y el fondo; las pestañas usan el ancho que queda y se desplazan
+   de lado como antes, con ◀ ▶ Duplicar Borrar pegados a su borde derecho. */
+.fila-abajo { flex: none; display: flex; align-items: stretch; min-height: 44px; background: var(--panel);
+  border-top: 1px solid var(--borde-suave); }
+.fila-abajo > .pestanas { flex: 1 1 auto; min-width: 0; border-top: none; }
+.zoom-abajo { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 12px;
+  border-left: 1px solid var(--borde-suave); background: var(--panel); }
+.zoom-abajo button { padding: 3px 10px; border-color: var(--borde-suave); border-radius: 8px; font-size: 0.85em; }
+.zoom-abajo #btn-alejar, .zoom-abajo #btn-acercar { min-width: 30px; padding: 3px 0; }
+.zoom-abajo button[aria-pressed="true"] { border-color: var(--acento); }
+.zoom-abajo label { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: 12px; color: var(--suave);
+  white-space: nowrap; }
+.zoom-abajo select { padding: 3px 4px; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel);
+  color: var(--texto); font-size: 12px; }
+.zoom-abajo .paso select { margin-left: 0; }
+.zoom-abajo :is(button, select):focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
