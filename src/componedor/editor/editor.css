@@ -965,3 +965,31 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .panel.derecha .pestanas-panel [role="tab"][data-avisos]::after { content: attr(data-avisos); display: inline-block; margin-left: 6px;
   padding: 0 6px; border: 1px solid var(--aviso-borde); border-radius: 9px; background: var(--aviso-fondo);
   color: var(--aviso-texto-fuerte); font-size: 0.8em; font-weight: 600; line-height: 1.5; }
+
+/* «Abrir» y «Guardar»: los menús y el explorador de SharePoint. */
+.dialogo-menu, .dialogo-sharepoint {
+  border: 1px solid var(--borde); border-radius: 8px; padding: 14px 16px; background: var(--panel); color: var(--texto);
+}
+.dialogo-menu { width: min(520px, 94vw); }
+.dialogo-sharepoint { width: min(760px, 94vw); height: min(640px, 92vh); }
+.dialogo-sharepoint[open] { display: flex; flex-direction: column; gap: 8px; }
+.dialogo-menu::backdrop, .dialogo-sharepoint::backdrop { background: var(--velo); }
+.cabeza-dialogo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+.cabeza-dialogo h3 { margin: 0; font-size: 15px; }
+.fila-menu { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--borde-suave); }
+.texto-menu { flex: 1; display: flex; flex-direction: column; }
+.dialogo-menu .dato, .dialogo-sharepoint .dato { color: var(--suave); font-size: 12px; }
+.cuerpo-sharepoint { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.zona-sharepoint { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.pestanas-sharepoint, .migas, .barra-sharepoint { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pestanas-sharepoint button[aria-selected="true"] { background: var(--pulsado-fondo); border-color: var(--acento); color: var(--pulsado-texto); }
+.migas button { border: none; background: none; padding: 2px 4px; color: var(--acento); }
+.migas button + button::before { content: "›"; margin-right: 6px; color: var(--suave); }
+.barra-sharepoint input { flex: 1; min-width: 180px; padding: 5px 8px; border: 1px solid var(--borde); border-radius: 4px; }
+.lista-sharepoint { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--borde-suave); border-radius: 6px; padding: 4px; }
+.lista-sharepoint ul { list-style: none; margin: 0; padding: 0; }
+.lista-sharepoint li button { width: 100%; display: flex; gap: 8px; align-items: baseline; text-align: left; border: none; background: none; padding: 6px; }
+.lista-sharepoint li button:hover { background: var(--fondo-gris); }
+.lista-sharepoint .nombre { font-weight: 600; word-break: break-word; }
+.lista-sharepoint li .dato { margin-left: auto; text-align: right; word-break: break-word; }
+.error-sharepoint { border: 1px solid var(--error-borde); background: var(--error-fondo); border-radius: 4px; padding: 8px; }

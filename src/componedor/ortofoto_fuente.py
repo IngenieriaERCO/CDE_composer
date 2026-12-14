@@ -101,7 +101,7 @@ def elegir(o: OrtofotoPlano, carpeta_copia: Path) -> Eleccion:
                             indice=indice, avisos=[aviso])
     raise OrtofotoNoUsable(
         f"la ortofoto {motivo} y no hay una copia reducida que sirva en «{carpeta_copia}». "
-        f"Vuelva a elegirla en el editor («Cargar ortofoto») y guarde el plano.")
+        f"Vuelva a elegirla en el editor («Abrir ▸ Ortofoto») y guarde el plano.")
 
 
 def _original(o: OrtofotoPlano, crs_dibujo: CRS) -> Eleccion:

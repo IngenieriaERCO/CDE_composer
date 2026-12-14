@@ -21,8 +21,8 @@ python -m pip install -e ".[dev]"
 
 1. **`Abrir editor.bat`**: genera el editor con las rutas de `componedor.json` y lo abre en el
    navegador con un **servidor local** (solo en esta computadora, `127.0.0.1`) que habilita
-   **«Cargar DXF»** y **«Cargar ortofoto»** (un GeoTIFF de fondo, detrás de los detalles; ver
-   [docs/editor.md](docs/editor.md#2g-ortofoto-de-fondo-con-servidor-local)) y **«Cargar imagen
+   **«Cargar DXF»**, la **ortofoto** («Abrir ▸ Ortofoto»: un GeoTIFF de fondo, detrás de los detalles; ver
+   [docs/editor.md](docs/editor.md#2g-ortofoto-de-fondo-con-servidor-local)), **SharePoint** (ver abajo) y **«Cargar imagen
    de localización»** (un PNG o JPG de QGIS para el recuadro LOCALIZACIÓN del rótulo; ver
    [docs/editor.md](docs/editor.md#2h-imagen-de-localización-con-servidor-local)). Deje abierta esa ventana negra mientras usa el editor: al cerrarla se apaga
    el servidor. Si el servidor no puede arrancar, el `.bat` abre el editor sin servidor, como
@@ -35,6 +35,25 @@ python -m pip install -e ".[dev]"
 
 Los dos usan `.venv\Scripts\python.exe` si existe; si no, el `python` del sistema. Regenerar el
 editor nunca borra los `plano.json` que usted guardó.
+
+### «Abrir» y «Guardar»: este equipo o SharePoint
+
+La barra tiene dos botones. **«Abrir»** pregunta qué (plano, bloque, tabla u ortofoto) y de dónde:
+**Este equipo** (como siempre) o **SharePoint**. **«Guardar»** guarda el plano en este equipo o en una
+carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar bloque», «Agregar tabla» y
+«Cargar ortofoto» son hoy «Abrir ▸ Bloque», «Abrir ▸ Tabla» y «Abrir ▸ Ortofoto».
+
+- La primera vez hay que pulsar **«Iniciar sesión»** y entrar con la cuenta de ERCO en la ventana que se
+  abre. Se ve **solo lo que esa cuenta puede ver**.
+- Tres formas de llegar a un archivo: **Explorar** (sitios, bibliotecas y carpetas), **Buscar** (por
+  nombre) y **Pegar enlace** (de la carpeta o del archivo). Si su permiso está solo en subcarpetas, las
+  carpetas de arriba se ven vacías: use el enlace o la búsqueda.
+- Lo que se abre se **descarga** a una subcarpeta `sharepoint\` de la carpeta de cada función
+  (`bloques\`, `tablas\`, `ortofotos\`); no reemplaza un archivo distinto del mismo nombre. El plano no
+  se guarda en disco: se abre directo.
+- Un plano abierto en **otro equipo** necesita también sus bloques, tablas y ortofoto: tráigalos con
+  «Abrir».
+- «Guardar» en SharePoint pide confirmación antes de reemplazar un archivo.
 
 ## Carpetas de trabajo
 

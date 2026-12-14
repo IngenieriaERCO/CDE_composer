@@ -147,6 +147,7 @@ from componedor.trabajador import (
     resolver_comando,
 )
 from componedor.ventana_detalle import envolvente_cad, leer_ventana
+from componedor.sharepoint_editor import SharePointEditor
 
 ESPERA_PREPARADA_S = 60.0  # por la vista preparada de un bloque (son archivos pequeños)
 SIN_SECCION = ("componedor.json no tiene la sección «exportador»: el editor funciona, pero sin "
@@ -184,8 +185,10 @@ class AplicacionEditor:
                  margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM,
                  carpeta_bloques: Path | None = None, modelspace: bool = True,
                  firmas: Path | None = None, carpeta_tablas: Path | None = None,
-                 config_tablas=None, simbolos: dict | None = None):
+                 config_tablas=None, simbolos: dict | None = None, sharepoint=None):
         self.ruta_html = Path(ruta_html)
+        # «Abrir» y «Guardar» en SharePoint (sharepoint_editor.py); sin configurar: no disponible.
+        self.sharepoint = sharepoint or SharePointEditor(None)
         # Biblioteca de símbolos de convenciones: {"indice": Path, "casilla_mm": (ancho, alto),
         # "de_prueba": bool}. None: no se pueden recortar símbolos.
         self.simbolos = simbolos
@@ -467,6 +470,26 @@ class AplicacionEditor:
         if ruta is None:
             return {"elegido": None, "tarea": None}
         return {"elegido": ruta.name, "tarea": self._abrir_bloque(ruta, preparar)}
+
+    # --- lo que se trae de SharePoint ------------------------------------------------------
+
+    def traer_de_sharepoint(self, drive, item, tipo, estilo=None) -> dict:
+        """Descarga el archivo y lo entrega a la función que corresponde. {"descarga": id}."""
+        preparar = None
+        if tipo == "bloque":
+            self._exigir_biblioteca()  # sin Exportador no se baja nada
+            preparar = self._preparar(estilo)
+
+        def al_terminar(ruta: Path) -> dict:
+            if tipo == "bloque":
+                ruta = self.biblioteca.validar(ruta)
+                return {"elegido": ruta.name, "tarea": self._abrir_bloque(ruta, preparar)}
+            if tipo == "tabla":
+                # Las dos resueltas: con nombres cortos de Windows la relativa saldría mal.
+                return {"archivo": Path(os.path.relpath(ruta.resolve(), self.ruta_html.parent.resolve())).as_posix()}
+            return self.ortofoto.usar_archivo(ruta)
+
+        return self.sharepoint.traer(drive, item, tipo, al_terminar)
 
     def abrir_bloque(self, sha256, estilo=None) -> dict:
         """Abre un bloque de un plano guardado, por su SHA-256. {"tarea"}; 404 si ningún archivo

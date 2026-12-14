@@ -272,8 +272,8 @@
     const e = vista.estado;
     if (!e) {
       hijos.push(nodo("p", { class: "ayuda" }, o
-        ? "El plano usa la ortofoto «" + o.archivo + "»: cárguela con «Cargar ortofoto» para verla."
-        : "Sin ortofoto. «Cargar ortofoto» elige un GeoTIFF: va detrás de los detalles, recortada a cada uno."));
+        ? "El plano usa la ortofoto «" + o.archivo + "»: cárguela con «Abrir ▸ Ortofoto» para verla."
+        : "Sin ortofoto. «Abrir ▸ Ortofoto» elige un GeoTIFF: va detrás de los detalles, recortada a cada uno."));
       if (o) hijos.push(seccionHoja(), botonQuitar("Quitar la ortofoto del proyecto"));
       else if (sinFoto()) hijos.push(seccionHoja());
       panel.replaceChildren(...hijos);
@@ -298,7 +298,7 @@
       const lista = nodo("ul");
       for (const d of O.diferencias(o, e)) lista.appendChild(nodo("li", {}, d));
       aviso.appendChild(lista);
-      aviso.appendChild(nodo("div", {}, "El plano sigue con la suya. Elija otra con «Cargar ortofoto» o:"));
+      aviso.appendChild(nodo("div", {}, "El plano sigue con la suya. Elija otra con «Abrir ▸ Ortofoto» o:"));
       const usar = nodo("button", { type: "button" }, "Usar la cargada en el plano");
       usar.addEventListener("click", () => cambiarPlano(nuevaParaPlano(o)));
       aviso.appendChild(usar);
@@ -435,6 +435,24 @@
     if (UI()) UI().refrescar();
   }
 
+  /** La ortofoto que el servidor acaba de cargar ({elegida, ortofoto}) pasa a la pantalla. */
+  function aplicarElegida(r, anterior) {
+    olvidarPrevias();
+    vista.estado = r.ortofoto;
+    vista.error = null;
+    // Si el plano ya tenía otra (no coincide), el plano no cambia: pintar() lo avisa.
+    if (!anterior || O.esLaDelPlano(anterior, vista.estado)) {
+      UI().fijarOrtofoto(nuevaParaPlano(anterior));
+    }
+    prellenar();
+  }
+
+  /** Para «Abrir ▸ SharePoint»: la que se acaba de descargar. */
+  function usar(r) {
+    aplicarElegida(r, planoOrtofoto());
+    pintar();
+  }
+
   async function cargar() {
     if (vista.ocupado) return;
     vista.ocupado = true;
@@ -443,16 +461,7 @@
     try {
       const anterior = planoOrtofoto();
       const r = await cliente.elegirOrtofoto(anterior ? anterior.archivo : null);
-      if (r.elegida) {
-        olvidarPrevias();
-        vista.estado = r.ortofoto;
-        vista.error = null;
-        // Si el plano ya tenía otra (no coincide), el plano no cambia: pintar() lo avisa.
-        if (!anterior || O.esLaDelPlano(anterior, vista.estado)) {
-          UI().fijarOrtofoto(nuevaParaPlano(anterior));
-        }
-        prellenar();
-      }
+      if (r.elegida) aplicarElegida(r, anterior);
     } catch (err) {
       vista.error = err.message;
     } finally {
@@ -463,7 +472,7 @@
     }
   }
 
-  window.EditorPanelOrtofoto = { previa, intervalo,
+  window.EditorPanelOrtofoto = { previa, intervalo, usar,
     repintar: () => { pintar(); abrirRecordada(); },
     alCambiarPlano: () => {
       if (prellenar()) return;

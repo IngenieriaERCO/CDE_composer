@@ -26,6 +26,11 @@ y su centro en la hoja (la carpeta y el nombre del paquete los decide el servido
 bloque», nada (lo elige el cuadro nativo, solo dentro de carpeta_bloques) o el SHA-256 de un
 bloque de esa carpeta; y para la vista previa de la ortofoto, números y códigos EPSG (la caja
 CAD de un detalle, mm por unidad, sistemas): la ortofoto la eligió el cuadro nativo.
+
+SharePoint (`/api/sharepoint/...`, sharepoint_editor): el editor manda ids de Microsoft Graph, un
+texto de búsqueda o un enlace de SharePoint, y para guardar, el nombre y el texto del plano.
+Las carpetas locales donde se descarga las decide el servidor. El token de Microsoft nunca
+llega al navegador.
 """
 
 import json
@@ -41,6 +46,7 @@ from urllib.parse import parse_qs, urlsplit
 from componedor.aplicacion_editor import AplicacionEditor, ErrorAplicacion
 from componedor.localizacion_editor import ErrorLocalizacion
 from componedor.ortofoto_editor import ErrorOrtofoto
+from componedor.sharepoint_editor import ErrorSharePoint
 
 HOST = "127.0.0.1"
 CABECERA_TOKEN = "X-Componedor-Token"
@@ -48,7 +54,7 @@ LIMITE_CUERPO = 64 * 1024
 # La copia automática manda el plano entero como texto: un proyecto con varias hojas, notas y
 # tablas pasa de 64 KB (uno real pesaba 75 KB y el servidor lo rechazaba con 413 en silencio).
 LIMITE_PLANO = 5 * 1024 * 1024
-RUTAS_CON_PLANO = ("/api/autoguardado/guardar", "/api/simbolos/hoja")
+RUTAS_CON_PLANO = ("/api/autoguardado/guardar", "/api/simbolos/hoja", "/api/sharepoint/guardar")
 # Lo que se lee y descarta de un pedido rechazado (`_descartar_cuerpo`).
 TOPE_DESCARTE = 1024 * 1024
 ESPERA_DESCARTE_S = 1.0
@@ -57,16 +63,21 @@ RUTA_CANCELAR = re.compile(r"^/api/tareas/(t-\d+)/cancelar$")
 RUTA_PNG = re.compile(r"^/api/previas/(t-\d+)$")
 RUTA_PNG_ORTOFOTO = re.compile(r"^/api/ortofoto/previas/(o-\d+)$")
 RUTA_PNG_TABLA = re.compile(r"^/api/tablas/previa/(x-\d+)$")
+RUTA_DESCARGA = re.compile(r"^/api/sharepoint/descargas/(d-\d+)$")
+RUTA_CANCELAR_DESCARGA = re.compile(r"^/api/sharepoint/descargas/(d-\d+)/cancelar$")
 RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
               "/api/localizacion/imagen", "/api/estilos", "/api/autoguardados",
-              "/api/personas", "/api/tablas", "/api/simbolos")
+              "/api/personas", "/api/tablas", "/api/simbolos", "/api/sharepoint/estado")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona",
               "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/tablas/abrir", "/api/tablas/vista",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir", "/api/simbolos/hoja", "/api/simbolos/guardar",
-              "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar")
+              "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar",
+              *(f"/api/sharepoint/{a}" for a in ("entrar", "salir", "sitios", "bibliotecas",
+                                                  "carpeta", "buscar", "enlace", "traer",
+                                                  "guardar")))
 
 
 def limite_cuerpo(ruta: str) -> int:
@@ -84,9 +95,11 @@ def _tamano(n: int) -> str:
 def ruta_conocida(metodo: str, ruta: str) -> bool:
     if metodo == "GET":
         return ruta in RUTAS_GET or bool(RUTA_TAREA.match(ruta) or RUTA_PNG.match(ruta)
-                                         or RUTA_PNG_ORTOFOTO.match(ruta) or RUTA_PNG_TABLA.match(ruta))
+                                         or RUTA_PNG_ORTOFOTO.match(ruta) or RUTA_PNG_TABLA.match(ruta)
+                                         or RUTA_DESCARGA.match(ruta))
     if metodo == "POST":
-        return ruta in RUTAS_POST or bool(RUTA_CANCELAR.match(ruta))
+        return ruta in RUTAS_POST or bool(RUTA_CANCELAR.match(ruta)
+                                          or RUTA_CANCELAR_DESCARGA.match(ruta))
     return False
 
 
@@ -257,7 +270,7 @@ def _manejador(servidor: ServidorEditor):
                     self._enviar(200, *servidor.app.localizacion.imagen())
                     return
                 self._responder(200, self._api(metodo, ruta, cuerpo))
-            except (ErrorAplicacion, ErrorOrtofoto, ErrorLocalizacion) as e:
+            except (ErrorAplicacion, ErrorOrtofoto, ErrorLocalizacion, ErrorSharePoint) as e:
                 self._responder(e.estado_http, {"error": e.mensaje})
             except Exception as e:  # noqa: BLE001 - un pedido no tumba el servidor
                 servidor.anotar(f"error interno en {metodo} {ruta}: {e!r}")
@@ -265,6 +278,8 @@ def _manejador(servidor: ServidorEditor):
 
         def _api(self, metodo: str, ruta: str, cuerpo: dict) -> dict:
             app = servidor.app
+            if ruta.startswith("/api/sharepoint/"):
+                return self._sharepoint(ruta, cuerpo)
             if metodo == "GET" and ruta == "/api/estado":
                 return app.estado()
             if metodo == "GET" and ruta == "/api/exportados":
@@ -353,6 +368,30 @@ def _manejador(servidor: ServidorEditor):
                 return app.planos.borrar_autoguardado(cuerpo.get("base"))
             m = RUTA_CANCELAR.match(ruta)
             return app.cancelar(m.group(1))
+
+        def _sharepoint(self, ruta: str, cuerpo: dict) -> dict:
+            app = servidor.app
+            sharepoint = app.sharepoint
+            if m := RUTA_DESCARGA.match(ruta):
+                return sharepoint.descarga(m.group(1))
+            if m := RUTA_CANCELAR_DESCARGA.match(ruta):
+                return sharepoint.cancelar(m.group(1))
+            accion = ruta.removeprefix("/api/sharepoint/")
+            v = cuerpo.get
+            if accion == "traer":
+                return app.traer_de_sharepoint(v("drive"), v("item"), v("tipo"), v("estilo"))
+            return {
+                "estado": sharepoint.estado,
+                "entrar": sharepoint.entrar,
+                "salir": sharepoint.salir,
+                "sitios": lambda: sharepoint.sitios(v("texto")),
+                "bibliotecas": lambda: sharepoint.bibliotecas(v("sitio")),
+                "carpeta": lambda: sharepoint.carpeta(v("drive"), v("item")),
+                "buscar": lambda: sharepoint.buscar(v("texto"), v("tipo")),
+                "enlace": lambda: sharepoint.enlace(v("url")),
+                "guardar": lambda: sharepoint.guardar(v("drive"), v("carpeta"), v("nombre"),
+                                                      v("texto"), v("reemplazar")),
+            }[accion]()
 
         def _pagina(self) -> None:
             try:

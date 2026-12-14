@@ -113,7 +113,8 @@ cantidades y escala de colores de cortes y rellenos.
 
 Microsoft Graph/SharePoint entró en alcance el 2026-12-11 (cuentas de usuario, permisos delegados; app
 «CDE_Composer» en Microsoft Entra, datos en la sección `sharepoint` de `componedor.json`). Subfase 1: inicio
-de sesión y lectura (`probar-graph`). Sin interfaz en el editor todavía.
+de sesión y lectura (`probar-graph`). Subfase 2 (2026-12-14): botones «Abrir» y «Guardar» del editor, en
+este equipo o en SharePoint.
 
 ## Estructura del repositorio
 

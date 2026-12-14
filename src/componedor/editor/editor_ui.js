@@ -2209,7 +2209,7 @@
     casilla.checked = c.ortofoto === true;
     casilla.disabled = !estado.ortofoto;
     fila.title = estado.ortofoto ? "La ortofoto del plano va detrás de este detalle, recortada a su página."
-      : "Primero cargue una ortofoto («Cargar ortofoto»).";
+      : "Primero cargue una ortofoto («Abrir ▸ Ortofoto»).";
     casilla.addEventListener("change", () => usarOrtofoto(c, casilla.checked));
     fila.append(casilla, " Usar ortofoto");
     const a = avisoOrtofoto(c);
@@ -3829,6 +3829,15 @@
     // nombre, si hay cambios, el rótulo y los valores automáticos (hoja, de, número de plano).
     textoPlano, abrirTexto: abrir, archivo: () => estado.archivo, hayCambios: () => !!estado.cambios,
     hojasParaExportar,
+    // Guardar en SharePoint (editor_panel_abrir.js): el nombre propuesto y marcar lo subido.
+    nombreParaGuardar: () => P8.nombreParaGuardar(estado.archivo, estado.viejo),
+    guardadoFuera: (nombre, texto) => {
+      estado.archivo = nombre;
+      estado.viejo = false;
+      textoGuardado = texto;
+      estado.cambios = textoPlano() !== texto;
+      if (!estado.cambios && window.EditorAutoguardado) window.EditorAutoguardado.alGuardar();
+    },
     // Copia automática (8d): abrir lo recuperado con el nombre del archivo real (y si era un plano
     // viejo), con cambios por guardar: el archivo real no se toca hasta guardar.
     abrirRecuperado: (texto, archivo, viejo) => {

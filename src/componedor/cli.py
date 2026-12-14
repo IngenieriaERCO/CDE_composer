@@ -60,6 +60,7 @@ from componedor.elementos_plantilla import (
 )
 from componedor.estilos_impresion import elegir as elegir_estilo
 from componedor.formato import Formato, RectMM, cargar_formato
+from componedor.graph_configuracion import leer_config_graph_opcional
 from componedor.hoja import ORIENTACIONES, crear_hoja
 from componedor.importador import importar_paquete
 from componedor.informe import resultado_final
@@ -92,6 +93,7 @@ from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 from componedor.rosa_dxf import FUENTE_ROSA, convertir_archivo
 from componedor.rotulo_formato import CampoConvenciones
 from componedor.servidor import ServidorEditor
+from componedor.sharepoint_editor import SharePointEditor
 from componedor.simbolo_dxf import (
     casilla_util,
     preparar_biblioteca_prueba,
@@ -856,7 +858,10 @@ def preparar_servidor(args) -> ServidorEditor:
         falta = falta_ctb(exportador.carpeta_ctb, exportador.estilo_impresion)
         if falta:
             raise ValueError(falta)
-    app = AplicacionEditor(ruta_html, formato.zonas[ZONA_EDITABLE], exportador,
+    sharepoint = SharePointEditor(leer_config_graph_opcional(args.config), {
+        "bloque": config.carpeta_bloques, "tabla": config.carpeta_tablas,
+        "ortofoto": config.paquetes / "ortofotos"})
+    app = AplicacionEditor(ruta_html, formato.zonas[ZONA_EDITABLE], exportador, sharepoint=sharepoint,
                            intervalo_cuadricula_m=leer_config_ortofoto(
                                args.config).cuadricula_intervalo_m,
                            margen_hoja_mm=config.margen_detalle_mm,

@@ -127,6 +127,15 @@ def test_listar_carpeta_pide_la_ruta_codificada_y_sigue_paginas(monkeypatch):
                                                                        ("a b.pdf", False, 12)]
 
 
+def test_listar_carpeta_404_explica_que_puede_ser_permiso(monkeypatch):
+    def falla(token, url):
+        raise ErrorGraph("Graph respondió 404: x", 404)
+
+    monkeypatch.setattr(graph_cliente, "_get", falla)
+    with pytest.raises(ErrorGraph, match="no tiene permiso"):
+        listar_carpeta("tok", "drv1", "Carpeta A")
+
+
 def test_obtener_biblioteca_busca_por_direccion_web(monkeypatch):
     ub = interpretar_url("https://contoso.sharepoint.com/sites/Prueba/Documentos%20compartidos/X")
     drives = {"value": [
@@ -155,7 +164,7 @@ class _AppFalsa:
     def get_accounts(self):
         return []
 
-    def acquire_token_interactive(self, scopes):
+    def acquire_token_interactive(self, scopes, **opciones):
         self.interactivo_llamado = True
         if self.interactivo_ok:
             return {"access_token": "TOKEN-SINTETICO"}

@@ -1,0 +1,157 @@
+"""Microsoft Graph para el explorador de SharePoint del editor: sitios, bibliotecas, carpetas,
+búsqueda, enlaces pegados, descarga y subida.
+
+Todo se hace con el token delegado de la persona: solo ve y escribe lo que su cuenta puede.
+"""
+
+import base64
+import re
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from urllib import error, parse, request
+
+from componedor import graph_cliente as g
+
+_ID = re.compile(r"^[A-Za-z0-9!_.,\-]{1,250}$")
+_CAMPOS = "id,name,folder,size,webUrl,parentReference"
+TROZO = 1024 * 1024
+
+
+@dataclass(frozen=True)
+class Entrada:
+    id: str
+    drive: str
+    nombre: str
+    es_carpeta: bool
+    tamano: int | None
+    donde: str = ""  # carpeta en que está, para mostrarla
+
+    def datos(self) -> dict:
+        return asdict(self)
+
+
+def validar_id(valor, que: str) -> str:
+    """Los ids van dentro de direcciones de Graph: solo se admiten sus caracteres."""
+    if not isinstance(valor, str) or not _ID.match(valor) or valor.strip(".") == "":
+        raise g.ErrorGraph(f"Identificador de {que} no válido.", 400)
+    return valor
+
+
+def _entrada(item: dict, drive: str | None = None) -> Entrada:
+    padre = item.get("parentReference") or {}
+    ruta = parse.unquote(parse.urlsplit(item.get("webUrl", "")).path)
+    return Entrada(item["id"], drive or padre.get("driveId", ""), item.get("name", "?"),
+                   "folder" in item, item.get("size"), ruta.rsplit("/", 1)[0])
+
+
+def _sitio(s: dict) -> dict:
+    return {"id": s["id"], "nombre": s.get("displayName") or s.get("name") or "?",
+            "ruta": parse.urlsplit(s.get("webUrl", "")).path}
+
+
+def sitios(token: str, texto: str = "") -> list[dict]:
+    """Sitios que la persona puede ver. Sin texto: los que sigue y los que devuelve la búsqueda."""
+    hallados: list[dict] = []
+    if not texto:
+        try:
+            hallados += g._todas_las_paginas(token, f"{g.GRAPH}/me/followedSites")
+        except g.ErrorGraph:
+            pass  # sin sitios seguidos (o sin perfil): queda la búsqueda
+    consulta = parse.quote(texto or "*")
+    hallados += g._get(token, f"{g.GRAPH}/sites?search={consulta}").get("value", [])
+    unicos = {s["id"]: _sitio(s) for s in hallados
+              if s.get("id") and "/personal/" not in s.get("webUrl", "")}
+    return sorted(unicos.values(), key=lambda s: s["nombre"].lower())
+
+
+def bibliotecas(token: str, sitio_id: str) -> list[dict]:
+    validar_id(sitio_id, "sitio")
+    drives = g._todas_las_paginas(token, f"{g.GRAPH}/sites/{sitio_id}/drives?$select=id,name")
+    return [{"id": d["id"], "nombre": d.get("name", "?")} for d in drives]
+
+
+def hijos(token: str, drive: str, item: str | None = None) -> list[Entrada]:
+    validar_id(drive, "biblioteca")
+    base = f"items/{validar_id(item, 'carpeta')}" if item else "root"
+    url = f"{g.GRAPH}/drives/{drive}/{base}/children?$select={_CAMPOS}&$top=200"
+    return [_entrada(i, drive) for i in g._todas_las_paginas(token, url)]
+
+
+def buscar(token: str, texto: str, extensiones: tuple[str, ...]) -> list[Entrada]:
+    """Archivos con esas extensiones (Microsoft Search: respeta los permisos de la persona)."""
+    limpio = " ".join(re.sub(r'["():<>\\*=]', " ", texto or "").split())
+    tipos = " OR ".join(f"filetype:{e.lstrip('.')}" for e in extensiones)
+    consulta = f"{limpio} ({tipos})" if limpio else f"({tipos})"
+    respuesta = g._post(token, f"{g.GRAPH}/search/query", {"requests": [{
+        "entityTypes": ["driveItem"], "query": {"queryString": consulta}, "from": 0, "size": 100}]})
+    contenedores = (respuesta.get("value") or [{}])[0].get("hitsContainers") or [{}]
+    hallados: dict[str, Entrada] = {}
+    for hit in contenedores[0].get("hits", []):
+        recurso = hit.get("resource") or {}
+        if recurso.get("id") and str(recurso.get("name", "")).lower().endswith(extensiones):
+            hallados.setdefault(recurso["id"], _entrada(recurso))
+    return list(hallados.values())
+
+
+def resolver_enlace(token: str, url: str) -> Entrada:
+    """El archivo o carpeta de un enlace pegado (barra del navegador o «Copiar vínculo»)."""
+    url = str(url).strip()
+    partes = parse.urlsplit(url)
+    if partes.scheme != "https" or not (partes.hostname or "").endswith(".sharepoint.com"):
+        raise g.ErrorGraph("Pegue un enlace de SharePoint (de un dominio .sharepoint.com).", 400)
+    if "/:" in partes.path or "/_layouts/" in partes.path:  # vínculo compartido o Doc.aspx
+        codigo = "u!" + base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
+        return _entrada(g._get(token, f"{g.GRAPH}/shares/{codigo}/driveItem"))
+    ubicacion = g.interpretar_url(url)
+    sitio = g.obtener_sitio(token, ubicacion)
+    drive = g.obtener_biblioteca(token, sitio["id"], ubicacion)["id"]
+    if ubicacion.carpeta:
+        ruta = "/".join(parse.quote(p) for p in ubicacion.carpeta.split("/"))
+        return _entrada(g._get(token, f"{g.GRAPH}/drives/{drive}/root:/{ruta}?$select={_CAMPOS}"),
+                        drive)
+    return _entrada(g._get(token, f"{g.GRAPH}/drives/{drive}/root?$select={_CAMPOS}"), drive)
+
+
+def ficha_descarga(token: str, drive: str, item: str) -> dict:
+    """{nombre, tamano, url, padre}: `url` es temporal y se baja sin el token."""
+    validar_id(drive, "biblioteca")
+    validar_id(item, "archivo")
+    datos = g._get(token, f"{g.GRAPH}/drives/{drive}/items/{item}")
+    url = datos.get("@microsoft.graph.downloadUrl")
+    if not url:
+        raise g.ErrorGraph("Eso no es un archivo que se pueda descargar.", 400)
+    return {"nombre": datos.get("name", ""), "tamano": datos.get("size") or 0, "url": url,
+            "padre": (datos.get("parentReference") or {}).get("id")}
+
+
+def descargar(url: str, destino: Path, avance: Callable[[int], None] = lambda n: None,
+              cancelado: Callable[[], bool] = lambda: False) -> bool:
+    """Baja `url` a `destino` por trozos. False si se canceló. Nunca manda el token."""
+    if not url.startswith("https://"):
+        raise g.ErrorGraph("Dirección de descarga no válida.")
+    bajados = 0
+    try:
+        with request.urlopen(url, timeout=60) as respuesta, open(destino, "wb") as salida:
+            while trozo := respuesta.read(TROZO):
+                if cancelado():
+                    return False
+                salida.write(trozo)
+                bajados += len(trozo)
+                avance(bajados)
+    except (error.URLError, TimeoutError, ConnectionError) as e:
+        raise g.ErrorGraph(f"Se interrumpió la descarga: {getattr(e, 'reason', e)}") from None
+    return True
+
+
+def subir(token: str, drive: str, carpeta: str, nombre: str, datos: bytes,
+          reemplazar: bool = False) -> str:
+    """Sube un archivo a una carpeta; sin `reemplazar`, 409 si ya existe. Devuelve su webUrl."""
+    validar_id(drive, "biblioteca")
+    validar_id(carpeta, "carpeta")
+    if "/" in nombre or "\\" in nombre:
+        raise g.ErrorGraph("El nombre no puede llevar carpetas.", 400)
+    conflicto = "replace" if reemplazar else "fail"
+    url = (f"{g.GRAPH}/drives/{drive}/items/{carpeta}:/{parse.quote(nombre, safe='')}:/content"
+           f"?@microsoft.graph.conflictBehavior={conflicto}")
+    return g._pedir(token, url, datos, "PUT").get("webUrl", "")

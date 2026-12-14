@@ -77,11 +77,32 @@ Primera subfase para leer SharePoint desde la app local, con la cuenta corporati
   (sitio, biblioteca y carpeta), busca la biblioteca y lista la carpeta (con paginación).
 - **Comando**: `python -m componedor.cli probar-graph "<URL>" --config componedor.json` inicia sesión
   y lista la carpeta (`graph_prueba.py`). Todavía **no hay interfaz de inicio de sesión en el editor**.
-- **Pruebas**: `test_graph.py` (21, sin llamar a Microsoft). Con `test_configuracion.py` y
-  `test_cli.py`: 84 pasan. No se corrió la suite completa en esta subfase.
-- **Falta**: probar el inicio de sesión real contra el inquilino; que un administrador conceda el
-  consentimiento de los permisos `Sites.*`; la interfaz en el editor y descargar/subir archivos.
+- **Pruebas**: `test_graph.py` (23, sin llamar a Microsoft). Con `test_configuracion.py` y
+  `test_cli.py`: 86 pasan. No se corrió la suite completa en esta subfase.
+- **Probado contra el inquilino (2026-12-14)**, ya con el consentimiento del administrador: el inicio
+  de sesión funciona, encuentra el sitio GEO y su biblioteca y lista
+  `03_Verificacion/3.3 Revisión ofertas_desarrollos/La Unión - Solek`.
+- **Pendiente de acceso**: en las carpetas de los proyectos CHENCHE y NATAGAIMA
+  (`3.2 En Curso_Interventoría`), la cuenta probada recibe 404 en todos los niveles, aunque la
+  búsqueda de Graph sí le muestra algunos archivos de la de CHENCHE. Parece un tema de permisos en
+  SharePoint (falta confirmarlo abriendo la carpeta en el navegador).
 - Esta subfase se hizo sobre `main` por indicación de Alan (la regla de `CLAUDE.md` es `dev`).
+
+## Microsoft Graph / SharePoint — subfase 2: «Abrir» y «Guardar» en el editor (2026-12-14, sin commit)
+
+- **Barra**: «Abrir» (plano, bloque, tabla u ortofoto; este equipo o SharePoint) y «Guardar» (plano; este
+  equipo o SharePoint) reemplazan a los cinco botones de antes, que siguen ocultos y son los que hacen la
+  parte local.
+- **Explorador de SharePoint**: iniciar y cerrar sesión; sitios → bibliotecas → carpetas, búsqueda y
+  enlace pegado; descarga con avance y «Cancelar»; guardar el plano con confirmación al reemplazar.
+- **Archivos nuevos**: `graph_sharepoint.py`, `sharepoint_editor.py`, `editor/editor_sharepoint.js`,
+  `editor/editor_panel_abrir.js`. Rutas `/api/sharepoint/...` en `servidor.py`.
+- **Las descargas** van a `sharepoint/` dentro de `carpeta_bloques`, `carpeta_tablas` y de las ortofotos.
+- **Pruebas**: `test_sharepoint_editor.py` y `test_editor_sharepoint_js.py` (Graph simulado). No se corrió
+  la suite completa. Recorrido en Edge sin ventana con SharePoint simulado: tabla, bloque, ortofoto,
+  guardar y reemplazar, búsqueda.
+- **Falta probar contra SharePoint real** desde el editor (en especial subir un plano) y con una ortofoto
+  grande. «Pegar enlace» y «Cerrar sesión» no se recorrieron en el navegador.
 
 ## Rosa de la plantilla fuera del editor (2026-12-11, sin commit)
 

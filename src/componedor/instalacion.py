@@ -109,6 +109,10 @@ def revisar(config: Path | str) -> list[Linea]:
             anotar(AVISO, f"Letra de las tablas: falta {', '.join(faltan)} (Arial Narrow, viene con Office). Sin ella "
                           f"no se pueden poner tablas; indique otra en componedor.json (tablas.fuentes).")
 
+    for libreria in ("msal", "truststore"):
+        if importlib.util.find_spec(libreria) is None:
+            anotar(AVISO, f"{libreria} no está instalado: no hay «Abrir» ni «Guardar» en SharePoint. "
+                          "Instálelo con: pip install -e .")
     if importlib.util.find_spec("rasterio") is None:
         anotar(AVISO, "rasterio no está instalado: no hay ortofoto de fondo. Instálelo con "
                       "pip install -e \".[dev]\".")
