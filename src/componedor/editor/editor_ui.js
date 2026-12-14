@@ -1786,8 +1786,24 @@
     return estado.colocaciones.find((c) => c.id === estado.seleccion) || null;
   }
 
+  // Fase E2c: la selección que se pintó la última vez (y en qué hoja), para saber cuándo cambia.
+  let seleccionPintada = { hoja: null, id: null };
+
   function pintarPropiedades() {
     const panel = document.getElementById("propiedades");
+    // Al seleccionar algo nuevo en la misma hoja (clic en la hoja, en «En el plano», agregar…), el panel derecho
+    // pasa a la pestaña «Selección». No al quitar la selección ni al cambiar de hoja (quien llena el rótulo hoja
+    // por hoja se queda en «Rótulo»). Un solo lugar: todos los cambios de selección terminan aquí.
+    const nueva = !!estado.seleccion && estado.seleccion !== seleccionPintada.id && estado.activa === seleccionPintada.hoja;
+    seleccionPintada = { hoja: estado.activa, id: estado.seleccion };
+    if (nueva && window.EditorPestanasPanel && window.EditorPestanasPanel.mostrar) {
+      const venia = window.EditorPestanasPanel.activa ? window.EditorPestanasPanel.activa() : null;
+      window.EditorPestanasPanel.mostrar("seleccion");
+      // Si venía de «Rótulo», que se vea el comienzo de las propiedades, justo debajo de las pestañas («Selección»
+      // volvería a donde se dejó, que puede ser más abajo); después de pintarlas. Si ya estaba en «Selección», el
+      // panel no se mueve (como siempre).
+      if (venia !== "seleccion") queueMicrotask(() => panel.scrollIntoView({ block: "start" }));
+    }
     const c = seleccionada();
     const rosa8 = c ? null : rosa8Seleccionada();
     if (rosa8) {
@@ -2687,6 +2703,13 @@
     return fila;
   }
 
+  /** Clic en «En el plano»: selecciona y lleva sus propiedades a la vista, justo debajo de las pestañas (como al
+   *  pasar de «Rótulo» a «Selección», en pintarPropiedades). Sin esto quedaban arriba, fuera de la vista. */
+  function seleccionarDesdeLista(id) {
+    seleccionar(id);
+    document.getElementById("propiedades").scrollIntoView({ block: "start" });
+  }
+
   function pintarListaPlano() {
     const lista = document.getElementById("lista-plano");
     lista.replaceChildren(...estado.colocaciones.map((c) => {
@@ -2694,19 +2717,19 @@
         ? c.id + " (centro " + mm1(c.centro[0]) + "; " + mm1(c.centro[1]) + ") · " + B.textoEscala(c.escala) +
           (esZona(c) && !esDeArchivo(c) ? " · zona borrador" : " · sin exportar")
         : c.id + " (" + mm1(c.pos[0]) + "; " + mm1(c.pos[1]) + ")");
-      li.addEventListener("click", () => seleccionar(c.id));
+      li.addEventListener("click", () => seleccionarDesdeLista(c.id));
       return li;
     }));
     for (const t of estado.tablas) {
       const li = nodo("li", { class: t.id === estado.seleccion ? "sel" : "" }, t.id + " · tabla (centro " +
         mm1(t.centro[0]) + "; " + mm1(t.centro[1]) + "), " + mm1(t.ancho) + " mm de ancho");
-      li.addEventListener("click", () => seleccionar(t.id));
+      li.addEventListener("click", () => seleccionarDesdeLista(t.id));
       lista.appendChild(li);
     }
     estado.rosas.forEach((r, i) => {
       const li = nodo("li", { class: r.uid === estado.seleccion ? "sel" : "" }, RS.nombre(r, i) + " · rosa (centro " +
         mm1(r.centro[0]) + "; " + mm1(r.centro[1]) + ")");
-      li.addEventListener("click", () => seleccionar(r.uid));
+      li.addEventListener("click", () => seleccionarDesdeLista(r.uid));
       lista.appendChild(li);
     });
     if (!estado.colocaciones.length && !estado.tablas.length && !estado.rosas.length) {

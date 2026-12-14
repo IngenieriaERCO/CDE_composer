@@ -11,39 +11,44 @@
 <body>
 <header class="barra">
   <strong class="titulo">Editor de planos</strong>
+  <span class="separador"></span>
+  <span class="grupo-barra">
   <button id="btn-abrir" type="button" title="Cargar un plano.json guardado">Abrir plano.json</button>
   <input id="archivo-plano" type="file" accept=".json,application/json" hidden>
   <button id="btn-guardar" type="button" class="principal" title="Guardar el plano (Ctrl+S)">Guardar plano</button>
+  </span>
+  <span class="separador"></span>
+  <span class="grupo-barra">
   <button id="btn-agregar-bloque" type="button" hidden disabled>Agregar bloque</button>
   <button id="btn-agregar-tabla" type="button" hidden disabled title="Poner en la hoja una tabla de Excel de la carpeta de tablas">Agregar tabla</button>
   <button id="btn-cargar-dxf" type="button" disabled>Cargar DXF</button>
   <button id="btn-cargar-ortofoto" type="button" disabled>Cargar ortofoto</button>
+  </span>
   <span class="separador"></span>
-  <button id="btn-alejar" type="button" title="Alejar">−</button>
-  <button id="btn-acercar" type="button" title="Acercar">+</button>
-  <button id="btn-ajustar" type="button" title="Ver la hoja completa">Ajustar</button>
-  <button id="btn-vista-limpia" type="button" aria-pressed="false"
-          title="Ver solo la plantilla y los detalles, como saldrá impreso (o mantenga pulsada la tecla V)">Vista limpia</button>
+  <span class="grupo-barra grupo-derecha">
   <label class="interruptor" title="Dibujar en la hoja los textos del rótulo, las notas, las convenciones, las cajas de las firmas y las etiquetas «ESC: 1:N» donde los pondrá componer">
     <input id="vista-previa" type="checkbox" checked> Vista previa del rótulo</label>
-  <label class="paso">Paso
-    <select id="paso" title="Paso de ajuste al arrastrar y con las flechas">
-      <option value="0.1">0,1 mm</option>
-      <option value="1" selected>1 mm</option>
-      <option value="5">5 mm</option>
-      <option value="10">10 mm</option>
-    </select>
-  </label>
-  <span class="separador"></span>
   <span id="cursor" class="lectura">Cursor: —</span>
+  </span>
 </header>
-<nav id="pestanas-hojas" class="pestanas" aria-label="Hojas del proyecto"></nav>
 
 <main>
   <aside class="panel izquierda">
     <h2>Detalles disponibles</h2>
     <div id="panel-dxf" class="panel-dxf" hidden></div>
-    <div id="catalogo" class="lista-detalles"></div>
+    <!-- El buscador queda pegado arriba del panel solo mientras se recorre esta lista (sticky dentro de la zona). -->
+    <div class="zona-catalogo">
+      <div class="buscador-fijo">
+        <div class="buscar-detalles" role="search">
+          <input id="buscar-detalle" type="text" placeholder="Buscar bloque…" autocomplete="off" spellcheck="false"
+            aria-label="Buscar detalle por nombre" title="Filtra la lista por nombre (sin distinguir mayúsculas ni tildes). Esc: borrar.">
+          <button id="btn-limpiar-busqueda" type="button" title="Borrar la búsqueda" aria-label="Borrar la búsqueda" hidden>×</button>
+        </div>
+        <div id="contador-busqueda" class="contador-busqueda" aria-live="polite" hidden></div>
+      </div>
+      <div id="catalogo" class="lista-detalles"></div>
+      <div id="sin-coincidencias" class="vacio" hidden>Ningún detalle coincide</div>
+    </div>
     <h2>No caben en el área de dibujo</h2>
     <div id="no-caben" class="lista-detalles"></div>
     <h2>Rechazados</h2>
@@ -55,38 +60,72 @@
   </section>
 
   <aside class="panel derecha">
-    <h2>Selección</h2>
-    <div id="propiedades" class="propiedades"></div>
-    <h2>Rótulo</h2>
-    <div id="panel-rotulo" class="form-rotulo"></div>
-    <!-- El panel Rótulo coloca estas tres secciones en su lugar del rótulo (de arriba hacia abajo). -->
-    <details id="bloque-localizacion" class="seccion bloque-panel">
-      <summary>Imagen de localización</summary>
-      <div id="panel-localizacion" class="panel-ortofoto"></div>
-    </details>
-    <details id="bloque-notas" class="seccion bloque-panel">
-      <summary>Notas</summary>
-      <div id="panel-notas" class="form-rotulo"></div>
-    </details>
-    <details id="bloque-convenciones" class="seccion bloque-panel">
-      <summary>Convenciones</summary>
-      <div class="sacar-convencion">
-        <button type="button" id="btn-sacar-convencion" aria-pressed="false"
-          title="Dibuje un rectángulo sobre la hoja: lo que se ve dentro se guarda como símbolo de la biblioteca (vector, literal, como Impr Pant).">Sacar convención de la hoja</button>
-        <div id="info-sacar-convencion" class="medida"></div>
+    <!-- Pestañas del panel derecho (fase E2c): «Selección» y «Rótulo». Fijas arriba al desplazar; editor_pestanas_panel.js
+         las cambia (clic y flechas). La inactiva se oculta sin display:none (editor.css): las cajas que crecen se miden igual. -->
+    <div class="pestanas-panel-fijas">
+      <div class="pestanas-panel" role="tablist" aria-label="Panel derecho">
+        <button id="pestana-panel-seleccion" type="button" role="tab" aria-selected="true" aria-controls="seccion-seleccion"
+                data-pestana="seleccion">Selección</button>
+        <button id="pestana-panel-rotulo" type="button" role="tab" aria-selected="false" aria-controls="seccion-rotulo"
+                data-pestana="rotulo" tabindex="-1">Rótulo</button>
       </div>
-      <div id="panel-convenciones" class="form-rotulo"></div>
-    </details>
-    <h2>Rosas de 8 puntas</h2>
-    <div id="panel-rosa" class="propiedades"></div>
-    <h2>Ortofoto <small>(detrás de los detalles)</small></h2>
-    <div id="panel-ortofoto" class="panel-ortofoto"></div>
-    <h2>En el plano <small>(el último queda encima)</small></h2>
-    <ol id="lista-plano" class="lista-plano"></ol>
-    <h2>Advertencias</h2>
-    <ul id="advertencias" class="advertencias"></ul>
+    </div>
+    <section id="seccion-seleccion" class="seccion-pestana" role="tabpanel" aria-labelledby="pestana-panel-seleccion">
+      <h2>Selección</h2>
+      <div id="propiedades" class="propiedades"></div>
+      <h2>Rosas de 8 puntas</h2>
+      <div id="panel-rosa" class="propiedades"></div>
+      <h2>Ortofoto <small>(detrás de los detalles)</small></h2>
+      <div id="panel-ortofoto" class="panel-ortofoto"></div>
+      <h2>En el plano <small>(el último queda encima)</small></h2>
+      <ol id="lista-plano" class="lista-plano"></ol>
+      <h2>Advertencias</h2>
+      <ul id="advertencias" class="advertencias"></ul>
+    </section>
+    <section id="seccion-rotulo" class="seccion-pestana oculta" role="tabpanel" aria-labelledby="pestana-panel-rotulo"
+             aria-hidden="true">
+      <h2>Rótulo</h2>
+      <div id="panel-rotulo" class="form-rotulo"></div>
+      <!-- El panel Rótulo coloca estas tres secciones en su lugar del rótulo (de arriba hacia abajo). -->
+      <details id="bloque-localizacion" class="seccion bloque-panel">
+        <summary>Imagen de localización</summary>
+        <div id="panel-localizacion" class="panel-ortofoto"></div>
+      </details>
+      <details id="bloque-notas" class="seccion bloque-panel">
+        <summary>Notas</summary>
+        <div id="panel-notas" class="form-rotulo"></div>
+      </details>
+      <details id="bloque-convenciones" class="seccion bloque-panel">
+        <summary>Convenciones</summary>
+        <div class="sacar-convencion">
+          <button type="button" id="btn-sacar-convencion" aria-pressed="false"
+            title="Dibuje un rectángulo sobre la hoja: lo que se ve dentro se guarda como símbolo de la biblioteca (vector, literal, como Impr Pant).">Sacar convención de la hoja</button>
+          <div id="info-sacar-convencion" class="medida"></div>
+        </div>
+        <div id="panel-convenciones" class="form-rotulo"></div>
+      </details>
+    </section>
   </aside>
 </main>
+<!-- Fila de abajo: las pestañas de hoja (el <nav> lo llena el JS) y, a la derecha y fuera de él, el zoom y el «Paso». -->
+<div class="fila-abajo">
+<nav id="pestanas-hojas" class="pestanas" aria-label="Hojas del proyecto"></nav>
+<div class="zoom-abajo" role="toolbar" aria-label="Vista de la hoja">
+  <button id="btn-alejar" type="button" title="Alejar">−</button>
+  <button id="btn-acercar" type="button" title="Acercar">+</button>
+  <button id="btn-ajustar" type="button" title="Ver la hoja completa">Ajustar</button>
+  <button id="btn-vista-limpia" type="button" aria-pressed="false"
+          title="Ver solo la plantilla y los detalles, como saldrá impreso (o mantenga pulsada la tecla V)">Vista limpia</button>
+  <label class="paso">Paso
+    <select id="paso" title="Paso de ajuste al arrastrar y con las flechas">
+      <option value="0.1">0,1 mm</option>
+      <option value="1" selected>1 mm</option>
+      <option value="5">5 mm</option>
+      <option value="10">10 mm</option>
+    </select>
+  </label>
+</div>
+</div>
 
 <footer class="pie">
   <div id="donde-guardar" class="donde-guardar"></div>
@@ -232,6 +271,12 @@
 </script>
 <script>
 /*@@JS_AUTOGUARDADO@@*/
+</script>
+<script>
+/*@@JS_BUSCAR@@*/
+</script>
+<script>
+/*@@JS_PESTANAS_PANEL@@*/
 </script>
 </body>
 </html>

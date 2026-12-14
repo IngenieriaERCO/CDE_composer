@@ -3880,3 +3880,122 @@ que trae dibujada la plantilla del rótulo deja de editarse en el editor. No cam
   igual, hoja «+» oculta y «Duplicar hoja» igual; plano sin la clave: visible y se guarda sin ella; sin errores
   de JavaScript).
 - `data/verificacion/verificar_rosa.mjs` (no versionado) quedó viejo: usaba las funciones que se quitaron.
+
+## Estética del editor — fase A: paleta ERCO y tipografía (2026-12-11)
+
+Solo `editor.css`: los 69 colores sueltos pasan a variables en `:root` con la paleta ERCO; `--acento` (botón
+principal) es verde ERCO y la selección usa `--seleccion` (sigue azul); los textos de aviso se oscurecen para
+leerse (contraste ≥ 4,4:1); letra Inter con Segoe UI de respaldo. Sin cambios de tamaños, HTML ni JS. Pruebas: las
+del editor (`tests/*editor*.py` y las que leen `editor.css`/`editor.html`) y `verificar_simbolo_hoja.mjs` en Edge.
+**Este commit (17ec4da) se hizo sin la suite completa, a propósito (decisión del usuario); la suite completa y
+el push quedan para cuando terminen las fases B, C y D.**
+
+## Estética del editor — fase B: barra superior negra, logo y botones (2026-12-11)
+
+`editor.css` y, en `editor.html`, solo contenedores (`span.grupo-barra`) y separadores en la barra; `#cursor` pasa al
+grupo de la derecha. Barra negra de 60 px (dos renglones si la ventana es angosta), logo ERCO como PNG en base64 en
+`.barra .titulo::before` (≈10,4 KB; sin archivo nuevo), «Guardar plano» en lima, botones apagados, ratón encima y foco
+de teclado visibles, «Vista previa del rótulo» como interruptor (la misma casilla), pie negro que crece con el comando
+y el toast debajo de la barra. Sin JS, ids ni textos cambiados. Pruebas: las del editor (901) y
+`verificar_simbolo_hoja.mjs` en Edge; sin suite completa (ver la nota de la fase A).
+
+## Estética del editor — fase C: pestañas de hoja abajo (2026-12-11)
+
+En `editor.html` solo se movió `<nav id="pestanas-hojas">` de encima de `<main>` a debajo (sobre el pie); el resto es
+`editor.css`. Fila de 44 px, activa con subrayado lima, «+» punteado, contador de avisos como píldora ámbar, Borrar
+en rojo. Con muchas hojas las pestañas se desplazan de lado y ◀ ▶ Duplicar Borrar quedan fijos a la derecha
+(`position: sticky`; antes, a 1000 px con 12 hojas, quedaban fuera de la pantalla). Alto útil del lienzo a
+1600 × 900: 737 → 726 px. Sin JS. Pruebas: las del editor (901), `verificar_simbolo_hoja.mjs` (42 OK, mide la hoja en
+pantalla) y un script sintético de pestañas fuera del repositorio (11 de 11); sin suite completa (ver fase A).
+- `data/verificacion/verificar_hojas_8b.mjs` (no versionado) está **obsoleto**: necesita `editor/Pruebadecambio.json`,
+  que ya no existe.
+
+## Estética del editor — fase D1: panel izquierdo, hoja, cuadros y avisos (2026-12-11)
+
+Solo `editor.css` (bloque «Fase D1» al final): tarjetas de detalle con radio y «Agregar al plano» en verde ERCO;
+«Estilo de impresión» en caja suave con la ayuda más aireada; «Exportar» con un trabajo por tarjeta (verde terminado,
+rojo fallido, gris cancelado), barra de avance azul redondeada (solo la que tiene valor; la de «en cola» conserva la
+animación) y «Detener a la fuerza» apartado a la derecha; carpeta DXF, bloques, avisos y errores con el mismo
+lenguaje; sombra suave de la hoja (`#hoja > rect:first-of-type`, el rectángulo blanco que el JS crea primero);
+cuadros de diálogo con radio 14 px, sombra y campos suaves; toasts con radio (verde ERCO / rojo); barras de
+desplazamiento delgadas en los paneles y diálogos. Sin HTML ni JS. Pruebas: las del editor (901),
+`verificar_simbolo_hoja.mjs` y el script sintético de pestañas (11 de 11); sin suite completa (ver fase A).
+- Pendiente: la píldora verde «Cabe en el área de dibujo» en las tarjetas. Necesita que el JS le ponga una clase
+  propia a esa línea (p. ej. `dato cabe`); con CSS solo se podría por su posición en la tarjeta, que es frágil.
+
+## Estética del editor — fase D2: panel derecho (2026-12-11)
+
+Solo `editor.css` (bloque «Fase D2» al final y la variable `--fuerte-borde`): títulos en versalitas grises; campos con
+radio 9 (mismo relleno de lado: las filas que cabían siguen en un renglón); casillas y opacidad en verde ERCO; botones
+con radio 8; «Quitar» de Selección/Rosas, «Quitar ortofoto del proyecto» y «Quitar imagen de localización» en el rojo
+de siempre con borde rojo suave; secciones del rótulo (`details.seccion`) como renglones con borde, flecha discreta
+que gira y encabezado seminegrita; revisiones y firmas como tarjetas suaves; «Problemas del rótulo» y «Advertencias»
+con borde y fondo suaves por tipo y franja izquierda fuerte; ortofoto y «En el plano» (el elegido sigue azul, con
+fondo azul claro) con el mismo lenguaje. Arreglos solo con CSS: los textos largos sin espacios (nombre de bloque,
+«Exportado desde el bloque «…»») ya no sacan barra de desplazamiento de lado (medido: 748 → 369 px, el ancho del
+panel), y la descripción del título pasa entera al renglón de abajo si no cabe. Sin HTML ni JS. Pruebas: las del
+editor (901), `verificar_simbolo_hoja.mjs` (42 OK) y el script sintético de pestañas (11 de 11); suite completa
+después de este commit (al terminar B, C y D, como se decidió en la fase A).
+- Pendientes (necesitan una clase puesta desde el JS): la píldora «Cabe en el área de dibujo» (fase D1) y el rojo de
+  «Quitar» en Selección, que hoy depende de que sea el último botón de su fila (`#propiedades > .botones >
+  button:last-child:not(:only-child)`): si se agrega un botón después, ese saldría rojo.
+- La primera apertura del editor tras un cambio de CSS o de código tarda más (~2 min): la caché del editor
+  (`data/cache_editor`) se invalida con la huella del código y se regenera.
+- `data/verificacion/verificar_simbolo_hoja.mjs` espera solo 120 s a que arranque el servidor; tras un cambio de
+  código tarda ~140 s y falla con «el servidor no arrancó». Conviene subir esa espera. `verificar_hojas_8b.mjs` sigue
+  obsoleto (ver fase C).
+
+## Buscador de detalles — fase E1 (2026-12-12)
+
+Función nueva (autorizada: HTML y JS solo lo necesario). «Buscar bloque…» con «×» y contador «N de M», justo encima
+de la lista de «Detalles disponibles» (`#catalogo`, debajo de la caja de `#panel-dxf`: estilo, Exportar, avisos), y
+«Ningún detalle coincide» debajo de la lista. Filtra las tarjetas por nombre sin distinguir mayúsculas ni tildes;
+con varias palabras, todas deben estar en el nombre, en cualquier orden. Esc y la «×» borran la búsqueda. Solo
+oculta tarjetas (`hidden`): no cambia el catálogo, lo que hay en el plano, los contadores ni los botones de Exportar,
+ni «No caben» ni «Rechazados». No se guarda en el plano ni en ningún archivo.
+- Módulo nuevo `editor/editor_buscar.js` (un bloque `<script>` más al final de `editor.html`, marcador
+  `JS_BUSCAR`). No toca `editor_ui.js`: un MutationObserver sobre los hijos de `#catalogo` vuelve a aplicar el
+  filtro cada vez que `pintarCatalogo()` redibuja la lista (al arrancar y al llegar paquetes nuevos o cambiados).
+- Pegajoso: buscador, lista y aviso van en `.zona-catalogo`; `.buscador-fijo` con `position: sticky; top: -8px`
+  (el que desplaza es `aside.panel.izquierda`, con 8 px de relleno: con `top: 0` se asomaban las tarjetas por
+  arriba). Se queda arriba mientras se recorre la lista y se va con ella al llegar a «No caben».
+- Pruebas: `tests/test_editor_buscar_js.py` (Node con DOM de mentira: coincidencia, contador, aviso, Esc y «×», el
+  filtro tras redibujar, el lugar en `editor.html`, que solo ese módulo lee el cuadro); las del editor (56
+  archivos), `verificar_simbolo_hoja.mjs`, el script de pestañas (11 de 11) y 20 comprobaciones en Edge con datos
+  sintéticos (fuera del repositorio).
+
+## Barra compacta y zoom en la fila de pestañas — fases E2a y E2b (2026-12-12)
+
+Solo `editor.css` y `editor.html` (sin JS; ningún id, clase ni texto cambiado). E2a: `@media (max-width: 1307px)`
+compacta la barra negra (menos relleno, letra de 12 px, sin separadores, «Cursor» de ancho fijo para que no salte).
+E2b: `#btn-alejar`, `#btn-acercar`, `#btn-ajustar`, `#btn-vista-limpia` y `label.paso` pasan a `.zoom-abajo`, dentro de
+`.fila-abajo`, a la derecha del `<nav id="pestanas-hojas">` y fuera de él (lo llena el JS). El aviso (`.mensaje`) baja a
+84 px bajo 1163 px; con E2a tapaba la barra entre 1351 y 1576 px.
+- Renglones de la barra por ancho (antes → después): 1920: 1 → 1; 1536: 2 → 1; 1396: 2 → 1; 1366: 2 → 1; 1229: 2 → 1;
+  1024 y 1000: 2 → 2. Un renglón hasta 1080 px (antes 1576 sin E2a), 1164 con «Cargar DXF»; tres desde 660 px.
+- Límite conocido: a ~1024 px (zoom 150 % del navegador con la escala de Windows al 125 %) la barra sigue en dos
+  renglones; le faltan ~56 px y no se oculta ningún control.
+- Pruebas: las del editor (56 archivos), `verificar_simbolo_hoja.mjs` y, en Edge con datos sintéticos (fuera del
+  repositorio), 35 comprobaciones de la barra, 51 de pestañas y zoom (1 y 12 hojas a 1536, 1229, 1024 y 1000 px;
+  −, +, Ajustar, Vista limpia, Paso y Ctrl+S) y 20 del buscador.
+
+## Pestañas «Selección» y «Rótulo» en el panel derecho — fase E2c (2026-12-12)
+
+HTML, CSS y JS (autorizado). Ningún id existente cambió. Dos etapas, cada una probada a mano.
+- Etapa 1: `.pestanas-panel` (role tablist) con `#pestana-panel-seleccion` y `#pestana-panel-rotulo`, fija arriba
+  (sticky `top: -8px`, como el buscador) y `scroll-padding-top: 56px` en el panel, para que el foco y
+  `scrollIntoView` no dejen campos tapados. Las secciones existentes van en `#seccion-seleccion` y `#seccion-rotulo`
+  (role tabpanel). Módulo nuevo `editor_pestanas_panel.js` (marcador `JS_PESTANAS_PANEL`): clic, ← → Inicio Fin.
+- La pestaña oculta (`.seccion-pestana.oculta`): `visibility: hidden; height: 0; overflow: hidden`, no `display:none`.
+  `crecer()` mide el alto del texto: con la pestaña cerrada y `display:none` las cajas de Notas quedaban de 10 px en
+  vez de 65 (probado en Edge); así miden lo mismo que a la vista y no hace falta volver a medir al abrirla.
+- Etapa 2: `pintarPropiedades` pasa a «Selección» cuando la selección cambia a algo no nulo en la misma hoja (no al
+  cambiar de hoja) y, si venía de «Rótulo», lleva el comienzo de las propiedades a la vista; «En el plano» lo hace
+  siempre (`seleccionarDesdeLista`; antes quedaban fuera de la vista, también en HEAD). Cada pestaña recuerda su
+  desplazamiento. «Selección» muestra cuántas advertencias hay (observador sobre `#advertencias`, `data-avisos`).
+- Pruebas: `tests/test_editor_pestanas_panel_js.py` (32, Node); `test_editor_buscar_js` ajustada (buscaba el módulo
+  por «function conectar(documento, Observador)», que ahora también tiene el de pestañas); las del editor (57
+  archivos, 950); en Edge con datos sintéticos: 30 de la etapa 1, 27 de la etapa 2, barra, pestañas de hoja y
+  buscador; `verificar_simbolo_hoja` y `verificar_desplegables`. 18 scripts de `data/verificacion` abren la pestaña
+  «Rótulo» al cargar (originales en `data/verificacion/_antes_E2c/`, fuera de git). `verificar_personas` y
+  `verificar_deshacer` fallan igual con HEAD: pendiente aparte.

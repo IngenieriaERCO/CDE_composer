@@ -45,7 +45,7 @@ contenido**: eso es de ERCO o personal, y se pone en cada equipo.
 |---|---|---|
 | `formatos/` | `A1_ERCO.json` (en git) | el editor no abre |
 | `plantillas/` | `rotulo_A1_ERCO_v3.pdf`, el rótulo de ERCO (en git) | el editor no abre |
-| `simbolos/` | `indice.json` (en git); `biblioteca/<id>.pdf`, un PDF por símbolo | sin esos símbolos |
+| `simbolos/` | la biblioteca de símbolos, local de cada equipo (no va a git): `indice.json` y `biblioteca/<id>.pdf`, un PDF por símbolo. Empieza vacía; el índice se crea al guardar el primer símbolo | sin esos símbolos (líneas y rellenos sí) |
 | `firmas/<persona>/` | `matricula.txt` y, si hay, `firma.png` | — |
 | `notas/<grupo>/*.txt` | el catálogo de notas típicas | — |
 | `data/input/` | paquetes del exportador; `dxf/` (los de «Exportar»), `bloques/` (un DXF por bloque), `tablas/` (Excel), `ortofotos/`, `localizacion/` | — |
@@ -514,10 +514,13 @@ línea (marco 0,5 mm, guías 0,13 mm) y, opcionalmente:
   (`C:/Windows/Fonts/arial.ttf`). Esquema versionado y validado: campos desconocidos, celdas
   fuera del rótulo o traslapadas son error.
 
-`simbolos/indice.json` (versión 2, se versiona) lista los símbolos de convenciones: id,
+La biblioteca de símbolos es **local de cada equipo**: ni `simbolos/indice.json` ni los PDF van a git.
+En un equipo nuevo empieza vacía, y el índice se crea al guardar el primer símbolo. Un plano guarda
+solo el id del símbolo: para componerlo en otro equipo, ese equipo debe tener el símbolo en su
+biblioteca. `simbolos/indice.json` (versión 2) lista los símbolos de convenciones: id,
 descripción por defecto, tipo (`vector`), tamaño, margen, trazos, opacidad, origen (de qué plano
-y casilla salió) y fecha. `simbolos/biblioteca/<id>.pdf` (no se versionan: salen de planos de
-ERCO) trae cada símbolo como vector, un PDF por símbolo. Se generan con `extraer-simbolos` o, uno
+y casilla salió) y fecha. `simbolos/biblioteca/<id>.pdf` (salen de planos de ERCO) trae cada
+símbolo como vector, un PDF por símbolo. Se generan con `extraer-simbolos` o, uno
 por uno desde una región de un DXF, con `recortar-simbolo` (origen `"clase": "dxf_zona"`: DXF, sha256,
 ventana, escala, capas excluidas y CTB; es una foto del momento), o desde la hoja con «Sacar convención de
 la hoja» del editor (origen `"clase": "hoja_region"`: plano, hoja y rectángulo en mm); una

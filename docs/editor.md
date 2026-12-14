@@ -7,6 +7,37 @@ el Layout de AutoCAD. Guarda un `plano.json`; el PDF final lo genera `componer`.
 > El editor es solo una ayuda. `componer` vuelve a validar todo; si hay una diferencia con
 > lo que muestra el editor, manda `componer`.
 
+Colores y letra (estética, fase A, 2026-12-11): paleta ERCO en variables al inicio de `editor.css`; los colores
+con significado se conservan (azul = selección, morado = pendiente, ámbar/naranja = avisos, rojo = errores y
+peligro, verde = OK/exportado). Letra Inter si está instalada, si no Segoe UI.
+Barra superior (fase B): negra, con el logo ERCO y los botones en grupos (plano · agregar · zoom y vista · vista
+previa, paso y cursor); «Vista previa del rótulo» se ve como interruptor; en una ventana angosta la barra pasa a
+dos renglones. El pie también es negro y crece cuando aparece «Para generar el PDF».
+Pestañas de hoja (fase C): abajo, sobre el pie; la activa con subrayado lima. Con muchas hojas se desplazan de lado
+(Shift + rueda o la barra delgada) y ◀ ▶ Duplicar Borrar quedan siempre a la vista a la derecha.
+Panel izquierdo, hoja y cuadros (fase D1): tarjetas con «Agregar al plano» en verde; en «Exportar», cada trabajo
+queda verde al terminar, rojo si falla y gris si se cancela, y «Detener a la fuerza» va aparte a la derecha; la hoja
+lleva una sombra suave; cuadros de diálogo y avisos con esquinas redondeadas.
+Panel derecho (fase D2): secciones del rótulo plegables con borde y flecha; «Quitar» (y «Quitar ortofoto» /
+«Quitar imagen de localización») en rojo; avisos con franja de color (ámbar, naranja, rojo; verde sin problemas);
+los textos largos parten la línea en vez de sacar una barra de desplazamiento de lado.
+Buscador de detalles (fase E1): «Buscar bloque…», justo encima de la lista de «Detalles disponibles» (debajo de la
+caja de estilo / Exportar) y pegado arriba del panel al desplazarse. Filtra las tarjetas por nombre sin distinguir
+mayúsculas ni tildes; con varias palabras, todas deben estar en el nombre, en cualquier orden. Muestra «N de M» y,
+si nada coincide, «Ningún detalle coincide»; Esc o la «×» lo borran. No se guarda en el plano.
+Barra y fila de abajo (fases E2a y E2b): −, +, Ajustar, Vista limpia y «Paso» están en la fila de las pestañas de
+hoja, a la derecha. Bajo 1307 px de ancho la barra negra se compacta (letra de 12 px, sin separadores) y cabe en un
+renglón hasta 1080 px (1164 con «Cargar DXF»); más angosta pasa a dos renglones y el aviso baja (corte 1163 px).
+Pestañas del panel derecho (fase E2c): arriba, «Selección» y «Rótulo» (fijas al desplazar; clic o ← → con el
+foco en ellas; al abrir, «Selección»). «Selección» tiene Selección, Rosas de 8 puntas, Ortofoto, En el plano y
+Advertencias; «Rótulo», el rótulo con Imagen de localización, Notas y Convenciones. Al seleccionar algo nuevo en la
+misma hoja (clic en la hoja, «Agregar al plano», «En el plano») pasa sola a «Selección» y, si venía de «Rótulo»,
+muestra el comienzo de las propiedades; no salta al quitar la selección, al escribir en el rótulo ni al cambiar de
+hoja. Un clic en «En el plano» (`seleccionarDesdeLista`) lleva siempre las propiedades a la vista. Cada pestaña
+recuerda hasta dónde estaba desplazada, y «Selección» muestra cuántas advertencias hay. La pestaña oculta NO usa
+`display:none` (queda invisible y sin alto, con su ancho): las cajas de texto que crecen solas (Notas) se miden aunque
+se dibujen con la pestaña cerrada; con `display:none` quedarían aplastadas. Código: `editor_pestanas_panel.js`.
+
 ## 1. Generar el editor
 
 > - `data/input`: los paquetes del Exportador Vectorial (PDF + manifiesto) que el editor ofrece
@@ -74,7 +105,8 @@ Vuelva a generar el editor cuando cambien los paquetes de la carpeta de entrada.
 
 1. Abra `editor.html` (doble clic).
 2. En el panel izquierdo, **Detalles disponibles**: pulse **Agregar al plano**. El detalle
-   aparece centrado en el área de dibujo. Puede agregar el mismo detalle varias veces: cada
+   aparece centrado en el área de dibujo (con muchos detalles, escriba parte del nombre en
+   **Buscar bloque…** para filtrar la lista). Puede agregar el mismo detalle varias veces: cada
    copia lleva un id único (`perfil_k0010`, `perfil_k0010_2`, …) y se corre 10 mm para que se
    vea.
 3. **Arrastre** el detalle con el mouse. Su PÁGINA completa siempre queda dentro del área de

@@ -1,42 +1,173 @@
-/* Editor de planos: sobrio, para trabajo técnico. Sin animaciones. */
+/* Editor de planos: sobrio, para trabajo técnico. Sin animaciones.
+   Colores (fase A de la estética, 2026-12-11): paleta ERCO. Todos los colores van en estas variables;
+   los de significado conservan su familia (azul = selección, morado = pendiente, ámbar/naranja = avisos,
+   rojo = errores y peligro, verde = OK/exportado). Los «--pdf-*» deben coincidir con el PDF: no cambiarlos. */
 :root {
-  --fondo: #f3f4f6;
+  --letra: "Inter", "Segoe UI", system-ui, sans-serif; /* Inter si está instalada; sin descargas */
+  /* Neutros ERCO */
+  --fondo: #f3f6f3;
   --panel: #ffffff;
-  --borde: #d1d5db;
-  --texto: #1f2937;
-  --suave: #6b7280;
-  --acento: #1d4ed8;
+  --borde: #d3dad4;
+  --borde-suave: #e1e6e1;
+  --texto: #1b2a21;
+  --suave: #5e6e64;
+  --zona-plano: #e7ece8;
+  --fondo-suave: #f6f8f6;
+  --fondo-gris: #eef2ee;
+  --gris-medio: #8e9a92;
+  --gris-trazo: #66746b;
+  --negro-erco: #161617;
+  --texto-sobre-oscuro: #ffffff;
+  --velo: rgba(22, 22, 23, 0.45);
+  --sombra: rgba(0, 0, 0, 0.25);
+  --sombra-suave: rgba(22, 22, 23, 0.18);
+  /* Verde ERCO */
+  --verde: #36801f;
+  --verde-oscuro: #2c6b1a;
+  --verde-claro: #eaf4e0;
+  --lima: #a8d030; /* solo acento (se usa desde la fase B, en la barra negra) */
+  /* Botones: el principal y el pulsado van en verde ERCO (--acento lo exige test_editor_html). */
+  --acento: var(--verde);
+  --acento-texto: var(--texto-sobre-oscuro);
+  --pulsado-fondo: var(--verde-claro);
+  --pulsado-texto: var(--verde-oscuro);
+  /* Azul = selección y recuadros del área de dibujo (no cambia de familia). */
+  --seleccion: #1d4ed8;
+  --seleccion-medio: #2563eb;
+  --seleccion-texto: #1e40af;
+  --seleccion-claro: #dbeafe;
+  --seleccion-fondo: #eff6ff;
+  --seleccion-borde: #bfdbfe;
+  --seleccion-velo: rgba(37, 99, 235, 0.08);
+  --firma-velo: rgba(29, 78, 216, 0.05);
+  --recuadro-dibujo: #0ea5e9;
+  /* Morado = bloque pendiente de exportar; verde azulado = tabla de Excel. */
+  --pendiente: #7c3aed;
+  --pendiente-texto: #6d28d9;
+  --pendiente-velo: rgba(124, 58, 237, 0.03);
+  --tabla: #0f766e;
+  --tabla-velo: rgba(15, 118, 110, 0.06);
+  /* Ámbar = aviso; naranja = aviso fuerte y elementos fijos de la plantilla. */
   --aviso: #ca8a04;
+  --aviso-texto: #92400e;
+  --aviso-texto-fuerte: #b45309;
+  --aviso-fondo: #fffbeb;
+  --aviso-borde: #fde68a;
+  --ambar: #d97706;
+  --ambar-claro: #f59e0b;
+  --ambar-velo: rgba(217, 119, 6, 0.15);
   --fuerte: #ea580c;
-  --muy-fuerte: #dc2626;
+  --fuerte-texto: #c2410c;
+  --fuerte-fondo: #fff7ed; --fuerte-borde: #fed7aa;
   --fijo: #f97316;
+  --fijo-texto: #c2410c;
+  --fijo-velo: rgba(249, 115, 22, 0.08);
+  /* Rojo = error y acciones peligrosas. */
+  --muy-fuerte: #dc2626;
+  --error-texto: #b91c1c;
+  --error-oscuro: #991b1b;
+  --error-fondo: #fef2f2;
+  --error-borde: #fecaca;
+  --error-borde-medio: #fca5a5;
+  --error-velo: rgba(220, 38, 38, 0.08);
+  --error-velo-medio: rgba(220, 38, 38, 0.12);
+  --error-velo-fuerte: rgba(220, 38, 38, 0.18);
+  --peligro-texto: var(--muy-fuerte);
+  --peligro-borde: var(--error-borde-medio);
+  /* Verde = sin problemas / exportado (familia ERCO). */
+  --ok: var(--verde);
+  --ok-texto: var(--verde-oscuro);
+  --ok-fondo: var(--verde-claro);
+  --ok-borde: #c8e3b4;
+  --ok-velo: rgba(54, 128, 31, 0.12);
+  /* Barra superior y pie (fase B): fondo negro ERCO. */
+  --oscuro-borde: #3a3a3a;
+  --oscuro-borde-hover: #6b6f6c;
+  --oscuro-hover: rgba(255, 255, 255, 0.08);
+  --oscuro-campo: #232325;
+  --oscuro-separador: rgba(255, 255, 255, 0.16);
+  --oscuro-suave: #a8b3ab;
+  --oscuro-apagado: #7d847f;
+  --oscuro-apagado-borde: #2c2c2e;
+  --oscuro-codigo: rgba(255, 255, 255, 0.1);
+  --lima-hover: #b9dc4f;
+  --lima-texto: var(--negro-erco);
+  --lima-velo: rgba(168, 208, 48, 0.16);
+  --foco-oscuro: var(--lima);
+  --interruptor-apagado: #4a4d4b;
+  /* Como en el PDF: no cambiar. */
+  --pdf-negro: #000;
+  --pdf-blanco: #fff;
+  /* Hoja de Excel del cuadro «Agregar tabla». */
+  --excel-encabezado: #eef2ef;
+  --excel-esquina: #dfe5e0;
+  --excel-linea: #c9d2cb;
+  --excel-texto: #33443a;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* que ningún display de abajo lo anule */
 html, body { height: 100%; margin: 0; }
 body {
   display: flex; flex-direction: column;
-  font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+  font: 13px/1.4 var(--letra);
   color: var(--texto); background: var(--fondo);
 }
 button, select, input, textarea { font: inherit; }
 button {
   padding: 4px 10px; border: 1px solid var(--borde); border-radius: 4px;
-  background: #fff; color: var(--texto); cursor: pointer;
+  background: var(--panel); color: var(--texto); cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: var(--acento); }
 button:disabled { opacity: .5; cursor: not-allowed; }
-button.principal { background: var(--acento); border-color: var(--acento); color: #fff; }
-button[aria-pressed="true"] { background: #e0e7ff; border-color: var(--acento); color: var(--acento); }
+button.principal { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); }
+button[aria-pressed="true"] { background: var(--pulsado-fondo); border-color: var(--acento); color: var(--pulsado-texto); }
 
+/* Barra superior (fase B): negra, con el logo, botones en grupos. Si la ventana es angosta, los grupos pasan
+   enteros a otro renglón (nunca se parte un grupo ni el texto de un botón). */
 .barra {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 6px 12px; background: var(--panel); border-bottom: 1px solid var(--borde);
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 60px;
+  padding: 8px 16px; background: var(--negro-erco); color: var(--texto-sobre-oscuro);
+  border-bottom: 1px solid var(--negro-erco);
 }
 .titulo { font-size: 15px; margin-right: 8px; }
+.barra .titulo { display: inline-flex; align-items: center; gap: 12px; margin-right: 0; white-space: nowrap; }
+/* Logo ERCO (PNG 112 × 38 px de la referencia, embebido: no es un archivo del repositorio). Su fondo es
+   el mismo negro de la barra. */
+.barra .titulo::before {
+  content: ""; flex: none; width: 83px; height: 28px;
+  background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAAAmCAIAAACTVYj2AAAWfmNhQlgAABZ+anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFlhqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjdkNzY4Nzk5LWY2YWYtNDJlZi1iZjI3LTA0NzFiNDYxYzUzYQAAAAOTanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuGp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNohff3LOnDhWKGw4QGqT+DOQAAAGxjYm9yo2lkYzpmb3JtYXRpaW1hZ2UvcG5namluc3RhbmNlSUR4LHhtcDppaWQ6N2M1ODhjMjktMjBlYS00MmJkLWFiMDQtYmUzY2MzZWRjYTM1bHJlbGF0aW9uc2hpcGhwYXJlbnRPZgAAAeJqdW1iAAAAQWp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuYWN0aW9ucy52MgAAAAAYYzJzaGPDMG0hGIJCYByPk9z1rH4AAAGZY2JvcqJnYWN0aW9uc4KiZmFjdGlvbmtjMnBhLm9wZW5lZGpwYXJhbWV0ZXJzoWtpbmdyZWRpZW50c4GiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIJbSNM4UWf2vmHhVg8h09m17hp5rVsPNTKhqggEmaER0pGZhY3Rpb254HWNvbS5hbnRocm9waWMuY2xhdWRlLnByb3ZpZGVkanBhcmFtZXRlcnOheB9jb20uYW50aHJvcGljLm9yaWdpbi1jb25maWRlbmNlZ3Vua25vd25rZGVzY3JpcHRpb254ZkNsYXVkZSBwcm92aWRlZCB0aGlzIGZpbGUgYXQgdGhlIHJlcXVlc3Qgb2YgYSB1c2VyIGFuZCBtYXkgaGF2ZSBjcmVhdGVkIG9yIG1vZGlmaWVkIHRoZSBmaWxlIGNvbnRlbnRzLm1zb2Z0d2FyZUFnZW50oWRuYW1lZkNsYXVkZXJhbGxBY3Rpb25zSW5jbHVkZWT1AAAAyGp1bWIAAABAanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5oYXNoLmRhdGEAAAAAGGMyc2hT08GIN1EgUmhM26NkkwWeAAAAgGNib3KlY2FsZ2ZzaGEyNTZjcGFkTQAAAAAAAAAAAAAAAABkaGFzaFggHhz5nHDZjNFn6vwkZyF/lz5OFpM+zBkk+J2PofSqFh1kbmFtZW5qdW1iZiBtYW5pZmVzdGpleGNsdXNpb25zgaJlc3RhcnQYIWZsZW5ndGgZFooAAAI+anVtYgAAACdqdW1kYzJjbAARABCAAACqADibcQNjMnBhLmNsYWltLnYyAAAAAg9jYm9ypWNhbGdmc2hhMjU2aXNpZ25hdHVyZXhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYTo3ZDc2ODc5OS1mNmFmLTQyZWYtYmYyNy0wNDcxYjQ2MWM1M2EvYzJwYS5zaWduYXR1cmVqaW5zdGFuY2VJRHgseG1wOmlpZDpkZDM0MzgyMS0xODRhLTRiMjMtYmZiMy01MjAyNTRlOWVjYjFyY3JlYXRlZF9hc3NlcnRpb25zg6JjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggltI0zhRZ/a+YeFWDyHT2bXuGnmtWw81MqGqCASZoRHSiY3VybHgqc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5hY3Rpb25zLnYyZGhhc2hYIOsY6VxLuC3HAcQsPBhWyD5ZiskrYcnwQBc0Qrr7s4eMomN1cmx4KXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaGFzaC5kYXRhZGhhc2hYIKVbePZX9HmSp67p/OmVUnGgn8MFI0s1orAIM4H2+PBFdGNsYWltX2dlbmVyYXRvcl9pbmZvo2RuYW1lb0FudGhyb3BpYyBGaWxlc2d2ZXJzaW9uZTEuMC4wa3NwZWNWZXJzaW9uZTIuNC4wAAAQOGp1bWIAAAAoanVtZGMyY3MAEQAQgAAAqgA4m3EDYzJwYS5zaWduYXR1cmUAAAAQCGNib3LShFkCEqIBJhghWQIKMIICBjCCAY2gAwIBAgIUQOWgCu7COdC+uIP6BkIFPWdVEwAwCgYIKoZIzj0EAwMwSTEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxLjAsBgNVBAMTJUFudGhyb3BpYyBDb250ZW50IENyZWRlbnRpYWxzIFJvb3QgQ0EwHhcNMjYwODA3MTg0MzU2WhcNMjgwODA2MTk0MzU2WjBEMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEpMCcGA1UEAxMgQW50aHJvcGljIENsYXVkZSBDb250ZW50IFNpZ25pbmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASYegpry1AYBRTVNL1CpTlbROnY3dey+UrsF9C3phYrATN3ZHf93Mo8RQN0KOUuOn19P4oWNFWe5n2/She9N7eTo1gwVjAOBgNVHQ8BAf8EBAMCB4AwFQYDVR0lBA4wDAYKKwYBBAGD6F4CATAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFM5R4gSBTmRbI/jjxM+aPpzB11zCMAoGCCqGSM49BAMDA2cAMGQCMDFzHRSeAXrSy1WOzkbhPZ6Km2wGTmZ/2gK18k8BQGXyqz88Rdrz6CTX9flAnYNVxgIwcF9c3fVhqmJKpi+UhasNUMko69cyX6STPfta3Q8EjyzDjzoyrol46FP6VFHhvUcJoWNwYWRZDZ4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2WEDwoIEaQ8DAMgOD7Xf/p0lTt+LJwBCGs9K7Uk2PZPuOpUloXT+PGtg2I2YDqQ1oSPnGWO6QD5D0zvGmIZOcO6+ZQSSS5QAACExJREFUeF7tmXtQU9kdx3/35iaBhITwMEwSVkBeQ1EXdOqDRdEFHZeCPGRqqwuKO7NS/AOmQ32Nu92qO/0D2KW+UFSs44oMD3WrUyvMKq/tgtQBKoxmgSpDN5BIEoKBJOTepJNeDJDcPJiNdDvm8x+cc37nnu899/cKwucHgBvXgbrOlBsTbkFdjFtQF+MW1MW4BXUxbkFdDOa8PZSBcILpRiMCAFoZPq0inF/79uBYUBRDBJvZ3uFM7ygmipnUJJno18l7tLL2KXzS8Pbo5RCEMrHncpF167CGBj3Dh7ayaAnTl2bLkF5tGPhqXNGjcbjTWwL1Df34Y48dmfSuLgIPwOyoCQB0LzQqz1fyQP2iTmU02hMtOjra29vbeVkVCsWzZ8/I+UuWLAkPD7e1dmBgQCaT2bEsFAqCg0MoJzx//nxkZMRiiMVi7dz5S39//7n/Hx2V1tTU6HQ6+0egFnTFclOw2rwZq6nRTQzouGFM+1aE73vRGMjA9XFb08LDwx48+Ma+EWsSEjaRmlZWXl6zZo2t5TqdrrS09OzZcziOW8wJDg4+dOhgeno6ilKHX7FYvHFjgnkVjUYrKCg4cCDfy8vLertjx46VlZWVl5fbOQiFoBiGhIaatt/1a+bdu/rvryhjjvAxLwf5QEA8W6c0DP91gnKzly/HlEqlj4+P85qOj4+Pjo6S80dHpXYWMpnMo0ePxsfH79z5K4Nh1qGvXr26rq6WxWLZWSuXK+aOXrp0MTk5GQA0Gk13d4/x9Ufn48OLjIzk8bw/++z3ISHBBw8esmWTwoeuX499UTrzEN99h//uoIYZgK34rT/GdpxjSf8+9bxWRWgXL0z5+fkVFRXt25cLAPn5B+rr68mjcjic1tYWgUAAAFVVVc3NLdZuwWAgOjv/QRAz6Up2dnZJSTEAPHr0aO/eXLlcPlc1oVBYXX0jMjISAD78MLuxsZFSUwpBP/3E44MPGObZbd/ihw9rMB4auc+Xs2z2/zY/QDnR/UcpPmnXobqaW7duxsXFtbd3pKWlkbaPHDlcWFgIAPv3592+fduZDbu7uwQCgUQysmHDBrVabb2Ex+O1trbw+fzHjx8nJ/+C0ibFpUtIoM+dGv8elruXoZMTT0pe9v9ZqRLrwEorXGNQ9U+/GtIbCCPTjyZI4DhzABdSVXUDAJYvjzbbzMzMBICOjg4n1YyIiCCvc3FxMaWaACYvdO3aNQCIjY2ldLIAVj5UIEBZrNlkkyQnh3nz1rRCYZR1TMk6plAG4vUOgyXEaEx08ge9RqrXKQlSZQRFWEIMVy/eJ09COru5ITgwMBAAmpqanXxt5HwA6OrqsrOkvb3D1KND0aCgoL6+PuuZlkGJz6e4s3Q6ZO1gVFycyRgM08aJQd3EoOlPBIXAUCxsE1sQhPnwaTqt8crnSsIy2L5xdu/eTfo+cicEQciwbuuuWYOiM9cIx/V2Htf8zuj0ed+xGUtBEYTa92VkMC5XThPEvNFVCR4puRy+aJ6RZdGM/p5pi2fi8/ltba0LzUMTExMlknlJokgkCgoKmmvc399v165dcXHrDQZDSUnpG391jrAUVKmkFpTHQwIDkaGhmVFPNppzyHvFeg9r+1qqcMRisRakJgD4+vrS6ZYxsLGxwc/Pj/JQZ86c7e3tdXTeN46loMPDBp0OmFSJvEiEDg2ZnKMHCy067R/wDnU9OjZC0TR58eJFQsImX19f5w80Pj4+NDRkMV8mk1kL+uTJk/PnL5gTpv8tloIaDNDSot+yhcJBeLxWef9xH1tqDon1Ghu9EnMd+WNISUktKSnOyMggjZw7d+7kyc/NiaQZc0LOYFB7OmsIYiaQoqjNxoWp1H7tOq03JaEIQXfuUnvliVemBfEp7PB3bWaj3W1vtkuiVqvz8n5TWFio0Zg2ys/Pv3PnL0Kh0FogMo1fuXKlk+9vbGyMnBkSQl31k0REzLQUpFLq4o1C0M5OvLeP4rMdHiYYHkhqLkWRSzKlNrR8PeXkAX4MN25UJyUlicViAFN92dzclJa23cLgw4dNAJCamhoVFeXMXk+fPp2cnASAwsICBLFMHEnodHpurqkkGx4ettWOoa4mS0s1c2piEzKZUSo1vvueB5trswC9d02t0yxSgTQwMJiUtOXq1asAwOVyKyoqysrKPD09zdqdPn0Kx3EURevqarOysvh8vn1ZcRy/fv06mbSfOXPaOoRyudyysi8jIiIA4MKFClvWqPuhAJD4PnbiBMv8qmprp7/4UrvnMO/nibMPPZeHNyfry6k7IwCm/kVbW+vSpUuduSwk/f0D27Ztc5hIJicnnzr1Jw7HVJv19/fHx28wb2Guze3Q0NCQnZ1DTvDy8mpouB8aGgpg0lcsFqtUMyei0dBVq1aRDrSzszM9PcO6s0ViU1AA2LiR/uknHmw2guPGzB2TqgnjyWo+i6rt9LB+8uaFCTv90JiYmPv3/2bvZFRs3bq1p+efDleJRKLKyssxMTFarTYsLFyvn40BKSkpx4//QSQS2TIikYzExsaaRwMCAi5erFi7dq2t+ffu3SsoKFSpVAu+oSR8PlJQ4NnYqG9q0mflczdlsC0MKaTEnSuvOr9xHIs++mjfgtImpVJ56dJlh2qSYBi2Z0+OXK6wrtwxDNu+fXto6DJrUwRhqK6ulkgkFkNxcXH/fdp5Ca9E8kN5+XmHqa69GzqX5euYeSdms0iFjOhp1fZ8qxns0xsXu3D/SeP4RzoAYHGQvUd8CML4ffd0+33Nv3p1ypduFalx6oYiCIT8jPHvQf20dpGC+P8vTgnqxnkc/6rhZkG4BXUxbkFdjFtQF+MW1MW4BXUx/wFmNQ0F4FZLAgAAAABJRU5ErkJggg==") center / contain no-repeat;
+}
 .separador { width: 1px; height: 22px; background: var(--borde); margin: 0 4px; }
+.barra .separador { height: 28px; margin: 0; background: var(--oscuro-separador); }
+.grupo-barra { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+.barra .grupo-derecha { margin-left: auto; }
 .lectura { font-variant-numeric: tabular-nums; color: var(--suave); }
+.barra .lectura { color: var(--oscuro-suave); white-space: nowrap; min-width: 190px; }
 .paso select { margin-left: 4px; }
+.barra label { white-space: nowrap; }
+
+/* Botones sobre fondo negro (barra y pie): borde gris oscuro, fondo transparente, texto blanco. */
+.barra button, .pie button {
+  padding: 6px 10px; border-radius: 8px; border-color: var(--oscuro-borde);
+  background: transparent; color: var(--texto-sobre-oscuro); white-space: nowrap;
+}
+.barra button:hover:not(:disabled), .pie button:hover:not(:disabled) {
+  border-color: var(--oscuro-borde-hover); background: var(--oscuro-hover);
+}
+.barra button:disabled, .pie button:disabled {
+  opacity: 1; color: var(--oscuro-apagado); border-color: var(--oscuro-apagado-borde);
+}
+.barra button:focus-visible, .pie button:focus-visible, .barra select:focus-visible, .barra input:focus-visible {
+  outline: 2px solid var(--foco-oscuro); outline-offset: 2px;
+}
+.barra button.principal { background: var(--lima); border-color: var(--lima); color: var(--lima-texto); font-weight: 600; }
+.barra button.principal:hover:not(:disabled) { background: var(--lima-hover); border-color: var(--lima-hover); }
+.barra button[aria-pressed="true"] { background: var(--lima-velo); border-color: var(--lima); color: var(--lima); }
+.barra select {
+  padding: 5px 6px; border: 1px solid var(--oscuro-borde); border-radius: 8px;
+  background: var(--oscuro-campo); color: var(--texto-sobre-oscuro);
+}
+.barra select option { background: var(--panel); color: var(--texto); }
 
 main { flex: 1; display: flex; min-height: 0; }
 .panel {
@@ -50,7 +181,7 @@ main { flex: 1; display: flex; min-height: 0; }
 }
 .panel h2 small { text-transform: none; letter-spacing: 0; }
 
-.lienzo { flex: 1; position: relative; min-width: 0; background: #e5e7eb; }
+.lienzo { flex: 1; position: relative; min-width: 0; background: var(--zona-plano); }
 #hoja { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
 #hoja.paneando { cursor: grabbing; }
 
@@ -59,13 +190,13 @@ main { flex: 1; display: flex; min-height: 0; }
   display: grid; grid-template-columns: 76px 1fr; gap: 8px; align-items: center;
   border: 1px solid var(--borde); border-radius: 4px; padding: 6px;
 }
-.tarjeta img { width: 76px; height: 48px; object-fit: contain; background: #fff; border: 1px solid #eee; }
+.tarjeta img { width: 76px; height: 48px; object-fit: contain; background: var(--panel); border: 1px solid var(--borde-suave); }
 .tarjeta .nombre { font-weight: 600; word-break: break-all; }
 .tarjeta .dato { color: var(--suave); font-size: 12px; }
 .tarjeta button { margin-top: 4px; }
-.tarjeta.deshabilitada { opacity: .75; background: #fafafa; }
-.tarjeta .nota-detalle { grid-column: 1 / -1; font-size: 12px; color: var(--fuerte); }
-.rechazado { border: 1px solid #fecaca; background: #fef2f2; border-radius: 4px; padding: 6px; }
+.tarjeta.deshabilitada { opacity: .75; background: var(--fondo-suave); }
+.tarjeta .nota-detalle { grid-column: 1 / -1; font-size: 12px; color: var(--fuerte-texto); }
+.rechazado { border: 1px solid var(--error-borde); background: var(--error-fondo); border-radius: 4px; padding: 6px; }
 .rechazado ul { margin: 4px 0 0; padding-left: 16px; font-size: 12px; }
 .vacio { color: var(--suave); font-style: italic; }
 
@@ -81,11 +212,11 @@ main { flex: 1; display: flex; min-height: 0; }
 .form-rotulo .campo { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
 .form-rotulo .etiqueta { color: var(--suave); font-size: 12px; }
 .form-rotulo input, .form-rotulo textarea, .form-rotulo select {
-  width: 100%; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; background: #fff;
+  width: 100%; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; background: var(--panel);
 }
 .form-rotulo textarea { resize: vertical; }
-.form-rotulo .invalido { border-color: var(--muy-fuerte); background: #fef2f2; }
-.form-rotulo .calculado { background: #f3f4f6; color: var(--texto); font-weight: 600; }
+.form-rotulo .invalido { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+.form-rotulo .calculado { background: var(--fondo-gris); color: var(--texto); font-weight: 600; }
 .form-rotulo .fecha { display: grid; grid-template-columns: 1fr 34px; gap: 4px; }
 .form-rotulo .fecha input[type="date"] { padding: 3px 2px; color: transparent; }
 .form-rotulo .firma { display: grid; grid-template-columns: 86px 1fr; gap: 4px; }
@@ -107,57 +238,57 @@ main { flex: 1; display: flex; min-height: 0; }
 .form-rotulo .nota-catalogo { display: grid; grid-template-columns: 18px 1fr; align-items: start; gap: 4px; margin: 3px 0; cursor: pointer; font-size: 12px; }
 .form-rotulo .nota-catalogo input { width: auto; margin-top: 2px; }
 .form-rotulo .vineta { padding-left: 10px; color: var(--suave); }
-.form-rotulo .aviso-nota { font-size: 11px; color: var(--aviso); }
-.form-rotulo .repetida { border-color: var(--aviso); background: #fffbeb; }
+.form-rotulo .aviso-nota { font-size: 11px; color: var(--aviso-texto); }
+.form-rotulo .repetida { border-color: var(--aviso); background: var(--aviso-fondo); }
 .form-rotulo .nota-catalogo.incluida { cursor: default; color: var(--suave); }
-.form-rotulo .etiqueta-incluida { font-size: 11px; font-style: italic; color: #16a34a; }
+.form-rotulo .etiqueta-incluida { font-size: 11px; font-style: italic; color: var(--ok); }
 .form-rotulo .nota-plano { border-top: 1px dashed var(--borde); padding: 6px 0; display: flex; flex-direction: column; gap: 4px; }
 .form-rotulo .nota-plano .cabeza { display: flex; align-items: center; gap: 4px; }
 .form-rotulo .nota-plano .numero { min-width: 26px; }
 .form-rotulo .nota-plano .origen { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .form-rotulo button.mini { padding: 1px 7px; }
 /* Quitar: siempre rojo (Notas, Convenciones y Revisiones). */
-.form-rotulo button.quitar { color: var(--muy-fuerte); border-color: #fca5a5; font-weight: 700; }
-.form-rotulo button.quitar:hover:not(:disabled) { border-color: var(--muy-fuerte); background: #fef2f2; }
+.form-rotulo button.quitar { color: var(--peligro-texto); border-color: var(--peligro-borde); font-weight: 700; }
+.form-rotulo button.quitar:hover:not(:disabled) { border-color: var(--peligro-texto); background: var(--error-fondo); }
 
 /* Firma (4.3b2): «Cargar firma…» y el diálogo. */
 .form-rotulo .firma .cargar-firma { grid-column: 1 / -1; padding: 1px 8px; font-size: 12px; justify-self: start; }
 .dialogo-firma { width: min(720px, 94vw); max-height: 94vh; overflow-y: auto; border: 1px solid var(--borde);
   border-radius: 6px; padding: 12px 16px; color: var(--texto); }
-.dialogo-firma::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-firma::backdrop { background: var(--velo); }
 .dialogo-firma h3 { margin: 0 0 4px; font-size: 15px; }
-.dialogo-firma .privacidad { margin: 0 0 8px; font-size: 12px; color: #166534; background: #f0fdf4;
-  border-left: 4px solid #16a34a; padding: 4px 8px; }
+.dialogo-firma .privacidad { margin: 0 0 8px; font-size: 12px; color: var(--ok-texto); background: var(--ok-fondo);
+  border-left: 4px solid var(--ok); padding: 4px 8px; }
 .dialogo-firma .paso { font-weight: 600; margin: 10px 0 4px; }
 .dialogo-firma .fila-carga, .dialogo-firma .fila-tinta, .dialogo-firma .botones { display: flex; gap: 10px;
   align-items: center; flex-wrap: wrap; }
 .dialogo-firma .lienzo-origen { display: block; max-width: 100%; margin: 6px 0; border: 1px solid var(--borde);
-  cursor: crosshair; touch-action: none; background: #fff; }
+  cursor: crosshair; touch-action: none; background: var(--panel); }
 .dialogo-firma .fila-umbral { display: grid; grid-template-columns: 120px 1fr 36px; gap: 8px; align-items: center; }
 /* Fondo cuadriculado: lo transparente se ve como tablero. */
 .dialogo-firma .cuadricula-firma { margin: 6px 0; padding: 8px; border: 1px solid var(--borde); min-height: 60px;
   display: flex; align-items: center; justify-content: center;
-  background-color: #fff; background-image: linear-gradient(45deg, #d1d5db 25%, transparent 25%),
-    linear-gradient(-45deg, #d1d5db 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d1d5db 75%),
-    linear-gradient(-45deg, transparent 75%, #d1d5db 75%);
+  background-color: var(--panel); background-image: linear-gradient(45deg, var(--borde) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--borde) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--borde) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--borde) 75%);
   background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
 .dialogo-firma .lienzo-resultado { max-width: 100%; height: auto; }
 .dialogo-firma .info-firma { font-size: 12px; font-variant-numeric: tabular-nums; }
 .dialogo-firma .advertencias { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 4px; }
-.dialogo-firma .advertencias li { border-left: 4px solid var(--aviso); padding: 3px 8px; background: #fffbeb; font-size: 12px; }
-.dialogo-firma .advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: #fef2f2; }
-.dialogo-firma .advertencias li.ninguna { border-color: #16a34a; background: #f0fdf4; }
+.dialogo-firma .advertencias li { border-left: 4px solid var(--aviso); padding: 3px 8px; background: var(--aviso-fondo); font-size: 12px; }
+.dialogo-firma .advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+.dialogo-firma .advertencias li.ninguna { border-color: var(--ok); background: var(--ok-fondo); }
 .dialogo-firma .campo { display: flex; flex-direction: column; gap: 2px; }
 .dialogo-firma .campo input { padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; }
-.dialogo-firma .campo input.invalido { border-color: var(--muy-fuerte); background: #fef2f2; }
+.dialogo-firma .campo input.invalido { border-color: var(--muy-fuerte); background: var(--error-fondo); }
 .dialogo-firma .etiqueta, .dialogo-firma .medida { font-size: 12px; color: var(--suave); }
 .dialogo-firma .nota-detalle { font-size: 12px; color: var(--muy-fuerte); }
 .dialogo-firma .mensaje-firma { margin-top: 6px; font-size: 12px; white-space: pre-line; }
-.dialogo-firma .mensaje-firma.ok { color: #166534; }
+.dialogo-firma .mensaje-firma.ok { color: var(--ok-texto); }
 .dialogo-firma .mensaje-firma.error { color: var(--muy-fuerte); }
 /* Panel «Convenciones» (4.3d). */
 .form-rotulo .miniatura-simbolo { width: 64px; height: 26px; flex: none; display: flex; align-items: center;
-  justify-content: center; background: #eef0f3; border: 1px solid #c4c9d1; border-radius: 3px; }
+  justify-content: center; background: var(--fondo-gris); border: 1px solid var(--borde); border-radius: 3px; }
 .form-rotulo .miniatura-simbolo img { max-width: 60px; max-height: 22px; }
 .form-rotulo .simbolo-catalogo { display: grid; grid-template-columns: 18px 64px 1fr; align-items: center; gap: 6px;
   margin: 4px 0; cursor: pointer; font-size: 12px; }
@@ -168,66 +299,76 @@ main { flex: 1; display: flex; min-height: 0; }
 .form-rotulo .convencion-plano .numero { min-width: 26px; }
 .form-rotulo .convencion-plano .origen { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .form-rotulo .convencion-plano.desconocida .id-simbolo { color: var(--muy-fuerte); font-weight: 600; }
-.form-rotulo .de-archivos { background: #f9fafb; border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
+.form-rotulo .de-archivos { background: var(--fondo-suave); border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
 .form-rotulo .botones { display: flex; gap: 6px; margin: 6px 0; }
 .form-rotulo .medida { font-size: 12px; color: var(--suave); }
-.form-rotulo .nota-detalle { font-size: 12px; color: var(--fuerte); }
+.form-rotulo .nota-detalle { font-size: 12px; color: var(--fuerte-texto); }
 .form-rotulo .subtitulo { font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
-.problemas-rotulo li.error { border-color: var(--muy-fuerte); background: #fef2f2; }
-.problemas-rotulo li.aviso { border-color: var(--aviso); background: #fffbeb; }
+.problemas-rotulo li.error { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+.problemas-rotulo li.aviso { border-color: var(--aviso); background: var(--aviso-fondo); }
 /* 4.3e: «no cabe» (rojo) y «se reducirá» (ámbar) junto al campo, como en la lista de Problemas. */
-.form-rotulo .reducido { border-color: var(--aviso); background: #fffbeb; }
+.form-rotulo .reducido { border-color: var(--aviso); background: var(--aviso-fondo); }
 .junto-campo { margin: 3px 0 4px; }
 .junto-campo li { font-size: 11px; padding: 2px 6px; overflow-wrap: anywhere; }
 
 .lista-plano { margin: 0; padding-left: 22px; }
 .lista-plano li { cursor: pointer; padding: 2px 0; }
-.lista-plano li.sel { font-weight: 700; color: var(--acento); }
+.lista-plano li.sel { font-weight: 700; color: var(--seleccion); }
 
 .advertencias { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.advertencias li { border-left: 4px solid var(--aviso); padding: 4px 8px; background: #fffbeb; font-size: 12px; }
-.advertencias li.fuerte { border-color: var(--fuerte); background: #fff7ed; }
-.advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: #fef2f2; }
-.advertencias li.ninguna { border-color: #16a34a; background: #f0fdf4; }
+.advertencias li { border-left: 4px solid var(--aviso); padding: 4px 8px; background: var(--aviso-fondo); font-size: 12px; }
+.advertencias li.fuerte { border-color: var(--fuerte); background: var(--fuerte-fondo); }
+.advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+.advertencias li.ninguna { border-color: var(--ok); background: var(--ok-fondo); }
 
+/* Pie (fase B): negro; crece cuando aparece «Para generar el PDF» (nunca se esconde texto). */
 .pie {
-  padding: 6px 12px; background: var(--panel); border-top: 1px solid var(--borde);
-  display: flex; flex-direction: column; gap: 4px;
+  padding: 6px 16px; background: var(--negro-erco); color: var(--texto-sobre-oscuro); border-top: 1px solid var(--negro-erco);
+  display: flex; flex-direction: column; gap: 4px; min-height: 32px;
 }
 .donde-guardar { font-size: 13px; }
 .donde-guardar code { font-size: 12px; }
+.pie code { color: var(--texto-sobre-oscuro); background: var(--oscuro-codigo); padding: 1px 5px; border-radius: 4px;
+  overflow-wrap: anywhere; }
 .comando { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.comando code { background: #f3f4f6; padding: 3px 6px; border-radius: 4px; font-size: 12px; }
-.nota { font-size: 11px; color: var(--suave); }
+.comando code { background: var(--oscuro-codigo); padding: 3px 6px; border-radius: 4px; font-size: 12px; }
+.nota { font-size: 11px; color: var(--oscuro-suave); }
 
 .mensaje {
-  position: fixed; top: 56px; left: 50%; transform: translateX(-50%); max-width: 720px;
-  padding: 10px 14px; border-radius: 6px; background: #1f2937; color: #fff;
-  box-shadow: 0 4px 16px rgba(0,0,0,.25); white-space: pre-line; z-index: 10; cursor: pointer;
+  position: fixed; top: 68px; left: 50%; transform: translateX(-50%); max-width: 720px;
+  padding: 10px 14px; border-radius: 6px; background: var(--negro-erco); color: var(--texto-sobre-oscuro);
+  box-shadow: 0 4px 16px var(--sombra); white-space: pre-line; z-index: 10; cursor: pointer;
+  border: 1px solid var(--oscuro-separador);
 }
-.mensaje.error { background: #991b1b; }
-.mensaje.ok { background: #166534; }
+/* Ventana angosta: la barra ocupa dos renglones; el aviso va debajo de los dos. El corte es el ancho en que la
+   barra compacta (fases E2a y E2b, al final) deja de caber en un renglón en el peor caso, con «Cargar DXF» visible
+   (1164 px; con los botones del flujo «Agregar bloque», 1080 px). */
+@media (max-width: 1163px) {
+  .mensaje { top: 84px; }
+}
+.mensaje.error { background: var(--error-oscuro); }
+.mensaje.ok { background: var(--verde-oscuro); }
 
 /* Lienzo SVG (tamaños en píxeles de la imagen de la hoja; el trazo no escala). */
 .zona-bloqueada { fill: url(#rayado); stroke: none; pointer-events: none; }
-.zona-activa { fill: none; stroke: var(--acento); stroke-width: 2; stroke-dasharray: 8 4; pointer-events: none; vector-effect: non-scaling-stroke; }
-.elemento-fijo { fill: rgba(249,115,22,.08); stroke: var(--fijo); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; vector-effect: non-scaling-stroke; }
-.elemento-fijo.tapado { fill: rgba(220,38,38,.12); }
-.etiqueta-fijo { fill: var(--fijo); font-size: 9px; font-weight: 600; pointer-events: none; }
+.zona-activa { fill: none; stroke: var(--seleccion); stroke-width: 2; stroke-dasharray: 8 4; pointer-events: none; vector-effect: non-scaling-stroke; }
+.elemento-fijo { fill: var(--fijo-velo); stroke: var(--fijo); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; vector-effect: non-scaling-stroke; }
+.elemento-fijo.tapado { fill: var(--error-velo-medio); }
+.etiqueta-fijo { fill: var(--fijo-texto); font-size: 9px; font-weight: 600; pointer-events: none; }
 /* La rosa de la plantilla de un plano guardado: fija (2026-12-11), el clic pasa a lo de debajo. */
 .rosa { pointer-events: none; }
 .rosa .rosa-marco { fill: none; }
-.rosa .rosa-marco.tapado { fill: rgba(220,38,38,.12); }
+.rosa .rosa-marco.tapado { fill: var(--error-velo-medio); }
 .propiedades .casilla { width: auto; color: var(--texto); display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .propiedades .casilla input { width: auto; }
 .detalle { cursor: move; }
-.detalle .pagina { fill: none; stroke: #64748b; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.detalle .dibujo { fill: none; stroke: #0ea5e9; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.detalle .pagina { fill: none; stroke: var(--gris-trazo); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.detalle .dibujo { fill: none; stroke: var(--recuadro-dibujo); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .detalle.aviso .pagina { stroke: var(--aviso); stroke-width: 2; }
 .detalle.fuerte .pagina { stroke: var(--fuerte); stroke-width: 2; }
 .detalle.muy_fuerte .pagina { stroke: var(--muy-fuerte); stroke-width: 2.5; }
-.detalle.sel .pagina { stroke: var(--acento); stroke-width: 3; }
-.detalle .etiqueta { fill: var(--acento); font-size: 9px; font-weight: 700; pointer-events: none; }
+.detalle.sel .pagina { stroke: var(--seleccion); stroke-width: 3; }
+.detalle .etiqueta { fill: var(--seleccion); font-size: 9px; font-weight: 700; pointer-events: none; }
 
 /* Vista limpia: solo plantilla + detalles, como saldrá impreso. Se ocultan las ayudas de
    edición (el arrastre sigue funcionando: las miniaturas siguen ahí). */
@@ -242,13 +383,26 @@ main { flex: 1; display: flex; min-height: 0; }
 
 /* Vista previa del rótulo (4.3f): textos como los escribe componer (Arial, negro, sin kerning). */
 .barra .interruptor { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
+/* «Vista previa del rótulo» como interruptor (fase B): es la misma casilla, solo con otro dibujo. */
+.barra .interruptor { gap: 8px; }
+.barra .interruptor input {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 34px; height: 20px;
+  margin: 0; border-radius: 10px; background: var(--interruptor-apagado); cursor: pointer;
+}
+.barra .interruptor input::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--texto-sobre-oscuro);
+}
+.barra .interruptor input:checked { background: var(--lima); }
+.barra .interruptor input:checked::before { left: 16px; background: var(--negro-erco); }
+.barra .interruptor input:disabled { opacity: 0.45; cursor: not-allowed; }
 .vp-capa { pointer-events: none; }
-.vp-texto { font-family: Arial, "Liberation Sans", sans-serif; fill: #000; white-space: pre;
+.vp-texto { font-family: Arial, "Liberation Sans", sans-serif; fill: var(--pdf-negro); white-space: pre;
   font-kerning: none; font-variant-ligatures: none; font-feature-settings: "kern" 0, "liga" 0; text-rendering: geometricPrecision; }
-.vp-caja-firma { fill: rgba(29,78,216,.05); stroke: #1d4ed8; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
-.vp-rotulo-firma { font-family: Arial, sans-serif; fill: #1d4ed8; text-anchor: middle; font-style: italic; }
-.vp-problema { fill: rgba(220,38,38,.18); stroke: #dc2626; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.vp-problema.aviso { fill: rgba(217,119,6,.15); stroke: #d97706; stroke-dasharray: 5 3; }
+.vp-caja-firma { fill: var(--firma-velo); stroke: var(--seleccion); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.vp-rotulo-firma { font-family: Arial, sans-serif; fill: var(--seleccion); text-anchor: middle; font-style: italic; }
+.vp-problema { fill: var(--error-velo-fuerte); stroke: var(--muy-fuerte); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.vp-problema.aviso { fill: var(--ambar-velo); stroke: var(--ambar); stroke-dasharray: 5 3; }
 #hoja.vista-limpia .vp-ayuda { display: none; }
 
 /* Carpeta del DXF («Cargar DXF», con servidor local) */
@@ -258,20 +412,20 @@ main { flex: 1; display: flex; min-height: 0; }
 .carpeta-dxf .nombre { font-weight: 600; word-break: break-word; }
 .carpeta-dxf .dato { color: var(--suave); font-size: 12px; }
 .bloques-dxf { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.bloque-dxf { border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px 6px; }
+.bloque-dxf { border: 1px solid var(--borde-suave); border-radius: 4px; padding: 4px 6px; }
 .notas-bloque, .avisos-dxf, .movidos-dxf, .problemas-dxf, .omitidos { margin: 2px 0 0; padding-left: 16px; font-size: 12px; }
-.notas-bloque, .problemas-dxf { color: var(--fuerte); }
+.notas-bloque, .problemas-dxf { color: var(--fuerte-texto); }
 .omitidos-dxf { margin-top: 6px; font-size: 12px; }
 .progreso-dxf { display: flex; flex-direction: column; gap: 4px; }
 .progreso-dxf progress { width: 100%; }
-.aviso-dxf { border: 1px solid #fde68a; background: #fffbeb; border-radius: 4px; padding: 6px; font-size: 12px; }
-.error-dxf { border: 1px solid #fecaca; background: #fef2f2; border-radius: 4px; padding: 6px; font-size: 12px; }
+.aviso-dxf { border: 1px solid var(--aviso-borde); background: var(--aviso-fondo); border-radius: 4px; padding: 6px; font-size: 12px; }
+.error-dxf { border: 1px solid var(--error-borde); background: var(--error-fondo); border-radius: 4px; padding: 6px; font-size: 12px; }
 .error-dxf button { display: block; margin-top: 4px; }
 .aviso-dxf button { display: block; margin-top: 4px; }
 .bloque-dxf button { margin-top: 4px; }
 .bloque-dxf .botones { display: flex; flex-wrap: wrap; gap: 4px; }
 .bloque-dxf.anonimo { border-style: dashed; }
-.miniatura-dxf { margin-top: 4px; border: 1px solid #e5e7eb; border-radius: 4px; background: #fff;
+.miniatura-dxf { margin-top: 4px; border: 1px solid var(--borde-suave); border-radius: 4px; background: var(--panel);
   min-height: 24px; display: flex; align-items: center; justify-content: center; padding: 2px; }
 .miniatura-dxf img { display: block; max-width: 100%; max-height: 180px; object-fit: contain; }
 .anonimos-dxf { margin-top: 8px; border-top: 1px solid var(--borde); padding-top: 6px; }
@@ -280,18 +434,18 @@ main { flex: 1; display: flex; min-height: 0; }
 .anonimos-dxf input[type="search"] { width: 100%; box-sizing: border-box; margin-top: 6px; }
 
 /* Bloques de un DXF sin exportar (etapa 2): caja exacta punteada, vista previa PNG encima. */
-.detalle.bloque .pagina { stroke: #7c3aed; stroke-width: 1.5; stroke-dasharray: 6 3; fill: rgba(124,58,237,.03); }
-.detalle.bloque.sel .pagina { stroke: var(--acento); stroke-width: 3; }
-.detalle.bloque.no-cabe .pagina { stroke: var(--muy-fuerte); stroke-width: 3; fill: rgba(220,38,38,.08); }
-.detalle.bloque .etiqueta { fill: #6d28d9; }
+.detalle.bloque .pagina { stroke: var(--pendiente); stroke-width: 1.5; stroke-dasharray: 6 3; fill: var(--pendiente-velo); }
+.detalle.bloque.sel .pagina { stroke: var(--seleccion); stroke-width: 3; }
+.detalle.bloque.no-cabe .pagina { stroke: var(--muy-fuerte); stroke-width: 3; fill: var(--error-velo); }
+.detalle.bloque .etiqueta { fill: var(--pendiente-texto); }
 .detalle .estado-bloque { fill: var(--muy-fuerte); font-size: 9px; font-weight: 700; pointer-events: none; }
 .detalle .previa-bloque { pointer-events: none; }
 .detalle .previa-bloque.vieja { opacity: 0.75; }
 /* «Ajustar recuadro»: 8 tiradores cuadrados en los lados y esquinas, de otro color. */
-.detalle .tirador.recuadro { fill: #fde68a; stroke: #b45309; }
+.detalle .tirador.recuadro { fill: var(--aviso-borde); stroke: var(--aviso-texto-fuerte); }
 .detalle.ajustando .pagina { stroke-dasharray: 6 3; }
-#propiedades .ajuste-recuadro { border: 1px solid #f59e0b; border-radius: 4px; padding: 4px 6px; background: #fffbeb; }
-.detalle .tirador { fill: #fff; stroke: var(--acento); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nesw-resize; }
+#propiedades .ajuste-recuadro { border: 1px solid var(--ambar-claro); border-radius: 4px; padding: 4px 6px; background: var(--aviso-fondo); }
+.detalle .tirador { fill: var(--panel); stroke: var(--seleccion); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nesw-resize; }
 .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
 #hoja.vista-limpia .detalle .estado-bloque,
 #hoja.vista-limpia .detalle .tirador { display: none; }
@@ -300,28 +454,28 @@ main { flex: 1; display: flex; min-height: 0; }
 .exportar-dxf { border: 1px solid var(--borde); border-radius: 4px; background: var(--panel); padding: 6px;
   display: flex; flex-direction: column; gap: 4px; }
 .exportar-dxf .nombre { font-weight: 600; word-break: break-word; }
-.trabajo-exportar { border: 1px solid #e5e7eb; border-radius: 4px; padding: 4px 6px; font-size: 12px; }
+.trabajo-exportar { border: 1px solid var(--borde-suave); border-radius: 4px; padding: 4px 6px; font-size: 12px; }
 .trabajo-exportar progress { width: 100%; }
-.trabajo-exportar.terminada { border-color: #bbf7d0; background: #f0fdf4; }
-.trabajo-exportar.fallida { border-color: #fecaca; background: #fef2f2; }
-.trabajo-exportar.cancelada { border-color: #fde68a; background: #fffbeb; }
+.trabajo-exportar.terminada { border-color: var(--ok-borde); background: var(--ok-fondo); }
+.trabajo-exportar.fallida { border-color: var(--error-borde); background: var(--error-fondo); }
+.trabajo-exportar.cancelada { border-color: var(--aviso-borde); background: var(--aviso-fondo); }
 .exportar-dxf .botones { display: flex; gap: 4px; flex-wrap: wrap; }
-.exportar-dxf button.peligro { color: var(--muy-fuerte); border-color: var(--muy-fuerte); }
-.medida.aviso-escala { color: var(--aviso); font-weight: 600; }
+.exportar-dxf button.peligro { color: var(--peligro-texto); border-color: var(--peligro-texto); }
+.medida.aviso-escala { color: var(--aviso-texto); font-weight: 600; }
 .detalle-error { margin-top: 4px; }
 .detalle-error summary { cursor: pointer; color: var(--suave); }
 .detalle-error pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; max-height: 200px;
-  overflow: auto; background: #fff; border: 1px solid #e5e7eb; padding: 4px; margin: 4px 0 0; }
+  overflow: auto; background: var(--panel); border: 1px solid var(--borde-suave); padding: 4px; margin: 4px 0 0; }
 
 /* Ortofoto (panel derecho): ficha, avisos por nivel, sistemas, opacidad y estado por detalle. */
 .panel-ortofoto { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .panel-ortofoto .ayuda { color: var(--suave); margin: 0; }
-.ficha-ortofoto { border: 1px solid var(--borde); border-radius: 4px; padding: 6px; background: #f9fafb;
+.ficha-ortofoto { border: 1px solid var(--borde); border-radius: 4px; padding: 6px; background: var(--fondo-suave);
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.aviso-ortofoto { border: 1px solid #d1d5db; border-radius: 4px; padding: 6px; }
-.aviso-ortofoto.elegir, .aviso-ortofoto.aviso { border-color: #fde68a; background: #fffbeb; }
-.aviso-ortofoto.error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
-.aviso-ortofoto.info { border-color: #bfdbfe; background: #eff6ff; }
+.aviso-ortofoto { border: 1px solid var(--borde); border-radius: 4px; padding: 6px; }
+.aviso-ortofoto.elegir, .aviso-ortofoto.aviso { border-color: var(--aviso-borde); background: var(--aviso-fondo); }
+.aviso-ortofoto.error { border-color: var(--error-borde); background: var(--error-fondo); color: var(--error-oscuro); }
+.aviso-ortofoto.info { border-color: var(--seleccion-borde); background: var(--seleccion-fondo); }
 .aviso-ortofoto button { display: block; margin-top: 4px; }
 .campo-sistema { display: flex; flex-direction: column; gap: 2px; }
 .campo-sistema select, .campo-sistema input { width: 100%; box-sizing: border-box; }
@@ -333,15 +487,15 @@ main { flex: 1; display: flex; min-height: 0; }
 /* Cuadrícula de coordenadas (como el plano de AutoCAD de PRGD) y fondo blanco de los detalles sin
    ortofoto cuando la foto se extiende a toda el área de dibujo. */
 .capa-cuadricula { pointer-events: none; }
-.etiqueta-cuadricula { font-family: Arial, Helvetica, sans-serif; fill: #000; }
-.fondo-blanco { fill: #fff; stroke: none; }
+.etiqueta-cuadricula { font-family: Arial, Helvetica, sans-serif; fill: var(--pdf-negro); }
+.fondo-blanco { fill: var(--pdf-blanco); stroke: none; }
 .campo-intervalo { display: flex; align-items: center; gap: 4px; font-size: 13px; }
 .campo-intervalo input { width: 70px; }
 /* Imagen de localización: la imagen en su recuadro, o un recuadro punteado si no está cargada. */
 .capa-localizacion { pointer-events: none; }
-.localizacion-pendiente { fill: none; stroke: #6b7280; stroke-dasharray: 4 3; stroke-width: 1; }
+.localizacion-pendiente { fill: none; stroke: var(--gris-trazo); stroke-dasharray: 4 3; stroke-width: 1; }
 /* Estilo de impresión al exportar (CTB y transparencia). */
-.estilo-dxf { border: 1px solid var(--borde, #d1d5db); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.estilo-dxf { border: 1px solid var(--borde); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
 .estilo-dxf .fila { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
 .estilo-dxf select { flex: 1; min-width: 0; }
 .estilo-dxf .casilla-transparencia { display: block; margin: 4px 0; }
@@ -360,77 +514,89 @@ main { flex: 1; display: flex; min-height: 0; }
   border-radius: 4px; border: 1px solid var(--borde); }
 .preparacion-dxf[hidden] { display: none; }
 .preparacion-dxf progress { width: 90px; flex: none; }
-.preparacion-dxf.preparando { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
-.preparacion-dxf.lista { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
-.preparacion-dxf.fallida { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.preparacion-dxf.preparando { background: var(--seleccion-fondo); border-color: var(--seleccion-borde); color: var(--seleccion-texto); }
+.preparacion-dxf.lista { background: var(--ok-fondo); border-color: var(--ok-borde); color: var(--ok-texto); }
+.preparacion-dxf.fallida { background: var(--aviso-fondo); border-color: var(--aviso-borde); color: var(--aviso-texto); }
 
 /* La ortofoto no cubre (o cubre en parte) un detalle con «Usar ortofoto» */
-.aviso-ortofoto-marco { fill: none; stroke: #d97706; stroke-width: 2; stroke-dasharray: 6 3; pointer-events: none; }
-.aviso-ortofoto-marco.aviso { stroke: #f59e0b; stroke-dasharray: 3 3; }
-.aviso-ortofoto-hoja { font-family: system-ui, sans-serif; font-weight: 700; fill: #b45309; paint-order: stroke;
-  stroke: #fff; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.aviso-ortofoto-marco { fill: none; stroke: var(--ambar); stroke-width: 2; stroke-dasharray: 6 3; pointer-events: none; }
+.aviso-ortofoto-marco.aviso { stroke: var(--ambar-claro); stroke-dasharray: 3 3; }
+.aviso-ortofoto-hoja { font-family: var(--letra); font-weight: 700; fill: var(--aviso-texto-fuerte); paint-order: stroke;
+  stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 .aviso-ortofoto-seleccion { font-size: 12px; margin: 4px 0; padding: 4px 6px; border-radius: 4px;
-  background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+  background: var(--aviso-fondo); border: 1px solid var(--aviso-borde); color: var(--aviso-texto); }
 
-/* Hojas del proyecto (versión 8): una pestaña por hoja, «+» y las acciones de la activa. */
-.pestanas { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid #cbd5e1;
-  background: #f1f5f9; overflow-x: auto; }
-.pestana { border: 1px solid #cbd5e1; border-bottom: none; border-radius: 6px 6px 0 0; padding: 4px 12px;
-  background: #e2e8f0; cursor: pointer; white-space: nowrap; }
-.pestana.activa { background: #fff; font-weight: 600; position: relative; top: 1px; }
-.pestana-avisos { color: #b45309; font-size: 0.8em; }
-.pestana-mas { border: 1px dashed #94a3b8; border-radius: 6px; padding: 2px 10px; background: transparent; cursor: pointer; }
-.pestanas-acciones { margin-left: auto; display: flex; gap: 4px; }
-.pestanas-acciones button { font-size: 0.85em; padding: 2px 8px; }
+/* Hojas del proyecto (versión 8): una pestaña por hoja, «+» y las acciones de la activa.
+   Fase C de la estética: la fila va abajo, sobre el pie. Con muchas hojas, las pestañas se desplazan de lado y
+   ◀ ▶ Duplicar Borrar quedan siempre a la vista, pegados al borde derecho (sticky). */
+.pestanas { flex: none; display: flex; align-items: stretch; gap: 2px; min-height: 44px; padding: 0 0 0 12px;
+  background: var(--panel); border-top: 1px solid var(--borde-suave); overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin; }
+.pestana { border: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 3px 14px 0;
+  background: transparent; color: var(--suave); cursor: pointer; white-space: nowrap; flex: none; }
+.pestana:hover:not(:disabled) { border-color: transparent; border-bottom-color: var(--borde); color: var(--texto);
+  background: var(--fondo-suave); }
+.pestana.activa { color: var(--texto); font-weight: 600; border-bottom-color: var(--lima); }
+.pestana.activa:hover:not(:disabled) { border-bottom-color: var(--lima); }
+.pestana-avisos { color: var(--aviso-texto-fuerte); font-size: 0.8em; font-weight: 600; margin-left: 6px; padding: 0 6px 0 3px;
+  border: 1px solid var(--aviso-borde); border-radius: 9px; background: var(--aviso-fondo); }
+.pestana-mas { flex: none; align-self: center; width: 28px; height: 28px; margin-left: 6px; padding: 0;
+  border: 1px dashed var(--gris-medio); border-radius: 6px; background: transparent; color: var(--suave); cursor: pointer; }
+.pestanas-acciones { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none;
+  position: sticky; right: 0; padding: 0 12px; background: var(--panel); box-shadow: -10px 0 8px -8px var(--sombra-suave); }
+.pestanas-acciones button { font-size: 0.85em; padding: 3px 10px; border-color: var(--borde-suave); border-radius: 6px;
+  background: var(--panel); }
+.pestanas-acciones #btn-hoja-borrar { color: var(--peligro-texto); border-color: var(--peligro-borde); }
+.pestanas-acciones #btn-hoja-borrar:hover:not(:disabled) { border-color: var(--peligro-texto); background: var(--error-fondo); }
 /* «Agregar bloque»: el cuadro para ver el DXF completo y elegir la escala. */
 .dialogo-bloque { width: min(860px, 94vw); max-height: 94vh; overflow-y: auto; border: 1px solid var(--borde);
   border-radius: 6px; padding: 12px 16px; color: var(--texto); }
-.dialogo-bloque::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-bloque::backdrop { background: var(--velo); }
 .dialogo-bloque h3 { margin: 0 0 8px; font-size: 15px; }
 .dialogo-bloque progress { width: 100%; }
 .dialogo-bloque .vista-bloque { display: flex; align-items: center; justify-content: center; min-height: 160px;
-  background: #fff; border: 1px solid var(--borde); color: var(--suave); font-size: 12px; }
+  background: var(--panel); border: 1px solid var(--borde); color: var(--suave); font-size: 12px; }
 .dialogo-bloque .vista-bloque img { max-width: 100%; max-height: 48vh; }
 .dialogo-bloque .mensaje-escala { margin: 10px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
-  background: #fffbeb; }
-.dialogo-bloque .mensaje-escala.una, .dialogo-bloque .mensaje-escala.real { border-color: #16a34a; background: #f0fdf4; }
+  background: var(--aviso-fondo); }
+.dialogo-bloque .mensaje-escala.una, .dialogo-bloque .mensaje-escala.real { border-color: var(--ok); background: var(--ok-fondo); }
 .dialogo-bloque .fila-escala, .dialogo-bloque .opciones-escala, .dialogo-bloque .botones { display: flex; gap: 8px;
   align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .dialogo-bloque .fila-escala input { width: 110px; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 4px; }
-.dialogo-bloque .opciones-escala .elegida { outline: 2px solid #2563eb; }
+.dialogo-bloque .opciones-escala .elegida { outline: 2px solid var(--seleccion-medio); }
 .dialogo-bloque .medida { font-size: 12px; color: var(--suave); }
 .dialogo-bloque .medida.no-cabe { color: var(--muy-fuerte); font-weight: 600; }
-.dialogo-bloque .medida.aviso-escala { color: #92400e; }
+.dialogo-bloque .medida.aviso-escala { color: var(--aviso-texto); }
 /* Ortofoto: lo del proyecto y lo de cada hoja (Fase 13). */
 .subtitulo-ortofoto { font-weight: 600; margin: 8px 0 2px; }
-.ortofoto-hoja { border-left: 3px solid #2563eb; padding-left: 8px; margin: 8px 0; }
+.ortofoto-hoja { border-left: 3px solid var(--seleccion-medio); padding-left: 8px; margin: 8px 0; }
 /* Personas del rótulo y «Copiar el rótulo a todas las hojas» (Fase 14). */
 .form-rotulo .nombre-persona { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .form-rotulo .nombre-persona input { width: 100%; box-sizing: border-box; }
 .form-rotulo .con-lista { position: relative; }
 .form-rotulo .lista-personas { position: absolute; z-index: 5; top: 100%; left: 0; min-width: 100%; width: max-content;
-  max-width: 260px; max-height: 190px; overflow-y: auto; margin: 2px 0 0; padding: 2px 0; list-style: none; background: #fff;
-  border: 1px solid var(--borde); border-radius: 4px; box-shadow: 0 4px 12px rgba(17, 24, 39, 0.18); }
+  max-width: 260px; max-height: 190px; overflow-y: auto; margin: 2px 0 0; padding: 2px 0; list-style: none; background: var(--panel);
+  border: 1px solid var(--borde); border-radius: 4px; box-shadow: 0 4px 12px var(--sombra-suave); }
 .form-rotulo .lista-personas li { padding: 4px 8px; cursor: pointer; }
-.form-rotulo .lista-personas li:hover, .form-rotulo .lista-personas li.marcada { background: #dbeafe; }
+.form-rotulo .lista-personas li:hover, .form-rotulo .lista-personas li.marcada { background: var(--seleccion-claro); }
 .dialogo-rotulo { width: min(820px, 94vw); max-height: 92vh; overflow-y: auto; border: 1px solid var(--borde);
   border-radius: 6px; padding: 12px 16px; color: var(--texto); }
-.dialogo-rotulo::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-rotulo::backdrop { background: var(--velo); }
 .dialogo-rotulo h3 { margin: 0 0 8px; font-size: 15px; }
 .dialogo-rotulo .medida { font-size: 12px; color: var(--suave); }
-.dialogo-rotulo .aviso-matricula { color: #92400e; font-size: 12px; }
+.dialogo-rotulo .aviso-matricula { color: var(--aviso-texto); font-size: 12px; }
 .dialogo-rotulo .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .dialogo-rotulo .aviso-firmas { display: block; margin: 8px 0; padding: 6px 10px; border-left: 4px solid var(--aviso);
-  background: #fffbeb; }
+  background: var(--aviso-fondo); }
 
 /* Tablas de Excel (T3): en la hoja y el cuadro «Agregar tabla». */
-.detalle.tabla .pagina { stroke: #0f766e; stroke-width: 1.5; fill: none; }
-.detalle.tabla .etiqueta { fill: #0f766e; }
-.detalle.tabla .fondo-tabla { fill: rgba(15, 118, 110, 0.06); }
+.detalle.tabla .pagina { stroke: var(--tabla); stroke-width: 1.5; fill: none; }
+.detalle.tabla .etiqueta { fill: var(--tabla); }
+.detalle.tabla .fondo-tabla { fill: var(--tabla-velo); }
 .dialogo-tabla { width: min(1200px, 96vw); height: 88vh; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 6px;
   box-sizing: border-box; }
 .dialogo-tabla[open] { display: flex; flex-direction: column; }
-.dialogo-tabla::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-tabla::backdrop { background: var(--velo); }
 .dialogo-tabla .cabeza-tabla { display: flex; justify-content: space-between; align-items: center; }
 .dialogo-tabla .cabeza-tabla h3 { margin: 0; font-size: 15px; }
 .dialogo-tabla .cuerpo-tabla { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; gap: 12px; margin-top: 8px; }
@@ -438,86 +604,86 @@ main { flex: 1; display: flex; min-height: 0; }
 .dialogo-tabla .lista-tablas ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--borde); flex: 1; }
 .dialogo-tabla .lista-tablas li button { width: 100%; text-align: left; border: 0; background: none; padding: 4px 6px; font-size: 12px;
   cursor: pointer; overflow-wrap: anywhere; }
-.dialogo-tabla .lista-tablas li.sel button, .dialogo-tabla .lista-tablas li button:hover { background: #dbeafe; }
+.dialogo-tabla .lista-tablas li.sel button, .dialogo-tabla .lista-tablas li button:hover { background: var(--seleccion-claro); }
 .dialogo-tabla .detalle-tabla { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
 .dialogo-tabla .detalle-tabla .fila { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.dialogo-tabla .vista-tabla { border: 1px solid var(--borde); background: #f8fafc; overflow: auto; max-height: 220px; }
+.dialogo-tabla .vista-tabla { border: 1px solid var(--borde); background: var(--fondo-suave); overflow: auto; max-height: 220px; }
 .dialogo-tabla .vista-tabla img { max-width: 100%; max-height: 210px; display: block; }
 /* La hoja de Excel para elegir el rango: letras arriba y números a la izquierda, fijos al desplazar. */
 .dialogo-tabla .hoja-excel { border: 1px solid var(--borde); overflow: auto; flex: 0 0 auto; max-height: 46vh; min-height: 140px;
-  background: #fff; user-select: none; }
+  background: var(--panel); user-select: none; }
 .dialogo-tabla .lienzo-excel { position: relative; }
-.dialogo-tabla .enc-columnas { position: sticky; top: 0; z-index: 2; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; }
-.dialogo-tabla .esquina-excel { position: sticky; left: 0; width: 34px; height: 100%; background: #e2e8f0; z-index: 3; }
-.dialogo-tabla .enc-columnas .enc { position: absolute; top: 0; height: 100%; border-right: 1px solid #cbd5e1; font-size: 11px;
-  text-align: center; line-height: 20px; color: #334155; overflow: hidden; box-sizing: border-box; }
+.dialogo-tabla .enc-columnas { position: sticky; top: 0; z-index: 2; background: var(--excel-encabezado); border-bottom: 1px solid var(--excel-linea); }
+.dialogo-tabla .esquina-excel { position: sticky; left: 0; width: 34px; height: 100%; background: var(--excel-esquina); z-index: 3; }
+.dialogo-tabla .enc-columnas .enc { position: absolute; top: 0; height: 100%; border-right: 1px solid var(--excel-linea); font-size: 11px;
+  text-align: center; line-height: 20px; color: var(--excel-texto); overflow: hidden; box-sizing: border-box; }
 .dialogo-tabla .cuerpo-excel { display: flex; }
-.dialogo-tabla .enc-filas { position: sticky; left: 0; z-index: 1; width: 34px; flex: none; background: #f1f5f9;
-  border-right: 1px solid #cbd5e1; }
-.dialogo-tabla .enc-filas .enc { position: absolute; left: 0; width: 100%; border-bottom: 1px solid #cbd5e1; font-size: 11px;
-  display: flex; align-items: center; justify-content: center; color: #334155; overflow: hidden; box-sizing: border-box; }
-.dialogo-tabla .enc.sel { background: #bbf7d0; color: #14532d; font-weight: 600; }
-.dialogo-tabla .enc.oculta { background: #334155; border: 0; }
+.dialogo-tabla .enc-filas { position: sticky; left: 0; z-index: 1; width: 34px; flex: none; background: var(--excel-encabezado);
+  border-right: 1px solid var(--excel-linea); }
+.dialogo-tabla .enc-filas .enc { position: absolute; left: 0; width: 100%; border-bottom: 1px solid var(--excel-linea); font-size: 11px;
+  display: flex; align-items: center; justify-content: center; color: var(--excel-texto); overflow: hidden; box-sizing: border-box; }
+.dialogo-tabla .enc.sel { background: var(--ok-borde); color: var(--ok-texto); font-weight: 600; }
+.dialogo-tabla .enc.oculta { background: var(--excel-texto); border: 0; }
 .dialogo-tabla .area-excel { position: relative; flex: none; }
 .dialogo-tabla .area-excel img { display: block; }
 .dialogo-tabla .seleccion-excel { position: absolute; left: 0; top: 0; cursor: cell; touch-action: none; }
-.dialogo-tabla .seleccion-excel .recuadro { fill: rgba(22, 163, 74, 0.12); stroke: #16a34a; stroke-width: 2.5; }
-.dialogo-tabla .seleccion-excel .oculta { stroke: #334155; stroke-width: 3; }
-.dialogo-tabla #rango-tabla.invalido { border-color: #b91c1c; background: #fef2f2; }
-.dialogo-tabla .nota-rango { font-size: 12px; color: #b45309; }
+.dialogo-tabla .seleccion-excel .recuadro { fill: var(--ok-velo); stroke: var(--ok); stroke-width: 2.5; }
+.dialogo-tabla .seleccion-excel .oculta { stroke: var(--excel-texto); stroke-width: 3; }
+.dialogo-tabla #rango-tabla.invalido { border-color: var(--error-texto); background: var(--error-fondo); }
+.dialogo-tabla .nota-rango { font-size: 12px; color: var(--aviso-texto-fuerte); }
 .dialogo-tabla .ficha-tabla { display: flex; flex-direction: column; gap: 4px; }
-.dialogo-tabla .aviso-tabla { font-size: 12px; color: #92400e; }
-.dialogo-tabla .error-tabla { color: #b91c1c; }
+.dialogo-tabla .aviso-tabla { font-size: 12px; color: var(--aviso-texto); }
+.dialogo-tabla .error-tabla { color: var(--error-texto); }
 #propiedades .archivo-tabla { overflow-wrap: anywhere; }
 
 /* «Sacar convención de la hoja»: cruz como Impr Pant, el rectángulo con su medida y el cuadro con la vista
    previa dentro del contorno de la casilla. */
 svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .captura-hoja { pointer-events: none; }
-.captura-hoja rect { fill: rgba(37, 99, 235, 0.08); stroke: #2563eb; }
-.captura-hoja text { fill: #1e40af; font-family: system-ui, sans-serif; font-weight: 600; paint-order: stroke;
-  stroke: #fff; stroke-width: 3px; }
+.captura-hoja rect { fill: var(--seleccion-velo); stroke: var(--seleccion-medio); }
+.captura-hoja text { fill: var(--seleccion-texto); font-family: var(--letra); font-weight: 600; paint-order: stroke;
+  stroke: var(--panel); stroke-width: 3px; }
 .sacar-convencion { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
-#btn-sacar-convencion[aria-pressed="true"] { background: #dbeafe; border-color: #2563eb; }
+#btn-sacar-convencion[aria-pressed="true"] { background: var(--seleccion-claro); border-color: var(--seleccion-medio); }
 .dialogo-simbolo .avisos-simbolo { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
 .dialogo-simbolo { width: min(640px, 96vw); max-height: 90vh; padding: 10px 12px; border: 1px solid var(--borde);
   border-radius: 6px; box-sizing: border-box; }
-.dialogo-simbolo::backdrop { background: rgba(17, 24, 39, 0.45); }
+.dialogo-simbolo::backdrop { background: var(--velo); }
 .dialogo-simbolo .cabeza-simbolo { display: flex; justify-content: space-between; align-items: center; }
 .dialogo-simbolo .cabeza-simbolo h3 { margin: 0; font-size: 15px; }
 .dialogo-simbolo .cuerpo-simbolo { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .dialogo-simbolo .fila { display: flex; gap: 6px; align-items: center; }
 .dialogo-simbolo .fila label { width: 90px; }
 .dialogo-simbolo .fila input { flex: 1; }
-.dialogo-simbolo .casilla-simbolo { display: flex; align-items: center; justify-content: center; border: 1px dashed #64748b;
-  background: #fff; align-self: flex-start; }
+.dialogo-simbolo .casilla-simbolo { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--gris-trazo);
+  background: var(--panel); align-self: flex-start; }
 .dialogo-simbolo .casilla-simbolo img { display: block; flex: none; }
 .dialogo-simbolo .aviso-simbolo.ilegible { font-weight: 600; }
-.dialogo-simbolo .estado-simbolo { color: #1e40af; }
-.dialogo-simbolo .error-simbolo { color: #b91c1c; white-space: pre-line; }
-.dialogo-simbolo .aviso-simbolo { color: #92400e; }
-.dialogo-simbolo .ok-simbolo { color: #166534; }
-.dialogo-simbolo .biblioteca-prueba { color: #92400e; font-weight: 600; }
+.dialogo-simbolo .estado-simbolo { color: var(--seleccion-texto); }
+.dialogo-simbolo .error-simbolo { color: var(--error-texto); white-space: pre-line; }
+.dialogo-simbolo .aviso-simbolo { color: var(--aviso-texto); }
+.dialogo-simbolo .ok-simbolo { color: var(--ok-texto); }
+.dialogo-simbolo .biblioteca-prueba { color: var(--aviso-texto); font-weight: 600; }
 
 /* Cuadro de título de cada detalle: marco negro con fondo blanco, como en el PDF. Sin marco, una
    caja invisible para poder arrastrarlo. El que NO sale en el PDF, en rojo punteado. */
 .titulo-detalle { cursor: move; }
-.titulo-detalle .titulo-marco { fill: #fff; stroke: #000; }
+.titulo-detalle .titulo-marco { fill: var(--pdf-blanco); stroke: var(--pdf-negro); }
 .titulo-detalle .titulo-sin-marco { fill: transparent; stroke: none; }
 .titulo-detalle:hover .titulo-sin-marco,
-.titulo-detalle.sel .titulo-sin-marco { stroke: #2563eb; stroke-dasharray: 1 0.6; }
-.titulo-detalle.sel .titulo-marco { stroke: #2563eb; }
-.titulo-detalle.no-dibujado rect { fill: rgba(220, 38, 38, 0.08); stroke: #dc2626; stroke-dasharray: 1 0.6; }
+.titulo-detalle.sel .titulo-sin-marco { stroke: var(--seleccion-medio); stroke-dasharray: 1 0.6; }
+.titulo-detalle.sel .titulo-marco { stroke: var(--seleccion-medio); }
+.titulo-detalle.no-dibujado rect { fill: var(--error-velo); stroke: var(--muy-fuerte); stroke-dasharray: 1 0.6; }
 .casillas-titulo { margin-top: 4px; }
 .casillas-titulo .fila-titulo { display: flex; gap: 6px; align-items: center; margin: 4px 0; width: 100%; box-sizing: border-box; }
 .casillas-titulo .fila-titulo input { flex: 1; min-width: 0; }
 .casillas-titulo button { margin: 2px 0 4px; }
 /* Ventana de un detalle (versión 10, R2): el recuadro fijo; seleccionada, el contorno de la página
    del paquete (girada) y la manija redonda para girar el dibujo. */
-.detalle .pagina-girada { fill: none; stroke: #0ea5e9; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none;
+.detalle .pagina-girada { fill: none; stroke: var(--recuadro-dibujo); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none;
   vector-effect: non-scaling-stroke; }
-.detalle .manija-giro { fill: #fff; stroke: var(--acento); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
-.detalle .manija-giro-linea { stroke: var(--acento); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none;
+.detalle .manija-giro { fill: var(--panel); stroke: var(--seleccion); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
+.detalle .manija-giro-linea { stroke: var(--seleccion); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none;
   vector-effect: non-scaling-stroke; }
 #hoja.vista-limpia .detalle .pagina-girada,
 #hoja.vista-limpia .detalle .manija-giro,
@@ -530,5 +696,272 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .rosa8 { cursor: move; }
 .rosa8 .caja-rosa8 { fill: transparent; stroke: none; }
 .rosa8.aviso .caja-rosa8, .rosa8.fuerte .caja-rosa8, .rosa8.muy_fuerte .caja-rosa8, .rosa8.sel .caja-rosa8 { stroke-dasharray: 4 3; }
-.rosa8 .trazo-rosa8 { fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; }
-.rosa8 .relleno-rosa8 { fill: #000; stroke: none; }
+.rosa8 .trazo-rosa8 { fill: none; stroke: var(--pdf-negro); stroke-linecap: round; stroke-linejoin: round; }
+.rosa8 .relleno-rosa8 { fill: var(--pdf-negro); stroke: none; }
+
+/* ===========================================================================================
+   Fase D1 de la estética: panel izquierdo, hoja, cuadros de diálogo y avisos. Solo aspecto: las reglas de
+   abajo afinan bordes, radios, fondos y sombras de clases que ya existían; no cambian qué se ve ni dónde.
+   =========================================================================================== */
+
+/* Barras de desplazamiento delgadas y suaves en los paneles y los cuadros de diálogo. */
+.panel, dialog { scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
+
+/* Tarjetas de detalle (catálogo, «No caben», rechazados). */
+.tarjeta { background: var(--panel); border: 1px solid var(--borde-suave); border-radius: 12px; padding: 10px; gap: 10px; }
+.tarjeta img { border: 1px solid var(--borde-suave); border-radius: 8px; background: var(--fondo-suave); }
+.tarjeta .nombre { font-weight: 600; }
+.tarjeta .dato { line-height: 1.45; }
+.tarjeta button { border-radius: 8px; border-color: var(--verde); color: var(--verde); background: var(--panel); font-weight: 600; }
+.tarjeta button:hover:not(:disabled) { border-color: var(--verde); background: var(--verde-claro); }
+.tarjeta button:disabled { border-color: var(--borde); color: var(--suave); }
+.tarjeta.deshabilitada { background: var(--fondo-suave); }
+.rechazado { border-radius: 12px; padding: 8px 10px; }
+
+/* Estilo de impresión (CTB y transparencia). */
+.estilo-dxf { background: var(--fondo-suave); border: 1px solid var(--borde-suave); border-radius: 12px; padding: 8px 10px; }
+.estilo-dxf .nombre { font-weight: 600; }
+.estilo-dxf .dato { color: var(--suave); line-height: 1.5; margin-top: 4px; }
+.estilo-dxf select { border: 1px solid var(--borde); border-radius: 8px; padding: 3px 6px; background: var(--panel); }
+
+/* Exportar: tarjeta con un trabajo por bloque. Verde = terminado, rojo = falló, gris = cancelado. */
+.exportar-dxf { border: 1px solid var(--borde-suave); border-radius: 12px; padding: 10px; gap: 6px; }
+.exportar-dxf button { border-radius: 8px; }
+.trabajo-exportar { border: 1px solid var(--borde-suave); border-radius: 10px; padding: 6px 8px; background: var(--panel);
+  display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.trabajo-exportar > button { align-self: flex-start; }
+.trabajo-exportar .dato { color: var(--suave); }
+.trabajo-exportar.terminada { border-color: var(--ok-borde); background: var(--ok-fondo); }
+.trabajo-exportar.terminada .dato { color: var(--ok-texto); }
+.trabajo-exportar.fallida { border-color: var(--error-borde); background: var(--error-fondo); }
+.trabajo-exportar.fallida .dato { color: var(--error-oscuro); }
+.trabajo-exportar.cancelada { border-color: var(--borde); background: var(--fondo-gris); }
+/* «Detener a la fuerza»: rojo y apartado a la derecha de «Cancelar todo». */
+.exportar-dxf .botones { align-items: center; }
+.exportar-dxf .botones button.peligro { margin-left: auto; }
+.exportar-dxf button.peligro:hover:not(:disabled) { background: var(--error-fondo); }
+/* Barra de avance azul con esquinas redondeadas. Solo la que tiene valor: la de «en cola» (sin valor) sigue con
+   la animación del navegador. */
+.panel.izquierda progress[value], .dialogo-bloque progress[value] {
+  -webkit-appearance: none; appearance: none; height: 8px; border: none; border-radius: 4px;
+  background: var(--seleccion-claro); overflow: hidden; }
+.panel.izquierda progress[value]::-webkit-progress-bar, .dialogo-bloque progress[value]::-webkit-progress-bar {
+  background: var(--seleccion-claro); border-radius: 4px; }
+.panel.izquierda progress[value]::-webkit-progress-value, .dialogo-bloque progress[value]::-webkit-progress-value {
+  background: var(--seleccion-medio); border-radius: 4px; }
+
+/* Carpeta del DXF, bloques, avisos y errores del panel. */
+.carpeta-dxf { border-color: var(--borde-suave); border-radius: 12px; padding: 8px 10px; }
+.bloque-dxf { border-color: var(--borde-suave); border-radius: 10px; padding: 6px 8px; }
+.bloque-dxf button, .carpeta-dxf button, .aviso-dxf button, .error-dxf button { border-radius: 8px; }
+.miniatura-dxf { border-color: var(--borde-suave); border-radius: 8px; background: var(--fondo-suave); }
+.aviso-dxf, .error-dxf { border-radius: 10px; padding: 8px 10px; line-height: 1.45; }
+.aviso-dxf { color: var(--aviso-texto); }
+.error-dxf { color: var(--error-oscuro); }
+.preparacion-dxf { border-radius: 10px; }
+.detalle-error pre { border-color: var(--borde-suave); border-radius: 6px; }
+
+/* La hoja: sombra suave sobre la zona del plano (el rectángulo blanco de la hoja es el primero del SVG).
+   Recuadros, manijas y colores del PDF no cambian. */
+#hoja > rect:first-of-type { filter: drop-shadow(0 1px 4px var(--sombra-suave)); }
+
+/* Cuadros de diálogo: radio, sombra, títulos en seminegrita, botones y campos con borde suave. El botón
+   principal (clase «principal») ya es verde ERCO con texto blanco. */
+.dialogo-tabla, .dialogo-bloque, .dialogo-firma, .dialogo-rotulo, .dialogo-simbolo {
+  border: 1px solid var(--borde-suave); border-radius: 14px; box-shadow: 0 18px 48px var(--sombra); background: var(--panel); }
+.dialogo-tabla h3, .dialogo-bloque h3, .dialogo-firma h3, .dialogo-rotulo h3, .dialogo-simbolo h3 { font-weight: 600; }
+.dialogo-tabla button, .dialogo-bloque button, .dialogo-firma button, .dialogo-rotulo button, .dialogo-simbolo button {
+  border-radius: 8px; }
+.dialogo-tabla :is(input[type="text"], input[type="search"], input:not([type]), select),
+.dialogo-bloque :is(input[type="text"], input[type="search"], input:not([type]), select),
+.dialogo-firma :is(input[type="text"], input[type="search"], input:not([type]), select),
+.dialogo-rotulo :is(input[type="text"], input[type="search"], input:not([type]), select),
+.dialogo-simbolo :is(input[type="text"], input[type="search"], input:not([type]), select) {
+  border: 1px solid var(--borde); border-radius: 8px; padding: 4px 8px; background: var(--panel); }
+.dialogo-tabla #rango-tabla.invalido, .dialogo-firma .campo input.invalido { border-color: var(--muy-fuerte); background: var(--error-fondo); }
+/* «Agregar tabla (Excel)»: la lista filtrable y la vista. */
+.dialogo-tabla .lista-tablas ul { border-color: var(--borde-suave); border-radius: 10px; }
+.dialogo-tabla .lista-tablas li button { border-radius: 0; }
+.dialogo-tabla .vista-tabla, .dialogo-tabla .hoja-excel { border-color: var(--borde-suave); border-radius: 8px; }
+.dialogo-bloque .vista-bloque { border-color: var(--borde-suave); border-radius: 10px; }
+.dialogo-bloque .mensaje-escala, .dialogo-rotulo .aviso-firmas, .dialogo-firma .privacidad { border-radius: 0 8px 8px 0; }
+
+/* Avisos temporales (toasts): verde ERCO si salió bien, rojo si falló. */
+.mensaje { border-radius: 10px; box-shadow: 0 10px 28px var(--sombra); }
+.mensaje.ok { background: var(--verde); }
+.mensaje.error { background: var(--error-texto); }
+
+/* ===========================================================================================
+   Fase D2 de la estética: panel derecho (Selección, Rótulo, Rosas, Ortofoto, En el plano, Advertencias).
+   Solo aspecto: radios, bordes, fondos y espacios de clases que ya existían. Los colores de estado (rojo,
+   ámbar, verde, azul de selección) se conservan; las clases de estado (.invalido, .calculado, .repetida,
+   .reducido) siguen ganando porque son más específicas que las reglas de campos de abajo.
+   =========================================================================================== */
+
+/* Títulos de cada parte: versalitas espaciadas en gris. */
+.panel.derecha h2 { font-size: 11px; font-weight: 600; letter-spacing: .08em; margin: 18px 0 8px; }
+.panel.derecha h2:first-child { margin-top: 10px; }
+.propiedades .subtitulo { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--suave); margin: 12px 0 4px; }
+
+/* Nada se sale de lado: los textos largos (nombres de bloque, rutas, rangos) parten la línea dentro del panel. */
+.panel.derecha :is(.medida, .ayuda, .nota-detalle, .vineta, .aviso-ortofoto, .ficha-ortofoto, li) { overflow-wrap: anywhere; }
+.propiedades .fila > :is(.medida, span, strong) { min-width: 0; }
+
+/* Selección: el nombre del objeto arriba, en grande; su descripción («· detalle · 1:N») sigue a su lado
+   si cabe y, si no, pasa entera al renglón de abajo en vez de partirse en pedazos. */
+#propiedades > .fila:first-child { flex-wrap: wrap; column-gap: 6px; row-gap: 0; margin: 2px 0 8px; }
+#propiedades > .fila:first-child > strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Campos: borde suave y radio. Mismo relleno de lado que antes, para que las filas que hoy caben sigan
+   cabiendo en un renglón. */
+.propiedades input { border-radius: 9px; padding: 4px 6px; background: var(--panel); }
+.propiedades select { border: 1px solid var(--borde); border-radius: 9px; padding: 3px 6px; background: var(--panel); }
+.form-rotulo input, .form-rotulo textarea, .form-rotulo select { border-radius: 9px; padding: 4px 6px; }
+.campo-sistema select, .campo-sistema input { border: 1px solid var(--borde); border-radius: 9px; padding: 3px 6px; background: var(--panel); }
+.panel.derecha :is(input, select, textarea):focus-visible { outline: 2px solid var(--verde); outline-offset: 0; }
+/* Casillas, opciones y la barra de opacidad en verde ERCO, alineadas con su texto. */
+.panel.derecha :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--verde); }
+.panel.derecha input[type="checkbox"] { margin: 0; vertical-align: middle; }
+.propiedades .casilla, .casilla-ortofoto { align-items: center; gap: 8px; }
+
+/* Botones: borde suave y radio 8. «Quitar» (siempre el último de la fila de acciones de Selección y Rosas)
+   en el rojo de siempre con borde rojo suave. Una fila de un solo botón («Ajustar recuadro») no cuenta. */
+.panel.derecha button { border-radius: 8px; }
+.propiedades .botones { gap: 6px; margin-top: 10px; }
+#propiedades > .botones > button:last-child:not(:only-child) { color: var(--peligro-texto); border-color: var(--peligro-borde); }
+#propiedades > .botones > button:last-child:not(:only-child):hover:not(:disabled) {
+  border-color: var(--peligro-texto); background: var(--error-fondo); }
+/* «Quitar ortofoto del proyecto» y «Quitar imagen de localización»: el mismo rojo suave que «Quitar». */
+#btn-quitar-ortofoto, #btn-quitar-localizacion { color: var(--peligro-texto); border-color: var(--peligro-borde); }
+#btn-quitar-ortofoto:hover:not(:disabled), #btn-quitar-localizacion:hover:not(:disabled) {
+  border-color: var(--peligro-texto); background: var(--error-fondo); }
+#propiedades .ajuste-recuadro { border-radius: 10px; padding: 8px 10px; }
+
+/* Rótulo: cada sección es un renglón con borde y radio; la flecha de plegar es discreta y gira al abrir. */
+.panel.derecha details.seccion { border: 1px solid var(--borde-suave); border-radius: 10px; padding: 0 10px;
+  margin: 6px 0; background: var(--panel); }
+.panel.derecha details.seccion > summary { list-style: none; display: flex; align-items: center; gap: 8px;
+  padding: 8px 0; font-weight: 600; cursor: pointer; }
+.panel.derecha details.seccion > summary::-webkit-details-marker { display: none; }
+.panel.derecha details.seccion > summary::before { content: "\203A"; flex: none; width: 10px; text-align: center;
+  font-size: 15px; line-height: 1; color: var(--gris-medio); transition: transform .15s; }
+.panel.derecha details.seccion[open] > summary::before { transform: rotate(90deg); }
+.panel.derecha details.seccion > summary:hover::before { color: var(--verde); }
+.panel.derecha details.seccion[open] > summary { border-bottom: 1px solid var(--borde-suave); margin-bottom: 4px; }
+.panel.derecha details.seccion[open] { padding-bottom: 6px; }
+/* Secciones dentro de otra (Notas típicas, Notas del plano, Símbolos disponibles…): un poco más claras. */
+.panel.derecha details.seccion details.seccion { background: var(--fondo-suave); border-radius: 8px; }
+.panel.derecha details.seccion details.seccion > summary { font-size: 12px; padding: 6px 0; }
+.form-rotulo .grupo-notas > summary { cursor: pointer; padding: 2px 0; }
+
+/* Revisiones y firmas: cada renglón de la tabla como tarjeta suave; notas y convenciones del plano con
+   separador suave. */
+.form-rotulo .tarjeta-tabla { border: 1px solid var(--borde-suave); border-radius: 10px; padding: 6px 8px;
+  margin: 6px 0; background: var(--fondo-suave); }
+.form-rotulo .nota-plano, .form-rotulo .convencion-plano { border-top: 1px solid var(--borde-suave); }
+.form-rotulo .de-archivos { border-radius: 8px; padding: 6px 8px; }
+.form-rotulo .miniatura-simbolo { border-radius: 6px; }
+.form-rotulo .lista-personas { border-color: var(--borde-suave); border-radius: 8px; padding: 4px 0;
+  box-shadow: 0 8px 20px var(--sombra-suave); }
+.form-rotulo .lista-personas li { border-radius: 6px; margin: 0 4px; }
+.form-rotulo .subtitulo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 10px 0 4px; }
+
+/* Avisos (Problemas del rótulo y Advertencias): borde y fondo suaves del color del aviso, con la franja
+   izquierda fuerte. Ámbar = aviso, naranja = fuerte, rojo = error, verde = sin problemas. */
+.panel.derecha .advertencias li { border: 1px solid var(--aviso-borde); border-left: 4px solid var(--aviso);
+  border-radius: 8px; padding: 6px 10px; background: var(--aviso-fondo); line-height: 1.45; }
+.panel.derecha .advertencias li.fuerte { border-color: var(--fuerte-borde); border-left-color: var(--fuerte); background: var(--fuerte-fondo); }
+.panel.derecha .advertencias li:is(.muy_fuerte, .error) { border-color: var(--error-borde); border-left-color: var(--muy-fuerte);
+  background: var(--error-fondo); }
+.panel.derecha .advertencias li.aviso { border-color: var(--aviso-borde); border-left-color: var(--aviso); background: var(--aviso-fondo); }
+.panel.derecha .advertencias li.ninguna { border-color: var(--ok-borde); border-left-color: var(--ok); background: var(--ok-fondo);
+  color: var(--ok-texto); }
+
+/* Ortofoto y localización: fichas y avisos con radio y aire. */
+.ficha-ortofoto { border-color: var(--borde-suave); border-radius: 10px; padding: 8px 10px; line-height: 1.5; }
+.aviso-ortofoto { border-radius: 10px; padding: 8px 10px; line-height: 1.45; }
+.aviso-ortofoto button { margin-top: 6px; }
+.aviso-ortofoto-seleccion { border-radius: 8px; padding: 6px 10px; }
+.ortofoto-hoja { border: 1px solid var(--borde-suave); border-left: 3px solid var(--seleccion-medio);
+  border-radius: 0 10px 10px 0; padding: 6px 10px; }
+.subtitulo-ortofoto { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+
+/* En el plano: renglones con algo de aire; el elegido sigue en azul, ahora con fondo azul claro. */
+.lista-plano li { padding: 3px 8px; border-radius: 6px; }
+.lista-plano li:hover { background: var(--fondo-suave); }
+.lista-plano li.sel { background: var(--seleccion-fondo); }
+
+/* Fase E1: buscador de «Detalles disponibles». Campo con borde suave, radio 9 y fondo suave; la «×» dentro, a
+   la derecha; el contador «N de M» pequeño debajo. Las tarjetas que no coinciden llevan hidden. */
+.buscar-detalles { position: relative; }
+/* Pegajoso dentro de .zona-catalogo (el que desplaza es aside.panel.izquierda): arriba del panel mientras se
+   recorre la lista; al llegar a «No caben» se va con ella. Fondo blanco a todo el ancho del panel (los 12 px de
+   relleno a cada lado) para que las tarjetas pasen por debajo sin asomarse. */
+.zona-catalogo { margin-top: 6px; }
+.buscador-fijo { position: sticky; top: -8px; z-index: 2; margin: 0 -12px 6px; padding: 8px 12px 4px; background: var(--panel); }
+.buscar-detalles input { width: 100%; box-sizing: border-box; padding: 6px 30px 6px 10px; border: 1px solid var(--borde);
+  border-radius: 9px; background: var(--fondo-suave); color: var(--texto); }
+.buscar-detalles input::placeholder { color: var(--suave); }
+.buscar-detalles input:focus-visible { outline: 2px solid var(--verde); outline-offset: 0; background: var(--panel); }
+.buscar-detalles button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px;
+  padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--suave); font-size: 16px; line-height: 1; }
+.buscar-detalles button:hover:not(:disabled) { background: var(--fondo-gris); color: var(--texto); }
+.contador-busqueda { font-size: 11px; color: var(--suave); margin: 4px 0 0 2px; font-variant-numeric: tabular-nums; }
+#sin-coincidencias { margin: 6px 2px; }
+
+/* Fase E2a: barra negra compacta para ventanas angostas o zoom alto del navegador. Mismos elementos y en el mismo
+   orden; solo menos relleno y espacio, letra de 12 px, sin separadores y «Cursor» más angosto (justo lo que mide
+   «Cursor: X 841,00  Y 594,00 mm», para que la barra no salte al mover el mouse). Por encima del corte la barra se ve
+   igual que antes. Corte (fase E2b, sin el zoom en la barra): la barra normal cabe en un renglón hasta 1216 px, o
+   1308 px con «Cargar DXF»; por debajo de 1308 se compacta y cabe hasta 1080 px (1164 con «Cargar DXF»). */
+@media (max-width: 1307px) {
+  .barra { padding: 6px 10px; gap: 6px; min-height: 52px; }
+  .barra .grupo-barra { gap: 4px; }
+  .barra .titulo { font-size: 14px; gap: 8px; }
+  .barra button { padding: 5px 8px; font-size: 12px; }
+  .barra select { padding: 4px; font-size: 12px; }
+  .barra label { font-size: 12px; }
+  .barra .separador { display: none; }
+  .barra .lectura { font-size: 12px; min-width: 170px; }
+}
+
+/* Fase E2b: el zoom (−, +, Ajustar, Vista limpia) y el «Paso» bajan a la fila de las pestañas, a la derecha y FUERA
+   del <nav> (lo llena el JS). La fila lleva el borde y el fondo; las pestañas usan el ancho que queda y se desplazan
+   de lado como antes, con ◀ ▶ Duplicar Borrar pegados a su borde derecho. */
+.fila-abajo { flex: none; display: flex; align-items: stretch; min-height: 44px; background: var(--panel);
+  border-top: 1px solid var(--borde-suave); }
+.fila-abajo > .pestanas { flex: 1 1 auto; min-width: 0; border-top: none; }
+.zoom-abajo { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 12px;
+  border-left: 1px solid var(--borde-suave); background: var(--panel); }
+.zoom-abajo button { padding: 3px 10px; border-color: var(--borde-suave); border-radius: 8px; font-size: 0.85em; }
+.zoom-abajo #btn-alejar, .zoom-abajo #btn-acercar { min-width: 30px; padding: 3px 0; }
+.zoom-abajo button[aria-pressed="true"] { border-color: var(--acento); }
+.zoom-abajo label { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: 12px; color: var(--suave);
+  white-space: nowrap; }
+.zoom-abajo select { padding: 3px 4px; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel);
+  color: var(--texto); font-size: 12px; }
+.zoom-abajo .paso select { margin-left: 0; }
+.zoom-abajo :is(button, select):focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
+
+/* Fase E2c: pestañas «Selección» y «Rótulo» del panel derecho. Control segmentado fijo arriba al desplazar (el que
+   desplaza es el <aside>, con 8 px de relleno arriba: top -8px y margen -8px, como el buscador, para que no se asome
+   nada por encima). La pestaña inactiva (.oculta) se oculta SIN display:none: invisible, sin alto y sin recibir
+   clics ni foco, pero con su ancho, así las cajas de texto que crecen solas se miden bien con la pestaña cerrada. */
+.pestanas-panel-fijas { position: sticky; top: -8px; z-index: 3; margin: -8px -12px 0; padding: 8px 12px 6px;
+  background: var(--panel); }
+/* Lo que el navegador lleva a la vista (foco con Tab, scrollIntoView) queda debajo de las pestañas fijas, no tapado. */
+.panel.derecha { scroll-padding-top: 56px; }
+.pestanas-panel { display: flex; gap: 4px; padding: 4px; background: var(--fondo-suave); border: 1px solid var(--borde-suave);
+  border-radius: 10px; }
+.panel.derecha .pestanas-panel [role="tab"] { flex: 1 1 0; padding: 6px 10px; border: none; border-radius: 8px; background: transparent;
+  color: var(--suave); font-size: 13px; font-weight: 500; cursor: pointer; }
+.panel.derecha .pestanas-panel [role="tab"]:hover { color: var(--texto); }
+.panel.derecha .pestanas-panel [role="tab"][aria-selected="true"] { background: var(--panel); color: var(--texto); font-weight: 600;
+  box-shadow: 0 1px 3px var(--sombra-suave); }
+.panel.derecha .pestanas-panel [role="tab"]:focus-visible { outline: 2px solid var(--verde); outline-offset: 1px; }
+.seccion-pestana.oculta { visibility: hidden; height: 0; overflow: hidden; }
+/* Etapa 2: cuántas advertencias hay, en la pestaña «Selección» (mismo aspecto que el contador de las pestañas de hoja). */
+.panel.derecha .pestanas-panel [role="tab"][data-avisos]::after { content: attr(data-avisos); display: inline-block; margin-left: 6px;
+  padding: 0 6px; border: 1px solid var(--aviso-borde); border-radius: 9px; background: var(--aviso-fondo);
+  color: var(--aviso-texto-fuerte); font-size: 0.8em; font-weight: 600; line-height: 1.5; }

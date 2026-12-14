@@ -53,6 +53,14 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Deshacer | Ctrl+Z / Ctrl+Y (o Ctrl+Shift+Z) en el editor, 100 pasos | c45c55d |
 | Símbolo de un DXF (etapa 1) | `recortar-simbolo`: una región de un DXF como símbolo de convenciones (vector, a la casilla) | 9fb7a33 |
 | Sacar convención de la hoja | Botón en Convenciones: un rectángulo sobre la hoja armada se guarda como símbolo (literal, vector); reemplaza a «Recortar símbolo…» del editor | sin commit (2026-12-10) |
+| Estética A | Editor: paleta ERCO y tipografía, solo `editor.css` (colores en variables; selección sigue azul). Siguen B (barra y logo), C (pestañas abajo) y D (paneles); la suite completa queda pendiente antes del push | commit «Editor: paleta ERCO y tipografía (fase A, solo estilo)» |
+| Estética B | Barra superior negra con logo (embebido en el CSS), botones agrupados, interruptor de vista previa y pie negro; `editor.css` y contenedores en `editor.html` (sin JS) | commit «Editor: barra superior negra con logo y botones agrupados (fase B, solo estilo)» |
+| Estética C | Pestañas de hoja abajo, sobre el pie (se movió el `<nav>`); con muchas hojas se desplazan y los botones de la derecha quedan fijos | commit «Editor: pestañas de hoja abajo, sobre el pie (fase C, solo estilo)» |
+| Estética D1 | Tarjetas, «Estilo de impresión», «Exportar», avisos del DXF, cuadros de diálogo, toasts y sombra de la hoja; solo `editor.css`. Falta D2 (panel derecho) | commit «Editor: tarjetas, exportar, diálogos, avisos y sombra de la hoja (fase D1, solo estilo)» |
+| Estética D2 | Panel derecho: Selección, secciones del rótulo, firmas, ortofoto, «En el plano» y avisos; «Quitar» en rojo; sin barra de lado con textos largos; solo `editor.css`. Pendientes con JS: píldora «Cabe» y clase de «Quitar» | commit «Editor: panel derecho, rótulo, ortofoto y avisos (fase D2, solo estilo)» |
+| Buscador E1 | «Buscar bloque…» encima de la lista de «Detalles disponibles» (pegajoso): filtra por nombre sin tildes ni mayúsculas, con varias palabras; «N de M», «Ningún detalle coincide», Esc y «×». No se guarda en el plano. `editor_buscar.js` (un `<script>` más) con un MutationObserver sobre `#catalogo` | commit «Editor: buscador de detalles en el panel izquierdo (fase E1)» |
+| Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
+| Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
 ## Microsoft Graph / SharePoint — subfase 1: inicio de sesión y lectura (2026-12-11, sin commit)
 
@@ -457,6 +465,14 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 
 ## Pendientes
 
+- **Scripts de Edge que fallan desde antes de E2c (no son errores del editor).** `verificar_personas` está
+  desactualizado: la sección «Firmas» arranca cerrada desde el 2026-12-09, y usa `personas.json` y `.estado-persona`,
+  que ya no existen: reescribirlo o retirarlo. `verificar_deshacer` choca con la carpeta de bloques configurada:
+  `componedor.local.json` la pone en la carpeta del proyecto y el script elige de `data/input/bloques` (el editor la
+  rechaza, con razón); se arreglaría en `servidor_ventana_pendiente.py`, que comparten otros scripts.
+- **Títulos repetidos en el panel derecho.** «Selección» y «Rótulo» salen en la pestaña y otra vez como título dentro
+  de su sección: decidir si se quitan.
+- **Logo oficial en SVG.** El de la barra está embebido en el CSS; falta el vectorial oficial.
 - **Versionar algunos scripts de Edge (sin empezar).** Hoy `data/verificacion/*.mjs` (55 scripts y 29 `.py`
   de apoyo) están fuera de git: uno tiene nombres y una matrícula reales (`verificar_personas.mjs`), varios
   nombran proyectos y archivos de ERCO, 32 leen `data/input/` y 4 planos de `editor/`, la ruta de Edge está
@@ -492,7 +508,8 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
    segundo apellido, con cargo en segunda línea como REVISÓ).
 5. **Versionado al subir el repositorio**: qué entra y qué no. Hoy están **fuera de git**
    (`.gitignore`): `plantillas/*.pdf` (rótulo de ERCO), la biblioteca de símbolos
-   `simbolos/*.pdf` (`simbolos/indice.json` sí está versionado), las firmas (`firmas/`, datos
+   `simbolos/` (índice y PDF: es local de cada equipo y empieza vacía; desde 2026-12-11 tampoco
+   `simbolos/indice.json` va a git), las firmas (`firmas/`, datos
    personales), las notas típicas (`notas/`; vuelven a git si se decide), los planos
    (`planos/`), el editor generado (`editor/`), los PDF (`resultados/`) y todo `data/`. ¿Cuáles
    deben entrar, y dónde viven los que no (¿SharePoint?, ¿carpeta compartida?)?
