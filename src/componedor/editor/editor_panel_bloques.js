@@ -212,6 +212,11 @@
     }
     boton.textContent = "Agregar bloque";
     boton.disabled = false;
+    await seguir(r);
+  }
+
+  /** El cuadro de un bloque que el servidor está abriendo: {elegido, tarea}. */
+  async function seguir(r) {
     if (!r || !r.tarea) return;
     mostrar(r.elegido);
     const este = abierto = { tarea: r.tarea.id, reloj: null };
@@ -239,7 +244,7 @@
   }
 
   boton.addEventListener("click", agregar);
-  window.EditorPanelBloques = { es, catalogo, abrir, abrirTodos, limites };
+  window.EditorPanelBloques = { es, catalogo, abrir, abrirTodos, limites, seguir };
   if (CARPETA) {
     cliente.estado().then((e) => {
       const listo = !!(e.bloques && e.bloques.disponible);

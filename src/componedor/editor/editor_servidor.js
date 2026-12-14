@@ -122,6 +122,11 @@
       autoguardados: () => pedir("GET", "/api/autoguardados"),
       leerAutoguardado: (base) => pedir("POST", "/api/autoguardado/leer", { base }),
       borrarAutoguardado: (base) => pedir("POST", "/api/autoguardado/borrar", { base }),
+      // SharePoint: «estado» es GET; lo demás, POST (ids de Graph, texto, enlace; nunca rutas).
+      sharepoint: (accion, cuerpo) => (accion === "estado" ? pedir("GET", "/api/sharepoint/estado")
+        : pedir("POST", "/api/sharepoint/" + accion, cuerpo)),
+      descargaSharePoint: (id) => pedir("GET", "/api/sharepoint/descargas/" + encodeURIComponent(id)),
+      cancelarDescarga: (id) => pedir("POST", "/api/sharepoint/descargas/" + encodeURIComponent(id) + "/cancelar"),
       // Símbolo de Convenciones sacado de la hoja: la biblioteca, capturar (sin guardar) y guardar.
       simbolos: () => pedir("GET", "/api/simbolos"),
       capturarSimbolo: (cuerpo) => pedir("POST", "/api/simbolos/hoja", cuerpo),

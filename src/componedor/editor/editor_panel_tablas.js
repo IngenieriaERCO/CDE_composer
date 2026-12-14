@@ -346,7 +346,13 @@
   }
 
   boton.addEventListener("click", () => abrir());
-  window.EditorPanelTablas = { disponible: true, cargarInfo, abrir, estado: () => e };
+  /** El cuadro con ese Excel ya elegido (p. ej. recién traído de SharePoint). */
+  async function abrirArchivo(archivo) {
+    await abrir();
+    await elegir(archivo, null, null);
+  }
+
+  window.EditorPanelTablas = { disponible: true, cargarInfo, abrir, estado: () => e, abrirArchivo };
   // El botón, solo si componedor.json dice dónde están las tablas.
   cliente.estado().then((x) => {
     const si = !!(x.tablas && x.tablas.disponible);

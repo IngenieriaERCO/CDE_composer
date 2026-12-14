@@ -69,3 +69,10 @@ def leer_config_graph(ruta: Path | str) -> ConfigGraph:
     if problemas:
         raise ConfigInvalida("Configuración de SharePoint incorrecta:\n- " + "\n- ".join(problemas))
     return ConfigGraph(cliente, tenant, tuple(permisos))
+
+
+def leer_config_graph_opcional(ruta: Path | str) -> ConfigGraph | None:
+    """Como `leer_config_graph`, pero None si componedor.json no tiene la sección."""
+    if _leer_json(Path(ruta)).get("sharepoint") is None:
+        return None
+    return leer_config_graph(ruta)

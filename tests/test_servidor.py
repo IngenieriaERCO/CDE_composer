@@ -415,7 +415,7 @@ def test_ortofoto_por_http(servidor_ortofoto):
     assert estado == 400 and "proyectado" in r["error"]
     assert pedido(s, "POST", "/api/ortofoto/quitar") == (200, {"quitada": True})
     estado, r = pedido(s, "POST", "/api/ortofoto/previa", cuerpo=cuerpo)
-    assert estado == 409 and "Cargar ortofoto" in r["error"]
+    assert estado == 409 and "Abrir ▸ Ortofoto" in r["error"]
 
 
 def test_las_rutas_de_la_ortofoto_piden_token_y_origen(servidor_ortofoto):

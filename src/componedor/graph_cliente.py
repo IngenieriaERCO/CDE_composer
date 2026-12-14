@@ -12,7 +12,11 @@ GRAPH = "https://graph.microsoft.com/v1.0"
 
 
 class ErrorGraph(Exception):
-    """Graph respondió con error o la URL no se entiende."""
+    """Graph respondió con error o la URL no se entiende. `codigo`: el HTTP, si lo hay."""
+
+    def __init__(self, mensaje: str, codigo: int | None = None):
+        super().__init__(mensaje)
+        self.codigo = codigo
 
 
 @dataclass(frozen=True)
@@ -52,8 +56,18 @@ def interpretar_url(url: str) -> Ubicacion:
 
 
 def _get(token: str, url: str) -> dict:
-    peticion = request.Request(url, headers={"Authorization": f"Bearer {token}",
-                                             "Accept": "application/json"})
+    return _pedir(token, url)
+
+
+def _post(token: str, url: str, cuerpo: dict) -> dict:
+    return _pedir(token, url, json.dumps(cuerpo).encode("utf-8"))
+
+
+def _pedir(token: str, url: str, datos: bytes | None = None, metodo: str | None = None) -> dict:
+    cabeceras = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if datos is not None:
+        cabeceras["Content-Type"] = "application/json"
+    peticion = request.Request(url, data=datos, headers=cabeceras, method=metodo)
     try:
         with request.urlopen(peticion, timeout=30) as respuesta:
             return json.loads(respuesta.read().decode("utf-8"))
@@ -62,7 +76,7 @@ def _get(token: str, url: str) -> dict:
             mensaje = json.loads(e.read().decode("utf-8"))["error"]["message"]
         except (ValueError, KeyError, TypeError):
             mensaje = e.reason
-        raise ErrorGraph(f"Graph respondió {e.code}: {mensaje}") from None
+        raise ErrorGraph(f"Graph respondió {e.code}: {mensaje}", e.code) from None
     except error.URLError as e:
         raise ErrorGraph(f"No se pudo conectar con Microsoft Graph: {e.reason}") from None
 
@@ -106,8 +120,16 @@ def listar_carpeta(token: str, drive_id: str, carpeta: str) -> list[Elemento]:
     else:
         url = f"{GRAPH}/drives/{drive_id}/root/children"
     url += "?$select=name,folder,size&$top=200"
-    return [Elemento(i.get("name", "?"), "folder" in i, i.get("size"))
-            for i in _todas_las_paginas(token, url)]
+    try:
+        items = _todas_las_paginas(token, url)
+    except ErrorGraph as e:
+        if e.codigo != 404 or not carpeta:
+            raise
+        raise ErrorGraph(f"No se puede abrir la carpeta «{carpeta}»: no existe o su cuenta no "
+                         "tiene permiso sobre ella (SharePoint responde 404 en los dos casos). "
+                         "Ábrala en el navegador con la misma cuenta; si tampoco abre, pida "
+                         "acceso al propietario del sitio.", 404) from None
+    return [Elemento(i.get("name", "?"), "folder" in i, i.get("size")) for i in items]
 
 
 def usuario_actual(token: str) -> dict:

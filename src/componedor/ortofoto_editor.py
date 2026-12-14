@@ -132,6 +132,20 @@ class OrtofotoEditor:
             self.recordadas.agregar(ruta)
         return {"elegida": ruta.name, "ortofoto": self.estado()}
 
+    def usar_archivo(self, ruta: Path) -> dict:
+        """Como `elegir`, con un GeoTIFF que ya está en disco (descargado de SharePoint).
+        {"elegida": nombre, "ortofoto": estado}."""
+        try:
+            ruta = validar_ruta(ruta)
+            ficha = leer_cabecera(ruta)
+            huella = firma(ruta)
+        except OrtofotoInvalida as e:
+            raise ErrorOrtofoto(400, str(e)) from None
+        self._usar(ruta, ficha, huella)
+        if self.recordadas is not None:
+            self.recordadas.agregar(ruta)
+        return {"elegida": ruta.name, "ortofoto": self.estado()}
+
     def _usar(self, ruta: Path, ficha: dict, huella: tuple[int, int]) -> None:
         with self._candado:
             self.ruta, self.ficha, self._firma = ruta, ficha, huella
@@ -181,7 +195,7 @@ class OrtofotoEditor:
         """{caja_cad: [x0, y0, x1, y1], mm_por_unidad, crs_dibujo, crs_ortofoto?, px?} →
         {id, url, px, cobertura, caja_cad}."""
         if self.ficha is None:
-            raise ErrorOrtofoto(409, "No hay ortofoto cargada: use «Cargar ortofoto».")
+            raise ErrorOrtofoto(409, "No hay ortofoto cargada: use «Abrir ▸ Ortofoto».")
         if self.cambio_en_disco():
             raise ErrorOrtofoto(409, CAMBIO)
         try:
