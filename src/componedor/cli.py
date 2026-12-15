@@ -35,6 +35,8 @@ from componedor.componer_proyecto import (
     nombre_proyecto,
 )
 from componedor.composicion import hoja_base
+from componedor.candado_componer import CandadoComponer
+from componedor.componer_editor import ComposicionEditor
 from componedor.configuracion import (
     ConfigEditor,
     leer_config_componer,
@@ -861,6 +863,10 @@ def preparar_servidor(args) -> ServidorEditor:
     sharepoint = SharePointEditor(leer_config_graph_opcional(args.config), {
         "bloque": config.carpeta_bloques, "tabla": config.carpeta_tablas,
         "ortofoto": config.paquetes / "ortofotos"})
+    try:  # sin la sección «componer», el editor funciona igual y el botón pide usar Componer.bat
+        componer = leer_config_componer(args.config)
+    except ValueError:
+        componer = None
     app = AplicacionEditor(ruta_html, formato.zonas[ZONA_EDITABLE], exportador, sharepoint=sharepoint,
                            intervalo_cuadricula_m=leer_config_ortofoto(
                                args.config).cuadricula_intervalo_m,
@@ -871,6 +877,14 @@ def preparar_servidor(args) -> ServidorEditor:
                            config_tablas=leer_config_tablas(args.config),
                            simbolos=simbolos_del_servidor(
                                carpeta_simbolos_efectiva(config.simbolos, config.formato), formato))
+    # «Componer PDF»: con los mismos datos que `componer --config` (formato, resultados, símbolos,
+    # margen, ortofoto y tablas): el PDF es el mismo que da Componer.bat.
+    if componer is not None:
+        app.componer = ComposicionEditor(
+            ruta_html.parent, componer.resultados, componer.formato,
+            config_ortofoto=leer_config_ortofoto(args.config),
+            carpeta_simbolos=carpeta_simbolos_efectiva(componer.simbolos, componer.formato),
+            margen_mm=componer.margen_detalle_mm, config_tablas=leer_config_tablas(args.config))
     registro = exportador.trabajo / "servidor.log" if exportador else None
     return ServidorEditor(app, args.puerto, registro=registro)
 
@@ -1167,7 +1181,35 @@ def main(argv: list[str] | None = None) -> int:
                          help="componedor.json con la sección «sharepoint» (por defecto, el de la carpeta).")
 
     args = parser.parse_args(argv)
+    candado = candado_de_componer(args)
+    if candado is False:
+        return 2
+    try:
+        return _ejecutar(args)
+    finally:
+        if candado is not None:
+            candado.soltar()
 
+
+def candado_de_componer(args) -> CandadoComponer | bool | None:
+    """`componer --config`: una composición a la vez en la carpeta de resultados (también contra
+    el botón «Componer PDF» del editor). El candado tomado; False si otro está componiendo (ya
+    se dijo); None si no hace falta (otro subcomando, sin --config o configuración que no se lee:
+    el error lo da `componer`)."""
+    if args.subcomando != "componer" or args.config is None or args.salida is not None:
+        return None  # con --salida y --config, `componer` da el error (sin crear nada)
+    try:
+        resultados = leer_config_componer(args.config).resultados
+    except (OSError, ValueError):
+        return None
+    candado = CandadoComponer(resultados)
+    if not candado.tomar():
+        print(f"Error: {candado.mensaje_ocupado()}", file=sys.stderr)
+        return False
+    return candado
+
+
+def _ejecutar(args) -> int:
     try:
         if args.subcomando == "probar-graph":
             from componedor.graph_prueba import ejecutar_probar_graph

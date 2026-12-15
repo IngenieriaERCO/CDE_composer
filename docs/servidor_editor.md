@@ -117,8 +117,8 @@ En la carpeta `trabajo`:
 - **Origin**: en un POST es obligatorio y debe ser el del propio servidor. Una página abierta
   con `file://` (Origin «null») u otro sitio reciben 403. Si viene `Sec-Fetch-Site`, debe ser
   `same-origin` (o `none` para abrir la página desde la barra de direcciones).
-- POST solo con cuerpo JSON de hasta 64 KB (la copia automática, `POST /api/autoguardado/guardar`,
-  hasta 5 MB porque lleva el plano entero); si pasa, 413 con el tamaño y el límite. Rutas desconocidas: 404. Otros métodos: 405.
+- POST solo con cuerpo JSON de hasta 64 KB (los que llevan el plano entero, hasta 5 MB: la copia
+  automática, «Sacar convención de la hoja», «Guardar» en SharePoint y «Componer PDF»); si pasa, 413 con el tamaño y el límite. Rutas desconocidas: 404. Otros métodos: 405.
 - **Ninguna ruta entrega archivos del disco** salvo el propio `editor.html` y el PNG de una vista
   previa terminada. El PNG se entrega solo si está **dentro de la carpeta de vistas previas del
   trabajador** (`<trabajo>/previews`, comprobado con la ruta resuelta), y también pide el token.
@@ -132,6 +132,14 @@ En la carpeta `trabajo`:
   entrega por su id, con el token.
 - El PNG no se puede pedir con un `<image href>` directo (no lleva la cabecera del token): el
   editor lo baja con `fetch` y lo muestra como `blob:`. Así el token nunca va en una dirección.
+- **«Componer PDF»**: el editor manda el texto del plano, un nombre (se limpia: sin carpetas ni
+  caracteres que Windows no acepta) y el número de hoja; nunca una ruta. La carpeta del PDF es la de
+  `componer.resultados`. «Abrir PDF» / «Abrir carpeta» abren solo el PDF que hizo esa tarea. El plano
+  se escribe un momento en la carpeta del editor (`.componiendo-c-N.json`, para que sus rutas
+  relativas valgan) y se borra al terminar. Lo temporal del PDF va en una carpeta LOCAL,
+  `%LOCALAPPDATA%\Componedor\temporal\` (`componer-c-N-…`, `temporal_local.py`), y se borra al terminar, al fallar o
+  al cancelar; en `resultados/` solo aparece el PDF terminado (`temporal_local.publicar`: renombre en el
+  mismo disco; entre discos, copia a `.<nombre>.pdf.parcial`, `fsync`, tamaño comprobado y renombre).
 - **Firmas**: no cambia nada. El servidor no tiene ninguna ruta hacia `firmas/` y el HTML solo
   trae los nombres de las personas. Las imágenes solo las lee `componer`, para el PDF.
 - Los nombres de bloque vienen del DXF: el editor los escribe siempre como texto, nunca como
@@ -396,6 +404,11 @@ bloque:
 | `POST /api/ortofoto/previa` | Cuerpo `{caja_cad: [x0, y0, x1, y1], mm_por_unidad, crs_dibujo, crs_ortofoto?, px?}` (solo números y códigos EPSG): la ortofoto en esa caja CAD, leída por ventanas y reproyectada. Responde `{id, url, px, cobertura, caja_cad, foto_en_dibujo}`; `foto_en_dibujo` es la huella de la foto en el sistema del dibujo (`[x0, y0, x1, y1]`) cuando no cubre la caja entera, para que el editor diga a qué distancia y hacia dónde queda (null si la cubre). 400 si falta un sistema o no es válido; 409 sin ortofoto o si cambió en el disco. Se atiende en el mismo pedido, de a una, y las hechas se guardan (las últimas 64). |
 | `GET /api/ortofoto/previas/<id>` | El PNG (con transparencia donde no hay foto) de esa vista previa. 404 si ya no está. |
 | `POST /api/ortofoto/quitar` | Olvida la ortofoto de la sesión (el archivo no se toca). |
+| `POST /api/componer` | «Componer PDF» (`componer_editor.py`). Cuerpo `{plano: <texto del plano.json>, nombre: <nombre del plano; se limpia, sin carpetas>, hoja: null \| i}` (hasta 5 MB). Responde `{tarea}` (id `c-N`). 400 si el plano no es un JSON válido o `hoja` no es un número; 409 si ya se está componiendo (en este servidor, con `Componer.bat` u otro editor: candado local `%LOCALAPPDATA%\Componedor\candados\componiendo-<huella>.lock`, uno por carpeta de resultados) o si falta la sección `componer` en `componedor.json`. |
+| `GET /api/componer/<id>` | Foto de la tarea, como `/api/tareas/<id>`. `avance.stage`: `revisar`, `componer`, `guardar`. Terminada: `resultado` `{pdf, archivo, carpeta, paginas, hojas, mb, renombrado, pedido, avisos: [{hoja, nombre_hoja, texto}]}`. Fallida: `error.codigo` `PENDIENTES` (con `pendientes: [{hoja, nombre_hoja, bloques}]`), `PDF_BLOQUEADO` (con `nombre_propuesto`; lo compuesto espera su nombre), `NO_SE_COMPUSO`, `PLANO_INVALIDO` o `ERROR_INTERNO`. |
+| `POST /api/componer/<id>/cancelar` | Marca la tarea: lo compuesto se descarta al terminar. Con un PDF esperando nombre, lo descarta. |
+| `POST /api/componer/<id>/abrir` | `{que: "pdf" \| "carpeta"}`: abre el PDF de esa tarea, o el Explorador con el PDF elegido. Nunca otra ruta. 404 si ya no está. |
+| `POST /api/componer/<id>/nombre` | `{nombre}`: después de `PDF_BLOQUEADO`, guarda el PDF ya compuesto con ese nombre (sin pisar uno que exista). |
 | `GET /api/sharepoint/estado` | `{disponible, motivo, cuenta}`. No abre el navegador. |
 | `POST /api/sharepoint/entrar`, `salir` | Inicia sesión (abre el navegador y espera) o la cierra. |
 | `POST /api/sharepoint/sitios`, `bibliotecas`, `carpeta`, `buscar`, `enlace` | Explorar: `{texto}`, `{sitio}`, `{drive, item}`, `{texto, tipo}`, `{url}` (solo https de SharePoint). |

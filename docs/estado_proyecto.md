@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-11)
+# Estado del proyecto (2026-12-15)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -61,6 +61,47 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Buscador E1 | «Buscar bloque…» encima de la lista de «Detalles disponibles» (pegajoso): filtra por nombre sin tildes ni mayúsculas, con varias palabras; «N de M», «Ningún detalle coincide», Esc y «×». No se guarda en el plano. `editor_buscar.js` (un `<script>` más) con un MutationObserver sobre `#catalogo` | commit «Editor: buscador de detalles en el panel izquierdo (fase E1)» |
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
+
+## F1 — «Componer PDF» desde el editor (2026-12-15, sin commit: falta la prueba a mano)
+
+Primera fase de la etapa «una sola app» (pedido de Alan: componer sin abrir nada aparte). Opción A2: el
+plano **en memoria** (guardado o no), como «Sacar convención de la hoja». El motor (`componer_plano`,
+`componer_archivo_proyecto`) **no se tocó**.
+
+- **Botón** «Componer PDF» junto a «Guardar» (`btn-componer-pdf`; apagado sin servidor). Caja con la
+  barra por pasos (revisar, componer, guardar), el tiempo y «Cancelar» (se descarta al terminar: el
+  motor no se corta a la mitad). Al terminar, «Abrir PDF» y «Abrir carpeta»; las advertencias, en el
+  panel Advertencias bajo «Al componer el PDF», con su hoja. `editor_componer.js` (lógica) y
+  `editor_panel_componer.js`.
+- **Servidor**: `componer_editor.py` (`POST /api/componer`, `GET /api/componer/<id>`, `…/cancelar`,
+  `…/abrir`, `…/nombre`), tareas `c-N` con el modelo `Tarea` del canal, un hilo, una a la vez. Lee con
+  `plano_de_texto` / `leer_proyecto` (copia de un momento en la carpeta del editor) y compone con los
+  mismos datos que `componer --config`.
+- **PDF**: en `componer.resultados` (`resultados\`), nombre del plano o `sin_nombre_<fecha>`; si ya
+  existe, el nuevo lleva fecha y hora (nunca se pisa).
+- **Casos**: bloques sin exportar → no compone, dice cuáles por hoja y ofrece «Exportar todas» (la cola
+  de siempre, `EditorPanelDxf.exportarTodas`); PDF que Windows no deja escribir (Acrobat) → otro nombre
+  sin volver a componer; **Componer.bat u otro editor componiendo** → aviso, con un candado de archivo
+  compartido (`candado_componer.py`; `componer --config` también lo toma y avisa si el editor está
+  componiendo). El archivo es local, `%LOCALAPPDATA%\Componedor\candados\componiendo-<huella>.lock` (huella de la
+  ruta de resultados), no en `resultados/`, que puede estar sincronizada con SharePoint/OneDrive.
+- **Temporal local**: cada composición trabaja en `%LOCALAPPDATA%\Componedor\temporal\` y la borra al terminar,
+  fallar o cancelar; en `resultados\` solo aparece el PDF terminado (`temporal_local.py`: renombre en el
+  mismo disco; entre discos, copia a un parcial, `fsync`, tamaño comprobado y renombre en la misma
+  carpeta: el nombre final nunca es un PDF a medias). Restos de un servidor caído: se borran los de más de
+  un día al abrir el editor.
+- **Pruebas**: `test_componer_editor.py` (44, sintéticas: nombre, candado, temporal local, entrega entre discos, proyecto, hoja sola, plano
+  viejo, pendientes, una a la vez, cancelar, PDF bloqueado, HTTP y **paridad con Componer.bat** página
+  por página con `_firma`), `test_editor_componer_js.py` (14, Node: lógica, cliente, panel con DOM de
+  mentira, HTML). Edge con datos sintéticos (`data/verificacion/verificar_componer_f1.mjs` y
+  `servidor_componer_f1.py`, fuera de git): 27 comprobaciones, TODO OK. Suite completa: 2325 pasan, 2 omitidas, 1 falla de conexión
+  intermitente en `test_servidor.py::test_copia_automatica_de_un_plano_grande` (sola pasa 3 de 3; su archivo,
+  35 de 35). La prueba
+  intermitente `test_sharepoint_editor.py::test_colocar_sin_pisar_…` (caché de `filecmp`) se arregló en la
+  prueba con `filecmp.clear_cache()`; el código de SharePoint no cambió.
+- **Límites conocidos**: dentro del paso «componer» no hay avance por hoja (haría falta tocar el motor:
+  un aviso por hoja en `_componer_hojas`); el contador de advertencias de la pestaña «Selección» no cuenta
+  las de la composición; «Exportar todas» no vuelve a componer solo (eso es F2).
 
 ## Microsoft Graph / SharePoint — subfase 1: inicio de sesión y lectura (2026-12-11, sin commit)
 

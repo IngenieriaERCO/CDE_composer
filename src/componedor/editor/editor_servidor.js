@@ -66,6 +66,7 @@
       return datos;
     }
     const tarea = (id) => "/api/tareas/" + encodeURIComponent(id);
+    const composicion = (id) => "/api/componer/" + encodeURIComponent(id);
     return {
       estado: () => pedir("GET", "/api/estado"),
       // estilo: el elegido en el editor ({ctb, transparencia}): el exportador 1.2 prepara la
@@ -131,6 +132,12 @@
       simbolos: () => pedir("GET", "/api/simbolos"),
       capturarSimbolo: (cuerpo) => pedir("POST", "/api/simbolos/hoja", cuerpo),
       guardarSimbolo: (cuerpo) => pedir("POST", "/api/simbolos/guardar", cuerpo),
+      // «Componer PDF» (F1): el texto del plano, su nombre y la hoja; la carpeta la pone el servidor.
+      componer: (cuerpo) => pedir("POST", "/api/componer", cuerpo),
+      composicion: (id) => pedir("GET", composicion(id)),
+      cancelarComposicion: (id) => pedir("POST", composicion(id) + "/cancelar"),
+      abrirComposicion: (id, que) => pedir("POST", composicion(id) + "/abrir", { que }),
+      renombrarComposicion: (id, nombre) => pedir("POST", composicion(id) + "/nombre", { nombre }),
     };
   }
 

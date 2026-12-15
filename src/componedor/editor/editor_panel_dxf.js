@@ -556,6 +556,8 @@
   }
 
   window.EditorPanelDxf = { previa, soltar, reintentar, alCambiarPlano: () => pintarExportar(),
+    // «Componer PDF» con bloques sin exportar ofrece esto: la misma cola de «Exportar todas las hojas».
+    exportarTodas: () => exportarTodas(false),
     // El estilo de impresión elegido ({ctb, sha256, transparencia}) o null (sin lista todavía).
     estilo: estiloElegido,
     // La carpeta del DXF cargado (o null): el panel de la ortofoto toma de aquí dxf.crs.

@@ -3,6 +3,7 @@
 Datos sintéticos (dominio contoso); Microsoft Graph está simulado y ninguna prueba sale a la red.
 """
 
+import filecmp
 import http.client
 import json
 import time
@@ -158,6 +159,10 @@ def test_colocar_sin_pisar_reusa_el_igual_y_numera_el_distinto(tmp_path):
     for contenido, esperado in ((b"uno", "a.dxf"), (b"dos", "a (2).dxf"), (b"tres", "a (3).dxf")):
         parcial = tmp_path / "p.parcial"
         parcial.write_bytes(contenido)
+        # filecmp recuerda comparaciones por (ruta, tamaño, hora): «uno» y «dos» miden lo mismo y, si se
+        # escriben en el mismo tic del reloj, la prueba recibiría el resultado viejo. En el código real
+        # cada descarga tiene su propio nombre parcial, así que esto solo pasa aquí.
+        filecmp.clear_cache()
         assert colocar_sin_pisar(parcial, destino).name == esperado
         assert not parcial.exists()
     assert destino.read_bytes() == b"uno"

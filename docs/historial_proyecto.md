@@ -3999,3 +3999,58 @@ HTML, CSS y JS (autorizado). Ningún id existente cambió. Dos etapas, cada una 
   buscador; `verificar_simbolo_hoja` y `verificar_desplegables`. 18 scripts de `data/verificacion` abren la pestaña
   «Rótulo» al cargar (originales en `data/verificacion/_antes_E2c/`, fuera de git). `verificar_personas` y
   `verificar_deshacer` fallan igual con HEAD: pendiente aparte.
+
+## F1 — «Componer PDF» desde el editor (2026-12-15)
+
+Primera fase de la etapa «una sola app» (pedido de Alan: (1) componer desde el editor; después, exportar
+sola, el extractor dentro, cero rutas absolutas y un ZIP distribuible). Opción A2: compone el plano en
+memoria, como «Sacar convención de la hoja». El motor no se tocó; solo se agregó.
+
+- `componer_editor.py`: `ComposicionEditor` con tareas `c-N` (el `Tarea` del canal, sin pasar por la cola
+  del exportador). Toma el candado, lee el plano (un proyecto: copia `.componiendo-c-N.json` en la carpeta
+  del editor, leída con `leer_proyecto` y compuesta con `componer_archivo_proyecto`; una hoja:
+  `plano_de_texto` y `componer_plano`), revisa pendientes (`plano.pendientes` y `plano.borradores`, por
+  hoja), compone en `resultados/.componiendo-c-N/` y mueve el PDF con `os.replace` a un nombre libre. Los
+  mensajes del motor que nombran la copia temporal se reescriben con el nombre del plano.
+- `candado_componer.py`: `msvcrt.locking` sobre un archivo local del equipo (lo suelta Windows si el
+  proceso muere; ver la revisión de abajo). `cli.main` lo toma en `componer --config`; el servidor, en cada composición.
+- `cli.preparar_servidor` crea la composición con `componer.resultados`, el formato, los símbolos, el
+  margen, la ortofoto y las tablas de `componedor.json` (los mismos argumentos que `componer --config`);
+  sin la sección `componer`, el botón avisa que use Componer.bat.
+- Editor: botón en `editor.html` (sin cambiar ids ni textos), `editor_componer.js` y
+  `editor_panel_componer.js` (marcadores `JS_COMPONER` y `JS_PANEL_COMPONER`, al final), métodos nuevos del
+  cliente en `editor_servidor.js`, `exportarTodas` expuesto en `EditorPanelDxf`, bloque de CSS al final.
+- Pruebas: ver `estado_proyecto.md`. La paridad compone el mismo proyecto de dos hojas con
+  `main(["componer", …, "--config", …])` y con `POST /api/componer` del servidor de `preparar_servidor`, y
+  compara cada página con `componer_proyecto._firma` (trazos, textos e imágenes).
+
+### Revisión de F1: candado fuera de `resultados/` (2026-12-15)
+
+- `resultados/` va a apuntar a una carpeta sincronizada con SharePoint/OneDrive: ahí un bloqueo de archivo
+  no sirve (cada equipo tiene su copia) y el archivo se subiría. El candado pasa a
+  `%LOCALAPPDATA%\Componedor\candados\componiendo-<huella>.lock`: `ruta_candado` usa los 16 primeros caracteres del
+  SHA-256 de la ruta completa de resultados (`resolve` + `normcase`), así `Componer.bat` y el editor, que la
+  leen de `componedor.json`, comparten el mismo archivo; otra carpeta de resultados, otro candado. Tomar el
+  candado ya no crea `resultados/`.
+- Pruebas: `conftest.py` manda los candados a la carpeta temporal de las pruebas (fixture automática);
+  dos pruebas nuevas en `test_componer_editor.py` (no se escribe nada en resultados; la misma carpeta escrita
+  distinto da el mismo candado y carpetas distintas no se estorban).
+
+### Revisión de F1: temporal local y prueba de SharePoint (2026-12-15)
+
+- `temporal_local.py` (nuevo): `carpeta_temporal()` (`%LOCALAPPDATA%\Componedor\temporal\`); `publicar(origen, final)`:
+  `os.replace` en el mismo disco; si Windows dice «otra unidad» (WinError 17 / EXDEV), copia a
+  `.<nombre>.pdf.parcial` en resultados, `fsync`, compara el tamaño y renombra en la misma carpeta; si algo
+  falla, borra el parcial y deja el PDF local (para «otro nombre»). `limpiar_viejos` borra los
+  `componer-*` de más de un día.
+- `componer_editor.py`: la carpeta de trabajo es `tempfile.mkdtemp(prefix="componer-c-N-")` dentro de la
+  temporal local (antes `resultados/.componiendo-c-N/`); se borra en el `finally` salvo que el PDF espere
+  otro nombre (PDF_BLOQUEADO), y entonces al renombrar, cancelar o cerrar. `_guardar` usa `publicar`.
+- Pruebas: `conftest.py` manda también lo temporal a la carpeta de las pruebas; en
+  `test_componer_editor.py`, `sin_restos` exige que en resultados solo haya PDF y que la temporal quede
+  vacía, y 7 pruebas nuevas (mismo disco, entre discos con el renombre desde el parcial completo, copia que
+  falla a mitad, componer entre discos, fallo del motor, restos viejos, carpeta local).
+- `test_sharepoint_editor.py::test_colocar_sin_pisar_…`: `filecmp.clear_cache()` antes de cada comparación.
+  `filecmp.cmp` recuerda resultados por (ruta, tamaño, hora) y la prueba reescribe el mismo parcial con
+  «uno» y «dos» (mismo tamaño) en el mismo tic del reloj. El código de producción no cambió.
+

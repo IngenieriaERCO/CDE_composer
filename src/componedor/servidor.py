@@ -27,6 +27,10 @@ bloque», nada (lo elige el cuadro nativo, solo dentro de carpeta_bloques) o el 
 bloque de esa carpeta; y para la vista previa de la ortofoto, números y códigos EPSG (la caja
 CAD de un detalle, mm por unidad, sistemas): la ortofoto la eligió el cuadro nativo.
 
+«Componer PDF» (`/api/componer...`, componer_editor): el editor manda el texto del plano, un nombre
+(se limpia: sin carpetas) y el número de hoja; la carpeta del PDF la decide el servidor (la de
+resultados de componedor.json) y «Abrir PDF» / «Abrir carpeta» solo abren el PDF de esa tarea.
+
 SharePoint (`/api/sharepoint/...`, sharepoint_editor): el editor manda ids de Microsoft Graph, un
 texto de búsqueda o un enlace de SharePoint, y para guardar, el nombre y el texto del plano.
 Las carpetas locales donde se descarga las decide el servidor. El token de Microsoft nunca
@@ -54,7 +58,8 @@ LIMITE_CUERPO = 64 * 1024
 # La copia automática manda el plano entero como texto: un proyecto con varias hojas, notas y
 # tablas pasa de 64 KB (uno real pesaba 75 KB y el servidor lo rechazaba con 413 en silencio).
 LIMITE_PLANO = 5 * 1024 * 1024
-RUTAS_CON_PLANO = ("/api/autoguardado/guardar", "/api/simbolos/hoja", "/api/sharepoint/guardar")
+RUTAS_CON_PLANO = ("/api/autoguardado/guardar", "/api/simbolos/hoja", "/api/sharepoint/guardar",
+                   "/api/componer")
 # Lo que se lee y descarta de un pedido rechazado (`_descartar_cuerpo`).
 TOPE_DESCARTE = 1024 * 1024
 ESPERA_DESCARTE_S = 1.0
@@ -65,6 +70,9 @@ RUTA_PNG_ORTOFOTO = re.compile(r"^/api/ortofoto/previas/(o-\d+)$")
 RUTA_PNG_TABLA = re.compile(r"^/api/tablas/previa/(x-\d+)$")
 RUTA_DESCARGA = re.compile(r"^/api/sharepoint/descargas/(d-\d+)$")
 RUTA_CANCELAR_DESCARGA = re.compile(r"^/api/sharepoint/descargas/(d-\d+)/cancelar$")
+# «Componer PDF» (componer_editor.py): la foto de la tarea y lo que se le puede pedir.
+RUTA_COMPOSICION = re.compile(r"^/api/componer/(c-\d+)$")
+RUTA_ACCION_COMPOSICION = re.compile(r"^/api/componer/(c-\d+)/(cancelar|abrir|nombre)$")
 RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
               "/api/localizacion/imagen", "/api/estilos", "/api/autoguardados",
               "/api/personas", "/api/tablas", "/api/simbolos", "/api/sharepoint/estado")
@@ -75,6 +83,7 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previ
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir", "/api/simbolos/hoja", "/api/simbolos/guardar",
               "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar",
+              "/api/componer",
               *(f"/api/sharepoint/{a}" for a in ("entrar", "salir", "sitios", "bibliotecas",
                                                   "carpeta", "buscar", "enlace", "traer",
                                                   "guardar")))
@@ -96,10 +105,11 @@ def ruta_conocida(metodo: str, ruta: str) -> bool:
     if metodo == "GET":
         return ruta in RUTAS_GET or bool(RUTA_TAREA.match(ruta) or RUTA_PNG.match(ruta)
                                          or RUTA_PNG_ORTOFOTO.match(ruta) or RUTA_PNG_TABLA.match(ruta)
-                                         or RUTA_DESCARGA.match(ruta))
+                                         or RUTA_DESCARGA.match(ruta) or RUTA_COMPOSICION.match(ruta))
     if metodo == "POST":
         return ruta in RUTAS_POST or bool(RUTA_CANCELAR.match(ruta)
-                                          or RUTA_CANCELAR_DESCARGA.match(ruta))
+                                          or RUTA_CANCELAR_DESCARGA.match(ruta)
+                                          or RUTA_ACCION_COMPOSICION.match(ruta))
     return False
 
 
@@ -280,6 +290,8 @@ def _manejador(servidor: ServidorEditor):
             app = servidor.app
             if ruta.startswith("/api/sharepoint/"):
                 return self._sharepoint(ruta, cuerpo)
+            if ruta.startswith("/api/componer"):
+                return self._componer(metodo, ruta, cuerpo)
             if metodo == "GET" and ruta == "/api/estado":
                 return app.estado()
             if metodo == "GET" and ruta == "/api/exportados":
@@ -368,6 +380,24 @@ def _manejador(servidor: ServidorEditor):
                 return app.planos.borrar_autoguardado(cuerpo.get("base"))
             m = RUTA_CANCELAR.match(ruta)
             return app.cancelar(m.group(1))
+
+        def _componer(self, metodo: str, ruta: str, cuerpo: dict) -> dict:
+            """«Componer PDF» (componer_editor.ComposicionEditor)."""
+            composicion = servidor.app.componer
+            if composicion is None:
+                raise ErrorAplicacion(409, "Este servidor no sabe dónde dejar el PDF (falta la sección "
+                                           "«componer» en componedor.json): use Componer.bat.")
+            if ruta == "/api/componer":
+                return composicion.componer(cuerpo.get("plano"), cuerpo.get("nombre"), cuerpo.get("hoja"))
+            if metodo == "GET" and (m := RUTA_COMPOSICION.match(ruta)):
+                return composicion.foto(m.group(1))
+            m = RUTA_ACCION_COMPOSICION.match(ruta)
+            id_tarea, accion = m.group(1), m.group(2)
+            if accion == "cancelar":
+                return composicion.cancelar(id_tarea)
+            if accion == "abrir":
+                return composicion.abrir(id_tarea, cuerpo.get("que"))
+            return composicion.renombrar(id_tarea, cuerpo.get("nombre"))
 
         def _sharepoint(self, ruta: str, cuerpo: dict) -> dict:
             app = servidor.app

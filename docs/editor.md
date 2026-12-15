@@ -997,6 +997,15 @@ fondo que está debajo no tapa al de encima.
   `resultados\<nombre del plano>.pdf` y lo abre; si hay errores o advertencias, los muestra y
   espera una tecla. Desde la consola:
   `python -m componedor.cli componer planos\plano.json --config componedor.json --sobrescribir`.
+- **Componer PDF** (con servidor local): el botón de la barra compone lo que hay en pantalla, sin
+  guardarlo, y deja el PDF en la carpeta de resultados sin reemplazar ninguno anterior (detalles en el
+  [README](../README.md#componer-pdf-desde-el-editor)). Manda el mismo texto que escribe «Guardar»; el
+  servidor lo lee como `Componer.bat` (las rutas, relativas a la carpeta del editor) y compone con el
+  formato de `componedor.json`. Las advertencias quedan en el panel Advertencias, en su propia lista «Al
+  componer el PDF» (la del editor no la borra), hasta la próxima composición.
+  Mientras compone, lo temporal va en `%LOCALAPPDATA%\Componedor\temporal\` y el aviso de «ya se está
+  componiendo» (contra `Componer.bat` u otro editor) usa un candado en `%LOCALAPPDATA%\Componedor\candados\`:
+  en `resultados\`, que puede estar sincronizada con SharePoint/OneDrive, solo aparece el PDF terminado.
 - **Firmas**: «Cargar firma…» pide una carpeta; elija **`Componedor\firmas`**. `componer` solo
   busca ahí (si elige otra, la firma queda donde `componer` no la encuentra).
 - **Abrir plano.json** carga un plano guardado. Debe ser versión 1 o 2 y cada manifiesto debe

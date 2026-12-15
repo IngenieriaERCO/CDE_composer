@@ -83,6 +83,8 @@ MARCADORES = {
     "/*@@JS_PANEL_ABRIR@@*/": "editor_panel_abrir.js",  # menús «Abrir» y «Guardar» y el explorador
     "/*@@JS_BUSCAR@@*/": "editor_buscar.js",  # buscador de «Detalles disponibles» (E1); al final: el DOM ya está
     "/*@@JS_PESTANAS_PANEL@@*/": "editor_pestanas_panel.js",  # pestañas Selección / Rótulo del panel derecho (E2c)
+    "/*@@JS_COMPONER@@*/": "editor_componer.js",  # «Componer PDF» (F1): lógica
+    "/*@@JS_PANEL_COMPONER@@*/": "editor_panel_componer.js",  # su botón, su caja y sus avisos (al final: usa todo)
 }
 MARCADOR_DATOS = "@@DATOS_EDITOR@@"
 # Lo que dejaban versiones anteriores junto a editor.html; se quita al regenerar.

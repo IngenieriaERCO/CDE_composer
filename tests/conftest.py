@@ -339,6 +339,20 @@ def crear_paquete_real(carpeta: Path, prefijo: str = "detalle", paginas: int = 1
     return ruta_pdf
 
 
+@pytest.fixture(autouse=True)
+def candados_locales_de_prueba(tmp_path_factory, monkeypatch):
+    """Los candados y lo temporal de «Componer PDF» (candado_componer.py, temporal_local.py) van a una
+    carpeta de las pruebas, no a %LOCALAPPDATA%/Componedor del equipo: una prueba nunca choca con un Componer.bat de
+    verdad ni deja archivos fuera de su carpeta temporal."""
+    from componedor import candado_componer, temporal_local
+
+    carpeta = tmp_path_factory.getbasetemp() / "candados"
+    monkeypatch.setattr(candado_componer, "carpeta_local", lambda: carpeta)
+    # Y lo temporal de cada composición (temporal_local.py), tampoco en %LOCALAPPDATA%.
+    temporal = tmp_path_factory.getbasetemp() / "temporal"
+    monkeypatch.setattr(temporal_local, "carpeta_temporal", lambda: temporal)
+
+
 def escribir_json(ruta: Path, datos: dict) -> Path:
     ruta.write_text(json.dumps(datos), encoding="utf-8")
     return ruta

@@ -195,6 +195,9 @@ class AplicacionEditor:
         self._simbolos_preparados: dict[str, tuple] = {}  # token → (SimboloPreparado, carpeta)
         self._n_simbolo = itertools.count(1)
         self.hoja_armada = CacheHoja()  # «Sacar convención de la hoja»: la última hoja armada
+        # «Componer PDF» (componer_editor.ComposicionEditor): lo pone el servidor con componedor.json;
+        # None: el botón avisa que use Componer.bat.
+        self.componer = None
         # El borde que se deja en la hoja alrededor del dibujo de cada detalle (el paquete trae
         # el de la exportación, más ancho, y componer recorta): con él se mide si «cabe».
         self.margen_hoja_mm = margen_hoja_mm
@@ -1196,6 +1199,8 @@ class AplicacionEditor:
             shutil.rmtree(carpeta, ignore_errors=True)
 
     def cerrar(self) -> None:
+        if self.componer is not None:
+            self.componer.cerrar()
         self._descartar_simbolos()
         self.hoja_armada.vaciar()
         if self.canal is not None:

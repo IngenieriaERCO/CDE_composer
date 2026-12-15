@@ -36,6 +36,27 @@ python -m pip install -e ".[dev]"
 Los dos usan `.venv\Scripts\python.exe` si existe; si no, el `python` del sistema. Regenerar el
 editor nunca borra los `plano.json` que usted guardó.
 
+### «Componer PDF» desde el editor
+
+Con el editor abierto por `Abrir editor.bat`, el botón **«Componer PDF»** (junto a «Guardar») compone
+**lo que hay en pantalla**, guardado o no, y da el mismo PDF que `Componer.bat` con ese plano. Todas las
+hojas van en un solo PDF, en `resultados\<nombre del plano>.pdf` (la carpeta `componer.resultados` de
+`componedor.json`). Un plano sin nombre sale como `sin_nombre_<fecha>.pdf`.
+
+- **Nunca reemplaza** un PDF anterior: si ya existe, el nuevo lleva la fecha y la hora en el nombre.
+- Una caja muestra el paso (revisar, componer, guardar) y el tiempo, con **«Cancelar»**: la composición
+  no se puede cortar a la mitad, así que se descarta al terminar y no queda PDF.
+- Al terminar: **«Abrir PDF»** y **«Abrir carpeta»**. Las advertencias van al panel Advertencias, bajo
+  «Al componer el PDF», cada una con su hoja.
+- Si hay **bloques sin exportar**, no compone: dice cuáles (por hoja) y ofrece **«Exportar todas»**.
+- Si Windows no deja guardar el PDF (abierto en Acrobat, carpeta de solo lectura), pide **otro nombre**
+  y lo guarda sin volver a componer.
+- **Una composición a la vez** en la carpeta de resultados: si `Componer.bat` u otro editor ya está
+  componiendo, avisa y no empieza (y al revés: `Componer.bat` avisa si el editor está componiendo). El
+  aviso usa un archivo de este equipo en `%LOCALAPPDATA%\Componedor\candados\`, no en `resultados\`.
+- Mientras compone, lo temporal va en `%LOCALAPPDATA%\Componedor\temporal\` (se borra solo): en
+  `resultados\` aparece únicamente el PDF terminado, nunca uno a medias.
+
 ### «Abrir» y «Guardar»: este equipo o SharePoint
 
 La barra tiene dos botones. **«Abrir»** pregunta qué (plano, bloque, tabla u ortofoto) y de dónde:
@@ -72,7 +93,7 @@ contenido**: eso es de ERCO o personal, y se pone en cada equipo.
 | `data/cache_editor/` | caché del editor: coherencia y miniatura de cada paquete que no cambió (`--sin-cache` o `COMPONEDOR_SIN_CACHE=1` para no usarla) | se crea sola |
 | `editor/` | `editor.html` (se regenera) y los planos que guarde ahí | se crea sola |
 | `planos/` | sus `plano.json` | — |
-| `resultados/` | los PDF de `Componer.bat` | se crea sola |
+| `resultados/` | los PDF de `Componer.bat` y de «Componer PDF» del editor | se crea sola |
 | `_para_borrar/` | lo reemplazado, hasta que usted lo borre | se crea sola |
 
 `data/pruebas/` y `data/verificacion/` son del desarrollo y no van a git.
