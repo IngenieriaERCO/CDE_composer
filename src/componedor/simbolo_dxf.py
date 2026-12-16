@@ -37,6 +37,7 @@ from pathlib import Path
 
 import pymupdf
 
+from componedor import exportador_instalado
 from componedor.biblioteca_simbolos import (
     _ID,
     CARPETA_PDF,
@@ -146,6 +147,10 @@ def _exportar(comando: tuple[str, ...], dxf: Path, ventana, denominador: float, 
               capas, excluir_capas, estilo: EstiloImpresion | None,
               imprimir_transparencia: bool) -> tuple[Path, dict]:
     """Un paquete del Exportador de la región (PDF y manifiesto ya leído)."""
+    if exportador_instalado.es_interno(comando):  # el del mismo Python: si falta, decirlo claro
+        motivo = exportador_instalado.motivo_no_disponible()
+        if motivo:
+            raise SimboloNoGuardado(motivo)
     args = [*comando, "cad", "extract-modelspace", str(dxf), "--output-prefix", str(prefijo),
             "--window", *(repr(float(v)) for v in ventana), "--scale", texto_escala(denominador),
             "--margin-mm", repr(MARGEN_MM), "--plot-style",

@@ -105,6 +105,7 @@ from componedor.simbolo_dxf import texto_informe as texto_simbolo
 from componedor.simbolos import InformeExtraccion, extraer_simbolos
 from componedor.tablas_excel import leer_tabla, texto_tabla
 from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, tabla_a_pdf
+from componedor.trabajador import TrabajadorNoDisponible, resolver_comando
 from componedor.transformaciones import PuntoMM
 from componedor.unidades import pt_a_mm
 from componedor.validacion import Comprobacion, ResultadoVerificacion
@@ -693,6 +694,14 @@ def simbolos_del_servidor(carpeta: Path | None, formato: Formato) -> dict | None
             "de_prueba": bool(os.environ.get(ENTORNO_SIMBOLOS_PRUEBA, "").strip())}
 
 
+def _exportador_disponible(exportador) -> bool:
+    try:
+        resolver_comando(exportador.comando)
+    except TrabajadorNoDisponible:
+        return False
+    return True
+
+
 def recortar_simbolo_cli(args):
     """`recortar-simbolo`: todo sale de componedor.json salvo lo que se da en la línea."""
     config = leer_config_componer(args.config)
@@ -855,8 +864,9 @@ def preparar_servidor(args) -> ServidorEditor:
                          f"(«Abrir editor.bat» lo hace, o el subcomando editor --config).")
     formato = cargar_formato(config.formato, usar_plantilla=False)
     exportador = leer_config_exportador(args.config)
-    if exportador is not None:
+    if exportador is not None and _exportador_disponible(exportador):
         # Sin la tabla de impresión elegida no se exporta bien: se para aquí, con qué falta y dónde.
+        # Sin el Exportador no: el editor abre igual y lo dice al exportar (F4).
         falta = falta_ctb(exportador.carpeta_ctb, exportador.estilo_impresion)
         if falta:
             raise ValueError(falta)

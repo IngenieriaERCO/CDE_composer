@@ -1,6 +1,5 @@
 """Cliente del protocolo 1.0 del trabajador, contra el trabajador falso (sin cde-exporter)."""
 
-import shutil
 import sys
 import threading
 import time
@@ -9,6 +8,7 @@ from pathlib import Path
 import pytest
 from conftest import comando_falso, dxf_falso
 
+from componedor import exportador_instalado
 from componedor.trabajador import (
     ARCHIVO_NOTAS,
     ErrorTrabajador,
@@ -180,11 +180,11 @@ def test_otro_motivo_de_salida_muestra_el_registro(tmp_path):
         t.iniciar()
 
 
-@pytest.mark.skipif(shutil.which("cde-exporter") is None, reason="cde-exporter no instalado")
+@pytest.mark.skipif(not exportador_instalado.instalado(), reason="el Exportador no está en este Python")
 def test_cde_exporter_instalado_sin_worker_o_con_worker(tmp_path):
-    """Con el cde-exporter real: si todavía no tiene la orden worker, el mensaje lo dice; si ya
-    la tiene, arranca y habla el protocolo 1."""
-    t = Trabajador(("cde-exporter",), tmp_path / "trabajo")
+    """Con el Exportador real del mismo Python (F4, python -P -m cde_exporter.cli): si todavía no tiene la
+    orden worker, el mensaje lo dice; si ya la tiene, arranca y habla el protocolo 1."""
+    t = Trabajador(exportador_instalado.comando_interno(), tmp_path / "trabajo")
     try:
         listo = t.iniciar()
     except TrabajadorNoDisponible as e:
@@ -275,7 +275,7 @@ def test_opciones_despues_de_work_dir(tmp_path):
         t.cerrar()
 
 
-@pytest.mark.skipif(shutil.which("cde-exporter") is None, reason="cde-exporter no instalado")
+@pytest.mark.skipif(not exportador_instalado.instalado(), reason="el Exportador no está en este Python")
 def test_cde_exporter_real_con_guamo(tmp_path):
     """Con el exportador real y GUAMO_prueba.dxf (fuera de git): load y, si ya existe, preview.
     La ruta se puede cambiar con la variable COMPONEDOR_DXF_REAL."""
@@ -290,7 +290,7 @@ def test_cde_exporter_real_con_guamo(tmp_path):
                               / "Exportador Vectorial" / "data" / "input" / "GUAMO_prueba.dxf"))
     if not dxf.is_file():
         pytest.skip(f"no está {dxf}")
-    t = Trabajador(("cde-exporter",), tmp_path / "trabajo", espera_ready_s=90)
+    t = Trabajador(exportador_instalado.comando_interno(), tmp_path / "trabajo", espera_ready_s=90)
     try:
         try:
             t.iniciar()

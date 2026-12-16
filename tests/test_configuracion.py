@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import crear_paquete_real, crear_plantilla_sintetica, escribir_formato
 
 from componedor.cli import CODIGO_AVISOS, main
 from componedor.configuracion import (
@@ -16,7 +17,7 @@ from componedor.configuracion import (
     leer_config_exportador,
     leer_config_ortofoto,
 )
-from conftest import crear_paquete_real, crear_plantilla_sintetica, escribir_formato
+from componedor.exportador_instalado import comando_interno
 
 RAIZ = Path(__file__).parent.parent
 
@@ -153,7 +154,8 @@ def test_componedor_json_del_repositorio(monkeypatch, tmp_path):
     k = leer_config_componer(RAIZ / "componedor.json", verificar_rutas=False)
     assert (k.formato, k.resultados) == (c.formato, RAIZ / "resultados")
     x = leer_config_exportador(RAIZ / "componedor.json")
-    assert x == ConfigExportador(("cde-exporter",), RAIZ / "data" / "cache_exportador", 5.0,
+    # Sin «comando» (F4): el Exportador del mismo Python.
+    assert x == ConfigExportador(comando_interno(), RAIZ / "data" / "cache_exportador", 5.0,
                                  None, RAIZ / "data" / "input" / "dxf", RAIZ / "_para_borrar",
                                  100, tmp_path / "ctb", "CTB_ERCO_V2.ctb", False)
 

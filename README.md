@@ -14,8 +14,17 @@ ir marcando: [docs/instalar_paso_a_paso.md](docs/instalar_paso_a_paso.md)). En r
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
+python -m pip install --no-index --no-deps .\vendor\cde_exportador_vectorial-0.1.0-py3-none-any.whl
 python -m pip install -e ".[dev]"
 ```
+
+**El Exportador Vectorial viaja con el Componedor** (F4): se instala en el mismo `.venv`, desde el wheel
+de `vendor\` (fuera de git; el ZIP de cada versión lo trae; cómo generarlo: [vendor/README.md](vendor/README.md)),
+en la versión exacta de `pyproject.toml` (hoy **0.1.0**, provisional). El Componedor lo lanza con su mismo
+Python, `python -P -m cde_exporter.cli worker …` (`-P` pide Python 3.11 o más), sin buscarlo en el PATH, y
+toma la CTB de ERCO de dentro de ese paquete. Nombres: paquete `cde-exportador-vectorial`, comando
+`cde-exporter`, repositorio `CDE_extractor`. `revisar-instalacion` muestra las dos versiones; si falta el
+Exportador o es otra versión lo marca **FALTA**, pero el editor abre igual y lo dice al exportar.
 
 ## Uso diario: dos accesos directos (doble clic)
 
@@ -135,11 +144,11 @@ python -m componedor.cli revisar-instalacion --config componedor.json
 La plantilla del rótulo (`plantillas/rotulo_A1_ERCO_v3.pdf`) sí va en git.
 
 **Ajustes de este equipo**: `componedor.local.json`, al lado de `componedor.json` y fuera de git.
-Lleva solo lo que cambia aquí y se mezcla encima, clave por clave. Por ejemplo, la ruta del
-exportador (su `.venv\Scripts` no suele estar en el PATH):
+Lleva solo lo que cambia aquí y se mezcla encima, clave por clave. Por ejemplo, para usar OTRO
+Exportador (una copia en desarrollo) en vez del instalado con el Componedor:
 
 ```json
-{"exportador": {"comando": "C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe"}}
+{"exportador": {"comando": "C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe"}}
 ```
 
 ## Configuración (`componedor.json`)
@@ -156,7 +165,7 @@ componer siempre con el mismo formato. Las rutas son relativas a la carpeta del 
   "editor": {"paquetes": "data/input", "salida": "editor", "notas": "notas",
              "firmas": "firmas", "proyecto": null},
   "componer": {"resultados": "resultados"},
-  "exportador": {"comando": "cde-exporter", "trabajo": "data/cache_exportador", "margen_mm": 5},
+  "exportador": {"trabajo": "data/cache_exportador", "margen_mm": 5},
   "ortofoto": {"ppp": 300, "calidad_jpeg": 85}
 }
 ```

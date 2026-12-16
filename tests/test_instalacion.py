@@ -108,6 +108,7 @@ def test_el_componedor_json_del_repositorio_es_generico():
     datos = json.loads((RAIZ / "componedor.json").read_text(encoding="utf-8"))
     # La CTB sale del Exportador instalado: sin carpeta_ctb y con la oficial de ERCO.
     assert "carpeta_ctb" not in datos["exportador"]
+    assert "comando" not in datos["exportador"]  # F4: el Exportador del mismo Python (vendor/README.md)
     assert datos["exportador"]["estilo_impresion"] == "CTB_ERCO_V2.ctb"
 
 
@@ -207,9 +208,10 @@ def test_sin_exportador_dice_como_conectarlo(tmp_path):
     assert f"Lo encontré en {exe}" in aviso
     linea = [r for r in aviso.split("\n") if r.strip().startswith("{")][0]
     assert json.loads(linea) == {"exportador": {"comando": exe.as_posix()}}
-    # Con esa línea en componedor.local.json, queda OK.
+    # Con esa línea en componedor.local.json, funciona: es otro Exportador (aviso: su versión no se revisa).
     ruta_local(ruta).write_text(linea, encoding="utf-8")
-    assert [x.nivel for x in revisar(ruta) if x.texto.startswith("Exportador")] == [OK]
+    (otro,) = [x for x in revisar(ruta) if x.texto.startswith("Exportador")]
+    assert otro.nivel == AVISO and "se usa otro" in otro.texto
 
 
 def test_el_exportador_que_no_esta_en_el_path(tmp_path, monkeypatch):

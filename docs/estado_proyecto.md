@@ -62,7 +62,36 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## «Abrir ▸ SharePoint» sin copias en las carpetas sincronizadas (2026-12-16, probado a mano y aprobado; commit en dev, sin push)
+## F4 — El Exportador Vectorial como dependencia fija (2026-12-16, probada a mano y aprobada; commit en dev, sin push)
+
+- **Qué cambia**: el Exportador (paquete `cde-exportador-vectorial`, comando `cde-exporter`, repo `CDE_extractor`)
+  se instala en el `.venv` del Componedor desde un wheel en `vendor\` (fuera de git; `vendor\README.md` dice cómo
+  generarlo e instalarlo). El Componedor lo lanza con su mismo Python, `[sys.executable, "-P", "-m",
+  "cde_exporter.cli", "worker", …]` (`-P`: Python 3.11+; la carpeta de trabajo no entra al buscador de módulos),
+  sin PATH. `exportador.comando` salió de `componedor.json`: queda como reemplazo opcional en `componedor.local.json`.
+- **Versión fijada** en `pyproject.toml`: `cde-exportador-vectorial==0.1.0` (PROVISIONAL: wheel local del commit
+  4a36f0b del Exportador; cuando ese repo publique la 0.2.0 con etiqueta `v0.2.0`, se cambia solo ese número).
+  También `ezdxf~=1.4.5`, `Pillow~=12.3.0`, `fonttools~=4.67.0`, `pydantic-settings~=2.15.0` (las de hoy).
+- **CTB**: de dentro del paquete instalado (`importlib.util.find_spec`, sin importar el Exportador).
+- **`revisar-instalacion`**: línea «Versiones: Componedor X · Exportador Vectorial Y en este Python (fijada en
+  pyproject.toml: Z)». Sin el Exportador o con otra versión: FALTA que NO bloquea (`Linea.bloquea`): «Abrir
+  editor.bat» sigue y el editor abre; al exportar, al componer con bloques sin exportar o al recortar una
+  convención dice «Falta el Exportador Vectorial… Corra: …». El servidor ya no se para por la CTB si no hay
+  Exportador. Un `exportador.comando` propio da AVISO («se usa otro»).
+- **Comparación (2026-12-16)**: dos DXF pequeños de prueba (copias en el scratchpad), exportados con el Exportador
+  del Python del sistema y con el del `.venv` (`extract-modelspace`, 1:50): PDF idénticos byte a byte salvo el `/ID`
+  del archivo (aleatorio en cada guardado, también entre dos corridas del mismo Exportador); manifiesto y `.txt`
+  iguales salvo la hora. El trabajador real arranca con el `.venv` (protocolo 1.5, ezdxf 1.4.5, PyMuPDF 1.28.2).
+- **Encontrado**: el `cde-exporter.exe` que pip crea en el `.venv` da «Acceso denegado» en el equipo de ERCO (la
+  seguridad bloquea ese ejecutable nuevo); `python -m` no tiene ese problema.
+- **Archivos**: `exportador_instalado.py` (nuevo), `configuracion.py`, `trabajador.py`, `ctb_exportador.py`,
+  `instalacion.py`, `cli.py`, `simbolo_dxf.py`, `componedor.json`, `pyproject.toml`, `.gitignore`, `vendor/README.md`.
+- **Pruebas**: `test_exportador_instalado.py` (13, nuevas); ajustes en `test_trabajador.py`, `test_configuracion.py`,
+  `test_instalacion.py`.
+- **Pendiente**: la 0.2.0 y la etiqueta `v0.2.0` en el repo del Exportador (sesión aparte); `Instalar.bat` (F6).
+  El Exportador del Python del sistema sigue instalado (editable): ya no se usa, no se desinstaló.
+
+## «Abrir ▸ SharePoint» sin copias en las carpetas sincronizadas (2026-12-16, probado a mano y aprobado; commit 14577fc, push hecho)
 
 - **Problema**: los bloques y tablas bajados de SharePoint quedaban en `<carpeta de bloques>\sharepoint\` (o de
   tablas); si esa carpeta es de OneDrive, la copia se subía a SharePoint y aparecían duplicados.

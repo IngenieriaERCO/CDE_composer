@@ -136,7 +136,14 @@ usan Node, el exportador real o los archivos de ERCO que falten).
 
 ## 5. Conectar el Componedor con el Exportador
 
-El Componedor lanza el exportador con `exportador.comando`. La tabla de impresión (CTB) oficial de
+**Desde F4 (2026-12-16) no hace falta conectar nada**: el Exportador se instala dentro del `.venv` del
+Componedor desde `vendor\` (vea [vendor/README.md](../vendor/README.md)) y el Componedor lo lanza con su
+mismo Python (`python -P -m cde_exporter.cli`). `revisar-instalacion` muestra las dos versiones; si
+falta el Exportador o no es la versión fijada en `pyproject.toml`, lo marca FALTA (el editor abre igual).
+Lo de abajo sirve solo para usar OTRO Exportador (por ejemplo una copia en desarrollo, punto 3) con
+`exportador.comando` en `componedor.local.json`.
+
+El Componedor lanza ese otro exportador con `exportador.comando`. La tabla de impresión (CTB) oficial de
 ERCO, **`CTB_ERCO_V2.ctb`**, viene **dentro del Exportador** (`cde_exporter\cad\ctb\`) y el Componedor
 la toma de ahí: no hay que copiarla ni configurarla. En `componedor.json` (el de todos) viene
 `cde-exporter` (en el PATH). El `cde-exporter.exe` del punto 3 queda en `.venv\Scripts` del

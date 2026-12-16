@@ -76,14 +76,14 @@ menor: el editor escribe «página ≤ …». La caja exacta la dará el manifie
 ## Configuración (`componedor.json`)
 
 ```json
-"exportador": {"comando": "cde-exporter", "trabajo": "data/cache_exportador", "margen_mm": 5,
+"exportador": {"trabajo": "data/cache_exportador", "margen_mm": 5,
                "anonimos_min_entidades": 100,
                "estilo_impresion": "CTB_ERCO_V2.ctb", "imprimir_transparencia": false}
 ```
 
 | Clave | Obligatoria | Qué es |
 |---|---|---|
-| `comando` | sí | El comando del exportador (se busca en el PATH) o una lista `[programa, argumentos…]`. El servidor le agrega `worker --work-dir <trabajo>`. |
+| `comando` | no | Sin la clave (lo normal, F4): el Exportador instalado en el mismo Python, `[sys.executable, "-P", "-m", "cde_exporter.cli"]` (`-P`: Python 3.11+), en la versión fijada en `pyproject.toml`; si falta o es otra, el editor abre y lo dice al exportar. Con la clave (solo en `componedor.local.json`): otro Exportador, texto o lista `[programa, argumentos…]`. El servidor le agrega `worker --work-dir <trabajo>`. |
 | `trabajo` | sí | Carpeta del trabajador (sus temporales y caché de vistas previas) y de los registros. Se crea. Está en `data/`, fuera de git. |
 | `margen_mm` | no (5) | Margen de página con que se exportará; se manda en `load` y vale para toda la sesión del trabajador. |
 | `cache_previas_mb` | no | Tope de la caché de vistas previas del trabajador (`--preview-cache-mb`). Sin la clave, el del trabajador: 500 MB. |

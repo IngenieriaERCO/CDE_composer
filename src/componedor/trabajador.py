@@ -36,6 +36,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from componedor import exportador_instalado
 from componedor.proceso_windows import ProcesoEnJob, cerrar_job, lanzar_en_job
 
 PROTOCOLO = "1.3"
@@ -85,14 +86,20 @@ def resolver_comando(comando: Sequence[str]) -> list[str]:
     """El comando con su programa resuelto (PATH o ruta), o TrabajadorNoDisponible."""
     if not comando:
         raise TrabajadorNoDisponible("No hay comando del exportador configurado.")
+    if exportador_instalado.es_interno(comando):  # el del mismo Python (F4): ¿está y es la versión fijada?
+        motivo = exportador_instalado.motivo_no_disponible()
+        if motivo:
+            raise TrabajadorNoDisponible(motivo)
+        return list(comando)
     programa = comando[0]
     resuelto = shutil.which(programa)
     if resuelto is None and Path(programa).is_file():
         resuelto = str(Path(programa).resolve())
     if resuelto is None:
         raise TrabajadorNoDisponible(
-            f"No se encontró el comando «{programa}» del Exportador Vectorial. Instálelo o "
-            f"indique su ruta en componedor.json (exportador.comando).")
+            f"No se encontró el comando «{programa}» del Exportador Vectorial (exportador.comando en "
+            f"componedor.local.json). Corrija la ruta o quite la clave para usar el Exportador del "
+            f"Componedor (vendor\\README.md).")
     return [resuelto, *comando[1:]]
 
 

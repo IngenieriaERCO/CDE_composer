@@ -76,6 +76,12 @@ Si algo sale distinto de lo que dice aquí, busque el mensaje en la tabla **«Si
 
 ## 6. Conectar el Componedor con el Exportador
 
+> **Desde F4 (2026-12-16)** el Exportador va dentro del Componedor: en el paso 5, antes de
+> `pip install -e ".[dev]"`, instale el wheel de `vendor\`
+> (`.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vendor\cde_exportador_vectorial-0.1.0-py3-none-any.whl`;
+> vea `vendor\README.md`). Entonces no hace falta el paso 4 ni este paso 6: `revisar-instalacion`
+> debe decir `Exportador Vectorial 0.1.0 en este Python`. Lo de abajo es solo para usar otro Exportador.
+
 - [ ] En `C:\ERCO\CDE_composer`, corra la revisión:
 
   ```powershell

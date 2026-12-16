@@ -37,7 +37,10 @@ Esquema (versión 1):
         "resultados": "resultados"             (obligatorio: carpeta de los PDF; se crea)
       },
       "exportador": {                          (opcional: «Cargar DXF» del editor con servidor)
-        "comando": "cde-exporter",             (obligatorio: comando, o lista [programa, args…])
+        "comando": "C:/.../cde-exporter.exe",  (opcional, solo en componedor.local.json: otro
+                                                Exportador, texto o lista [programa, args…]; sin
+                                                la clave, el instalado en el mismo Python:
+                                                python -P -m cde_exporter.cli, vendor/README.md)
         "trabajo": "data/cache_exportador",    (obligatorio: carpeta del trabajador; se crea)
         "margen_mm": 5,                        (opcional: margen de página al exportar; 5)
         "cache_previas_mb": 500,               (opcional: tope de la caché de vistas previas
@@ -74,8 +77,7 @@ Esquema (versión 1):
     }
 
 Ajustes de UN equipo: `componedor.local.json`, al lado (fuera de git). Tiene la misma forma, solo
-con lo que cambia en este equipo (p. ej. {"exportador": {"comando":
-"C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe"}}), y se mezcla encima de componedor.json clave por clave. Sus rutas
+con lo que cambia en este equipo (p. ej. {"exportador": {"carpeta_ctb": "C:/ERCO/mis_ctb"}}), y se mezcla encima de componedor.json clave por clave. Sus rutas
 relativas también se toman desde esa carpeta.
 
 Cada comando lee solo su sección (`leer_config_editor`, `leer_config_componer`,
@@ -93,6 +95,7 @@ from pathlib import Path
 
 from componedor.ctb_exportador import CTB_POR_DEFECTO, carpeta_ctb_del_exportador
 from componedor.estilos_impresion import nombre_valido
+from componedor.exportador_instalado import comando_interno
 from componedor.recorte_detalle import (
     MARGEN_MAXIMO_MM,
     MARGEN_POR_DEFECTO_MM,
@@ -142,7 +145,7 @@ class ConfigComponer:
 @dataclass(frozen=True)
 class ConfigExportador:
     """Cómo lanzar el trabajador del Exportador Vectorial (`cde-exporter worker`)."""
-    comando: tuple[str, ...]  # programa y argumentos previos a "worker"
+    comando: tuple[str, ...]  # programa y argumentos previos a "worker" (sin la clave: comando_interno())
     trabajo: Path  # carpeta del trabajador (--work-dir) y de los registros
     margen_mm: float = 5.0
     cache_previas_mb: int | None = None  # --preview-cache-mb; None: el del trabajador
@@ -219,7 +222,9 @@ def leer_config_exportador(ruta: Path | str) -> ConfigExportador | None:
         problemas.append(f"exportador.{clave}: clave desconocida (se admiten "
                          f"{', '.join(CLAVES_EXPORTADOR)}).")
     comando = seccion.get("comando")
-    if isinstance(comando, str) and comando.strip():
+    if comando is None:  # el Exportador del mismo Python (F4: dependencia fija, vendor/)
+        comando = comando_interno()
+    elif isinstance(comando, str) and comando.strip():
         comando = (comando,)
     elif (isinstance(comando, list) and comando
           and all(isinstance(c, str) and c.strip() for c in comando)):

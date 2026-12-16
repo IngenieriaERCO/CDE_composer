@@ -4138,3 +4138,23 @@ memoria, como «Sacar convención de la hoja». El motor no se tocó; solo se ag
   el editor agrega el punto al `motivo`; `no_esta(..., punto=False)` para los motivos y dentro de paréntesis.
   Documentado por qué la subcarpeta vieja `sharepoint\` no cuenta como coincidencia.
 - Pruebas: `test_sharepoint_local.py` (nuevo), `test_sharepoint_editor.py`, `test_tablas.py`.
+
+## F4 — El Exportador Vectorial como dependencia fija (2026-12-16)
+
+- Antes: `cde-exporter.exe` buscado por PATH (o ruta en `componedor.local.json`), instalado aparte (en este equipo,
+  editable en el Python del sistema, con metadatos viejos que no listaban ezdxf); la CTB se hallaba subiendo desde
+  el `.exe`.
+- `exportador_instalado.py`: `comando_interno()` = `[sys.executable, "-P", "-m", "cde_exporter.cli"]`, `es_interno`,
+  `instalado` (`find_spec`), `version_instalada`, `version_fijada` (del `pyproject.toml`), `version_componedor`,
+  `motivo_no_disponible` (falta / otra versión, con la orden a correr).
+- `configuracion`: sin `comando` → el interno. `trabajador.resolver_comando`: el interno no usa el PATH y, si falta,
+  da el mensaje claro. `ctb_exportador`: la CTB por `find_spec`. `simbolo_dxf._exportar`: el mismo aviso.
+  `cli.preparar_servidor`: sin Exportador no se para por la CTB. `instalacion`: línea de versiones y FALTA que
+  no bloquea (`Linea.bloquea`, `hay_faltas` solo cuenta las que bloquean).
+- Wheel 0.1.0 construido desde `git archive` del commit 4a36f0b (sin escribir en el repo del Exportador), 264 KB,
+  con `CTB_ERCO_V2.ctb`. Instalado en el `.venv` en dos pasos (`--no-index --no-deps` para el wheel; luego `-e`).
+- Comparación sistema vs `.venv` sobre copias de dos DXF de prueba: PDF iguales salvo `/ID`; manifiestos iguales
+  salvo `generated_at`.
+- Tras la prueba a mano: la línea «Versiones» de `revisar-instalacion` es AVISO (no OK) si el Exportador no
+  está o no es la versión fijada; la orden de instalar trae el nombre real del wheel de `vendor\` (el único,
+  o el de la versión fijada), sin marcadores para reemplazar (`wheel_de_vendor`, `orden_instalar`).

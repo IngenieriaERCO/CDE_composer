@@ -1,16 +1,20 @@
 """La tabla de impresión (CTB) por defecto: la oficial de ERCO, `CTB_ERCO_V2.ctb`, que viene con
 el Exportador dentro de su paquete (`cde_exporter/cad/ctb/`).
 
-El Componedor no importa código del Exportador: encuentra esa carpeta leyendo su instalación a
-partir de su comando (`cde-exporter.exe` está en `<python>/Scripts/`; el paquete, en
-`<python>/Lib/site-packages/cde_exporter/`, o, si se instaló con `pip install -e`, en la carpeta
-`src` que dice su archivo `__editable__…pth`). Sirve igual para un `.venv` que para el Python del
+El Componedor no importa código del Exportador. Con el Exportador del mismo Python (F4, sin
+`exportador.comando`), la carpeta sale de `importlib.util.find_spec("cde_exporter")`, que no ejecuta el
+paquete. Con un comando configurado, se encuentra leyendo su instalación a partir de ese comando
+(`cde-exporter.exe` está en `<python>/Scripts/`; el paquete, en `<python>/Lib/site-packages/cde_exporter/`,
+o, si se instaló con `pip install -e`, en la carpeta `src` que dice su archivo `__editable__…pth`). Sirve igual para un `.venv` que para el Python del
 sistema. `exportador.carpeta_ctb` en componedor.json (o en componedor.local.json) manda sobre esto.
 """
 
+import importlib.util
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
+
+from componedor import exportador_instalado
 
 CTB_POR_DEFECTO = "CTB_ERCO_V2.ctb"
 PAQUETE = "cde_exporter"
@@ -49,6 +53,8 @@ def _fuentes_editables(site: Path) -> list[Path]:
 
 def carpeta_ctb_del_exportador(comando: Sequence[str] | None) -> Path | None:
     """La carpeta `cde_exporter/cad/ctb` del Exportador instalado, o None si no se encuentra."""
+    if exportador_instalado.es_interno(comando):
+        return _carpeta_del_mismo_python()
     programa = programa_del_exportador(comando)
     if programa is None:
         return None
@@ -61,15 +67,27 @@ def carpeta_ctb_del_exportador(comando: Sequence[str] | None) -> Path | None:
     return next((c for c in candidatas if c.is_dir()), None)
 
 
+def _carpeta_del_mismo_python() -> Path | None:
+    try:
+        spec = importlib.util.find_spec(PAQUETE)
+    except (ImportError, ValueError):
+        return None
+    for raiz in (spec.submodule_search_locations or []) if spec else []:
+        carpeta = Path(raiz) / Path(*SUBCARPETA)
+        if carpeta.is_dir():
+            return carpeta
+    return None
+
+
 def mensaje_falta_ctb(nombre: str, carpeta: Path | None) -> str:
     """Qué archivo falta y dónde ponerlo (en el estilo del Exportador)."""
     if carpeta is None:
         donde = ("No se encontró la carpeta de tablas del Exportador (cde_exporter/cad/ctb): "
-                 "revise que el Exportador esté instalado (exportador.comando).")
+                 "revise que el Exportador esté instalado (vendor\\README.md).")
     else:
         donde = f"Debe estar en «{carpeta}»."
-    return (f"Falta la tabla de impresión «{nombre}». {donde} Viene con el Exportador: actualícelo "
-            f"(git pull en su carpeta, rama dev) o póngala ahí. Si la tiene en otra carpeta, indíquela "
+    return (f"Falta la tabla de impresión «{nombre}». {donde} Viene con el Exportador: instale su versión "
+            f"(vendor\\README.md) o póngala ahí. Si la tiene en otra carpeta, indíquela "
             f"en componedor.local.json (exportador.carpeta_ctb). Para exportar sin tabla de "
             f"impresión, ponga \"estilo_impresion\": null en componedor.local.json.")
 

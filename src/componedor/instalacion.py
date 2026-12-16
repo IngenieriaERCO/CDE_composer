@@ -1,15 +1,19 @@
 """«revisar-instalacion»: qué le falta a este equipo para abrir el editor y componer (solo lee).
 
 Lo llama `Abrir editor.bat` antes de generar el editor. Cada línea es OK, AVISO (algo no va a
-funcionar, pero el editor abre) o FALTA (el editor no puede abrir). Nunca crea, copia ni borra
-nada: dice qué poner y dónde, porque lo que falta suele ser un archivo de ERCO que no va en git.
+funcionar, pero el editor abre) o FALTA. Una FALTA que `bloquea` para el .bat (el editor no puede
+abrir); la del Exportador Vectorial (F4: no está en el Python del Componedor o no es la versión fijada
+en pyproject.toml) NO: el editor abre siempre y lo dice al exportar o al componer. Nunca crea, copia ni
+borra nada: dice qué poner y dónde, porque lo que falta suele ser un archivo de ERCO que no va en git.
 """
 
 import importlib.util
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from componedor import exportador_instalado
 from componedor.biblioteca_simbolos import ruta_pdf_simbolo
 from componedor.configuracion import (
     ConfigInvalida,
@@ -30,6 +34,7 @@ LEEME = "README.md"
 class Linea:
     nivel: str
     texto: str
+    bloquea: bool = True  # una FALTA que no deja abrir el editor (la del Exportador, no)
 
 
 def _rel(ruta: Path, base: Path) -> str:
@@ -44,8 +49,8 @@ def revisar(config: Path | str) -> list[Linea]:
     base = config.parent
     lineas: list[Linea] = []
 
-    def anotar(nivel: str, texto: str) -> None:
-        lineas.append(Linea(nivel, texto))
+    def anotar(nivel: str, texto: str, bloquea: bool = True) -> None:
+        lineas.append(Linea(nivel, texto, bloquea))
 
     def leeme(carpeta: Path) -> str:
         return f" Vea {_rel(carpeta / LEEME, base)}." if (carpeta / LEEME).is_file() else ""
@@ -121,12 +126,29 @@ def revisar(config: Path | str) -> list[Linea]:
     except ConfigInvalida as e:
         anotar(AVISO, f"Exportador: {e}")
         exportador = None
+    fijada = exportador_instalado.version_fijada()
+    instalada = exportador_instalado.version_instalada()
+    # OK solo si el Exportador está y es la versión fijada; si no, aviso (la línea «Exportador» dice qué hacer).
+    anotar(OK if instalada and (fijada is None or instalada == fijada) else AVISO, f"Versiones: Componedor {exportador_instalado.version_componedor() or '(desconocida)'} · "
+               f"Exportador Vectorial {instalada or '(no instalado)'} en este "
+               f"Python (fijada en pyproject.toml: {fijada or '(sin fijar)'})")
     if exportador is None:
         anotar(AVISO, "Exportador: componedor.json no tiene la sección «exportador»: sin «Agregar "
                       "bloque» ni «Exportar».")
+    elif exportador_instalado.es_interno(exportador.comando):
+        motivo = exportador_instalado.motivo_no_disponible()
+        if motivo:
+            anotar(FALTA, f"Exportador: {motivo} El editor abre igual, pero sin él no se puede exportar "
+                          f"ni componer planos con bloques sin exportar.", bloquea=False)
+        else:
+            anotar(OK, f"Exportador Vectorial {exportador_instalado.version_instalada()} en este Python "
+                       f"({sys.executable})")
+            _estilo_impresion(exportador, base, anotar)
     else:
         try:
-            anotar(OK, f"Exportador: {resolver_comando(exportador.comando)[0]}")
+            programa = resolver_comando(exportador.comando)[0]
+            anotar(AVISO, f"Exportador: se usa otro, {programa} (exportador.comando), no el del "
+                          f"Componedor; su versión no se revisa. Para usar el del Componedor, quite esa clave.")
         except TrabajadorNoDisponible:
             # Sin Exportador no se exporta: la CTB no hace falta todavía.
             anotar(AVISO, _sin_exportador(exportador.comando[0], local))
@@ -216,11 +238,15 @@ def texto(lineas: list[Linea], config: Path) -> str:
         primera, *resto = x.texto.split("\n")
         salida.append(f"  {x.nivel:<6} {primera}")
         salida += [f"         {r}" for r in resto]
-    faltan = sum(x.nivel == FALTA for x in lineas)
+    faltan = sum(x.nivel == FALTA and x.bloquea for x in lineas)
+    sin_bloquear = sum(x.nivel == FALTA and not x.bloquea for x in lineas)
     avisos = sum(x.nivel == AVISO for x in lineas)
     if faltan:
         salida.append(f"Falta{'n' if faltan > 1 else ''} {faltan} cosa{'s' if faltan > 1 else ''}: el "
                       f"editor no puede abrir hasta resolverl{'as' if faltan > 1 else 'a'}.")
+    elif sin_bloquear:
+        salida.append("El editor abre, pero falta el Exportador Vectorial (vea FALTA arriba): sin él no se "
+                      "puede exportar ni componer planos con bloques sin exportar.")
     elif avisos:
         salida.append(f"Todo listo para abrir el editor, con {avisos} aviso{'s' if avisos > 1 else ''}.")
     else:
@@ -229,4 +255,5 @@ def texto(lineas: list[Linea], config: Path) -> str:
 
 
 def hay_faltas(lineas: list[Linea]) -> bool:
-    return any(x.nivel == FALTA for x in lineas)
+    """¿Alguna FALTA que no deja abrir el editor? (La del Exportador no cuenta: el editor abre igual.)"""
+    return any(x.nivel == FALTA and x.bloquea for x in lineas)
