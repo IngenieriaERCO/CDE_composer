@@ -4,6 +4,22 @@
  * Windows no deja guardar el PDF (abierto en Acrobat), otro nombre sin volver a componer. La lógica
  * está en editor_componer.js; el servidor, en componer_editor.py.
  *
+ * F2 (etapa 1): con bloques o zonas sin exportar, el botón primero los exporta con la cola de «Exportar
+ * todas» (EditorPanelDxf.exportarTodas: lo que ya está exportado o en la caché del exportador no se
+ * vuelve a hacer) y, si todo salió bien, compone. La caja muestra «Exportando N de M…» y luego los pasos
+ * de la composición; «Cancelar» detiene la cola (lo ya exportado queda en el plano). Si un bloque falla,
+ * no se compone: se dice cuáles y por qué. La exportación corre en esta página: si se cierra el
+ * navegador a mitad, no sigue (lo ya exportado está en la caché y se reutiliza la próxima vez).
+ *
+ * Plano sin nombre (nunca guardado): antes de exportar o componer, un cuadro corto pide el nombre del PDF
+ * (campo, «Componer» y «Cancelar»; Enter y Esc). Se revisa aquí (EditorComponer.validarNombrePdf) y en el
+ * servidor (POST /api/componer/nombre: que la ruta completa no pase de 260 caracteres). Es solo el nombre
+ * del PDF: el plano no se guarda ni cambia de nombre. Cancelar el cuadro no hace nada.
+ *
+ * DXF que cambiaron (F2, etapa 2): antes de exportar, pregunta otra vez (EditorPanelRevisarDxf.revisar). Si
+ * el DXF de algún detalle cambió desde que se exportó, no compone: los lista y ofrece «Componer de todos
+ * modos» y «Cancelar». Los «no verificados» (solo en la nube, no encontrados) no detienen.
+ *
  * Los avisos de la composición van al panel Advertencias, debajo de los del editor, en su propia
  * lista («Al componer el PDF», #avisos-componer): el editor repinta la suya a cada cambio y no la toca.
  *
@@ -52,8 +68,13 @@
     advertencias.parentNode.insertBefore(tituloAvisos, listaAvisos);
   }
 
-  const x = { foto: null, inicio: 0, reloj: null };
-  const enMarcha = () => !!x.foto && !S.FINALES.includes(x.foto.estado);
+  // preguntando: la función que cierra el cuadro abierto (nombre del PDF o DXF cambiados), para Esc.
+  const x = { foto: null, inicio: 0, reloj: null, exportando: null, revisando: false, preguntando: null,
+    ultimoNombre: "" };
+  const enMarcha = () => x.revisando || !!x.exportando || (!!x.foto && !S.FINALES.includes(x.foto.estado));
+  const P = () => window.EditorPanelDxf;
+  const RV = () => window.EditorPanelRevisarDxf;
+  const R = () => window.EditorRevisarDxf;
 
   function ponerAvisos(textos) {
     listaAvisos.replaceChildren(...textos.map((t) => nodo("li", { class: "aviso" }, t)));
@@ -131,24 +152,194 @@
     }
   }
 
+  // Solo cuando no se pueden exportar desde aquí (sin el panel del DXF) o si, después de exportar, el
+  // servidor todavía encuentra alguno sin exportar.
   function pintarPendientes(lista) {
-    const P = window.EditorPanelDxf;
-    const puede = !!(P && P.exportarTodas);
+    const puede = !!(P() && P().exportarTodas);
     const partes = [
       nodo("div", { class: "dato aviso" }, "No se compone: hay bloques sin exportar (componer necesita su " +
-        "paquete vectorial). Expórtelos y vuelva a pulsar «Componer PDF»."),
+        "paquete vectorial)." + (puede ? " Pulse «Componer PDF» otra vez: los exporta y compone." : "")),
       nodo("ul", { class: "pendientes-componer" }),
       botones([
-        ["Exportar todas", () => {
-          caja.hidden = true;
-          P.exportarTodas();
-          UI() && UI().mensaje("Exportando los bloques pendientes (el avance está en el panel izquierdo). Cuando " +
-            "termine, pulse otra vez «Componer PDF».", "aviso");
-        }, Object.assign({ id: "btn-componer-exportar", class: "principal" }, puede ? {} : { disabled: "" })],
+        ["Exportar y componer", () => componer(), Object.assign({ id: "btn-componer-exportar", class: "principal" },
+          puede ? {} : { disabled: "" })],
         ["Cerrar", cerrar, { id: "btn-cerrar-componer" }],
       ])];
     partes[1].replaceChildren(...C.textoPendientes(lista).map((t) => nodo("li", {}, t)));
     mostrar("Bloques sin exportar", partes, "pendientes");
+  }
+
+  // --- plano sin nombre: el nombre del PDF ----------------------------------------------------------
+
+  /** El nombre elegido, o null si se canceló. */
+  function pedirNombre(inicial) {
+    return new Promise((listo) => {
+      const campo = nodo("input", { type: "text", id: "nombre-nuevo-pdf", "aria-label": "Nombre del PDF",
+        maxlength: String(C.MAX_NOMBRE), autocomplete: "off" });
+      campo.value = inicial || "";
+      const aviso = nodo("div", { class: "dato error", id: "error-nombre-pdf", role: "alert" });
+      aviso.hidden = true;
+      let hecho = false;
+      const fin = (valor) => {
+        if (hecho) return;
+        hecho = true;
+        x.preguntando = null;
+        listo(valor);
+      };
+      const decir = (texto) => {
+        aviso.textContent = texto;
+        aviso.hidden = false;
+      };
+      const aceptar = async () => {
+        const v = C.validarNombrePdf(campo.value);
+        if (!v.ok) return decir(v.error);
+        try {
+          await cliente.revisarNombrePdf(v.nombre); // la ruta completa en la carpeta de resultados
+        } catch (err) {
+          return decir(err.message);
+        }
+        return fin(v.nombre);
+      };
+      const cancelar = () => {
+        caja.hidden = true;
+        fin(null);
+      };
+      campo.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") aceptar();
+      });
+      x.preguntando = cancelar;
+      const etiqueta = nodo("label", { class: "campo-nombre" }, "Nombre del PDF: ");
+      etiqueta.appendChild(campo);
+      mostrar("Componer PDF", [
+        nodo("div", { class: "dato" }, "El plano todavía no tiene nombre. ¿Cómo se llamará el PDF? (Es solo el " +
+          "nombre del PDF: el plano no se guarda ni cambia de nombre.)"),
+        etiqueta, aviso,
+        botones([["Componer", aceptar, { id: "btn-componer-con-nombre", class: "principal" }],
+          ["Cancelar", cancelar, { id: "btn-cancelar-nombre-pdf" }]])], "nombre");
+      if (campo.focus) campo.focus();
+    });
+  }
+
+  // --- F2 (etapa 2): DXF que cambiaron desde que se exportaron ---------------------------------------
+
+  /** Pregunta otra vez al servidor (el plano pudo cambiar). Los cambiados, o [] si no se pudo revisar
+   *  (entonces se compone: «no verificado» no detiene). */
+  async function revisarDxf() {
+    x.revisando = true;
+    mostrar("Componer PDF", [nodo("div", { class: "dato", id: "avance-componer" },
+      "Revisando si cambió el DXF de algún detalle…")], "en-marcha");
+    try {
+      return R().cambiados(R().vigentes(await RV().revisar(), UI().hojasParaExportar()));
+    } finally {
+      x.revisando = false;
+    }
+  }
+
+  /** true: «Componer de todos modos»; false: «Cancelar» (o Esc). */
+  function confirmarCambiados(cambiados) {
+    return new Promise((listo) => {
+      let hecho = false;
+      const fin = (valor) => {
+        if (hecho) return;
+        hecho = true;
+        x.preguntando = null;
+        if (!valor) caja.hidden = true;
+        listo(valor);
+      };
+      x.preguntando = () => fin(false);
+      const lista = nodo("ul", { class: "pendientes-componer", id: "dxf-cambiados-componer" });
+      lista.replaceChildren(...cambiados.map((i) => nodo("li", {}, R().textoConfirmar(i))));
+      mostrar("DXF que cambiaron", [
+        nodo("div", { class: "dato aviso" }, "No se compone todavía: " + (cambiados.length === 1 ? "1 DXF cambió"
+          : cambiados.length + " DXF cambiaron") + " desde que se exportaron sus detalles. El PDF saldría con el " +
+          "dibujo viejo:"),
+        lista,
+        nodo("div", { class: "dato" }, "Para usar el dibujo nuevo, quite esos detalles y cárguelos otra vez desde " +
+          "el DXF nuevo («Advertencias» dice cuáles)."),
+        botones([["Componer de todos modos", () => fin(true), { id: "btn-componer-de-todos-modos" }],
+          ["Cancelar", () => fin(false), { id: "btn-cancelar-dxf-cambiados", class: "principal" }]])], "pendientes");
+    });
+  }
+
+  // --- F2: exportar lo pendiente antes de componer -----------------------------------------------
+
+  function pintarExportando() {
+    const e = x.exportando;
+    if (!e) return;
+    const cola = P().estadoTodas ? P().estadoTodas() : null;
+    const activa = cola && cola.enMarcha ? cola : null;
+    // Cancelar mientras se abrían los DXF: en cuanto arranca la cola, se le pide que pare.
+    if (e.cancelado && activa && !activa.cancelando && P().cancelarTodas) P().cancelarTodas();
+    const barra = nodo("progress", { max: String(activa ? Math.max(activa.total, 1) : 1) });
+    if (activa) barra.value = activa.hecho;
+    else barra.removeAttribute("value"); // sin valor: barra «trabajando» mientras se abren los DXF
+    const cancelar = nodo("button", { type: "button", id: "btn-cancelar-componer" },
+      e.cancelado ? "Cancelando…" : "Cancelar");
+    cancelar.disabled = e.cancelado;
+    cancelar.title = "Termina el bloque que se está exportando y no empieza los siguientes; no se compone (lo ya " +
+      "exportado queda en el plano).";
+    cancelar.addEventListener("click", () => {
+      e.cancelado = true;
+      if (P().cancelarTodas) P().cancelarTodas();
+      pintarExportando();
+    });
+    const fila = nodo("div", { class: "botones" });
+    fila.appendChild(cancelar);
+    mostrar("Componer PDF", [
+      nodo("div", { class: "dato", id: "avance-componer" },
+        C.textoExportando(activa, (Date.now() - e.inicio) / 1000, e.total)),
+      barra,
+      nodo("div", { class: "dato ruta" }, "Después: componer el PDF."),
+      fila], "en-marcha exportando");
+  }
+
+  function pintarFallasExportar(r) {
+    const lista = nodo("ul", { class: "pendientes-componer", id: "fallas-exportar-componer" });
+    lista.replaceChildren(...C.textoProblemas(r.problemas).map((t) => nodo("li", {}, t)));
+    mostrar("No se compuso el PDF", [
+      nodo("div", { class: "dato error" }, "No se compone: " + r.problemas.length + " bloque(s) no se pudieron " +
+        "exportar" + (r.exportados ? " (" + r.exportados + " sí, y quedan en el plano)" : "") + ". Corrija lo que " +
+        "dice cada uno y vuelva a pulsar «Componer PDF»."),
+      lista,
+      botones([["Cerrar", cerrar, { id: "btn-cerrar-componer" }]])], "fallida");
+  }
+
+  /** Exporta lo pendiente. true si se exportó todo y se puede componer. */
+  async function exportarPendientes(pendientes) {
+    const e = x.exportando = { inicio: Date.now(), total: C.contarPendientes(pendientes), cancelado: false };
+    boton.setAttribute("aria-busy", "true");
+    ponerAvisos([]);
+    pintarExportando();
+    const reloj = setInterval(pintarExportando, 300);
+    let cola = null;
+    let error = null;
+    try {
+      cola = await P().exportarTodas();
+    } catch (err) {
+      error = err;
+    } finally {
+      clearInterval(reloj);
+      x.exportando = null;
+      boton.removeAttribute("aria-busy");
+    }
+    if (error || !cola) {
+      mostrar("No se compuso el PDF", [nodo("div", { class: "dato error" }, error ? error.message
+        : "Ya se está exportando con «Exportar todas las hojas». Espere a que termine (el avance está en el panel " +
+          "del DXF) y vuelva a pulsar «Componer PDF»."),
+      botones([["Cerrar", cerrar, { id: "btn-cerrar-componer" }]])], "fallida");
+      return false;
+    }
+    const r = C.resumenExportacion(cola, e.cancelado);
+    if (r.cancelado) {
+      mostrar("Componer PDF", [nodo("div", { class: "dato" }, C.textoCanceladoExportar(r)),
+        botones([["Cerrar", cerrar, { id: "btn-cerrar-componer" }]])], "cancelada");
+      return false;
+    }
+    if (!r.ok) {
+      pintarFallasExportar(r);
+      return false;
+    }
+    return true;
   }
 
   function pintarBloqueado(f) {
@@ -221,16 +412,43 @@
       caja.hidden = false; // ya hay una: se vuelve a mostrar su avance
       return;
     }
+    if (x.preguntando) { // un cuadro (nombre del PDF o DXF cambiados) ya está abierto
+      caja.hidden = false;
+      return;
+    }
     const ui = UI();
     if (!ui) return;
-    const pendientes = C.pendientes(ui.hojasParaExportar());
+    let nombre = C.nombrePdf(ui.archivo());
+    if (!nombre) { // nunca se guardó: se pregunta ANTES de exportar, para no esperar a ciegas
+      nombre = await pedirNombre(x.ultimoNombre);
+      if (nombre === null) return;
+      x.ultimoNombre = nombre;
+    }
+    let cambiados = [];
+    if (RV() && RV().revisar && R()) {
+      try {
+        cambiados = await revisarDxf();
+      } catch (err) {
+        cambiados = []; // no se pudo revisar: se compone (el servidor dirá si algo falla)
+      }
+    }
+    if (cambiados.length && !(await confirmarCambiados(cambiados))) return;
+    let pendientes = C.pendientes(ui.hojasParaExportar());
     if (pendientes.length) {
-      pintarPendientes(pendientes);
-      return;
+      if (!P() || !P().exportarTodas) {
+        pintarPendientes(pendientes);
+        return;
+      }
+      if (!(await exportarPendientes(pendientes))) return;
+      pendientes = C.pendientes(UI().hojasParaExportar());
+      if (pendientes.length) { // no debería pasar: la cola los pidió todos
+        pintarPendientes(pendientes);
+        return;
+      }
     }
     let r;
     try {
-      r = await cliente.componer(C.cuerpo(ui.textoPlano(), C.nombrePdf(ui.archivo()), null));
+      r = await cliente.componer(C.cuerpo(UI().textoPlano(), nombre, null));
     } catch (err) {
       mostrar("No se empezó a componer", [nodo("div", { class: "dato error" }, err.message),
         botones([["Cerrar", cerrar, { id: "btn-cerrar-componer" }]])], "fallida");
@@ -241,7 +459,9 @@
 
   boton.addEventListener("click", componer);
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && !caja.hidden && !enMarcha()) cerrar();
+    if (ev.key !== "Escape" || caja.hidden || enMarcha()) return;
+    if (x.preguntando) x.preguntando();
+    else cerrar();
   });
 
   window.EditorPanelComponer = { componer, estado: () => x.foto };

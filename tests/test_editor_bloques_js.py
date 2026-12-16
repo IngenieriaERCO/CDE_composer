@@ -248,6 +248,18 @@ def test_ids_de_dxf_al_guardar():
     assert r == ["d2", "d2", "d1", "d3"]  # d1 ya era de otro DXF del plano abierto
 
 
+def test_ids_de_dxf_dos_dxf_distintos_que_traen_d1():
+    """Al abrir dos planos seguidos, el editor reutiliza el objeto de un DXF con el id del plano anterior: dos
+    DXF distintos pueden llegar con «d1». El segundo recibe uno libre (antes: los dos «d1» y la lista «dxf» se
+    quedaba con uno solo)."""
+    r = js("""
+      const a = {id: "d1", sha256: "a"}, b = {id: "d1", sha256: "b"}, a2 = {id: "d1", sha256: "a"},
+            c = {id: "d2", sha256: "c"}, n = {id: null, sha256: "n"};
+      B.asignarIdsDxf([a, b, b, a2, c, n]);
+      return [a.id, b.id, a2.id, c.id, n.id, B.listaDxf([a, b, a2, c, n]).map((d) => d.id + "=" + d.sha256)];""")
+    assert r == ["d1", "d3", "d1", "d2", "d4", ["d1=a", "d3=b", "d2=c", "d4=n"]]
+
+
 @pytest.fixture
 def entorno_editor(tmp_path):
     from conftest import crear_paquete_real, escribir_formato

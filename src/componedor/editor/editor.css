@@ -1014,3 +1014,14 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .caja-componer .campo-nombre input { flex: 1; min-width: 0; }
 .titulo-avisos-componer { margin: 10px 0 4px; font-size: 12px; color: var(--suave); font-weight: 600; }
 .titulo-avisos-componer[hidden], .avisos-componer[hidden] { display: none; }
+
+/* «DXF que cambiaron» (F2, etapa 2): su lista bajo Advertencias y la marca en «En el plano». */
+.titulo-avisos-dxf { margin: 10px 0 4px; font-size: 12px; color: var(--aviso-texto); font-weight: 600; }
+.titulo-avisos-dxf[hidden], .avisos-dxf[hidden] { display: none; }
+.lista-plano li.dxf-cambiado { color: var(--aviso-texto-fuerte); }
+.lista-plano li.dxf-cambiado::after {
+  content: "DXF cambió"; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 600;
+  color: var(--aviso-texto); background: var(--aviso-fondo); border: 1px solid var(--aviso-borde);
+}
+/* Con DXF cambiados a la vista, «Sin advertencias.» (la lista del editor) confunde: se oculta. */
+section:has(> #avisos-dxf-cambiados:not([hidden])) #advertencias > li.ninguna { display: none; }

@@ -452,11 +452,25 @@
   /**
    * Los ids de los DXF para guardar: los que ya traían (plano abierto) se conservan; los
    * nuevos reciben d1, d2… (el primero libre). Mismo sha256 = mismo DXF.
+   *
+   * Un id que ya usa OTRO DXF (otro sha256) se cambia por uno libre. Pasaba al abrir dos planos seguidos:
+   * el editor guarda un objeto por DXF toda la sesión (dxfsPorSha en editor_ui.js) con el id que recibió en
+   * el plano anterior, y en el nuevo otro DXF traía ese mismo id; la lista "dxf" se quedaba con uno solo y
+   * las zonas del otro apuntaban al DXF equivocado.
    */
   function asignarIdsDxf(entradas) {
     const porSha = new Map();
-    const usados = new Set(entradas.filter((d) => d.id).map((d) => d.id));
-    for (const d of entradas) if (d.id && !porSha.has(d.sha256)) porSha.set(d.sha256, d.id);
+    const shaDeId = new Map(); // id → sha256 del primer DXF que lo usa
+    for (const d of entradas) {
+      if (!d.id) continue;
+      if (shaDeId.has(d.id) && shaDeId.get(d.id) !== d.sha256) {
+        d.id = null; // choque: otro DXF ya tiene ese id; abajo recibe uno libre
+        continue;
+      }
+      shaDeId.set(d.id, d.sha256);
+      if (!porSha.has(d.sha256)) porSha.set(d.sha256, d.id);
+    }
+    const usados = new Set(shaDeId.keys());
     let n = 1;
     for (const d of entradas) {
       if (d.id) continue;

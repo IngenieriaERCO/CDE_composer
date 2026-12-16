@@ -533,3 +533,81 @@ def test_la_carpeta_temporal_es_local():
     assert real.parts[-2:] == ("Componedor", "temporal")
     if os.environ.get("LOCALAPPDATA"):
         assert real.parent.parent == Path(os.environ["LOCALAPPDATA"])
+
+
+# --- F2, etapa 1: lo que exporta la cola (trabajador simulado) se compone ------------------------
+
+def test_lo_exportado_con_el_trabajador_simulado_se_compone_y_la_cache_no_reexporta(obra):
+    """Lo que hace «Componer PDF» con un bloque pendiente: la cola de «Exportar todas» lo exporta con el
+    trabajador (aquí, tests/trabajador_falso.py), el editor pone el paquete en el plano y se compone.
+    Pedirlo otra vez sale de la caché, sin trabajador."""
+    from conftest import ZONA_A1, comando_falso, dxf_falso
+    from test_aplicacion_editor import esperar_tarea
+
+    from componedor.aplicacion_editor import AplicacionEditor
+    from componedor.configuracion import ConfigExportador
+
+    ruta = dxf_falso(obra / "bloques" / "A.dxf", blocks=[], preparar_s=0.02,
+                     modelo={"bounds": [0.0, 0.0, 4.0, 2.0], "textos": []})
+    config = ConfigExportador(comando_falso(), obra / "trabajo", paquetes=obra / "paquetes",
+                              para_borrar=obra / "_para_borrar")
+    app = AplicacionEditor(obra / "editor" / "editor.html", ZONA_A1, config, elegir=lambda inicial: ruta,
+                           carpeta_bloques=obra / "bloques", modelspace=False)
+
+    def terminada(r):
+        foto = esperar_tarea(app, r["tarea"]["id"])
+        assert foto["estado"] == "terminada", foto["error"]
+        return foto["resultado"]
+
+    try:
+        a = terminada(app.elegir_bloque())
+        sha = a["catalogo"]["dxf"]["sha256"]
+        pedir = dict(zona=a["zona"], escala=20, nombre=a["nombre"], sha256=sha, centro_mm=[300.0, 300.0])
+        primero = terminada(app.exportar_zona(**pedir))
+        assert terminada(app.exportar_zona(**pedir))["en_cache"] is True
+    finally:
+        app.cerrar()
+    manifiesto = obra / "paquetes" / a["nombre"] / f"{primero['paquete']}.manifest.json"
+    assert manifiesto.is_file()
+    plano = texto([{"nombre": "Planta", "detalles": [{"id": "A", "posicion_mm": [100, 100],
+                    "manifiesto": "../" + manifiesto.relative_to(obra).as_posix()}]}])
+    c = composicion(obra)
+    foto = esperar(c, c.componer(plano, "Obra")["tarea"]["id"])
+    assert foto["estado"] == "terminada", foto
+    assert foto["resultado"]["paginas"] == 1 and (obra / "resultados" / "Obra.pdf").is_file()
+
+
+# --- el nombre del PDF de un plano sin guardar: la ruta completa cabe en 260 caracteres -----------
+
+def test_largo_maximo_cuenta_la_carpeta_y_la_fecha_que_se_agrega(obra):
+    c = composicion(obra)
+    carpeta = len(str((obra / "resultados").resolve())) + 1
+    assert c.largo_maximo() == min(120, 259 - carpeta - len("_AAAAMMDD-HHMMSS_99.pdf"))
+    maximo = c.largo_maximo()
+    assert c.revisar_nombre("Obra.pdf") == {"nombre": "Obra", "maximo": maximo}
+    assert c.revisar_nombre("x" * maximo)["nombre"] == "x" * maximo
+    for malo in ("", "   ", None, 3):
+        with pytest.raises(ErrorAplicacion) as e:
+            c.revisar_nombre(malo)
+        assert e.value.estado_http == 400
+
+
+def test_un_nombre_que_no_cabe_en_la_ruta_no_empieza(obra, monkeypatch):
+    c = composicion(obra)
+    monkeypatch.setattr(ComposicionEditor, "largo_maximo", lambda self: 10)
+    with pytest.raises(ErrorAplicacion) as e:
+        c.revisar_nombre("Nombre_de_once")
+    assert e.value.estado_http == 400 and "como mucho 10 caracteres" in e.value.mensaje
+    assert "260" in e.value.mensaje
+    with pytest.raises(ErrorAplicacion):  # tampoco al componer (y no queda nada en marcha)
+        c.componer(texto(), "Nombre_de_once")
+    assert c.revisar_nombre("Corto")["nombre"] == "Corto"
+    assert esperar(c, c.componer(texto(), "Corto")["tarea"]["id"])["estado"] == "terminada"
+
+
+def test_por_http_revisar_el_nombre(servidor):
+    assert ruta_conocida("POST", "/api/componer/nombre") and not ruta_conocida("GET", "/api/componer/nombre")
+    estado, r = pedido(servidor, "POST", "/api/componer/nombre", cuerpo=json.dumps({"nombre": "Vía 3.pdf"}).encode())
+    assert estado == 200 and r["nombre"] == "Vía 3" and r["maximo"] > 0
+    estado, r = pedido(servidor, "POST", "/api/componer/nombre", cuerpo=json.dumps({"nombre": " "}).encode())
+    assert estado == 400 and "Escriba un nombre" in r["error"]

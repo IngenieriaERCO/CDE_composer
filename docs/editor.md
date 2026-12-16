@@ -1002,7 +1002,23 @@ fondo que está debajo no tapa al de encima.
   [README](../README.md#componer-pdf-desde-el-editor)). Manda el mismo texto que escribe «Guardar»; el
   servidor lo lee como `Componer.bat` (las rutas, relativas a la carpeta del editor) y compone con el
   formato de `componedor.json`. Las advertencias quedan en el panel Advertencias, en su propia lista «Al
-  componer el PDF» (la del editor no la borra), hasta la próxima composición.
+  componer el PDF» (la del editor no la borra), hasta la próxima composición. Con bloques o zonas sin
+  exportar, primero los exporta con la cola de «Exportar todas las hojas» (`EditorPanelDxf.exportarTodas`,
+  que devuelve su resumen; `estadoTodas` y `cancelarTodas` dan la barra y «Cancelar») y, si todo salió
+  bien, compone; si falla alguno, no compone y lo lista. Si se cierra el navegador a mitad, la
+  exportación no sigue. Plano sin nombre: antes de exportar, un cuadro pide el nombre del PDF
+  (`EditorComponer.validarNombrePdf` y `POST /api/componer/nombre` para el largo de la ruta); no guarda
+  ni renombra el plano.
+  **DXF que cambiaron** (F2, etapa 2): `editor_revisar_dxf.js` (lógica) y `editor_panel_revisar_dxf.js`
+  preguntan al servidor (`POST /api/dxf/revisar`) al arrancar y en cada `abrirHojas` (al abrir un plano o
+  proyecto), y otra vez un momento después si se agregan o quitan detalles. Los cambiados y los no
+  verificados van en su lista bajo Advertencias (`#avisos-dxf-cambiados`); los cambiados de la hoja activa
+  llevan la clase `dxf-cambiado` en «En el plano» (un MutationObserver la repone cuando el editor repinta).
+  El aviso de un detalle que se quitó desaparece. Una copia bajada de SharePoint (`bloques\sharepoint\`) que
+  no cambió no tapa el cambio del original del mismo nombre: también se avisa.
+  Ids de los DXF al guardar (`EditorBloques.asignarIdsDxf`): el editor guarda un objeto por DXF toda la sesión
+  (con el id del plano anterior); si en el plano nuevo otro DXF trae el mismo id, el segundo recibe uno libre. «Componer PDF» revisa otra vez antes de exportar: con
+  cambiados, cuadro con «Componer de todos modos» y «Cancelar»; los no verificados no detienen.
   Mientras compone, lo temporal va en `%LOCALAPPDATA%\Componedor\temporal\` y el aviso de «ya se está
   componiendo» (contra `Componer.bat` u otro editor) usa un candado en `%LOCALAPPDATA%\Componedor\candados\`:
   en `resultados\`, que puede estar sincronizada con SharePoint/OneDrive, solo aparece el PDF terminado.

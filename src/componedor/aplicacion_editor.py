@@ -72,6 +72,7 @@ from componedor.bloque_archivo import (
     zona_que_cabe,
 )
 from componedor.bloques_dxf import catalogo_dxf, pagina_mm
+from componedor.revisar_dxf import RevisorDxf
 from componedor.canal_trabajador import (
     EN_COLA,
     EN_CURSO,
@@ -249,6 +250,10 @@ class AplicacionEditor:
         # «Agregar bloque»: un DXF por bloque. El trabajador tiene UN DXF a la vez: cada pedido
         # carga en su turno el que le toca (`_asegurar_sesion`).
         self.biblioteca = BibliotecaBloques(carpeta_bloques) if carpeta_bloques else None
+        # F2, etapa 2: ¿cambió el DXF de algún detalle desde que se exportó? (solo lee)
+        self.revisor_dxf = RevisorDxf(self.ruta_html.parent,
+                                      self.biblioteca.carpeta if self.biblioteca else None,
+                                      self.biblioteca.nombre_carpeta if self.biblioteca else None)
         self.modelspace = modelspace
         self.firmas = Path(firmas) if firmas else None  # una carpeta por persona (Fase 14)
         self._bloques: dict[str, dict] = {}  # sha256 → su registro (`_al_abrir_bloque`)
@@ -493,6 +498,22 @@ class AplicacionEditor:
             return self.ortofoto.usar_archivo(ruta)
 
         return self.sharepoint.traer(drive, item, tipo, al_terminar)
+
+    def revisar_dxf(self, texto) -> dict:
+        """«DXF cambiado» (F2, etapa 2): el plano del editor (texto) → {"dxf": [{dxf, estado («cambiado» o
+        «no_verificado»), motivo, detalles: [{hoja, nombre_hoja, id}]}]}. Solo lee: no descarga lo que
+        está solo en la nube, no cambia el plano ni exporta."""
+        if not isinstance(texto, str) or not texto.strip():
+            raise ErrorAplicacion(400, "Falta el plano del editor.")
+        if len(texto) > TAMANO_MAXIMO_PLANO:
+            raise ErrorAplicacion(413, "El plano es demasiado grande para revisarlo.")
+        try:
+            datos = json.loads(texto)
+        except json.JSONDecodeError as e:
+            raise ErrorAplicacion(400, f"El plano del editor no es un JSON válido: {e}.") from None
+        if not isinstance(datos, dict):
+            raise ErrorAplicacion(400, "El plano del editor debe ser un objeto JSON.")
+        return {"dxf": self.revisor_dxf.revisar(datos)}
 
     def abrir_bloque(self, sha256, estilo=None) -> dict:
         """Abre un bloque de un plano guardado, por su SHA-256. {"tarea"}; 404 si ningún archivo

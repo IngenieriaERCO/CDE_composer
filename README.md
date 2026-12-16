@@ -41,14 +41,32 @@ editor nunca borra los `plano.json` que usted guardó.
 Con el editor abierto por `Abrir editor.bat`, el botón **«Componer PDF»** (junto a «Guardar») compone
 **lo que hay en pantalla**, guardado o no, y da el mismo PDF que `Componer.bat` con ese plano. Todas las
 hojas van en un solo PDF, en `resultados\<nombre del plano>.pdf` (la carpeta `componer.resultados` de
-`componedor.json`). Un plano sin nombre sale como `sin_nombre_<fecha>.pdf`.
+`componedor.json`). Si el plano **nunca se ha guardado** (no tiene nombre), antes de hacer nada pide el
+nombre del PDF en un cuadro corto («Componer» y «Cancelar»; Enter y Esc). Ese nombre es solo el del PDF:
+el plano no se guarda ni cambia de nombre. No acepta los caracteres que Windows no permite (`\ / : * ? " < > |`),
+espacio o punto al final, nombres reservados (CON, NUL, COM1…), «.pdf» repetido ni un nombre que haga pasar la
+ruta completa del PDF de 260 caracteres.
 
 - **Nunca reemplaza** un PDF anterior: si ya existe, el nuevo lleva la fecha y la hora en el nombre.
 - Una caja muestra el paso (revisar, componer, guardar) y el tiempo, con **«Cancelar»**: la composición
   no se puede cortar a la mitad, así que se descarta al terminar y no queda PDF.
 - Al terminar: **«Abrir PDF»** y **«Abrir carpeta»**. Las advertencias van al panel Advertencias, bajo
   «Al componer el PDF», cada una con su hoja.
-- Si hay **bloques sin exportar**, no compone: dice cuáles (por hoja) y ofrece **«Exportar todas»**.
+- Si hay **bloques o zonas sin exportar**, primero **los exporta** (la misma cola de «Exportar todas las
+  hojas»: lo ya exportado o en la caché del exportador no se repite) y luego compone, en la misma caja:
+  «Exportando N de M…» y después los pasos de la composición. «Cancelar» detiene la exportación y no se
+  compone (lo ya exportado queda en el plano: guárdelo). Si alguno no se puede exportar, no compone y
+  dice cuál, en qué hoja y por qué. La exportación corre en la página: si se cierra el navegador a mitad,
+  no sigue (lo ya exportado se reutiliza la próxima vez).
+- **DXF que cambiaron**: al abrir un plano (y al arrancar el editor), revisa si el DXF de algún detalle
+  cambió desde que se exportó. Los cambiados salen en Advertencias («DXF que cambiaron», con el bloque y la
+  hoja) y marcados «DXF cambió» en «En el plano». Compara primero el tamaño; si es igual y el archivo está
+  en el disco, el SHA-256; si OneDrive lo tiene **solo en la nube**, no lo descarga y dice «no se pudo
+  revisar». Si el detalle se exportó de una **copia bajada de SharePoint** (`<carpeta de bloques>\sharepoint\`),
+  que no cambia aunque cambie el original, también compara el DXF del mismo nombre fuera de esa subcarpeta: si
+  es distinto, lo da por cambiado. Nada se cambia ni se re-exporta solo: quite el detalle viejo y cárguelo otra
+  vez desde el DXF nuevo. Con un DXF cambiado, «Componer PDF» no compone: lo lista y ofrece **«Componer de todos modos»**
+  (sale el dibujo viejo) y **«Cancelar»**.
 - Si Windows no deja guardar el PDF (abierto en Acrobat, carpeta de solo lectura), pide **otro nombre**
   y lo guarda sin volver a componer.
 - **Una composición a la vez** en la carpeta de resultados: si `Componer.bat` u otro editor ya está

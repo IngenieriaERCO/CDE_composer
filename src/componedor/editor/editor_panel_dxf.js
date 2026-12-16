@@ -556,8 +556,12 @@
   }
 
   window.EditorPanelDxf = { previa, soltar, reintentar, alCambiarPlano: () => pintarExportar(),
-    // «Componer PDF» con bloques sin exportar ofrece esto: la misma cola de «Exportar todas las hojas».
+    // «Componer PDF» con bloques sin exportar (F2) usa la misma cola de «Exportar todas las hojas»: la
+    // promesa da su resumen ({total, hecho, exportados, fallas, omitidos, cancelado, …}) o null si ya
+    // había una en marcha; estadoTodas() es la cola de ahora (para su barra) y cancelarTodas() la detiene.
     exportarTodas: () => exportarTodas(false),
+    estadoTodas: () => x.todas || null,
+    cancelarTodas: () => cancelarTodas(),
     // El estilo de impresión elegido ({ctb, sha256, transparencia}) o null (sin lista todavía).
     estilo: estiloElegido,
     // La carpeta del DXF cargado (o null): el panel de la ortofoto toma de aquí dxf.crs.
@@ -728,11 +732,7 @@
       const cancelar = nodo("button", { type: "button", id: "btn-cancelar-todas" }, t.cancelando ? "Cancelando…" : "Cancelar");
       cancelar.disabled = !!t.cancelando;
       cancelar.title = "Termina lo que se está exportando y no empieza lo siguiente (lo ya exportado queda).";
-      cancelar.addEventListener("click", () => {
-        t.cancelando = true;
-        if (t.tarea) cliente.cancelar(t.tarea).catch(() => {});
-        pintar();
-      });
+      cancelar.addEventListener("click", cancelarTodas);
       caja.appendChild(cancelar);
     } else {
       const problemas = t.fallas.length + t.omitidos.length;
@@ -752,13 +752,24 @@
     return caja;
   }
 
+  /** Termina lo que se está exportando y no empieza lo siguiente. false si no hay cola en marcha. */
+  function cancelarTodas() {
+    const t = x.todas;
+    if (!t || !t.enMarcha) return false;
+    t.cancelando = true;
+    if (t.tarea) cliente.cancelar(t.tarea).catch(() => {});
+    pintar();
+    return true;
+  }
+
+  /** La cola; al terminar, su resumen (null si no se empezó: sin editor o con otra en marcha). */
   async function exportarTodas(soloZonas) {
     const ui = UI();
-    if (!ui || (x.todas && x.todas.enMarcha)) return;
+    if (!ui || (x.todas && x.todas.enMarcha)) return null;
     const catalogo = vista.estado && vista.estado.dxf;
     const hojas = ui.hojasParaExportar();
     if (PB()) await PB().abrirTodos([].concat(...hojas.map((h) => h.colocaciones)));
-    if (x.todas && x.todas.enMarcha) return;
+    if (x.todas && x.todas.enMarcha) return null;
     const { cola, omitidos } = window.EditorZonas.colaDeHojas(hojas, catalogo, ui.zona(), vista.estilo || null, soloZonas,
       catalogoDe);
     const t = x.todas = { enMarcha: true, soloZonas: !!soloZonas, total: cola.length, hecho: 0, hojas: hojas.length,
@@ -819,6 +830,7 @@
       t.fallas.length + t.omitidos.length ? "aviso" : "ok");
       await refrescar();
     }
+    return t;
   }
 
   /** «Exportar bloques y zonas» o (soloZonas) «Volver a exportar zonas»: todas las zonas del plano. */

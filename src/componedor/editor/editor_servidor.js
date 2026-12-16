@@ -138,6 +138,10 @@
       cancelarComposicion: (id) => pedir("POST", composicion(id) + "/cancelar"),
       abrirComposicion: (id, que) => pedir("POST", composicion(id) + "/abrir", { que }),
       renombrarComposicion: (id, nombre) => pedir("POST", composicion(id) + "/nombre", { nombre }),
+      // Plano sin guardar: ¿sirve este nombre para el PDF? {nombre, maximo} o error 400 (antes de exportar).
+      revisarNombrePdf: (nombre) => pedir("POST", "/api/componer/nombre", { nombre }),
+      // F2 etapa 2: ¿cambió el DXF de algún detalle desde que se exportó? (solo lee)
+      revisarDxf: (plano) => pedir("POST", "/api/dxf/revisar", { plano }),
     };
   }
 

@@ -4054,3 +4054,61 @@ memoria, como «Sacar convención de la hoja». El motor no se tocó; solo se ag
   `filecmp.cmp` recuerda resultados por (ruta, tamaño, hora) y la prueba reescribe el mismo parcial con
   «uno» y «dos» (mismo tamaño) en el mismo tic del reloj. El código de producción no cambió.
 
+## F2 — «Componer PDF» exporta lo que falte, etapa 1 (2026-12-15)
+
+- Decisiones de Alan: (1) el usuario no debe tener que exportar: «Componer PDF» exporta lo que falte; (2) si
+  un DXF cambió desde que se exportó, el editor lo avisa al abrir el plano y el usuario lo cambia; nada se
+  vuelve a exportar a escondidas (etapa 2).
+- Hoy un DXF cambiado solo se nota tarde: el plano guarda `archivo`, `bytes` y `sha256` de cada DXF (sin la
+  fecha); al abrir un bloque el servidor busca por SHA-256 en la carpeta de bloques (404 si cambió) y, al
+  exportar, el trabajador da `DXF_CHANGED` si cambió el tamaño o la fecha.
+- `editor_panel_dxf.js`: `exportarTodas` devuelve su resumen (o null si ya había una cola o no hay editor);
+  `cancelarTodas` (el mismo «Cancelar» de la cola) y `estadoTodas` en `window.EditorPanelDxf`.
+- `editor_componer.js`: `contarPendientes`, `textoExportando`, `resumenExportacion`, `textoProblemas`,
+  `textoCanceladoExportar`.
+- `editor_panel_componer.js`: con pendientes, `exportarPendientes` (caja «Exportando N de M…», repinta cada
+  300 ms; «Cancelar» llama a `cancelarTodas`, también si se pulsa mientras se abren los DXF); si todo
+  salió bien, compone con el texto del plano ya con los paquetes. Sin el panel del DXF, la caja de F1
+  («Bloques sin exportar»; su botón, ahora «Exportar y componer», mismo id).
+- Pruebas: Node con una cola de mentira; pytest con el trabajador simulado (`tests/trabajador_falso.py`:
+  la exportación de bloques del editor pasa por el trabajador; `exportador_cli_falso.py` es el de
+  `extract-modelspace`); Edge: `verificar_componer_f2.mjs` (exporta 2 zonas y compone, caché, DXF que no
+  está, cancelar) y el paso 4 de `verificar_componer_f1.mjs` actualizado.
+- Avisos de pendientes en Advertencias (`editor_ui.js`), los tres con la misma idea vieja: «N bloque(s) sin
+  exportar: «Componer PDF» los exporta antes de componer.»; los del DXF (plano v3) y las zonas borrador (v6),
+  igual (antes: «componer pedirá exportarlos primero («Exportar bloques del plano»)»).
+
+## F2 — nombre del PDF y etapa 2: DXF que cambiaron (2026-12-15)
+
+- Etapa 1 probada a mano y aprobada por el usuario, con un ajuste: plano sin nombre → cuadro del nombre del
+  PDF antes de exportar.
+- Nombre del PDF: `EditorComponer.validarNombrePdf` (caracteres de Windows, control, espacio o punto al
+  final, reservados, «.pdf» repetido, 120 caracteres); `componer_editor.revisar_nombre` y `largo_maximo`
+  (ruta completa ≤ 259 caracteres contando `_AAAAMMDD-HHMMSS_99.pdf`), también en `componer()` y
+  `renombrar`; ruta `POST /api/componer/nombre`; `pedirNombre` en `editor_panel_componer.js` (Enter, Esc,
+  «Cancelar»; el plano no se guarda ni se renombra).
+- Etapa 2: `revisar_dxf.py` (`comparar`, `Huellas`, `origenes`, `RevisorDxf`), `AplicacionEditor.revisar_dxf`
+  y `POST /api/dxf/revisar`; en el editor, `editor_revisar_dxf.js`, `editor_panel_revisar_dxf.js` (dos
+  `<script>` y sus marcadores), `revisarDxf` en `editor_servidor.js`, una línea en `abrirHojas` y el cuadro
+  «Componer de todos modos» en `editor_panel_componer.js`; CSS de la lista y de la marca.
+- Encontrado en Edge: una zona exportada sigue en `hojas[].zonas` (borrador para volver a exportar) y salía
+  dos veces; ahora cuenta por su manifiesto. Con DXF cambiados a la vista se oculta «Sin advertencias.».
+- La fecha de modificación del DXF NO se guarda en el plano: queda para F5 (formato y versión nuevos).
+
+## F2 etapa 2 — dos arreglos tras la prueba a mano (2026-12-15)
+
+- Falló la prueba a mano: el detalle se exportó de `<carpeta de bloques>\sharepoint\P.dxf`
+  (copia de «traer de SharePoint»; paquete en `sharepoint__P`) y el usuario cambió el original,
+  `<carpeta de bloques>\P.dxf`. El revisor elegía el homónimo de la carpeta del paquete, la copia, que no
+  cambió. Además se veía «el recuadro corta el dibujo» porque la zona borrador apuntaba a `d1`, que era otro
+  DXF del plano.
+- `revisar_dxf.py`: `_es_copia_sharepoint` y `_comparar_originales` (homónimos fuera de `sharepoint/`, sin
+  « (2)»). `SUBCARPETA` viene de `sharepoint_editor`. También para un pendiente cuyo `archivo` es la copia.
+- `editor_bloques.js` `asignarIdsDxf`: un id que ya usa otro sha256 se cambia por uno libre. Causa:
+  `dxfsPorSha` (editor_ui.js) conserva el objeto de cada DXF toda la sesión con el id del plano anterior.
+- Al exportar, el bloque se registra buscando su SHA-256 en la carpeta de bloques: si la copia y el original
+  son idénticos se usa el primero (el original); la copia solo se usa si el original no está o ya difiere.
+- Pruebas: `test_revisar_dxf.py` (5 nuevas; `escribir` ahora fuerza otra fecha, porque dos escrituras en el
+  mismo milisegundo dejaban la misma fecha y la caché del SHA-256 no veía el cambio, solo en pruebas),
+  `test_editor_bloques_js.py` y `test_editor_proyecto_js.py` (1 cada una; fallan sin el arreglo). Edge:
+  paso 7 de `verificar_componer_f2b.mjs` y `verificar_choque_ids.mjs` (nuevo).

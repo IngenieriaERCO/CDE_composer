@@ -456,15 +456,15 @@
     const soloBloques = bloques.length - zonas.length - deArchivo.length;
     if (soloBloques) {
       lista.push({ nivel: "aviso", ids: [], texto: soloBloques + " bloque(s) del DXF sin exportar: el plano " +
-        "se guarda como versión 3 y componer pedirá exportarlos primero." });
+        "se guarda como versión 3 y «Componer PDF» los exporta antes de componer." });
     }
     if (deArchivo.length) {
-      lista.push({ nivel: "aviso", ids: [], texto: deArchivo.length + " bloque(s) sin exportar: componer pedirá " +
-        "exportarlos primero («Exportar bloques del plano»)." });
+      lista.push({ nivel: "aviso", ids: [], texto: deArchivo.length + " bloque(s) sin exportar: «Componer PDF» los " +
+        "exporta antes de componer." });
     }
     if (zonas.length) {
       lista.push({ nivel: "aviso", ids: [], texto: zonas.length + " zona(s) borrador sin exportar: el plano " +
-        "se guarda como versión 6 y componer pedirá exportarlas primero («Exportar bloques y zonas»)." });
+        "se guarda como versión 6 y «Componer PDF» las exporta antes de componer." });
     }
     const ZE = window.EditorZonas;
     // Una zona (borrador o exportada) a otra escala que la de su dibujo: los textos cambian de tamaño.
@@ -3358,6 +3358,7 @@
       P8.nombreParaGuardar(archivo, true) + "» (el archivo original no se toca)." : "";
     if (avisos.length) mensaje(resumen + extra + "\n- " + avisos.join("\n- "), "");
     else mensaje(resumen + extra, "ok");
+    if (window.EditorPanelRevisarDxf) window.EditorPanelRevisarDxf.alAbrir(); // ¿cambió algún DXF? (F2)
     return true;
   }
 

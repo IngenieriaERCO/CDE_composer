@@ -62,7 +62,65 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F1 — «Componer PDF» desde el editor (2026-12-15, sin commit: falta la prueba a mano)
+## F2 — «Componer PDF» exporta lo que falte y avisa los DXF cambiados (etapas 1 y 2, 2026-12-15, probada a mano y aprobada; commit «F2: …» en dev, sin push)
+
+Decisiones de Alan: el usuario no debe tener que exportar (lo hace «Componer PDF»); un DXF que cambió se
+AVISA al abrir el plano y no se vuelve a exportar a escondidas (etapa 2).
+
+- **Etapa 1 (hecha)**: con bloques o zonas sin exportar, «Componer PDF» los exporta con la cola de
+  «Exportar todas las hojas» y, si todo salió bien, compone. Una sola caja: «Exportando N de M…» y luego
+  los pasos de la composición. «Cancelar» detiene la cola (no compone; lo exportado queda en el plano). Si
+  un bloque falla, no compone y dice cuál, en qué hoja y por qué. Lo que está en la caché del exportador
+  no se vuelve a exportar. Siguen los avisos de F1 (PDF abierto, uno a la vez, no pisar).
+- **Archivos**: `editor_panel_dxf.js` (`exportarTodas` devuelve su resumen; `estadoTodas`, `cancelarTodas`),
+  `editor_componer.js` (textos y resumen de la exportación), `editor_panel_componer.js` (el flujo). El
+  servidor, el motor y el exportador no cambian.
+- **Pruebas**: `test_editor_componer_js.py` (20: exporta y compone, sin pendientes no exporta, falla un
+  bloque, cancelar, otra cola en marcha, sin panel del DXF, lógica); `test_componer_editor.py` (45: una
+  nueva con el trabajador simulado: exporta, la segunda vez sale de la caché, y se compone). Edge con datos
+  sintéticos (`verificar_componer_f2.mjs` y `servidor_componer_f2.py`, fuera de git): TODO OK; el de F1,
+  TODO OK. Editor, servidor, F1 y DXF: 1254 pasan, 2 omitidas.
+- **Límites**: la exportación corre en la página: si se cierra el navegador a mitad, no sigue (lo ya
+  exportado queda en la caché y se reutiliza). Los tres avisos de Advertencias de pendientes dicen ahora
+  «… sin exportar: «Componer PDF» los (las) exporta antes de componer» (antes: «componer pedirá
+  exportarlos primero»).
+- **Etapa 1 probada a mano y aprobada por el usuario** (2026-12-15), con un ajuste:
+- **Nombre del PDF (hecho, probado a mano)**: si el plano nunca se guardó, «Componer PDF» pide primero
+  el nombre del PDF (cuadro corto: campo, «Componer», «Cancelar»; Enter y Esc), ANTES de exportar.
+  Cancelar no hace nada. Con nombre, no pregunta. Se revisa en el editor (caracteres que Windows no permite,
+  espacio o punto al final, CON/NUL/COM1…, «.pdf» repetido, hasta 120 caracteres) y en el servidor
+  (`POST /api/componer/nombre`: la ruta completa, con la fecha y hora que se agregan si ya existe, no pasa
+  de 260 caracteres; también al componer y al renombrar). Es solo el nombre del PDF: el plano no se guarda
+  ni cambia de nombre.
+- **Etapa 2 (hecha, probada a mano)**: al abrir un plano o proyecto (y al arrancar el editor), el
+  servidor revisa el DXF de cada detalle (`revisar_dxf.py`, `POST /api/dxf/revisar`): exportados por el
+  `source` de su manifiesto (el DXF se busca en la carpeta de bloques; con homónimos, el de la carpeta del
+  paquete); pendientes por la lista `dxf` del plano. Compara el tamaño → si es igual y está en el disco, el
+  SHA-256 (caché por ruta, tamaño y fecha) → si OneDrive lo tiene solo en la nube, «no verificado» sin
+  descargarlo. Una zona exportada que sigue como borrador cuenta una sola vez (por su manifiesto). El editor
+  (`editor_revisar_dxf.js`, `editor_panel_revisar_dxf.js`) los muestra en Advertencias («DXF que
+  cambiaron», con bloque y hoja) y marca «DXF cambió» en «En el plano»; el aviso de un detalle quitado se
+  va. Con un cambiado, «Componer PDF» no compone: lista cuáles y ofrece «Componer de todos modos» y
+  «Cancelar» (los no verificados no detienen). Nada se cambia ni se re-exporta solo.
+- **Prueba a mano de la etapa 2 (2026-12-15): falló; arreglado y probado a mano otra vez.**
+  (1) El detalle se había exportado de la copia que deja «traer de SharePoint» (`<carpeta de bloques>\sharepoint\`), que
+  no cambia; el usuario cambió el original, `<carpeta de bloques>\P.dxf`. El revisor comparaba solo la copia. Ahora, si
+  la copia está igual, compara también los DXF del mismo nombre fuera de `sharepoint\` (uno distinto =
+  «cambiado»; solo en la nube = «no verificado»). Los homónimos de otras subcarpetas siguen como antes.
+  (2) Choque de ids: al abrir dos planos seguidos, el objeto de un DXF guardaba el id del plano anterior y otro
+  DXF traía el mismo; la lista `dxf` se quedaba con uno y sus zonas apuntaban al DXF equivocado (de ahí el
+  aviso falso «el recuadro corta el dibujo» y el riesgo de «Volver a exportar zonas» desde el DXF equivocado).
+  Secuencia real reproducida en Edge (`verificar_choque_ids.mjs`). Arreglo en `asignarIdsDxf`: un id que ya
+  usa otro DXF se cambia por uno libre. Un plano ya guardado con el choque (como el de la prueba a mano) no se
+  corrige solo: sus zonas borrador siguen apuntando a `d1` hasta volver a agregar ese bloque.
+- **Pruebas (nombre + etapa 2)**: `test_editor_componer_js.py` (31), `test_editor_revisar_dxf_js.py` (13,
+  nueva), `test_revisar_dxf.py` (13, nueva), `test_componer_editor.py` (3 más del nombre). Editor, servidor,
+  componer y DXF (68 archivos): 1108 pasan, 2 omitidas. Edge con datos sintéticos (fuera de git):
+  `verificar_componer_f2.mjs` (paso 5: el cuadro del nombre) y `verificar_componer_f2b.mjs` (DXF cambiado de
+  tamaño y con el mismo tamaño, confirmar, cancelar, quitar el detalle): TODO OK; el de F1 (ajustado: espera
+  la etapa después de «Revisando…»), TODO OK.
+
+## F1 — «Componer PDF» desde el editor (2026-12-15, commit 25afeab, push hecho)
 
 Primera fase de la etapa «una sola app» (pedido de Alan: componer sin abrir nada aparte). Opción A2: el
 plano **en memoria** (guardado o no), como «Sacar convención de la hoja». El motor (`componer_plano`,
@@ -527,6 +585,18 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 
 ## Pendientes
 
+- **«Traer de SharePoint» sin copia congelada.** Hoy deja el DXF en `<carpeta de bloques>\sharepoint\`: no se
+  entera de los cambios del original y, si la carpeta de bloques está sincronizada con SharePoint, OneDrive
+  puede estar subiendo esa copia a SharePoint. Cuando la carpeta de bloques ya sincroniza esa biblioteca,
+  usar el archivo sincronizado en vez de bajar una copia.
+- **Botón «Actualizar bloque» (después de la v0.0.1).** Re-exportar un detalle desde el DXF nuevo
+  conservando posición, escala, recuadro y ventana (`aBorrador` + la cola de exportación); esfuerzo y riesgo
+  medios (el recuadro está en coordenadas del modelo: si el dibujo nuevo se movió, hay que ajustarlo).
+- **Fecha de modificación del DXF en el plano (con F5).** Guardar `"modificado"` de cada DXF (como ya lo
+  hace la ortofoto) junto con `bytes` y `sha256`, en el formato nuevo del plano de F5 y con su versión nueva
+  (hoy una clave desconocida en `dxf` se rechaza, en el editor y en Python). Serviría solo de pista: con
+  tamaño y fecha iguales se podría decir «sin cambios» sin leer el archivo; el SHA-256 sigue mandando.
+  No se hace antes de F5.
 - **Scripts de Edge que fallan desde antes de E2c (no son errores del editor).** `verificar_personas` está
   desactualizado: la sección «Firmas» arranca cerrada desde el 2026-12-09, y usa `personas.json` y `.estado-persona`,
   que ya no existen: reescribirlo o retirarlo. `verificar_deshacer` choca con la carpeta de bloques configurada:

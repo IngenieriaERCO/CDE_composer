@@ -59,7 +59,7 @@ LIMITE_CUERPO = 64 * 1024
 # tablas pasa de 64 KB (uno real pesaba 75 KB y el servidor lo rechazaba con 413 en silencio).
 LIMITE_PLANO = 5 * 1024 * 1024
 RUTAS_CON_PLANO = ("/api/autoguardado/guardar", "/api/simbolos/hoja", "/api/sharepoint/guardar",
-                   "/api/componer")
+                   "/api/componer", "/api/dxf/revisar")
 # Lo que se lee y descarta de un pedido rechazado (`_descartar_cuerpo`).
 TOPE_DESCARTE = 1024 * 1024
 ESPERA_DESCARTE_S = 1.0
@@ -76,14 +76,14 @@ RUTA_ACCION_COMPOSICION = re.compile(r"^/api/componer/(c-\d+)/(cancelar|abrir|no
 RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
               "/api/localizacion/imagen", "/api/estilos", "/api/autoguardados",
               "/api/personas", "/api/tablas", "/api/simbolos", "/api/sharepoint/estado")
-RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/previa", "/api/previa/zona",
+RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona",
               "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/tablas/abrir", "/api/tablas/vista",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir", "/api/simbolos/hoja", "/api/simbolos/guardar",
               "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar",
-              "/api/componer",
+              "/api/componer", "/api/componer/nombre",
               *(f"/api/sharepoint/{a}" for a in ("entrar", "salir", "sitios", "bibliotecas",
                                                   "carpeta", "buscar", "enlace", "traer",
                                                   "guardar")))
@@ -304,6 +304,8 @@ def _manejador(servidor: ServidorEditor):
                 return app.elegir_y_cargar(cuerpo.get("estilo"))
             if ruta == "/api/dxf/recargar":
                 return app.recargar(cuerpo.get("estilo"))
+            if ruta == "/api/dxf/revisar":  # F2, etapa 2: ¿cambió el DXF de algún detalle?
+                return app.revisar_dxf(cuerpo.get("plano"))
             if ruta == "/api/previa":
                 return app.pedir_previa(cuerpo.get("ref"), cuerpo.get("estilo"))
             if ruta == "/api/previa/zona":
@@ -387,6 +389,8 @@ def _manejador(servidor: ServidorEditor):
             if composicion is None:
                 raise ErrorAplicacion(409, "Este servidor no sabe dónde dejar el PDF (falta la sección "
                                            "«componer» en componedor.json): use Componer.bat.")
+            if ruta == "/api/componer/nombre":  # el cuadro del nombre: ¿sirve? (antes de exportar)
+                return composicion.revisar_nombre(cuerpo.get("nombre"))
             if ruta == "/api/componer":
                 return composicion.componer(cuerpo.get("plano"), cuerpo.get("nombre"), cuerpo.get("hoja"))
             if metodo == "GET" and (m := RUTA_COMPOSICION.match(ruta)):

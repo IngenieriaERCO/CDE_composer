@@ -69,6 +69,8 @@ PROHIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 RESERVADOS = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
               *(f"LPT{i}" for i in range(1, 10))}
 MB = 1024 * 1024
+MAX_RUTA = 259  # Windows: 260 caracteres con el final de la cadena
+SUFIJO_MAS_LARGO = len("_AAAAMMDD-HHMMSS_99.pdf")  # lo que puede agregar ruta_libre al nombre
 
 
 def limpiar_nombre(nombre, ahora: time.struct_time | None = None) -> str:
@@ -160,7 +162,7 @@ class ComposicionEditor:
             raise ErrorAplicacion(400, f"El plano del editor no es un JSON válido: {e}.") from None
         if not isinstance(datos, dict):
             raise ErrorAplicacion(400, "El plano del editor debe ser un objeto JSON.")
-        limpio = limpiar_nombre(nombre)
+        limpio = self._revisar_largo(limpiar_nombre(nombre))
         with self._candado_hilos:
             if self._en_curso is not None:
                 actual = self._tareas[self._en_curso]
@@ -204,7 +206,7 @@ class ComposicionEditor:
                 raise ErrorAplicacion(409, "Esa composición no tiene un PDF esperando nombre: vuelva a componer.")
             pdf, resultado = par
             try:
-                final = self._guardar(pdf, limpiar_nombre(nombre), resultado)
+                final = self._guardar(pdf, self._revisar_largo(limpiar_nombre(nombre)), resultado)
             except _Fallo as f:
                 tarea.error = f.error
                 return tarea.foto()
@@ -213,6 +215,27 @@ class ComposicionEditor:
             shutil.rmtree(pdf.parent, ignore_errors=True)
             tarea.estado, tarea.error, tarea.resultado = TERMINADA, None, resultado
         return tarea.foto()
+
+    def revisar_nombre(self, nombre) -> dict:
+        """El cuadro del nombre de un plano sin guardar: {"nombre": el que tendrá el PDF, "maximo"}; 400 si
+        no sirve (vacío o demasiado largo para la carpeta de resultados). No crea nada."""
+        if not isinstance(nombre, str) or not nombre.strip():
+            raise ErrorAplicacion(400, "Escriba un nombre para el PDF.")
+        return {"nombre": self._revisar_largo(limpiar_nombre(nombre)), "maximo": self.largo_maximo()}
+
+    def largo_maximo(self) -> int:
+        """Cuántos caracteres puede tener el nombre del PDF para que la ruta completa, con la fecha y la
+        hora que se agregan si ya existe uno, no pase de 260 (el límite de Windows)."""
+        carpeta = len(str(self.resultados.resolve())) + 1
+        return max(0, min(MAX_NOMBRE, MAX_RUTA - carpeta - SUFIJO_MAS_LARGO))
+
+    def _revisar_largo(self, limpio: str) -> str:
+        maximo = self.largo_maximo()
+        if len(limpio) > maximo:
+            raise ErrorAplicacion(400, f"El nombre «{limpio}» es demasiado largo para la carpeta de resultados: "
+                                       f"la ruta completa del PDF pasaría de 260 caracteres. Use como mucho "
+                                       f"{maximo} caracteres.")
+        return limpio
 
     def abrir(self, id_tarea: str, que) -> dict:
         """«Abrir PDF» (`que` = "pdf") o «Abrir carpeta» ("carpeta"): solo el PDF de esta tarea."""

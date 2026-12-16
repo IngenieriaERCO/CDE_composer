@@ -115,3 +115,41 @@ def test_cola_de_todas_las_hojas():
     assert [o[:3] for o in r["omitidos"]] == [[1, "Perfil", "Ajeno"], [1, "Perfil", "Zona_02"]]
     assert "otro.dxf" in r["omitidos"][0][3] and "no cabe" in r["omitidos"][1][3]
     assert r["zonas"] == [[0, "Planta", "Zona_01", "zona"]]
+
+
+def test_dos_dxf_con_el_mismo_id_al_guardar_y_reabrir_cada_zona_apunta_al_suyo(entorno_editor, tmp_path):  # noqa: F811
+    """Choque de ids (2026-12-15): el objeto de B.dxf trae «d1» de un plano abierto antes, y en este A.dxf
+    también es «d1». Al guardar y reabrir, cada zona sigue apuntando a su DXF."""
+    _, datos = entorno_editor
+    sha_b = "b" * 64
+    zona = lambda nombre, dxf: {"dxf": dxf, "nombre": nombre, "zona": RECT, "capas": None, "excluir": None,
+                                "escala": "1:20", "centro_mm": [342.55, 297.0], "tamano_m": [0.67, 0.65]}
+    proyecto = {"version": 8, "formato": datos["formato"],
+                "dxf": [{"id": "d1", "archivo": "A.dxf", "sha256": SHA, "margen_mm": 5},
+                        {"id": "d2", "archivo": "B.dxf", "sha256": sha_b, "margen_mm": 5}],
+                "hojas": [{"nombre": "H1", "detalles": [], "zonas": [zona("Zona_A", "d1"), zona("Zona_B", "d2")]},
+                          {"nombre": "H2", "detalles": [], "zonas": [zona("Zona_B2", "d2")]}]}
+    r = _p("""
+      const leer = (texto) => {
+        const l = P.leerProyecto(texto, entrada.datos);
+        return l.hojas.map((h) => ({nombre: h.nombre, colocaciones: h.resultado.colocaciones, extra: {}}));
+      };
+      const hojas = leer(JSON.stringify(entrada.proyecto));
+      // Como dxfsPorSha del editor: un objeto por DXF en toda la sesión; el de B.dxf traía «d1» de antes.
+      const deB = Object.assign({}, hojas[0].colocaciones[1].bloque.dxf, {id: "d1"});
+      for (const h of hojas) for (const c of h.colocaciones) {
+        if (c.bloque.dxf.archivo === "B.dxf") { c.bloque.dxf = deB; if (c.bloque.zona) c.bloque.zona.dxf = deB; }
+      }
+      const uno = P.serializarProyecto(hojas, entrada.datos, {});
+      const dos = P.serializarProyecto(leer(uno), entrada.datos, {});
+      return [uno, dos];""", {"proyecto": proyecto, "datos": datos})
+    for texto in r:  # al guardar y al guardar otra vez lo reabierto
+        salida = json.loads(texto)
+        archivo = {d["id"]: d["archivo"] for d in salida["dxf"]}
+        assert sorted(archivo.values()) == ["A.dxf", "B.dxf"]  # antes: solo A.dxf
+        zonas = {z["nombre"]: archivo[z["dxf"]] for h in salida["hojas"] for z in h.get("zonas", [])}
+        assert zonas == {"Zona_A": "A.dxf", "Zona_B": "B.dxf", "Zona_B2": "B.dxf"}
+    ruta = tmp_path / "editor" / "choque.json"
+    ruta.parent.mkdir(exist_ok=True)
+    ruta.write_text(r[1], encoding="utf-8")
+    assert leer_proyecto(ruta).problemas == []
