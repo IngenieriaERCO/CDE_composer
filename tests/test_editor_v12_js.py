@@ -1,0 +1,110 @@
+"""Plano versión 12 (archivos de SharePoint «sp:…») en el editor, en Node: leerlo y guardarlo sin perder
+"sharepoint", "item", "quickxor" ni "modificado"; que Python lo lea igual; el aviso de un plano más nuevo.
+Datos sintéticos."""
+
+import json
+
+from test_editor_bloques_js import SHA, entorno_editor  # noqa: F401 (fixture)
+from test_editor_proyecto_js import RECT, _p
+
+from componedor.cache_sharepoint import CacheSharePoint
+from componedor.plano_proyecto import leer_proyecto
+
+SP = {"drive": "b!bibliotecaSintetica", "carpeta": "01CARPETASINTETICA", "nombre": "Proyecto Sintético"}
+QX = "AbCdEfGhIjKlMnOpQrStUvWxYz0="
+DXF_SP = {"id": "d1", "archivo": "sp:00_bloques/PLANTA_EJEMPLO.dxf", "item": "01ITEMPLANTA", "sha256": SHA,
+          "quickxor": QX, "modificado": "2026-12-10T08:15:00Z", "margen_mm": 5}
+TABLA_SP = {"id": "T1", "archivo": "sp:02_Tablas/cantidades.xlsx", "item": "01ITEMTABLA", "sha256": "1" * 64,
+            "quickxor": QX, "bytes": 1234, "modificado": "2026-12-10T08:15:00Z", "centro_mm": [450, 150],
+            "ancho_mm": 150, "alto_mm": 40}
+ZONA = {"dxf": "d1", "nombre": "Zona_01", "zona": RECT, "capas": None, "excluir": None, "escala": "1:20",
+        "centro_mm": [342.55, 297.0], "tamano_m": [0.67, 0.65]}
+
+LEER_Y_GUARDAR = """
+  const l = P.leerProyecto(JSON.stringify(entrada.proyecto), entrada.datos);
+  if (l.errores.length) return {errores: l.errores};
+  const hojas = l.hojas.map((h) => ({nombre: h.nombre, colocaciones: h.resultado.colocaciones, tablas: h.tablas,
+    extra: {original: h.resultado.original, rotulo: h.resultado.rotulo, copiado: h.resultado.copiado}}));
+  const T = require(entrada.tablas);
+  for (const h of hojas) h.tablas = (h.tablas || []).map(T.paraGuardar);
+  return {errores: [], sharepoint: l.sharepoint,
+    nombre: (l.hojas[0].resultado.colocaciones[0] || {bloque: {dxf: {}}}).bloque.dxf.nombre,
+    texto: P.serializarProyecto(hojas, entrada.datos, {sharepoint: l.sharepoint})};"""
+
+
+def _proyecto(datos, version=12, **extra):
+    return {"version": version, "formato": datos["formato"], **extra,
+            "hojas": [{"nombre": "Planta", "detalles": [], "zonas": [ZONA], "rotulo": {"titulo": "PLANTA"},
+                       "tablas": [TABLA_SP]}]}
+
+
+def _correr(proyecto, datos):
+    import componedor
+    tablas = str(__import__("pathlib").Path(componedor.__path__[0]) / "editor" / "editor_tablas.js")
+    return _p(LEER_Y_GUARDAR, {"proyecto": proyecto, "datos": datos, "tablas": tablas})
+
+
+def test_leer_y_guardar_la_v12_sin_perder_nada(entorno_editor, tmp_path):  # noqa: F811
+    carpeta, datos = entorno_editor
+    r = _correr(_proyecto(datos, sharepoint=SP, dxf=[DXF_SP]), datos)
+    assert r["errores"] == [] and r["sharepoint"] == SP
+    assert r["nombre"] == "PLANTA_EJEMPLO.dxf"  # el nombre que se muestra, sin «sp:»
+    salida = json.loads(r["texto"])
+    assert salida["version"] == 12 and salida["sharepoint"] == SP
+    assert list(salida)[:3] == ["version", "formato", "sharepoint"]
+    assert salida["dxf"] == [DXF_SP]
+    assert salida["hojas"][0]["tablas"] == [TABLA_SP]
+    # Python lo lee igual (cada «sp:», de la caché de este equipo).
+    ruta = carpeta / "editor" / "obra.json"
+    ruta.write_text(r["texto"], encoding="utf-8")
+    cache = CacheSharePoint(tmp_path / "cache")
+    p = leer_proyecto(ruta, cache)
+    assert p.problemas == [] and [z.nombre for z in p.hojas[0].plano.borradores] == ["Zona_01"]
+    assert p.hojas[0].plano.tablas[0].archivo == cache.ruta(SP["drive"], "01ITEMTABLA", "cantidades.xlsx")
+
+
+def test_sin_archivos_sp_se_guarda_como_antes(entorno_editor):  # noqa: F811
+    """Una copia de un plano v11 con "version": 12 y sin archivos «sp:»: al guardar vuelve a su versión."""
+    _, datos = entorno_editor
+    proyecto = _proyecto(datos, sharepoint=SP, dxf=[{"id": "d1", "archivo": "BLOQUES_prueba.dxf", "sha256": SHA,
+                                                      "margen_mm": 5}])
+    proyecto["hojas"][0]["tablas"] = [dict(TABLA_SP, archivo="tabla.xlsx")]
+    for k in ("item", "quickxor", "bytes", "modificado"):
+        del proyecto["hojas"][0]["tablas"][0][k]
+    r = _correr(proyecto, datos)
+    salida = json.loads(r["texto"])
+    assert r["errores"] == [] and salida["version"] == 9 and "sharepoint" not in salida
+
+
+def test_aviso_de_un_plano_mas_nuevo(entorno_editor):  # noqa: F811
+    _, datos = entorno_editor
+    r = _p("return P.leerProyecto(JSON.stringify(entrada.proyecto), entrada.datos);",
+           {"proyecto": _proyecto(datos, version=13), "datos": datos})
+    assert r["errores"] == [("Este plano es de una versión más nueva del Componedor (versión 13; este Componedor "
+                             "entiende hasta la 12): actualícelo.")]
+    assert _p("return [P.masNueva(12), P.masNueva(13) !== null, P.VERSIONES.includes(12)];", {}) == [None, True, True]
+
+
+def test_las_claves_de_sharepoint_no_existen_antes_de_la_12(entorno_editor):  # noqa: F811
+    _, datos = entorno_editor
+    r = _p("return P.leerProyecto(JSON.stringify(entrada.proyecto), entrada.datos).errores;",
+           {"proyecto": _proyecto(datos, version=11, sharepoint=SP, dxf=[DXF_SP]), "datos": datos})
+    assert any("sharepoint: solo existe en la versión 12" in e for e in r)
+    assert any("item: campo no reconocido (solo existe en la versión 12)" in e for e in r)
+
+
+def test_un_sp_en_la_v11_se_rechaza(entorno_editor):  # noqa: F811
+    _, datos = entorno_editor
+    dxf = {"id": "d1", "archivo": "sp:P.dxf", "sha256": SHA, "margen_mm": 5}
+    r = _p("return P.leerProyecto(JSON.stringify(entrada.proyecto), entrada.datos).errores;",
+           {"proyecto": {"version": 11, "formato": datos["formato"], "dxf": [dxf],
+                         "hojas": [{"nombre": "Planta", "detalles": [], "zonas": [ZONA]}]}, "datos": datos})
+    assert any("«sp:» (SharePoint) solo existe en la versión 12" in e for e in r)
+
+
+def test_un_sp_sin_item_se_rechaza(entorno_editor):  # noqa: F811
+    _, datos = entorno_editor
+    dxf = {k: v for k, v in DXF_SP.items() if k != "item"}
+    r = _p("return P.leerProyecto(JSON.stringify(entrada.proyecto), entrada.datos).errores;",
+           {"proyecto": _proyecto(datos, sharepoint=SP, dxf=[dxf]), "datos": datos})
+    assert any("item: se esperaba el id del archivo en SharePoint" in e for e in r)

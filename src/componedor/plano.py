@@ -61,6 +61,7 @@ from componedor.plano_zonas import ZonaPlano, leer_origen_zona, leer_zonas
 from componedor.recorte_detalle import MARGEN_MAXIMO_MM, margen_valido
 from componedor.titulo_detalle import TituloDetalle, leer_titulo
 from componedor.ventana_detalle import VentanaPlano, leer_ventana
+from componedor.versiones_plano import mas_nueva
 
 VERSIONES_SOPORTADAS = (1, 2, 3, 4, 5, 6, 7)
 CLAVES_PLANO = {"version", "formato", "plantilla", "detalles"}
@@ -165,7 +166,9 @@ def leer_plano(ruta: Path | str) -> Plano:
         ) from e
     if not isinstance(datos, dict):
         raise PlanoInvalido(f"El plano '{ruta}' debe ser un objeto JSON {{...}}.")
-    if datos.get("version") in (8, 9, 10):
+    if mas_nueva(datos.get("version")):
+        raise PlanoInvalido(f"'{ruta.name}': {mas_nueva(datos.get('version'))}")
+    if datos.get("version") in (8, 9, 10, 11, 12):
         raise PlanoInvalido(f"'{ruta.name}' es un proyecto de varias hojas (versión {datos.get('version')}): se lee con "
                             f"plano_proyecto.leer_proyecto (componer lo reconoce solo).")
     return plano_desde_datos(datos, ruta)
@@ -206,6 +209,8 @@ def plano_desde_datos(datos: dict, ruta: Path, ventanas: bool = False,
         errores.append("version: falta el campo")
     elif not isinstance(version, int) or isinstance(version, bool):
         errores.append(f"version: se esperaba un número entero; tiene {_tipo(version)}")
+    elif mas_nueva(version):
+        errores.append(f"version: {mas_nueva(version)}")
     elif version not in VERSIONES_SOPORTADAS:
         errores.append(f"version: versión {version} no soportada; el componedor entiende las "
                        f"versiones 1 a 7")

@@ -58,6 +58,9 @@
     // Ortofoto del plano (versión 4): {archivo, bytes, crs, crs_dibujo, opacidad} o null. Se
     // conserva aunque el editor esté sin servidor (se guarda igual).
     ortofoto: null,
+    // La carpeta del proyecto en SharePoint ({drive, carpeta, nombre}; versión 12, F5) o null. Se guarda solo si
+    // algún archivo del plano es «sp:…».
+    sharepoint: null,
     // La cuadrícula de coordenadas de la hoja activa (Fase 13): cada hoja tiene la suya.
     cuadricula: { visible: false, intervalo_m: null },
     // Varias hojas (versión 7): el nombre del plano.json abierto o guardado (en la carpeta del
@@ -292,6 +295,7 @@
     estado.activa = cambiada !== null ? cambiada : Math.min(estado.activa, hojas.length - 1);
     cargarActiva();
     estado.ortofoto = l.ortofoto || null;
+    estado.sharepoint = l.sharepoint || null;
     calcularAutomaticos();
     if (PO() && PO().repintar) PO().repintar();
     if (window.EditorPanelLocalizacion) window.EditorPanelLocalizacion.repintar();
@@ -3302,7 +3306,7 @@
     return P8.serializarProyecto(estado.hojas.map((h) => ({ nombre: h.nombre, colocaciones: h.colocaciones,
       cuadricula: h.cuadricula, tablas: (h.tablas || []).map(T.paraGuardar), rosas: (h.rosas || []).map(RS.paraGuardar),
       extra: { rosa: h.rosa, rotulo: R.paraGuardar(h.rotulo), original: h.original, copiado: h.copiado } })),
-    DATOS, { ortofoto: estado.ortofoto });
+    DATOS, { ortofoto: estado.ortofoto, sharepoint: estado.sharepoint });
   }
 
   function guardado(nombre, descargado) {
@@ -3329,17 +3333,18 @@
       mensaje("No se pudo abrir el plano:\n- " + l.errores.join("\n- "), "error");
       return false; // el plano de antes sigue abierto, con su nombre
     }
-    return abrirHojas(l.hojas, archivo, !P8.VERSIONES.includes(l.version), l.ortofoto || null);
+    return abrirHojas(l.hojas, archivo, !P8.VERSIONES.includes(l.version), l.ortofoto || null, l.sharepoint || null);
   }
 
   /** Varias hojas ya leídas ([{nombre, resultado}] de EditorLogica.leerPlano) como el proyecto
    *  abierto. `viejo`: no venían de un archivo versión 8 (al guardar, otro nombre). */
-  function abrirHojas(hojas, archivo, viejo, ortofoto) {
+  function abrirHojas(hojas, archivo, viejo, ortofoto, sharepoint) {
     const { hojas: nuevas, avisos } = hojasLeidas(hojas, null);
     estado.hojas = nuevas;
     estado.activa = 0;
     cargarActiva();
     estado.ortofoto = ortofoto !== undefined ? ortofoto : (hojas.find((h) => h.resultado.ortofoto) || { resultado: {} }).resultado.ortofoto || null;
+    estado.sharepoint = sharepoint || null;
     estado.archivo = archivo || null;
     estado.viejo = !!viejo;
     calcularAutomaticos();

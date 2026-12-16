@@ -95,12 +95,14 @@ def buscar(token: str, texto: str, extensiones: tuple[str, ...]) -> list[Entrada
 
 
 def resolver_enlace(token: str, url: str) -> Entrada:
-    """El archivo o carpeta de un enlace pegado (barra del navegador o «Copiar vínculo»)."""
+    """El archivo o carpeta de un enlace pegado: la dirección del navegador (también la vista
+    «…/Forms/AllItems.aspx?id=<ruta>&…», de la que solo cuenta `id`) o un vínculo de «Copiar vínculo».
+    Ningún mensaje repite la dirección (puede traer un parámetro «share»)."""
     url = str(url).strip()
     partes = parse.urlsplit(url)
     if partes.scheme != "https" or not (partes.hostname or "").endswith(".sharepoint.com"):
-        raise g.ErrorGraph("Pegue un enlace de SharePoint (de un dominio .sharepoint.com).", 400)
-    if "/:" in partes.path or "/_layouts/" in partes.path:  # vínculo compartido o Doc.aspx
+        raise g.ErrorGraph(g.ENLACE_ESPERADO, 400)
+    if g.ruta_de_url(url) is None:  # vínculo para compartir: Graph dice a qué apunta
         codigo = "u!" + base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
         return _entrada(g._get(token, f"{g.GRAPH}/shares/{codigo}/driveItem"))
     ubicacion = g.interpretar_url(url)

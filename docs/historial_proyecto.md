@@ -4158,3 +4158,34 @@ memoria, como «Sacar convención de la hoja». El motor no se tocó; solo se ag
 - Tras la prueba a mano: la línea «Versiones» de `revisar-instalacion` es AVISO (no OK) si el Exportador no
   está o no es la versión fijada; la orden de instalar trae el nombre real del wheel de `vendor\` (el único,
   o el de la versión fijada), sin marcadores para reemplazar (`wheel_de_vendor`, `orden_instalar`).
+
+## F5 con SharePoint por Graph — R1a (2026-12-16)
+
+Cambio de rumbo: sin depender de OneDrive; todo por Microsoft Graph, en rebanadas (R1a, R1b, R2, R3, R4). R1a no
+escribe nada en SharePoint.
+
+- `quickxor.py`: `QuickXor` (por trozos, numpy: los bytes con la misma posición k mod 160 se combinan primero y se
+  rotan al final), `quickxor_de_bytes`, `quickxor_de_archivo`. Valor conocido del archivo vacío
+  `AAAAAAAAAAAAAAAAAAAAAAAAAAA=`; contra una transcripción celda por celda del algoritmo de Microsoft (1 byte a 1 MB,
+  por trozos de cualquier tamaño).
+- `graph_lectura.py`: `Ficha`, `ficha`, `fichas` ($batch de 20, reintento de 429/503/504 por lote), `listar`
+  (subcarpetas, páginas, `extensiones`), `url_descarga`; `_segura` (solo https) y `dormir`, que reemplazan solo las
+  pruebas. Mensajes 401/403/404 en español.
+- `cache_sharepoint.py`: `CacheSharePoint` (`carpeta`, `ruta`, `entrada`, `en_cache`, `vigente`, `traer`), índice
+  `indice.json` (escritura atómica), carpetas por SHA-1 corto de los ids, `.parcial` + `os.replace`; la copia con el
+  nombre viejo de un archivo renombrado se quita (dentro de la caché).
+- `plano_sharepoint.py` (`preparar`, `sin_claves_v12`, `ruta_sp`, `es_sp`, `nombre_sp`) y `plano_proyecto.py`
+  (VERSIONES hasta 12, `leer_proyecto(ruta, cache)`); `versiones_plano.py` (`mas_nueva`) en `plano.py`,
+  `plano_proyecto.py` y el editor (`masNueva`).
+- `revisar_dxf.py`: los `sp:` de la lista `dxf` no se comparan con la carpeta de bloques.
+- `diagnostico_sharepoint.py` y el subcomando `diagnostico-sharepoint` (`--max`, 1 a 20).
+- `tests/graph_falso.py`: Graph falso (`http.server` en 127.0.0.1) con ficha, hijos por páginas, `$batch`, descarga
+  sin token, fallos 429/503, descargas cortadas y versiones nuevas; `habilitar` apunta el código a él solo en la
+  prueba.
+- Direcciones pegadas (prueba a mano 1 falló con la de la barra del navegador): `graph_cliente.ruta_de_url` entiende
+  la vista «…/Forms/AllItems.aspx?id=<ruta>&…» (solo cuenta `id`, decodificado una vez; viewid, FolderCTID, share…
+  se ignoran), la ruta directa de una carpeta o archivo y «Copiar vínculo» con ruta (`/:f:/r/…`); los vínculos para
+  compartir siguen por `/shares/`. Lo usan el diagnóstico y el explorador (`resolver_enlace`). Ningún mensaje
+  repite la dirección: `ENLACE_ESPERADO` dice solo la forma esperada. `url_descarga` ya no usa `$select` y `listar`
+  salta lo que no tiene la faceta «file» (accesos directos: tamaño 0, eran «los más pequeños»). El diagnóstico dice
+  si falló al abrir el enlace o en qué archivo. El Graph falso resuelve sitio, bibliotecas y `root:/…`.

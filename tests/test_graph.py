@@ -4,6 +4,7 @@ Datos sintéticos (dominio contoso); ninguna prueba llama a Microsoft.
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -76,8 +77,10 @@ def test_sharepoint_esta_en_claves_generales_de_componedor_json():
 def test_componedor_json_del_repositorio_tiene_la_app_registrada():
     raiz = Path(__file__).parent.parent
     cfg = leer_config_graph(raiz / "componedor.json")
-    assert cfg.cliente_id == "24c86ad6-5e53-49d3-a762-db40bde3dadd"
-    assert cfg.tenant_id == "0571d22e-e060-47cf-a07d-5902d5c9bebe"
+    # Sin copiar aquí los ids reales: basta con que sean GUID y no los ficticios de estas pruebas.
+    guid = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+    assert guid.match(cfg.cliente_id) and guid.match(cfg.tenant_id)
+    assert {cfg.cliente_id, cfg.tenant_id}.isdisjoint({CLIENTE, TENANT})
 
 
 # --- URL -------------------------------------------------------------------------------------
@@ -259,3 +262,46 @@ def test_cli_probar_graph_esta_registrado(monkeypatch, tmp_path, capsys):
                    "--config", str(cfg)])
     assert codigo == 0
     assert "Sitio: Sitio Prueba" in capsys.readouterr().out
+
+
+def test_interpretar_url_de_la_vista_con_share_y_otros_parametros():
+    # Forma de la barra del navegador dentro de una carpeta (sitio, carpeta y share inventados).
+    url = ("https://ejemplo.sharepoint.com/sites/SitioSintetico/Shared%20Documents/Forms/AllItems.aspx"
+           "?id=%2Fsites%2FSitioSintetico%2FShared%20Documents%2FProyecto%20Sint%C3%A9tico%2F00_bloques"
+           "&viewid=11111111%2D2222&FolderCTID=0x0120AAAA&share=TOKENSECRETO")
+    u = interpretar_url(url)
+    assert (u.host, u.sitio, u.biblioteca, u.carpeta) == (
+        "ejemplo.sharepoint.com", "/sites/SitioSintetico", "Shared Documents", "Proyecto Sintético/00_bloques")
+
+
+def test_interpretar_url_no_decodifica_dos_veces():
+    # Una carpeta que se llama «50%25» (con un «%» de verdad) en el parámetro id.
+    u = interpretar_url("https://ejemplo.sharepoint.com/sites/S/Docs/Forms/AllItems.aspx?id=%2Fsites%2FS%2FDocs%2F50%2525")
+    assert u.carpeta == "50%25"
+
+
+@pytest.mark.parametrize("url", [
+    "https://ejemplo.sharepoint.com/sites/S/Shared%20Documents/Proyecto/00_bloques",
+    "https://ejemplo.sharepoint.com/:f:/r/sites/S/Shared%20Documents/Proyecto/00_bloques?csf=1&web=1&e=abc",
+])
+def test_interpretar_url_de_ruta_directa_y_vinculo_con_ruta(url):
+    u = interpretar_url(url)
+    assert (u.sitio, u.biblioteca, u.carpeta) == ("/sites/S", "Shared Documents", "Proyecto/00_bloques")
+
+
+def test_interpretar_url_de_un_archivo():
+    u = interpretar_url("https://ejemplo.sharepoint.com/sites/S/Shared%20Documents/Proyecto/00_bloques/P%201.dxf")
+    assert u.carpeta == "Proyecto/00_bloques/P 1.dxf"
+
+
+@pytest.mark.parametrize("url", [
+    "http://ejemplo.sharepoint.com/sites/S?share=TOKENSECRETO",
+    "https://ejemplo.sharepoint.com/otra/ruta?share=TOKENSECRETO",
+    "https://ejemplo.sharepoint.com/:f:/s/S/TOKENSECRETO",
+    "TOKENSECRETO",
+])
+def test_interpretar_url_el_error_no_repite_la_direccion(url):
+    with pytest.raises(ErrorGraph) as e:
+        interpretar_url(url)
+    assert "TOKENSECRETO" not in str(e.value) and "ejemplo" not in str(e.value)
+    assert "Se esperaba un enlace de SharePoint" in str(e.value)

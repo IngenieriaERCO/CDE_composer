@@ -150,6 +150,8 @@ def origenes(datos: dict, carpeta_editor: Path) -> list[Origen]:
         d = lista_dxf.get(id_dxf)
         if d is None or not _es_sha(d.get("sha256")) or not isinstance(d.get("archivo"), str):
             return
+        if d["archivo"].startswith("sp:"):  # de SharePoint (versión 12): se revisa con Graph (F5, R1b)
+            return
         tam = d.get("bytes") if isinstance(d.get("bytes"), int) and not isinstance(d.get("bytes"), bool) else None
         anotar(("lista", d["sha256"], d["archivo"]),
                lambda: Origen(Path(d["archivo"].replace("\\", "/")).name, d["sha256"], tam,

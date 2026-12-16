@@ -359,3 +359,23 @@ def test_api_traer_bloque_sin_exportador_no_descarga(servidor):
     estado, _ = _pedir(servidor, "POST", "/api/sharepoint/traer",
                        {"drive": "drv1", "item": "i1", "tipo": "bloque"})
     assert estado == 409
+
+
+def test_enlace_de_la_vista_va_por_sitio_y_ruta_sin_mandar_el_share(monkeypatch):
+    pedidas = []
+
+    def get(token, url):
+        pedidas.append(url)
+        if "/sites/ejemplo.sharepoint.com:" in url:
+            return {"id": "sitio1"}
+        return _item("c1", "00_bloques", carpeta=True)
+
+    monkeypatch.setattr(g, "_get", get)
+    monkeypatch.setattr(g, "_todas_las_paginas", lambda t, u: pedidas.append(u) or [
+        {"id": "d1", "name": "Documentos", "webUrl": "https://ejemplo.sharepoint.com/sites/S/Shared%20Documents"}])
+    url = ("https://ejemplo.sharepoint.com/sites/S/Shared%20Documents/Forms/AllItems.aspx"
+           "?id=%2Fsites%2FS%2FShared%20Documents%2FProyecto%2F00_bloques&viewid=x&FolderCTID=y&share=TOKENSECRETO")
+    entrada = sp.resolver_enlace("tok", url)
+    assert entrada.es_carpeta and entrada.drive == "d1"
+    assert pedidas[-1].split("?")[0].endswith("/drives/d1/root:/Proyecto/00_bloques")
+    assert not any("TOKENSECRETO" in p or "/shares/" in p or "viewid" in p for p in pedidas)

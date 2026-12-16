@@ -23,6 +23,8 @@
   const ANCHO_MIN_MM = 10;
   const LETRA_MINIMA_MM = 2.0;
   const CLAVES = ["id", "archivo", "hoja", "rango", "sha256", "centro_mm", "ancho_mm", "alto_mm"];
+  // Versión 12 (plano_sharepoint.py): una tabla de SharePoint («sp:…») lleva además su id, quickXorHash, tamaño y fecha.
+  const CLAVES_SP = ["item", "quickxor", "bytes", "modificado"];
   const EPS = 1e-6;
   const mm1 = (v) => v.toFixed(1).replace(".", ",");
   const r2 = (v) => Math.round(v * 100) / 100;
@@ -129,8 +131,9 @@
     return lista;
   }
 
-  /** Las tablas de una hoja del plano.json: {tablas, errores}. */
-  function leer(lista) {
+  /** Las tablas de una hoja del plano.json: {tablas, errores}. opciones.sp: versión 12 (SharePoint). */
+  function leer(lista, opciones) {
+    const sp = !!(opciones && opciones.sp);
     const tablas = [];
     const errores = [];
     if (lista === undefined || lista === null) return { tablas, errores };
@@ -139,18 +142,21 @@
     lista.forEach((x, i) => {
       const donde = "tablas[" + i + "]";
       if (!x || typeof x !== "object" || Array.isArray(x)) return errores.push(donde + ": se esperaba un objeto.");
-      const malas = Object.keys(x).filter((k) => !CLAVES.includes(k));
+      const malas = Object.keys(x).filter((k) => !CLAVES.includes(k) && !(sp && CLAVES_SP.includes(k)));
       if (malas.length) return errores.push(donde + ": campo(s) no reconocido(s): " + malas.join(", ") + ".");
       if (typeof x.id !== "string" || !x.id.trim() || ids.has(x.id)) return errores.push(donde + ".id: falta o está repetido.");
       if (typeof x.archivo !== "string" || !/\.xlsx$/i.test(x.archivo)) return errores.push(donde + ".archivo: se esperaba un .xlsx.");
+      if (!sp && x.archivo.startsWith("sp:")) return errores.push(donde + ".archivo: «sp:» (SharePoint) solo existe en la versión 12.");
       if (!Array.isArray(x.centro_mm) || x.centro_mm.length !== 2 || !x.centro_mm.every(esNumero)) {
         return errores.push(donde + ".centro_mm: se esperaba [x, y].");
       }
       if (!esNumero(x.ancho_mm) || x.ancho_mm < 5) return errores.push(donde + ".ancho_mm: se esperaba un número ≥ 5.");
       ids.add(x.id);
-      tablas.push({ id: x.id, archivo: x.archivo, hoja: x.hoja || null, rango: x.rango || null,
+      const tabla = { id: x.id, archivo: x.archivo, hoja: x.hoja || null, rango: x.rango || null,
         sha256: x.sha256 || null, centro: x.centro_mm.slice(), ancho: x.ancho_mm,
-        alto: esNumero(x.alto_mm) ? x.alto_mm : null, info: null });
+        alto: esNumero(x.alto_mm) ? x.alto_mm : null, info: null };
+      if (sp) for (const k of CLAVES_SP) if (x[k] !== undefined) tabla[k] = x[k];
+      tablas.push(tabla);
     });
     return { tablas, errores };
   }
@@ -161,6 +167,7 @@
     if (t.hoja) o.hoja = t.hoja;
     if (t.rango) o.rango = t.rango;
     if (t.sha256) o.sha256 = t.sha256;
+    for (const k of CLAVES_SP) if (t[k] !== undefined && t[k] !== null) o[k] = t[k]; // de SharePoint (versión 12)
     o.centro_mm = [r2(t.centro[0]), r2(t.centro[1])];
     o.ancho_mm = r2(t.ancho);
     o.alto_mm = r2(alto(t));

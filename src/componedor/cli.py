@@ -1190,6 +1190,15 @@ def main(argv: list[str] | None = None) -> int:
     p_graph.add_argument("--config", type=Path, default=Path("componedor.json"),
                          help="componedor.json con la sección «sharepoint» (por defecto, el de la carpeta).")
 
+    p_diag = sub.add_parser("diagnostico-sharepoint",
+                            help="Solo lectura: ¿el quickXor que calcula el Componedor coincide con el de "
+                                 "SharePoint? Baja unos archivos pequeños a la caché de este equipo.")
+    p_diag.add_argument("url", help="Enlace de una carpeta o de un archivo de SharePoint (copiado del navegador).")
+    p_diag.add_argument("--config", type=Path, default=Path("componedor.json"),
+                        help="componedor.json con la sección «sharepoint» (por defecto, el de la carpeta).")
+    p_diag.add_argument("--max", type=int, default=3,
+                        help="Cuántos archivos revisar, los más pequeños (de 1 a 20; por defecto 3).")
+
     args = parser.parse_args(argv)
     candado = candado_de_componer(args)
     if candado is False:
@@ -1224,6 +1233,9 @@ def _ejecutar(args) -> int:
         if args.subcomando == "probar-graph":
             from componedor.graph_prueba import ejecutar_probar_graph
             return ejecutar_probar_graph(args.url, args.config)
+        if args.subcomando == "diagnostico-sharepoint":
+            from componedor.diagnostico_sharepoint import ejecutar_diagnostico
+            return ejecutar_diagnostico(args.url, args.config, args.max)
         if args.subcomando == "hoja-vacia":
             ancho, alto = hoja_vacia(args.orientacion, args.salida, args.sobrescribir)
             print(f"Hoja creada: {args.salida}")

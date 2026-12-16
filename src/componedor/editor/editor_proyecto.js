@@ -35,8 +35,21 @@
   // Versión 11 = la 10 más "ventana" en una zona BORRADOR (un bloque pendiente con pan y giro); solo si
   // algún borrador la tiene. Igual que plano_proyecto.VERSION_BORRADOR_GIRADO.
   const VERSION_BORRADOR_GIRADO = 11;
-  const VERSIONES = [VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO];
-  const conVentanas = (version) => version === VERSION_VENTANAS || version === VERSION_BORRADOR_GIRADO;
+  // Versión 12 = la 11 más archivos de SharePoint: "sharepoint" (la carpeta del proyecto) y archivos «sp:…» con
+  // "item", "quickxor" y "modificado" (plano_sharepoint.py). Se escribe solo si algún archivo es «sp:».
+  const VERSION_SHAREPOINT = 12;
+  const VERSION_MAXIMA = 12; // como versiones_plano.VERSION_MAXIMA
+  const VERSIONES = [VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO, VERSION_SHAREPOINT];
+  const conVentanas = (version) => version >= VERSION_VENTANAS && version <= VERSION_MAXIMA;
+  const conBorradorGirado = (version) => version >= VERSION_BORRADOR_GIRADO && version <= VERSION_MAXIMA;
+  const esSp = (archivo) => typeof archivo === "string" && archivo.startsWith("sp:");
+
+  /** El aviso de un plano de un Componedor más nuevo (como versiones_plano.mas_nueva), o null. */
+  function masNueva(version) {
+    if (!Number.isInteger(version) || version <= VERSION_MAXIMA) return null;
+    return "Este plano es de una versión más nueva del Componedor (versión " + version + "; este Componedor " +
+      "entiende hasta la " + VERSION_MAXIMA + "): actualícelo.";
+  }
   const T = enNode ? require("./editor_tablas.js") : self.EditorTablas;
   const RS = enNode ? require("./editor_rosas.js") : self.EditorRosas; // rosas de 8 puntas (R3, versión 10)
   const clonar = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -83,15 +96,24 @@
     } catch (e) {
       return { version: null, hojas: [], errores: ["El archivo no es un JSON válido: " + e.message] };
     }
+    if (esObjeto(proyecto) && masNueva(proyecto.version)) {
+      return { version: proyecto.version, hojas: [], errores: [masNueva(proyecto.version)] };
+    }
     if (!esObjeto(proyecto) || !VERSIONES.includes(proyecto.version)) {
       const r = L.leerPlano(texto, datos);
       return { version: esObjeto(proyecto) ? proyecto.version : null, hojas: r.errores.length ? []
         : [{ nombre: "Hoja 1", resultado: r, cuadricula: cuadriculaLeida(r) }], ortofoto: r.ortofoto, errores: r.errores };
     }
     const errores = [];
-    const validas = ["version", "formato", "plantilla", "dxf", "ortofoto", "hojas"];
+    const sp = proyecto.version === VERSION_SHAREPOINT;
+    const validas = ["version", "formato", "plantilla", "dxf", "ortofoto", "hojas"].concat(sp ? ["sharepoint"] : []);
     for (const clave of Object.keys(proyecto)) {
-      if (!validas.includes(clave)) errores.push(clave + ": campo no reconocido en un proyecto (lo de cada hoja va en «hojas»).");
+      if (clave === "sharepoint" && !sp) errores.push("sharepoint: solo existe en la versión 12 del proyecto.");
+      else if (!validas.includes(clave)) errores.push(clave + ": campo no reconocido en un proyecto (lo de cada hoja va en «hojas»).");
+    }
+    if (sp && proyecto.sharepoint !== undefined && !(esObjeto(proyecto.sharepoint) &&
+        typeof proyecto.sharepoint.drive === "string" && typeof proyecto.sharepoint.carpeta === "string")) {
+      errores.push("sharepoint: se esperaba {drive, carpeta, nombre} (la carpeta del proyecto).");
     }
     if (!Array.isArray(proyecto.hojas) || !proyecto.hojas.length) {
       errores.push("hojas: se esperaba la lista de hojas del proyecto (al menos una).");
@@ -112,11 +134,11 @@
         else zonas.set(z.nombre, i + 1);
       }
       const r = L.leerPlano(JSON.stringify(planoDeHoja(proyecto, h)), datos,
-        { ventanas: conVentanas(proyecto.version), ventanaEnZonas: proyecto.version === VERSION_BORRADOR_GIRADO });
+        { ventanas: conVentanas(proyecto.version), ventanaEnZonas: conBorradorGirado(proyecto.version), sp });
       for (const e of r.errores) errores.push(donde + ": " + e);
       // Lo del proyecto queda sin la cuadrícula de la hoja: así se guarda igual si no se toca.
       if (esObjeto(r.original) && proyecto.ortofoto !== undefined) r.original.ortofoto = clonar(proyecto.ortofoto);
-      const t = T.leer(esObjeto(h) ? h.tablas : undefined);
+      const t = T.leer(esObjeto(h) ? h.tablas : undefined, { sp });
       if (esObjeto(h) && h.tablas !== undefined && proyecto.version === VERSION) {
         errores.push(donde + ": «tablas» solo existe en la versión 9 (o 10) del proyecto.");
       }
@@ -130,7 +152,8 @@
         cuadricula: cuadriculaLeida(r, esObjeto(h) ? h.cuadricula : undefined) });
     });
     const ortofoto = proyecto.ortofoto === undefined ? null : O.leerOrtofoto(proyecto.ortofoto, []);
-    return { version: proyecto.version, hojas: errores.length ? [] : hojas, ortofoto, errores };
+    const sharepoint = sp && esObjeto(proyecto.sharepoint) ? clonar(proyecto.sharepoint) : null;
+    return { version: proyecto.version, hojas: errores.length ? [] : hojas, ortofoto, sharepoint, errores };
   }
 
   /** La cuadrícula escrita en el archivo como {visible, intervalo_m} (para comparar). */
@@ -157,7 +180,8 @@
   /**
    * El objeto plano.json versión 8 del proyecto. `hojas`: [{nombre, colocaciones, extra, cuadricula}] con el
    * `extra` de EditorLogica.objetoPlano de cada hoja (rosa, rotulo, original, copiado); `comun`:
-   * {ortofoto}. Los DXF reciben el mismo id en todas las hojas (mismo sha256 = mismo DXF).
+   * {ortofoto, sharepoint}. Los DXF reciben el mismo id en todas las hojas (mismo sha256 = mismo DXF). Con algún
+   * archivo «sp:» (de SharePoint) es la versión 12 y lleva "sharepoint"; sin ninguno, se escribe como antes.
    */
   function objetoProyecto(hojas, datos, comun) {
     comun = comun || {};
@@ -205,6 +229,17 @@
       salida.version = VERSION_VENTANAS;
     }
     if (hojasSalida.some((h) => (h.zonas || []).some((z) => z.ventana !== undefined))) salida.version = VERSION_BORRADOR_GIRADO;
+    const conSp = (salida.dxf || []).some((d) => esSp(d.archivo)) ||
+      hojasSalida.some((h) => (h.tablas || []).some((t) => esSp(t.archivo)));
+    if (conSp && esObjeto(comun.sharepoint)) {
+      const ordenada = {};
+      for (const [k, v] of Object.entries(salida)) {
+        ordenada[k] = v;
+        if (k === (salida.plantilla !== undefined ? "plantilla" : "formato")) ordenada.sharepoint = clonar(comun.sharepoint);
+      }
+      ordenada.version = VERSION_SHAREPOINT;
+      return ordenada;
+    }
     return salida;
   }
 
@@ -265,6 +300,7 @@
     return L.idUnico(nombre, usados);
   }
 
-  return { VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO, VERSIONES, planoDeHoja, leerProyecto, objetoProyecto, serializarProyecto, nombreHojaNueva,
+  return { VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO, VERSION_SHAREPOINT, VERSION_MAXIMA,
+    VERSIONES, masNueva, esSp, planoDeHoja, leerProyecto, objetoProyecto, serializarProyecto, nombreHojaNueva,
     siguienteNumero, automaticosDeLista, nombreParaGuardar, nombreZonaLibre };
 });

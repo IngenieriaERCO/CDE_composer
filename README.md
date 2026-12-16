@@ -234,6 +234,7 @@ papel (origen en la esquina inferior izquierda de la hoja, Y hacia arriba).
 | `leer-tabla` | Lee una tabla de Excel como la pondría en el plano: rango, tamaño, celdas y avisos. `--hoja`, `--rango`. |
 | `tabla-pdf` | Dibuja una tabla de Excel en un PDF (`--ancho-mm`), igual que saldrá en el plano. |
 | `probar-graph` | Inicia sesión en Microsoft con su cuenta y lista una carpeta de SharePoint (solo lectura). Recibe la URL copiada del navegador; `--config componedor.json` (la sección `sharepoint`). |
+| `diagnostico-sharepoint` | Solo lectura en SharePoint: baja los archivos más pequeños de una carpeta (`--max`, 3) a la caché de este equipo y dice si el quickXor que calcula el Componedor coincide con el de Graph (sin mostrar los valores). Si no coincide, ese archivo se reconoce por tamaño y cTag. |
 | `convertir-rosa` | Convierte el DXF de la rosa de 8 puntas en la geometría que usa el plano (`--salida formatos/rosa_8_puntas.json`): enderezada, centrada, con las letras como contornos de la Bodoni (`--fuente`). Se hace una vez; el DXF no va a git. |
 | `revisar-instalacion` | Dice qué le falta a este equipo para abrir el editor y componer (solo lee). Lo usa `Abrir editor.bat`. |
 | `editor` | Genera `editor.html`, un editor visual de planos de un solo archivo (arrastrar detalles y la rosa, y guardar el plano.json). Con `--config componedor.json` toma todas las rutas del archivo. Ver [docs/editor.md](docs/editor.md). |

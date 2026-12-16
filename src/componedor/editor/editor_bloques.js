@@ -265,6 +265,8 @@
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const esNumero = (v) => typeof v === "number" && isFinite(v);
   const CLAVES_DXF = ["archivo", "bytes", "id", "margen_mm", "sha256", "unidades", "zonas"];
+  // Versión 12 (plano_sharepoint.py): un DXF de SharePoint («sp:…») lleva además su id, su quickXorHash y su fecha.
+  const CLAVES_DXF_SP = ["item", "modificado", "quickxor"];
   const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "etiqueta_escala", "excluir", "nombre", "ortofoto",
     "tamano_m", "titulo", "ventana", "zona"];
   const CLAVES_PENDIENTE = ["centro_mm", "etiqueta_escala", "id", "origen", "ortofoto", "titulo"];
@@ -287,8 +289,8 @@
     };
   }
 
-  /** Nombre del archivo de una ruta del plano (con / o \). */
-  const nombreArchivo = (ruta) => String(ruta).split(/[\\/]/).pop();
+  /** Nombre del archivo de una ruta del plano (con / o \; sin el «sp:» de SharePoint). */
+  const nombreArchivo = (ruta) => String(ruta).replace(/^sp:/, "").split(/[\\/]/).pop();
 
   /** "dxf": [...] de un plano → Map(id → entrada). Problemas en `errores`. opciones.v6: admite "zonas". */
   function leerListaDxf(lista, errores, opciones) {
@@ -301,8 +303,15 @@
     lista.forEach((d, i) => {
       const donde = "dxf[" + i + "]";
       if (!esObjeto(d)) return errores.push(donde + ": se esperaba un objeto {...}.");
-      const otra = desconocida(d, CLAVES_DXF);
-      if (otra) return errores.push(donde + "." + otra + ": campo no reconocido.");
+      const otra = desconocida(d, opciones.sp ? CLAVES_DXF.concat(CLAVES_DXF_SP) : CLAVES_DXF);
+      if (otra) return errores.push(donde + "." + otra + ": campo no reconocido" +
+        (CLAVES_DXF_SP.includes(otra) ? " (solo existe en la versión 12)." : "."));
+      if (!opciones.sp && typeof d.archivo === "string" && d.archivo.startsWith("sp:")) {
+        return errores.push(donde + ".archivo: «sp:» (SharePoint) solo existe en la versión 12 del proyecto.");
+      }
+      if (opciones.sp && typeof d.archivo === "string" && d.archivo.startsWith("sp:") && typeof d.item !== "string") {
+        return errores.push(donde + ".item: se esperaba el id del archivo en SharePoint.");
+      }
       if (typeof d.id !== "string" || !d.id.trim()) return errores.push(donde + ".id: se esperaba un texto no vacío.");
       if (dxfs.has(d.id)) return errores.push(donde + ".id: '" + d.id + "' está repetido.");
       if (typeof d.archivo !== "string" || !d.archivo.trim()) return errores.push(donde + ".archivo: se esperaba la ruta del DXF.");
@@ -313,10 +322,12 @@
       if (d.zonas !== undefined && !opciones.v6) {
         return errores.push(donde + ".zonas: solo existe en la versión 6 del plano (use \"version\": 6).");
       }
-      dxfs.set(d.id, { id: d.id, archivo: d.archivo, sha256: d.sha256,
+      const entrada = { id: d.id, archivo: d.archivo, sha256: d.sha256,
         bytes: typeof d.bytes === "number" ? d.bytes : null,
         unidades: typeof d.unidades === "string" ? d.unidades : null,
-        margen_mm: d.margen_mm, nombre: nombreArchivo(d.archivo) });
+        margen_mm: d.margen_mm, nombre: nombreArchivo(d.archivo) };
+      if (opciones.sp) for (const k of CLAVES_DXF_SP) if (typeof d[k] === "string") entrada[k] = d[k];
+      dxfs.set(d.id, entrada);
     });
     return dxfs;
   }
@@ -493,6 +504,7 @@
       if (d.bytes !== null && d.bytes !== undefined) e.bytes = d.bytes;
       if (d.unidades) e.unidades = d.unidades;
       e.margen_mm = d.margen_mm;
+      for (const k of CLAVES_DXF_SP) if (typeof d[k] === "string") e[k] = d[k]; // de SharePoint (versión 12)
       vistos.set(d.id, e);
     }
     return [...vistos.values()];

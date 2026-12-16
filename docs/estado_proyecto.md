@@ -62,7 +62,45 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F4 — El Exportador Vectorial como dependencia fija (2026-12-16, probada a mano y aprobada; commit en dev, sin push)
+## F5 con SharePoint por Graph — R1a: caché, lectura de Graph y plano v12 (2026-12-16, probada a mano y aprobada; commit en dev, sin push)
+
+Cambio de rumbo de F5: el Componedor no depende de la sincronización de OneDrive; bloques, tablas, ortofoto,
+planos y entregables salen de SharePoint por Microsoft Graph. Se entrega en rebanadas: R1 (R1a y R1b: leer y usar
+bloques y tablas, sin escribir nada en SharePoint), R2 (guardar el plano v12 con If-Match), R3 (subir el PDF a
+entregables) y R4 (ortofoto por la caché y su limpieza). Nombres por defecto de las subcarpetas: `00_bloques`,
+`01_Ortofotos`, `02_Tablas` (configurables desde R1b).
+
+- **`quickxor.py`**: el quickXorHash de Graph (en SharePoint no da SHA-256), con numpy; comparado con una
+  transcripción literal del algoritmo de Microsoft.
+- **`graph_lectura.py`**: Graph SOLO LECTURA: ficha (tamaño, eTag, cTag, fecha, quickXor), fichas de a 20
+  (`$batch`), lista de una carpeta con subcarpetas (3 niveles, por páginas), dirección de descarga; 429/503/504 con
+  `Retry-After`, hasta 3 reintentos. Solo https.
+- **`cache_sharepoint.py`**: `%LOCALAPPDATA%\Componedor\sharepoint\cache\<biblioteca>\<archivo>\<nombre>` + `indice.json`.
+  Una carpeta por id: nunca «(2)». Se reutiliza si cTag (o eTag) y tamaño son los de Graph; si no, se baja a un
+  `.parcial` verificando tamaño, quickXor y SHA-256 y se cambia de una vez. Un tamaño distinto se descarta; un
+  quickXor distinto se guarda anotado (`quickxor_coincide: false`) y se reconoce por tamaño y cTag/eTag: nunca da
+  «DXF cambió» por eso. Sin conexión: `en_cache`.
+- **Plano versión 12** (`plano_sharepoint.py`, `plano_proyecto.py`; editor: `editor_proyecto.js`,
+  `editor_bloques.js`, `editor_tablas.js`, `editor_logica.js`, `editor_ui.js`): `sharepoint` y archivos `sp:…` con
+  `item`, `quickxor`, `modificado` (y `bytes` en las tablas). Se leen de la caché. El editor abre y guarda la 12 sin
+  perder esas claves y la escribe solo si hay algún `sp:`. `revisar_dxf` no revisa los `sp:` (lo hará R1b con Graph).
+- **Versión más nueva** (`versiones_plano.py`; también en el editor): «Este plano es de una versión más nueva del
+  Componedor (versión N; este Componedor entiende hasta la 12): actualícelo.» De paso, `leer_plano` reconoce la 11
+  y la 12 como proyecto (antes decía «versión 11 no soportada»).
+- **`diagnostico-sharepoint`** (`diagnostico_sharepoint.py`): solo lectura en SharePoint; baja los archivos más
+  pequeños de una carpeta a la caché y dice si el quickXor coincide (sin mostrar valores); la segunda vez no baja.
+  Acepta la dirección de la barra del navegador (también «…/Forms/AllItems.aspx?id=…»), la de un archivo y
+  «Copiar vínculo»; nunca muestra ni guarda la dirección ni el parámetro `share`.
+- **Pruebas** (Graph falso local en 127.0.0.1, `tests/graph_falso.py`; el http solo se habilita desde las
+  pruebas): `test_quickxor.py`, `test_graph_lectura.py`, `test_cache_sharepoint.py`, `test_plano_sharepoint.py`,
+  `test_editor_v12_js.py`, `test_diagnostico_sharepoint.py`; ajuste en `test_plano.py`.
+- **Fuera de este commit**: los pasos 1 y 2 de F5 de antes del cambio de rumbo (`raices.py`, `buscar_archivo.py`
+  y sus cambios en la configuración, `revisar-instalacion` y la documentación) siguen sin commit en el árbol.
+- **Prueba a mano**: 8 de 8 archivos coinciden en quickXor; la segunda vez, todo desde la caché, sin copias «(2)».
+- **Para R1b**: reintento automático cuando la descarga se corta por tiempo de espera de lectura (pasó una vez y
+  funcionó al repetir).
+
+## F4 — El Exportador Vectorial como dependencia fija (2026-12-16, probada a mano y aprobada; commit b11b539, push hecho)
 
 - **Qué cambia**: el Exportador (paquete `cde-exportador-vectorial`, comando `cde-exporter`, repo `CDE_extractor`)
   se instala en el `.venv` del Componedor desde un wheel en `vendor\` (fuera de git; `vendor\README.md` dice cómo

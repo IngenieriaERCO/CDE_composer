@@ -5,6 +5,7 @@ la convierte en: host, ruta del sitio, biblioteca y carpeta dentro de la bibliot
 """
 
 import json
+import re
 from dataclasses import dataclass
 from urllib import error, parse, request
 
@@ -34,25 +35,54 @@ class Elemento:
     tamano: int | None
 
 
-def interpretar_url(url: str) -> Ubicacion:
-    """Separa una URL de SharePoint en sitio, biblioteca y carpeta. Error si no es de un sitio."""
-    partes = parse.urlsplit(url.strip())
+# El error nunca repite la dirección (puede traer un parámetro «share» o datos del proyecto): solo la forma esperada.
+ENLACE_ESPERADO = ("Se esperaba un enlace de SharePoint de una carpeta o un archivo: la dirección del navegador "
+                   "(https://<dominio>/sites/<sitio>/<biblioteca>/<carpeta>…, o …/Forms/AllItems.aspx?id=…) o un "
+                   "vínculo de «Copiar vínculo».")
+_VINCULO_CON_RUTA = re.compile(r"^/:[a-z]:/r(/.*)$", re.IGNORECASE)  # «Copiar vínculo» con la ruta: /:f:/r/sites/…
+
+
+def ruta_de_url(url: str) -> tuple[str, str] | None:
+    """(dominio, ruta decodificada «/sites/<sitio>/<biblioteca>/…») de una dirección de SharePoint, o None si la
+    dirección no trae la ruta (un vínculo para compartir: se resuelve con Graph). Formas:
+
+    - la vista de una biblioteca o carpeta: «…/<biblioteca>/Forms/AllItems.aspx?id=<ruta>&viewid=…&share=…»: la
+      ruta es la del parámetro `id`; los demás (viewid, FolderCTID, share…) se ignoran;
+    - la ruta directa de una carpeta o archivo: «…/sites/<sitio>/<biblioteca>/<carpeta>[/<archivo>]»;
+    - «Copiar vínculo» con la ruta: «/:f:/r/sites/…» (o /:x:/r/, /:b:/r/…)."""
+    partes = parse.urlsplit(str(url).strip())
     if partes.scheme != "https" or not partes.netloc:
-        raise ErrorGraph("Se esperaba una URL https de SharePoint.")
-    # La URL de «Documentos compartidos» trae la ruta real en el parámetro id.
-    ruta = parse.parse_qs(partes.query).get("id", [partes.path])[0]
-    segmentos = [s for s in parse.unquote(ruta).split("/") if s]
+        raise ErrorGraph(ENLACE_ESPERADO, 400)
+    ids = parse.parse_qs(partes.query).get("id")
+    if ids and ids[0].startswith("/"):  # parse_qs ya la decodificó: no se decodifica dos veces
+        return partes.netloc, ids[0]
+    ruta = partes.path
+    con_ruta = _VINCULO_CON_RUTA.match(ruta)
+    if con_ruta:
+        ruta = con_ruta.group(1)
+    elif ruta.startswith("/:") or "/_layouts/" in ruta:
+        return None  # vínculo para compartir (/:f:/s/…) o Doc.aspx: solo Graph sabe a qué apunta
+    return partes.netloc, parse.unquote(ruta)
+
+
+def interpretar_url(url: str) -> Ubicacion:
+    """Separa una dirección de SharePoint (ver `ruta_de_url`) en sitio, biblioteca y carpeta (o archivo)."""
+    dominio_ruta = ruta_de_url(url)
+    if dominio_ruta is None:
+        raise ErrorGraph(ENLACE_ESPERADO, 400)
+    dominio, ruta = dominio_ruta
+    segmentos = [s for s in ruta.split("/") if s]
     if len(segmentos) < 2 or segmentos[0].lower() not in ("sites", "teams"):
-        raise ErrorGraph("La URL debe apuntar a un sitio, p. ej. https://<dominio>/sites/<sitio>/...")
+        raise ErrorGraph(ENLACE_ESPERADO, 400)
     sitio = f"/{segmentos[0]}/{segmentos[1]}"
     resto = segmentos[2:]
     if not resto:
-        return Ubicacion(partes.netloc, sitio, "", "")
+        return Ubicacion(dominio, sitio, "", "")
     biblioteca = resto[0]
     carpeta = resto[1:]
     if carpeta[:1] == ["Forms"]:  # vista de la biblioteca (AllItems.aspx), sin carpeta
         carpeta = []
-    return Ubicacion(partes.netloc, sitio, biblioteca, "/".join(carpeta))
+    return Ubicacion(dominio, sitio, biblioteca, "/".join(carpeta))
 
 
 def _get(token: str, url: str) -> dict:

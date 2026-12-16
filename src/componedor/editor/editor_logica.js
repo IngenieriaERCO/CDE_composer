@@ -653,7 +653,8 @@
     if (!v3 && plano.dxf !== undefined) {
       errores.push("dxf: solo existe en la versión 3 del plano (use \"version\": 3).");
     }
-    const dxfs = v3 && plano.dxf !== undefined ? B.leerListaDxf(plano.dxf, errores, { v6 }) : new Map();
+    const dxfs = v3 && plano.dxf !== undefined ? B.leerListaDxf(plano.dxf, errores, { v6, sp: !!(opciones && opciones.sp) })
+      : new Map();
     const zonas = v6 ? B.leerZonas(plano.dxf, dxfs, errores, { ventana: !!(opciones && opciones.ventanaEnZonas) }) : [];
     for (const clave of ["rotulo", "rosa_vientos"]) {
       if (!v2 && plano[clave] !== undefined) {
