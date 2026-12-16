@@ -7,7 +7,9 @@ Cada hoja de un proyecto versión 9 puede traer:
                 "centro_mm": [300.0, 200.0], "ancho_mm": 180.0, "alto_mm": 112.0}]
 
 - `archivo`: relativo a la carpeta del plano (como los demás). Se lee al componer: si el Excel
-  cambió desde que se puso (otro `sha256`), se usa el de ahora y se avisa.
+  cambió desde que se puso (otro `sha256`), se usa el de ahora y se avisa. Solo el nombre («T.xlsx»,
+  bajada de SharePoint): si no está junto al plano, se busca por nombre y `sha256` en la carpeta de
+  tablas y en la carpeta local del equipo (tablas_hoja.ruta_tabla, sharepoint_local.py).
 - `hoja` y `rango`: opcionales (por defecto, la primera hoja visible y el rango con datos).
 - `centro_mm`: el centro de la tabla en mm de papel (origen abajo a la izquierda, Y arriba).
 - `ancho_mm`: el ancho en la hoja; el alto sale de la proporción del Excel. `alto_mm` es solo
@@ -17,6 +19,8 @@ Cada hoja de un proyecto versión 9 puede traer:
 import math
 from dataclasses import dataclass
 from pathlib import Path
+
+from componedor import sharepoint_local
 
 CLAVES = {"id", "archivo", "hoja", "rango", "sha256", "centro_mm", "ancho_mm", "alto_mm"}
 ANCHO_MIN_MM = 5.0
@@ -33,6 +37,7 @@ class TablaPlano:
     centro_mm: tuple[float, float]
     ancho_mm: float
     alto_mm: float | None = None
+    solo_nombre: bool = False  # el plano la guardó solo por su nombre (bajada de SharePoint a este equipo)
 
 
 def _numero(v) -> bool:
@@ -89,5 +94,5 @@ def leer_tablas(valor, carpeta: Path, problemas: list[str]) -> tuple[TablaPlano,
             textos[clave] = v
         salida.append(TablaPlano(ident, (carpeta / archivo), textos["hoja"], textos["rango"], textos["sha256"],
                                  (float(centro[0]), float(centro[1])), float(ancho),
-                                 float(alto) if alto is not None else None))
+                                 float(alto) if alto is not None else None, sharepoint_local.solo_nombre(archivo)))
     return tuple(salida)

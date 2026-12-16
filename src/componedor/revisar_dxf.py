@@ -18,9 +18,9 @@ La comparación, sin descargar nada que OneDrive tenga solo en la nube:
 3. si el archivo está solo en la nube (atributos de Windows «recall on open / on data access» u
    «offline»), **no verificado**: abrirlo lo descargaría.
 
-Copia bajada de SharePoint: «traer de SharePoint» deja el DXF en `<carpeta de bloques>/sharepoint/` y esa copia
-no cambia aunque cambie el original. Si el paquete salió de esa copia y la copia está igual, se comparan también
-los DXF del mismo nombre (sin el « (2)» que agrega la descarga) que están FUERA de esa subcarpeta: si uno es
+Copia bajada de SharePoint: «traer de SharePoint» dejaba el DXF en `<carpeta de bloques>/sharepoint/` y ahora en
+la carpeta LOCAL del equipo (sharepoint_local.py); esa copia no cambia aunque cambie el original. Si el paquete salió de esa copia y la copia está igual, se comparan también
+los DXF del mismo nombre (sin el « (2)» que agrega la descarga) de la carpeta de bloques que no son copias: si uno es
 distinto, el detalle queda **cambiado**. Los homónimos de otras subcarpetas no se tocan (pueden ser otros
 dibujos con el mismo nombre).
 
@@ -37,6 +37,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from componedor import sharepoint_local
 from componedor.sharepoint_editor import SUBCARPETA as SUBCARPETA_SHAREPOINT
 
 IGUAL, CAMBIADO, NO_VERIFICADO = "igual", "cambiado", "no_verificado"
@@ -80,6 +81,7 @@ class Origen:
     carpeta_paquete: str | None = None  # la carpeta del paquete (para elegir entre homónimos)
     detalles: list[dict] = field(default_factory=list)  # [{hoja, nombre_hoja, id}]
     sin_verificar: str | None = None  # por qué no se puede ni empezar (p. ej. el paquete está en la nube)
+    solo_nombre: bool = False  # el plano lo guardó solo por su nombre (bajado de SharePoint a este equipo)
 
 
 def comparar(ruta: Path, bytes_esperado: int | None, sha_esperado: str,
@@ -151,7 +153,8 @@ def origenes(datos: dict, carpeta_editor: Path) -> list[Origen]:
         tam = d.get("bytes") if isinstance(d.get("bytes"), int) and not isinstance(d.get("bytes"), bool) else None
         anotar(("lista", d["sha256"], d["archivo"]),
                lambda: Origen(Path(d["archivo"].replace("\\", "/")).name, d["sha256"], tam,
-                              archivo=carpeta_editor / d["archivo"]), hoja, nombre_hoja, id_detalle)
+                              archivo=carpeta_editor / d["archivo"],
+                              solo_nombre=sharepoint_local.solo_nombre(d["archivo"])), hoja, nombre_hoja, id_detalle)
 
     for i, nombre_hoja, hoja in _hojas(datos):
         exportados = set()  # id de los detalles exportados de esta hoja
@@ -199,16 +202,25 @@ class RevisorDxf:
     `nombre_carpeta`: el de BibliotecaBloques (la carpeta de paquetes de un DXF)."""
 
     def __init__(self, carpeta_editor: Path, carpeta_bloques: Path | None = None,
-                 nombre_carpeta: Callable[[Path], str] | None = None, huellas: Huellas | None = None):
+                 nombre_carpeta: Callable[[Path], str] | None = None, huellas: Huellas | None = None,
+                 carpeta_local: Path | None = None):
+        """`carpeta_local`: la de lo bajado de SharePoint en este equipo (sharepoint_local.py)."""
         self.carpeta_editor = Path(carpeta_editor)
         self.carpeta_bloques = Path(carpeta_bloques) if carpeta_bloques else None
         self.nombre_carpeta = nombre_carpeta
         self.huellas = huellas or Huellas()
+        self.carpeta_local = Path(carpeta_local) if carpeta_local else None
 
     def _ubicar(self, origen: Origen, en_bloques: dict[str, list[Path]]) -> Path | None:
         if origen.archivo is not None and origen.archivo.is_file():
             return origen.archivo
         candidatos = en_bloques.get(origen.nombre.lower(), [])
+        # Primero los de la carpeta local de SharePoint (lo bajado más reciente): un nombre solo en el plano
+        # viene de ahí, y su paquete (sharepoint__<nombre>) se llama igual que el de la copia vieja.
+        locales = [c for c in candidatos if sharepoint_local.dentro(c, self.carpeta_local)]
+        if origen.solo_nombre and len(locales) == 1:
+            return locales[0]
+        candidatos = locales + [c for c in candidatos if c not in locales]
         if origen.carpeta_paquete and self.nombre_carpeta:
             for c in candidatos:
                 try:
@@ -219,19 +231,29 @@ class RevisorDxf:
         return candidatos[0] if len(candidatos) == 1 else None
 
     def _es_copia_sharepoint(self, ruta: Path) -> bool:
-        """¿Es una copia bajada de SharePoint (`<carpeta de bloques>/sharepoint/<archivo>`)?"""
+        """¿Es una copia bajada de SharePoint: la de antes (`<carpeta de bloques>/sharepoint/<archivo>`) o una
+        de la carpeta local del equipo?"""
+        if sharepoint_local.dentro(ruta, self.carpeta_local):
+            return True
         if self.carpeta_bloques is None:
             return False
         carpeta = ruta.resolve().parent
         return carpeta.name.lower() == SUBCARPETA_SHAREPOINT and carpeta.parent == self.carpeta_bloques.resolve()
 
+    def _donde(self, ruta: Path) -> str:
+        """Cómo se nombra un DXF en los avisos: relativo a la carpeta de bloques, o «P.dxf (carpeta local de
+        este equipo)» (sin la ruta local, que lleva al usuario de Windows)."""
+        if self.carpeta_bloques is not None and sharepoint_local.dentro(ruta, self.carpeta_bloques):
+            return str(Path(ruta).resolve().relative_to(self.carpeta_bloques.resolve()))
+        return f"{Path(ruta).name} (carpeta local de este equipo)"
+
     def _comparar_originales(self, copia: Path, origen: Origen, en_bloques: dict[str, list[Path]]) -> tuple:
         """La copia de SharePoint no cambió: ¿y el DXF del mismo nombre fuera de `sharepoint/`? Cambiado si
         alguno es distinto; no verificado si alguno está solo en la nube; si no, igual."""
         base = _NUMERADO.sub("", copia.stem) + copia.suffix
-        otros = [r for r in en_bloques.get(base.lower(), []) if r.parent != copia.parent]
+        otros = [r for r in en_bloques.get(base.lower(), []) if not self._es_copia_sharepoint(r)]
         sin_verificar = None
-        rel = lambda r: str(r.relative_to(self.carpeta_bloques))
+        rel = self._donde
         for otro in otros:
             estado, motivo = comparar(otro, origen.bytes, origen.sha256, self.huellas.sha256)
             if estado == CAMBIADO:
@@ -245,11 +267,12 @@ class RevisorDxf:
     def _en_bloques(self) -> dict[str, list[Path]]:
         """Los DXF de la carpeta de bloques por nombre (solo nombres y atributos: no se descarga nada)."""
         hallados: dict[str, list[Path]] = {}
-        if self.carpeta_bloques is None or not self.carpeta_bloques.is_dir():
-            return hallados
-        for ruta in sorted(self.carpeta_bloques.rglob("*")):
-            if ruta.suffix.lower() == ".dxf" and ruta.is_file():
-                hallados.setdefault(ruta.name.lower(), []).append(ruta)
+        for carpeta in (self.carpeta_bloques, self.carpeta_local):  # la de bloques primero; luego la local
+            if carpeta is None or not carpeta.is_dir():
+                continue
+            for ruta in sorted(carpeta.rglob("*")):
+                if ruta.suffix.lower() == ".dxf" and ruta.is_file():
+                    hallados.setdefault(ruta.name.lower(), []).append(ruta)
         return hallados
 
     def revisar(self, datos: dict) -> list[dict]:
@@ -265,7 +288,9 @@ class RevisorDxf:
             if origen.archivo is None or not origen.archivo.is_file():
                 en_bloques = self._en_bloques() if en_bloques is None else en_bloques
             ruta = self._ubicar(origen, en_bloques or {})
-            if ruta is None:
+            if ruta is None and origen.solo_nombre:
+                estado, motivo = NO_VERIFICADO, sharepoint_local.no_esta(origen.nombre, punto=False)
+            elif ruta is None:
                 estado, motivo = NO_VERIFICADO, (f"no se encontró «{origen.nombre}» (ni donde dice el plano ni "
                                                  "en la carpeta de bloques)")
             else:

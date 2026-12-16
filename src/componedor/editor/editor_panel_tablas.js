@@ -61,7 +61,7 @@
 
   async function cargarInfo(t) {
     try {
-      const r = await cliente.abrirTabla(t.archivo, t.hoja, t.rango);
+      const r = await cliente.abrirTabla(t.archivo, t.hoja, t.rango, t.sha256);
       const ficha = r.tabla;
       ficha.cambio = !!(t.sha256 && t.sha256 !== ficha.sha256);
       ficha.src = await imagen(ficha.url);

@@ -131,5 +131,25 @@
     return limpia(archivo).startsWith(limpia(carpeta) + "/");
   }
 
-  return { analizarEscala, escalaDibujo, textoTamano, avisoOtraEscala, nombreLibre, esDeCarpeta, escalaTexto };
+  /** ¿Solo el nombre, sin carpeta («P.dxf»)? Así guarda el plano lo bajado de SharePoint a la carpeta
+   *  local del equipo (sharepoint_local.py): no lleva la ruta local, que tiene el usuario de Windows. */
+  function soloNombre(archivo) {
+    return typeof archivo === "string" && archivo.trim() !== "" && !/[\\/:]/.test(archivo);
+  }
+
+  /** ¿Es de «Agregar bloque»? De la carpeta de bloques, o solo el nombre (bajado de SharePoint) si NO hay
+   *  un DXF con ese nombre junto al editor (`junto`: sus nombres en minúsculas): ese sería del flujo viejo
+   *  «Cargar DXF», que no cambia. */
+  function esBloqueDeArchivo(archivo, carpeta, junto) {
+    if (esDeCarpeta(archivo, carpeta)) return true;
+    return !!carpeta && soloNombre(archivo) && !(junto || []).includes(archivo.toLowerCase());
+  }
+
+  /** El aviso cuando un bloque guardado solo con su nombre no está en este equipo. */
+  function noEsta(nombre) {
+    return "«" + nombre + "» no está en este equipo: ábralo de nuevo desde SharePoint («Abrir ▸ SharePoint»).";
+  }
+
+  return { analizarEscala, escalaDibujo, textoTamano, avisoOtraEscala, nombreLibre, esDeCarpeta, escalaTexto,
+    soloNombre, esBloqueDeArchivo, noEsta };
 });

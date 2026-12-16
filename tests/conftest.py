@@ -351,6 +351,11 @@ def candados_locales_de_prueba(tmp_path_factory, monkeypatch):
     # Y lo temporal de cada composición (temporal_local.py), tampoco en %LOCALAPPDATA%.
     temporal = tmp_path_factory.getbasetemp() / "temporal"
     monkeypatch.setattr(temporal_local, "carpeta_temporal", lambda: temporal)
+    # Ni lo bajado de SharePoint (sharepoint_local.py): cada prueba, su carpeta local vacía.
+    from componedor import sharepoint_local
+
+    local = tmp_path_factory.mktemp("sharepoint_local")
+    monkeypatch.setattr(sharepoint_local, "carpeta_base", lambda: local)
 
 
 def escribir_json(ruta: Path, datos: dict) -> Path:

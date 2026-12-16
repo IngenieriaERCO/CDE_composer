@@ -152,7 +152,7 @@
   // De «Agregar bloque» (un DXF de la carpeta de bloques, completo); por dentro es una zona.
   const BA = window.EditorBloqueArchivo;
   const esDeArchivo = (c) => !!BA && (esZona(c) || (!c.bloque && !!c.zona)) &&
-    BA.esDeCarpeta((c.bloque ? c.bloque.dxf : c.zona.dxf || {}).archivo, DATOS.carpeta_bloques);
+    BA.esBloqueDeArchivo((c.bloque ? c.bloque.dxf : c.zona.dxf || {}).archivo, DATOS.carpeta_bloques, DATOS.dxf_junto_al_editor);
   // Lo que se ve en la hoja (Fase 11): el dibujo y el margen de la hoja (el del detalle o el de
   // componedor.json), no la página del paquete con el margen de la exportación. c.pos sigue
   // siendo la esquina de la PÁGINA del paquete (posicion_mm): el dibujo no se mueve.

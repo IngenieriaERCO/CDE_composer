@@ -323,9 +323,10 @@ def _manejador(servidor: ServidorEditor):
             if metodo == "GET" and ruta == "/api/tablas":
                 return app.tablas.listar()
             if ruta == "/api/tablas/vista":
-                return app.tablas.vista_hoja(cuerpo.get("archivo"), cuerpo.get("hoja"))
+                return app.tablas.vista_hoja(cuerpo.get("archivo"), cuerpo.get("hoja"), cuerpo.get("sha256"))
             if ruta == "/api/tablas/abrir":
-                return app.tablas.abrir(cuerpo.get("archivo"), cuerpo.get("hoja"), cuerpo.get("rango"))
+                return app.tablas.abrir(cuerpo.get("archivo"), cuerpo.get("hoja"), cuerpo.get("rango"),
+                                        cuerpo.get("sha256"))
             if ruta == "/api/personas/matricula":
                 return app.matricula(cuerpo.get("nombre"))
             if ruta == "/api/bloque/elegir":

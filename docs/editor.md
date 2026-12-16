@@ -1014,8 +1014,18 @@ fondo que está debajo no tapa al de encima.
   proyecto), y otra vez un momento después si se agregan o quitan detalles. Los cambiados y los no
   verificados van en su lista bajo Advertencias (`#avisos-dxf-cambiados`); los cambiados de la hoja activa
   llevan la clase `dxf-cambiado` en «En el plano» (un MutationObserver la repone cuando el editor repinta).
-  El aviso de un detalle que se quitó desaparece. Una copia bajada de SharePoint (`bloques\sharepoint\`) que
-  no cambió no tapa el cambio del original del mismo nombre: también se avisa.
+  El aviso de un detalle que se quitó desaparece. Una copia bajada de SharePoint (la carpeta local del equipo
+  o, en planos de antes, `bloques\sharepoint\`) que no cambió no tapa el cambio del original del mismo nombre:
+  también se avisa.
+
+  **Lo bajado de SharePoint** (`sharepoint_local.py`): bloques y tablas van a
+  `%LOCALAPPDATA%\Componedor\sharepoint\bloques\` y `...\tablas\`, salvo que la carpeta de bloques o de tablas ya
+  tenga UN solo archivo del mismo nombre y tamaño (entonces se usa ese, sin descargar). En el plano, un
+  archivo de la carpeta local va con su nombre solo (`"archivo": "P.dxf"`, más `sha256`). Al reabrir: si está
+  junto al editor, ese (el flujo «Cargar DXF», sin cambios: `DATOS.dxf_junto_al_editor`); si no, por nombre y
+  SHA-256 en la carpeta de bloques o de tablas y luego en la local. `EditorBloqueArchivo.esBloqueDeArchivo`
+  decide si un DXF es de «Agregar bloque»; si el servidor no lo halla (404), el aviso es «no está en este
+  equipo: ábralo de nuevo desde SharePoint».
   Ids de los DXF al guardar (`EditorBloques.asignarIdsDxf`): el editor guarda un objeto por DXF toda la sesión
   (con el id del plano anterior); si en el plano nuevo otro DXF trae el mismo id, el segundo recibe uno libre. «Componer PDF» revisa otra vez antes de exportar: con
   cambiados, cuadro con «Componer de todos modos» y «Cancelar»; los no verificados no detienen.

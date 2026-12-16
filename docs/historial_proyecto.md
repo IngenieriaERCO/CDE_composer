@@ -4112,3 +4112,29 @@ memoria, como «Sacar convención de la hoja». El motor no se tocó; solo se ag
   mismo milisegundo dejaban la misma fecha y la caché del SHA-256 no veía el cambio, solo en pruebas),
   `test_editor_bloques_js.py` y `test_editor_proyecto_js.py` (1 cada una; fallan sin el arreglo). Edge:
   paso 7 de `verificar_componer_f2b.mjs` y `verificar_choque_ids.mjs` (nuevo).
+
+## «Abrir ▸ SharePoint» sin copias en las carpetas sincronizadas (2026-12-16)
+
+- Causa de los duplicados: «traer de SharePoint» escribía la copia en `<carpeta de bloques>\sharepoint\` (y de
+  tablas); con esas carpetas sincronizadas por OneDrive, la copia volvía a SharePoint.
+- `sharepoint_local.py` (nuevo): `carpeta_base()` = `%LOCALAPPDATA%\Componedor\sharepoint` (variable de
+  entorno), `carpeta_local(tipo)` con `bloques\` y `tablas\`; `coincidencias` (mismo nombre y tamaño, sin abrir
+  el archivo ni contar la subcarpeta vieja); `para_plano` (solo el nombre si es de la carpeta local);
+  `buscar` (por SHA-256 en orden; si cambió, el del mismo nombre empezando por la local); `no_esta`.
+- `sharepoint_editor.traer`: con UNA coincidencia la usa (`_usar`, `reutilizado: true`), sin descargar; si no,
+  `_bajar` a la carpeta local. Ortofotos sin cambio (pendiente).
+- `BibliotecaBloques(extras=...)`: la carpeta local cuenta como de bloques (validar, `buscar`), con paquetes en
+  `sharepoint__<nombre>` como antes.
+- `revisar_dxf.py`: `carpeta_local`; lo de ahí es copia; `_donde` nombra la copia sin la ruta local; un
+  pendiente con solo el nombre usa la copia local y, si no está, «no está en este equipo».
+- Tablas: `TablasEditor._ruta(archivo, sha256)`, `ConfigTablas.carpetas`, `TablaPlano.solo_nombre`,
+  `tablas_hoja.ruta_tabla` (también en la huella de `simbolo_hoja.clave_hoja`). `DxfPlano.solo_nombre` para
+  el aviso de `texto_pendientes`.
+- Editor: `EditorBloqueArchivo.soloNombre`, `esBloqueDeArchivo` (un nombre solo es de «Agregar bloque» si no
+  hay un DXF así junto al editor: `DATOS.dxf_junto_al_editor`), `noEsta` en el 404 de `abrirBloque`;
+  `abrirTabla` manda `sha256`.
+- Mensajes en «usted» («ábralo», «ábrala»), como el resto del editor.
+- Tras la prueba a mano: el aviso salía con dos puntos («…SharePoint»)..») en «DXF que cambiaron», porque
+  el editor agrega el punto al `motivo`; `no_esta(..., punto=False)` para los motivos y dentro de paréntesis.
+  Documentado por qué la subcarpeta vieja `sharepoint\` no cuenta como coincidencia.
+- Pruebas: `test_sharepoint_local.py` (nuevo), `test_sharepoint_editor.py`, `test_tablas.py`.

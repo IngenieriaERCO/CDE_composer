@@ -12,7 +12,9 @@ y, en "detalles", entradas PENDIENTES (sin "manifiesto"), en el mismo orden de a
               "escala": "1:2000", "tamano_m": [957.18, 1350.019], "caja_exacta": true},
    "centro_mm": [342.55, 296.99]}
 
-- `archivo`: relativo a la carpeta del plano (o absoluto, p. ej. en otro disco).
+- `archivo`: relativo a la carpeta del plano (o absoluto, p. ej. en otro disco). Solo el nombre
+  («P.dxf»): bajado de SharePoint a la carpeta local del equipo (sharepoint_local.py); el editor lo
+  busca por nombre y `sha256`.
 - `centro_mm`: centro de la PÁGINA del bloque en la hoja (mm de papel, Y hacia arriba). Se
   guarda el centro y no la esquina porque la página exacta la dará el manifiesto al exportar
   (con caja aproximada puede salir algo menor); el centro no cambia.
@@ -27,6 +29,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from componedor import sharepoint_local
 from componedor.titulo_detalle import TituloDetalle, leer_titulo
 
 CLAVES_DXF = {"id", "archivo", "sha256", "bytes", "unidades", "margen_mm"}
@@ -47,6 +50,7 @@ class DxfPlano:
     margen_mm: float
     bytes: int | None = None
     unidades: str | None = None
+    solo_nombre: bool = False  # el plano lo guardó solo por su nombre (bajado de SharePoint)
 
 
 @dataclass(frozen=True)
@@ -122,7 +126,7 @@ def leer_lista_dxf(valor, carpeta: Path, errores: list[str],
         if len(errores) == n:
             ruta = Path(archivo)
             dxfs[ident] = DxfPlano(ident, ruta if ruta.is_absolute() else carpeta / ruta, sha,
-                                   float(margen), tamano, unidades)
+                                   float(margen), tamano, unidades, sharepoint_local.solo_nombre(archivo))
     return dxfs
 
 
@@ -228,7 +232,9 @@ def texto_pendientes(pendientes: tuple[BloquePendiente, ...], dxfs: tuple[DxfPla
                 linea += (f" — NO CABE en '{nombre_zona}' a 1:{b.escala:g} (página "
                           f"{pagina[0]:.1f} × {pagina[1]:.1f} mm; sobran {dx:.1f} × "
                           f"{dy:.1f} mm): cambie la escala en el editor")
-            if not dxf.archivo.is_file():
+            if not dxf.archivo.is_file() and dxf.solo_nombre:
+                linea += f" ({sharepoint_local.no_esta(dxf.archivo.name, punto=False)})"
+            elif not dxf.archivo.is_file():
                 linea += f" (el DXF ya no está en '{dxf.archivo}')"
         lineas.append(linea)
     n = len(pendientes)

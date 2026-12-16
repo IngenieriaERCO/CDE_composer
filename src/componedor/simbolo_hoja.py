@@ -61,6 +61,7 @@ from componedor.simbolo_dxf import (
     medir_texto,
 )
 from componedor.simbolos import MARGEN_MM, TOL_MM, BibliotecaInvalida, cargar_biblioteca
+from componedor.tablas_hoja import ruta_tabla
 from componedor.tablas_pdf import NOMBRES_PDF as NOMBRES_TABLAS
 from componedor.transformaciones import rect_papel_a_pdf, rect_pdf_a_papel
 
@@ -330,8 +331,8 @@ def clave_hoja(texto: str, hoja, plano: Plano, carpeta_simbolos: Path | None, ma
         contenido(d.manifiesto)
     contenido(plano.formato)
     estado(plano.plantilla)
-    for t in plano.tablas:
-        estado(getattr(t, "archivo", None))
+    for t in plano.tablas:  # la misma búsqueda que al componer (una tabla guardada solo con su nombre)
+        estado(ruta_tabla(t, config_tablas) if hasattr(t, "archivo") else None)
     return h.hexdigest()
 
 

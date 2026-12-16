@@ -6,14 +6,18 @@ previa. Solo lee; nunca escribe en la carpeta de tablas.
   guarda el plano (relativa a la carpeta del editor).
 - `abrir(archivo_plano, hoja, rango)`: lee la tabla y prepara su vista previa (PNG, el mismo
   dibujo que `componer`). El editor manda la ruta del plano; aquí se exige que caiga DENTRO de la
-  carpeta de tablas (nunca se lee otra cosa).
+  carpeta de tablas o de la carpeta local de SharePoint de este equipo (nunca se lee otra cosa).
+- Una tabla bajada de SharePoint se guarda en el plano SOLO con su nombre («tabla.xlsx», sin la ruta
+  local, que lleva el usuario de Windows). Se busca: junto al editor; si no, por nombre + SHA-256 en
+  la carpeta de tablas y luego en la carpeta local (sharepoint_local.py). Si no está: «no está en
+  este equipo: ábrala de nuevo desde SharePoint».
 """
 
 import itertools
-import os
 import threading
 from pathlib import Path
 
+from componedor import sharepoint_local
 from componedor.aplicacion_editor import ErrorAplicacion
 from componedor.configuracion import ConfigTablas
 from componedor.tablas_excel import TablaInvalida, leer_tabla
@@ -35,10 +39,7 @@ class TablasEditor:
         self._candado = threading.Lock()
 
     def _para_plano(self, ruta: Path) -> str:
-        try:
-            return os.path.relpath(ruta, self.carpeta_editor).replace(os.sep, "/")
-        except ValueError:  # otro disco
-            return str(ruta)
+        return sharepoint_local.para_plano(ruta, self.carpeta_editor, "tabla")
 
     def listar(self) -> dict:
         if self.carpeta is None:
@@ -55,16 +56,24 @@ class TablasEditor:
             tablas.append({"nombre": ruta.stem, "relativa": relativa, "archivo_plano": self._para_plano(ruta)})
         return {"carpeta": self.carpeta.name, "tablas": tablas, "problema": None}
 
-    def _ruta(self, archivo_plano) -> Path:
+    def _ruta(self, archivo_plano, sha256=None) -> Path:
         if self.carpeta is None:
             raise ErrorAplicacion(409, "componedor.json no dice dónde están las tablas (carpeta_tablas).")
         if not isinstance(archivo_plano, str) or not archivo_plano.strip() or len(archivo_plano) > 1024:
             raise ErrorAplicacion(400, "Falta el archivo de la tabla.")
-        try:
-            ruta = (self.carpeta_editor / archivo_plano).resolve()
-            dentro = ruta.is_relative_to(self.carpeta.resolve())
-        except (OSError, ValueError):
-            dentro = False
+        if sha256 is not None and not isinstance(sha256, str):
+            raise ErrorAplicacion(400, "«sha256» debe ser un texto.")
+        local = sharepoint_local.carpeta_local("tabla")
+        ruta = (self.carpeta_editor / archivo_plano).resolve()
+        if sharepoint_local.solo_nombre(archivo_plano) and not ruta.is_file():
+            # Solo el nombre y no está junto al editor: bajada de SharePoint (o en la carpeta de tablas).
+            if not archivo_plano.lower().endswith(".xlsx"):
+                raise ErrorAplicacion(400, f"«{archivo_plano}» no es un Excel (.xlsx).")
+            hallada = sharepoint_local.buscar(archivo_plano, [self.carpeta, local], sha256)
+            if hallada is None:
+                raise ErrorAplicacion(404, sharepoint_local.no_esta(archivo_plano, "ábrala"))
+            ruta = hallada.resolve()
+        dentro = sharepoint_local.dentro(ruta, self.carpeta) or sharepoint_local.dentro(ruta, local)
         if not dentro or ruta.suffix.lower() != ".xlsx":
             raise ErrorAplicacion(400, f"«{archivo_plano}» no es un Excel de la carpeta de tablas "
                                        f"(«{self.carpeta.name}»).")
@@ -72,8 +81,8 @@ class TablasEditor:
             raise ErrorAplicacion(404, f"No se encontró la tabla «{archivo_plano}».")
         return ruta
 
-    def abrir(self, archivo_plano, hoja=None, rango=None) -> dict:
-        ruta = self._ruta(archivo_plano)
+    def abrir(self, archivo_plano, hoja=None, rango=None, sha256=None) -> dict:
+        ruta = self._ruta(archivo_plano, sha256)
         for nombre, valor in (("hoja", hoja), ("rango", rango)):
             if valor is not None and not (isinstance(valor, str) and 0 < len(valor) <= 100):
                 raise ErrorAplicacion(400, f"«{nombre}» debe ser un texto.")
@@ -101,13 +110,13 @@ class TablasEditor:
                 self._previas.pop(next(iter(self._previas)))
         return ident
 
-    def vista_hoja(self, archivo_plano, hoja=None) -> dict:
+    def vista_hoja(self, archivo_plano, hoja=None, sha256=None) -> dict:
         """Para elegir el rango: la hoja desde A1 hasta 2 columnas y 2 filas después de lo que
         tiene, con la cuadrícula de Excel; dónde está cada columna y fila (mm de la imagen, Y
         hacia abajo), las ocultas, las combinadas y el rango automático."""
         from openpyxl.utils import get_column_letter, range_boundaries
 
-        ruta = self._ruta(archivo_plano)
+        ruta = self._ruta(archivo_plano, sha256)
         if hoja is not None and not (isinstance(hoja, str) and 0 < len(hoja) <= 100):
             raise ErrorAplicacion(400, "«hoja» debe ser un texto.")
         try:

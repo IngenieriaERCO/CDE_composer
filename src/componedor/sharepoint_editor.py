@@ -1,9 +1,12 @@
 """SharePoint para el editor (lado del servidor local): sesión, explorar, traer y guardar.
 
-Lo que se elige en SharePoint se DESCARGA a las mismas carpetas locales que usa cada función
-(subcarpeta `sharepoint`), y de ahí sigue el flujo de siempre. Nunca se pisa un archivo local
-distinto: se guarda con otro nombre («plano (2).dxf»). El navegador solo manda ids de Graph o un
-enlace pegado; las carpetas de destino las decide el servidor.
+Bloques y tablas (sharepoint_local.py): si el archivo ya está en la carpeta sincronizada (mismo nombre y
+tamaño, una sola coincidencia), se usa ese y no se baja nada; si no, se baja a la carpeta LOCAL del equipo
+(`%LOCALAPPDATA%/Componedor/sharepoint/bloques` o `/tablas`), nunca a la carpeta de bloques ni a la de
+tablas: si son de OneDrive, la copia se subía a SharePoint y quedaba duplicada. Las ortofotos siguen
+yendo a la subcarpeta `sharepoint` de su carpeta (pendiente). Nunca se pisa un archivo local distinto:
+se guarda con otro nombre («plano (2).dxf»). El navegador solo manda ids de Graph o un enlace pegado;
+las carpetas de destino las decide el servidor.
 """
 
 import filecmp
@@ -17,6 +20,7 @@ from pathlib import Path
 
 from componedor import graph_cliente as g
 from componedor import graph_sharepoint as sp
+from componedor import sharepoint_local
 from componedor.graph_configuracion import ConfigGraph
 
 EXTENSIONES = {"plano": (".json",), "bloque": (".dxf",), "tabla": (".xlsx",),
@@ -181,22 +185,41 @@ class SharePointEditor:
         extensiones = self._extensiones(tipo)
         ficha = self._con_token(lambda t: sp.ficha_descarga(t, drive, item))
         nombre = nombre_seguro(ficha["nombre"], extensiones)
-        carpeta = None
+        carpeta = sincronizado = None
         if tipo == "plano":
             if ficha["tamano"] > TAMANO_MAXIMO_PLANO:
                 raise ErrorSharePoint(413, "El plano es demasiado grande (más de 20 MB).")
         else:
             if self.carpetas.get(tipo) is None:
                 raise ErrorSharePoint(409, f"componedor.json no dice dónde guardar: {tipo}.")
-            carpeta = Path(self.carpetas[tipo]) / SUBCARPETA
+            if tipo in sharepoint_local.CARPETAS:
+                carpeta = sharepoint_local.carpeta_local(tipo)
+                iguales = sharepoint_local.coincidencias(self.carpetas[tipo], nombre, ficha["tamano"])
+                sincronizado = iguales[0] if len(iguales) == 1 else None  # varias: no se adivina
+            else:
+                carpeta = Path(self.carpetas[tipo]) / SUBCARPETA
         with self._candado:
             ident = f"d-{next(self._numeros)}"
             tarea = {"estado": "en_curso", "nombre": nombre, "bytes": 0, "total": ficha["tamano"],
-                     "resultado": None, "error": None, "cancelar": False}
+                     "resultado": None, "error": None, "cancelar": False, "reutilizado": sincronizado is not None}
             self._descargas[ident] = tarea
+        if sincronizado is not None:
+            threading.Thread(target=self._usar, daemon=True, args=(tarea, sincronizado, al_terminar)).start()
+            return {"descarga": ident}
         threading.Thread(target=self._bajar, daemon=True,
                          args=(tarea, ident, drive, ficha, carpeta, tipo, al_terminar)).start()
         return {"descarga": ident}
+
+    @staticmethod
+    def _usar(tarea, ruta: Path, al_terminar) -> None:
+        """El archivo ya estaba en la carpeta sincronizada: se entrega ese, sin bajar nada."""
+        try:
+            tarea["bytes"] = tarea["total"]
+            tarea["resultado"] = al_terminar(ruta) if al_terminar else {}
+            tarea["estado"] = "terminada"
+        except Exception as e:  # noqa: BLE001 - se informa al editor, no tumba el servidor
+            tarea["error"] = getattr(e, "mensaje", None) or str(e)
+            tarea["estado"] = "fallida"
 
     def _bajar(self, tarea, ident, drive, ficha, carpeta, tipo, al_terminar) -> None:
         try:

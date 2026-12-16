@@ -14,6 +14,7 @@ from conftest import ZONA_A1
 
 from componedor import graph_cliente as g
 from componedor import graph_sharepoint as sp
+from componedor import sharepoint_local
 from componedor.aplicacion_editor import AplicacionEditor
 from componedor.graph_autenticacion import SesionRequerida
 from componedor.graph_configuracion import ConfigGraph
@@ -192,14 +193,55 @@ def test_sin_sesion_pide_iniciar_y_no_abre_el_navegador():
     assert info.value.estado_http == 401 and llamadas == [False, False]
 
 
-def test_traer_un_bloque_lo_deja_en_la_subcarpeta_y_lo_entrega(monkeypatch, tmp_path):
+def _arbol(carpeta):
+    """Foto de una carpeta: cada archivo con su contenido (para ver que nada se escribió)."""
+    return {str(r.relative_to(carpeta)): r.read_bytes() for r in sorted(carpeta.rglob("*")) if r.is_file()}
+
+
+def test_traer_un_bloque_lo_deja_en_la_carpeta_local_y_lo_entrega(monkeypatch, tmp_path):
     Red(monkeypatch, {"i1": ("obra.dxf", b"contenido")})
+    (tmp_path / "bloques").mkdir()
     e = _editor(bloque=tmp_path / "bloques")
-    ident = e.traer("drv1", "i1", "bloque", lambda ruta: {"ruta": ruta.name})["descarga"]
+    ident = e.traer("drv1", "i1", "bloque", lambda ruta: {"ruta": str(ruta)})["descarga"]
     fin = _terminar(e, ident)
-    assert fin["estado"] == "terminada" and fin["resultado"] == {"ruta": "obra.dxf"}
-    assert (tmp_path / "bloques" / "sharepoint" / "obra.dxf").read_bytes() == b"contenido"
-    assert not list((tmp_path / "bloques" / "sharepoint").glob("*.parcial"))
+    local = sharepoint_local.carpeta_local("bloque")
+    assert fin["estado"] == "terminada" and fin["resultado"] == {"ruta": str(local / "obra.dxf")}
+    assert fin["reutilizado"] is False
+    assert (local / "obra.dxf").read_bytes() == b"contenido"
+    assert not list(local.glob("*.parcial"))
+    assert _arbol(tmp_path / "bloques") == {}  # nada nuevo en la carpeta de bloques (sincronizada)
+
+
+def test_traer_usa_el_dxf_sincronizado_si_hay_uno_solo_igual(monkeypatch, tmp_path):
+    red = Red(monkeypatch, {"i1": ("Obra.dxf", b"contenido")})
+    bajadas = []
+    monkeypatch.setattr(sp, "descargar", lambda *a, **k: bajadas.append(a) or red.descargar(*a, **k))
+    (tmp_path / "bloques" / "VIA").mkdir(parents=True)
+    (tmp_path / "bloques" / "VIA" / "obra.dxf").write_bytes(b"CONTENIDO")  # mismo nombre y tamaño
+    (tmp_path / "bloques" / "sharepoint").mkdir()
+    (tmp_path / "bloques" / "sharepoint" / "obra.dxf").write_bytes(b"contenido")  # copia vieja: no cuenta
+    antes = _arbol(tmp_path / "bloques")
+    e = _editor(bloque=tmp_path / "bloques")
+    fin = _terminar(e, e.traer("drv1", "i1", "bloque", lambda ruta: {"ruta": ruta})["descarga"])
+    assert fin["estado"] == "terminada" and fin["reutilizado"] is True
+    assert fin["resultado"]["ruta"] == tmp_path / "bloques" / "VIA" / "obra.dxf"
+    assert bajadas == [] and not sharepoint_local.carpeta_local("bloque").exists()
+    assert _arbol(tmp_path / "bloques") == antes
+
+
+@pytest.mark.parametrize("caso", ["dos iguales", "otro tamaño"])
+def test_traer_descarga_si_no_hay_uno_solo_igual(monkeypatch, tmp_path, caso):
+    Red(monkeypatch, {"i1": ("obra.dxf", b"contenido")})
+    for sub in (["A", "B"] if caso == "dos iguales" else ["A"]):
+        (tmp_path / "bloques" / sub).mkdir(parents=True)
+        (tmp_path / "bloques" / sub / "obra.dxf").write_bytes(b"x" * (9 if caso == "dos iguales" else 5))
+    antes = _arbol(tmp_path / "bloques")
+    e = _editor(bloque=tmp_path / "bloques")
+    fin = _terminar(e, e.traer("drv1", "i1", "bloque", lambda ruta: {"ruta": ruta})["descarga"])
+    local = sharepoint_local.carpeta_local("bloque")
+    assert fin["reutilizado"] is False and fin["resultado"]["ruta"] == local / "obra.dxf"
+    assert (local / "obra.dxf").read_bytes() == b"contenido"
+    assert _arbol(tmp_path / "bloques") == antes  # «no adivinar»: no se toca ninguno de los sincronizados
 
 
 def test_traer_un_plano_no_lo_guarda_en_disco(monkeypatch):
@@ -299,7 +341,9 @@ def test_api_estado_carpeta_y_traer_tabla(servidor, tmp_path):
                            {"drive": "drv1", "item": "i2", "tipo": "tabla"})
     assert estado == 200
     fin = _terminar(servidor.app.sharepoint, datos["descarga"])
-    assert fin["resultado"] == {"archivo": "../tablas/sharepoint/tabla.xlsx"}
+    assert fin["resultado"] == {"archivo": "tabla.xlsx"}  # solo el nombre: sin la ruta local (usuario de Windows)
+    assert (sharepoint_local.carpeta_local("tabla") / "tabla.xlsx").read_bytes() == b"x"
+    assert not (tmp_path / "tablas").exists() and _arbol(tmp_path / "editor") == {"editor.html": b"<!DOCTYPE html>"}
     assert _pedir(servidor, "GET", f"/api/sharepoint/descargas/{datos['descarga']}")[1]["estado"] == "terminada"
 
 

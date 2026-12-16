@@ -50,7 +50,6 @@ se carga es la que eligió el cuadro; el editor nunca manda rutas.
 
 import itertools
 import json
-import os
 import shutil
 import tempfile
 import threading
@@ -72,6 +71,7 @@ from componedor.bloque_archivo import (
     zona_que_cabe,
 )
 from componedor.bloques_dxf import catalogo_dxf, pagina_mm
+from componedor import sharepoint_local
 from componedor.revisar_dxf import RevisorDxf
 from componedor.canal_trabajador import (
     EN_COLA,
@@ -249,11 +249,15 @@ class AplicacionEditor:
         self._dialogo = threading.Lock()
         # «Agregar bloque»: un DXF por bloque. El trabajador tiene UN DXF a la vez: cada pedido
         # carga en su turno el que le toca (`_asegurar_sesion`).
-        self.biblioteca = BibliotecaBloques(carpeta_bloques) if carpeta_bloques else None
+        # Lo bajado de SharePoint vive en una carpeta LOCAL (sharepoint_local.py): también se abre de ahí.
+        local = sharepoint_local.carpeta_local("bloque")
+        self.biblioteca = (BibliotecaBloques(carpeta_bloques, extras=((local, sharepoint_local.SUBCARPETA_VIEJA),))
+                           if carpeta_bloques else None)
         # F2, etapa 2: ¿cambió el DXF de algún detalle desde que se exportó? (solo lee)
         self.revisor_dxf = RevisorDxf(self.ruta_html.parent,
                                       self.biblioteca.carpeta if self.biblioteca else None,
-                                      self.biblioteca.nombre_carpeta if self.biblioteca else None)
+                                      self.biblioteca.nombre_carpeta if self.biblioteca else None,
+                                      carpeta_local=local)
         self.modelspace = modelspace
         self.firmas = Path(firmas) if firmas else None  # una carpeta por persona (Fase 14)
         self._bloques: dict[str, dict] = {}  # sha256 → su registro (`_al_abrir_bloque`)
@@ -493,8 +497,9 @@ class AplicacionEditor:
                 ruta = self.biblioteca.validar(ruta)
                 return {"elegido": ruta.name, "tarea": self._abrir_bloque(ruta, preparar)}
             if tipo == "tabla":
-                # Las dos resueltas: con nombres cortos de Windows la relativa saldría mal.
-                return {"archivo": Path(os.path.relpath(ruta.resolve(), self.ruta_html.parent.resolve())).as_posix()}
+                # Las dos resueltas: con nombres cortos de Windows la relativa saldría mal. De la carpeta
+                # local de SharePoint, solo el nombre (sharepoint_local.para_plano).
+                return {"archivo": sharepoint_local.para_plano(ruta.resolve(), self.ruta_html.parent.resolve(), "tabla")}
             return self.ortofoto.usar_archivo(ruta)
 
         return self.sharepoint.traer(drive, item, tipo, al_terminar)
@@ -623,11 +628,10 @@ class AplicacionEditor:
 
     def archivo_para_plano(self, ruta: Path) -> str:
         """Ruta del DXF para el plano.json: relativa a la carpeta del editor (los planos van
-        ahí o en planos/, al mismo nivel), con «/»; absoluta si está en otro disco."""
-        try:
-            return os.path.relpath(ruta, self.ruta_html.parent).replace(os.sep, "/")
-        except ValueError:  # otro disco (Windows)
-            return str(ruta)
+        ahí o en planos/, al mismo nivel), con «/»; absoluta si está en otro disco. Si es de la
+        carpeta local de SharePoint, SOLO el nombre (la ruta local llevaría al usuario de Windows):
+        al reabrir se busca por su SHA-256."""
+        return sharepoint_local.para_plano(ruta, self.ruta_html.parent, "bloque")
 
     # --- estilo de impresión (CTB y transparencia) ------------------------------------------
 

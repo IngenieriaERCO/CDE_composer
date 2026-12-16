@@ -124,6 +124,11 @@ def generar_editor(carpeta_paquetes: Path | str, ruta_formato: Path | str,
         # «Agregar bloque»: la carpeta, tal como la escriben los planos (relativa al editor).
         datos["carpeta_bloques"] = (None if carpeta_bloques is None
                                     else ruta_relativa(carpeta_bloques, carpeta_salida))
+        # Un DXF guardado SOLO con su nombre es del flujo viejo «Cargar DXF» si está junto al editor; si no,
+        # bajado de SharePoint a la carpeta local («Agregar bloque», sharepoint_local.py). Solo nombres.
+        datos["dxf_junto_al_editor"] = (sorted(r.name.lower() for r in carpeta_salida.glob("*")
+                                               if r.suffix.lower() == ".dxf" and r.is_file())
+                                        if carpeta_salida.is_dir() else [])
         datos["modelspace"] = modelspace
         datos["titulos_correcciones"] = dict(correcciones_titulos or {})
         html = construir_html(datos, Path(temporal), carpeta_salida)

@@ -284,12 +284,30 @@ def test_componer_con_una_tabla(obra):
 
 
 @requiere_narrow
+def test_componer_una_tabla_bajada_de_sharepoint_con_solo_su_nombre(obra):
+    """El plano guarda solo «local.xlsx»: no está junto al plano; está en la carpeta local del equipo."""
+    from componedor import sharepoint_local
+    local = sharepoint_local.carpeta_local("tabla")
+    local.mkdir(parents=True)
+    (local / "local.xlsx").write_bytes((obra / "tabla.xlsx").read_bytes())
+    ruta = _proyecto(obra, [{"id": "T1", "archivo": "local.xlsx", "centro_mm": [450, 150], "ancho_mm": 150}])
+    r = componer_plano(leer_proyecto(ruta).hojas[0].plano, obra / "salida.pdf")
+    assert [i for i, *_ in r.tablas] == ["T1"]
+    with pymupdf.open(obra / "salida.pdf") as doc:
+        assert "CUADRO DE PRUEBA" in doc[0].get_text()
+
+
+@requiere_narrow
 def test_tabla_que_se_sale_no_se_compone(obra):
     ruta = _proyecto(obra, [{"id": "T1", "archivo": "tabla.xlsx", "centro_mm": [650, 150], "ancho_mm": 150}])
     with pytest.raises(PlanoNoComponible, match="tabla 'T1'"):
         componer_plano(leer_proyecto(ruta).hojas[0].plano, obra / "salida.pdf")
-    ruta = _proyecto(obra, [{"id": "T1", "archivo": "no_esta.xlsx", "centro_mm": [300, 150], "ancho_mm": 150}])
+    ruta = _proyecto(obra, [{"id": "T1", "archivo": "sub/no_esta.xlsx", "centro_mm": [300, 150], "ancho_mm": 150}])
     with pytest.raises(PlanoNoComponible, match="No se encontró el Excel"):
+        componer_plano(leer_proyecto(ruta).hojas[0].plano, obra / "salida.pdf")
+    # Solo el nombre (bajada de SharePoint) y no está en este equipo: el aviso claro.
+    ruta = _proyecto(obra, [{"id": "T1", "archivo": "no_esta.xlsx", "centro_mm": [300, 150], "ancho_mm": 150}])
+    with pytest.raises(PlanoNoComponible, match="«no_esta.xlsx» no está en este equipo: ábrala de nuevo desde SharePoint"):
         componer_plano(leer_proyecto(ruta).hojas[0].plano, obra / "salida.pdf")
 
 

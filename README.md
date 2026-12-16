@@ -62,9 +62,9 @@ ruta completa del PDF de 260 caracteres.
   cambió desde que se exportó. Los cambiados salen en Advertencias («DXF que cambiaron», con el bloque y la
   hoja) y marcados «DXF cambió» en «En el plano». Compara primero el tamaño; si es igual y el archivo está
   en el disco, el SHA-256; si OneDrive lo tiene **solo en la nube**, no lo descarga y dice «no se pudo
-  revisar». Si el detalle se exportó de una **copia bajada de SharePoint** (`<carpeta de bloques>\sharepoint\`),
-  que no cambia aunque cambie el original, también compara el DXF del mismo nombre fuera de esa subcarpeta: si
-  es distinto, lo da por cambiado. Nada se cambia ni se re-exporta solo: quite el detalle viejo y cárguelo otra
+  revisar». Si el detalle se exportó de una **copia bajada de SharePoint** (la de la carpeta local del equipo o,
+  en planos de antes, `<carpeta de bloques>\sharepoint\`), que no cambia aunque cambie el original, también
+  compara el DXF del mismo nombre de la carpeta de bloques: si es distinto, lo da por cambiado. Nada se cambia ni se re-exporta solo: quite el detalle viejo y cárguelo otra
   vez desde el DXF nuevo. Con un DXF cambiado, «Componer PDF» no compone: lo lista y ofrece **«Componer de todos modos»**
   (sale el dibujo viejo) y **«Cancelar»**.
 - Si Windows no deja guardar el PDF (abierto en Acrobat, carpeta de solo lectura), pide **otro nombre**
@@ -87,9 +87,18 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
 - Tres formas de llegar a un archivo: **Explorar** (sitios, bibliotecas y carpetas), **Buscar** (por
   nombre) y **Pegar enlace** (de la carpeta o del archivo). Si su permiso está solo en subcarpetas, las
   carpetas de arriba se ven vacías: use el enlace o la búsqueda.
-- Lo que se abre se **descarga** a una subcarpeta `sharepoint\` de la carpeta de cada función
-  (`bloques\`, `tablas\`, `ortofotos\`); no reemplaza un archivo distinto del mismo nombre. El plano no
-  se guarda en disco: se abre directo.
+- Bloques y tablas: si el archivo ya está en la carpeta de bloques o de tablas (sincronizada con OneDrive)
+  con el **mismo nombre y tamaño**, y es **uno solo**, se usa ese y no se descarga nada. Si no (no está, hay
+  varios iguales o cambió el tamaño), se **descarga** a una carpeta local del equipo, que OneDrive no sube:
+  `%LOCALAPPDATA%\Componedor\sharepoint\bloques\` o `...\tablas\`. Las copias viejas de `bloques\sharepoint\` no
+  cuentan como «iguales»: son copias de ese mismo archivo, no homónimos. Nunca se escribe nada en la carpeta de
+  bloques, en la de tablas ni en la del proyecto. El plano guarda de esos archivos **solo el nombre** (y su
+  SHA-256), nunca la ruta local; en otro equipo que no los tenga, el editor y «Componer» dicen «no está en
+  este equipo: ábralo de nuevo desde SharePoint».
+- Ortofotos: por ahora siguen bajando a `ortofotos\sharepoint\` (pendiente). El plano no se guarda en
+  disco: se abre directo. Lo descargado no reemplaza un archivo distinto del mismo nombre.
+- Las copias que ya bajaron versiones anteriores a `bloques\sharepoint\` no se tocan: los planos que las
+  nombran abren igual.
 - Un plano abierto en **otro equipo** necesita también sus bloques, tablas y ortofoto: tráigalos con
   «Abrir».
 - «Guardar» en SharePoint pide confirmación antes de reemplazar un archivo.

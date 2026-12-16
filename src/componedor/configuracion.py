@@ -272,6 +272,9 @@ class ConfigTablas:
     fuentes: tuple[tuple[str, Path], ...] = tuple((k, Path(v)) for k, v in FUENTES_TABLAS.items())
     separador_decimal: str = ","
     separador_miles: str = "."
+    # Dónde buscar una tabla que el plano guardó solo con su nombre (bajada de SharePoint): la carpeta
+    # de tablas de componedor.json (después se busca en la carpeta local, sharepoint_local.py).
+    carpetas: tuple[Path, ...] = ()
 
     def fuente(self, estilo: str) -> Path:
         return dict(self.fuentes)[estilo]
@@ -282,9 +285,12 @@ def leer_config_tablas(ruta: Path | str | None) -> ConfigTablas:
     if ruta is None:
         return ConfigTablas()
     ruta = Path(ruta)
-    seccion = _leer_json(ruta).get("tablas")
+    datos = _leer_json(ruta)
+    seccion = datos.get("tablas")
+    carpeta = datos.get("carpeta_tablas")
+    carpetas = (ruta.parent / carpeta,) if isinstance(carpeta, str) and carpeta.strip() else ()
     if seccion is None:
-        return ConfigTablas()
+        return ConfigTablas(carpetas=carpetas)
     problemas = []
     if not isinstance(seccion, dict):
         raise ConfigInvalida(f"'{ruta}': \"tablas\" debe ser un objeto con separador_decimal, "
@@ -314,7 +320,7 @@ def leer_config_tablas(ruta: Path | str | None) -> ConfigTablas:
     if problemas:
         raise ConfigInvalida(f"El archivo de configuración '{ruta}' tiene {len(problemas)} problema(s):\n"
                              + "\n".join(f"- {p}" for p in problemas))
-    return ConfigTablas(tuple((k, Path(v)) for k, v in fuentes.items()), decimal, miles)
+    return ConfigTablas(tuple((k, Path(v)) for k, v in fuentes.items()), decimal, miles, carpetas)
 
 
 def leer_config_titulos(ruta: Path | str | None) -> dict[str, str]:

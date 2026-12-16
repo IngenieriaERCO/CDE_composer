@@ -4,8 +4,10 @@ Cada DXF de `carpeta_bloques` (componedor.json) es UN dibujo suelto en el Model 
 entero en la hoja. Por dentro es una zona del tamaño de todo el dibujo, así que el resto (vista
 previa, exportar, plano.json) es el de las zonas.
 
-- `BibliotecaBloques`: solo se abren archivos .dxf de esa carpeta o de sus subcarpetas. El
-  editor no manda rutas: al abrir un plano pide el bloque por su SHA-256 y aquí se busca.
+- `BibliotecaBloques`: solo se abren archivos .dxf de esa carpeta o de sus subcarpetas (y de las
+  raíces `extras`: la carpeta local de lo bajado de SharePoint, sharepoint_local.py). El editor no
+  manda rutas: al abrir un plano pide el bloque por su SHA-256 y aquí se busca, primero en la
+  carpeta de bloques y luego en las extras.
 - `caja_con_tinta`: la caja que da el trabajador estima los textos (dependen de la fuente) y un
   texto largo puede salirse de ella. Se mira lo dibujado de verdad en una vista previa con más
   campo (`vista_ampliada`), que trae el texto real, y la caja crece hasta cubrirlo.
@@ -41,15 +43,27 @@ class BloqueInvalido(ValueError):
 
 
 class BibliotecaBloques:
-    def __init__(self, carpeta: Path | str):
+    def __init__(self, carpeta: Path | str, extras: tuple[tuple[Path | str, str], ...] = ()):
+        """`extras`: (raíz, prefijo) de solo lectura después de la carpeta; el prefijo va delante del
+        nombre de la carpeta de paquetes (con "sharepoint", igual que la subcarpeta vieja)."""
         self.carpeta = Path(carpeta).resolve()
+        self.extras = tuple((Path(r).resolve(), prefijo) for r, prefijo in extras)
         self._huellas: dict[Path, tuple[tuple[int, int], str]] = {}  # ruta → (firma, sha256)
 
+    def _raiz(self, ruta: Path) -> tuple[Path, str | None] | None:
+        """(raíz, prefijo) de la ruta: la carpeta (prefijo None) o una extra; None si no es de ninguna."""
+        if ruta.is_relative_to(self.carpeta):
+            return self.carpeta, None
+        for raiz, prefijo in self.extras:
+            if ruta.is_relative_to(raiz):
+                return raiz, prefijo
+        return None
+
     def validar(self, ruta: Path | str) -> Path:
-        """La ruta (absoluta) de un .dxf de la carpeta o de una subcarpeta. DxfInvalido o
-        BloqueInvalido si no."""
+        """La ruta (absoluta) de un .dxf de la carpeta o de una subcarpeta (o de una raíz extra).
+        DxfInvalido o BloqueInvalido si no."""
         ruta = validar_dxf(ruta)
-        if not ruta.is_relative_to(self.carpeta):
+        if self._raiz(ruta) is None:
             raise BloqueInvalido(f"«{ruta.name}» está fuera de la carpeta de bloques: elija un "
                                  f"archivo de «{self.carpeta}» o de sus subcarpetas (o cópielo "
                                  f"ahí).")
@@ -58,8 +72,14 @@ class BibliotecaBloques:
     def nombre_carpeta(self, ruta: Path) -> str:
         """Nombre (sin extensión) para la carpeta de sus paquetes: con la subcarpeta, para que
         dos archivos iguales en subcarpetas distintas no compartan paquetes. Corto: en Windows
-        la ruta entera del paquete (mientras se prepara) no puede pasar de 260 letras."""
-        nombre = "__".join(ruta.relative_to(self.carpeta).with_suffix("").parts)
+        la ruta entera del paquete (mientras se prepara) no puede pasar de 260 letras. Uno de una
+        raíz extra lleva su prefijo («sharepoint__P», como los de la subcarpeta vieja)."""
+        hallada = self._raiz(ruta)
+        if hallada is None:
+            raise ValueError(f"{ruta!s} no está en la carpeta de bloques")
+        raiz, prefijo = hallada
+        partes = ruta.relative_to(raiz).with_suffix("").parts
+        nombre = "__".join(((prefijo,) if prefijo else ()) + partes)
         if len(nombre) <= MAX_CARPETA:
             return nombre
         huella = hashlib.sha1(nombre.lower().encode("utf-8")).hexdigest()[:6]
@@ -76,18 +96,19 @@ class BibliotecaBloques:
         return guardada[1]
 
     def buscar(self, sha256: str) -> Path | None:
-        """El archivo de la carpeta con ese SHA-256, o None."""
-        if not self.carpeta.is_dir():
-            return None
-        for hallada in sorted(self.carpeta.rglob("*")):
-            if hallada.suffix.lower() != ".dxf" or not hallada.is_file():
+        """El archivo con ese SHA-256: primero en la carpeta, luego en las raíces extra; o None."""
+        for raiz in (self.carpeta, *(r for r, _ in self.extras)):
+            if not raiz.is_dir():
                 continue
-            ruta = hallada.resolve()
-            try:
-                if ruta.is_relative_to(self.carpeta) and self.sha256(ruta) == sha256:
-                    return ruta
-            except OSError:
-                continue
+            for hallada in sorted(raiz.rglob("*")):
+                if hallada.suffix.lower() != ".dxf" or not hallada.is_file():
+                    continue
+                ruta = hallada.resolve()
+                try:
+                    if ruta.is_relative_to(raiz) and self.sha256(ruta) == sha256:
+                        return ruta
+                except OSError:
+                    continue
         return None
 
 

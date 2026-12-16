@@ -7,9 +7,11 @@ PDF de cada tabla (uno por tabla) para ponerlo en la hoja con `show_pdf_page`.
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import pymupdf
 
+from componedor import sharepoint_local
 from componedor.colocar import motivo_fuera_de_zona
 from componedor.configuracion import ConfigTablas
 from componedor.formato import RectMM
@@ -28,6 +30,17 @@ class TablaColocada:
     cambio: bool = False  # el Excel no es el que se puso (otro sha256)
 
 
+def ruta_tabla(t, config: ConfigTablas | None = None) -> Path | None:
+    """Dónde está el Excel de una tabla del plano. Con carpeta (lo de siempre): donde dice. Solo el
+    nombre (bajada de SharePoint): junto al plano si está; si no, por nombre + SHA-256 en la carpeta
+    de tablas y luego en la carpeta local del equipo. None: no está en este equipo."""
+    archivo = Path(t.archivo)
+    if not getattr(t, "solo_nombre", False) or archivo.is_file():
+        return archivo
+    carpetas = [*(config.carpetas if config else ()), sharepoint_local.carpeta_local("tabla")]
+    return sharepoint_local.buscar(archivo.name, carpetas, t.sha256)
+
+
 def preparar_tablas(plano, zona: RectMM, ocupados: list[tuple[str, RectMM]],
                     config: ConfigTablas | None = None) -> tuple[list[TablaColocada], list[str], list[str]]:
     """(tablas, errores, avisos). `ocupados`: [(id, rect)] de los detalles ya colocados."""
@@ -40,8 +53,12 @@ def preparar_tablas(plano, zona: RectMM, ocupados: list[tuple[str, RectMM]],
     except TablaInvalida as e:
         return [], [str(e)], []
     for t in plano.tablas:
+        ruta = ruta_tabla(t, config)
+        if ruta is None:
+            errores.append(f"tabla '{t.id}': " + sharepoint_local.no_esta(Path(t.archivo).name, "ábrala"))
+            continue
         try:
-            tabla = leer_tabla(t.archivo, t.hoja, t.rango, config.separador_decimal, config.separador_miles)
+            tabla = leer_tabla(ruta, t.hoja, t.rango, config.separador_decimal, config.separador_miles)
         except TablaInvalida as e:
             errores.append(f"tabla '{t.id}': {e}")
             continue

@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-15)
+# Estado del proyecto (2026-12-16)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -62,7 +62,39 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F2 — «Componer PDF» exporta lo que falte y avisa los DXF cambiados (etapas 1 y 2, 2026-12-15, probada a mano y aprobada; commit «F2: …» en dev, sin push)
+## «Abrir ▸ SharePoint» sin copias en las carpetas sincronizadas (2026-12-16, probado a mano y aprobado; commit en dev, sin push)
+
+- **Problema**: los bloques y tablas bajados de SharePoint quedaban en `<carpeta de bloques>\sharepoint\` (o de
+  tablas); si esa carpeta es de OneDrive, la copia se subía a SharePoint y aparecían duplicados.
+- **Ahora** (`sharepoint_local.py`, nuevo): si la carpeta de bloques o de tablas ya tiene UN solo archivo del
+  mismo nombre y tamaño (sin contar la subcarpeta vieja `sharepoint\`), se usa ese y no se descarga nada. Si no
+  hay, hay varios («no adivinar») o cambió el tamaño, se descarga a `%LOCALAPPDATA%\Componedor\sharepoint\bloques\`
+  o `...\tablas\` (leída de la variable de entorno). Nunca se escribe en la carpeta de bloques, en la de tablas
+  ni en la del proyecto.
+- **La subcarpeta vieja `bloques\sharepoint\` NO cuenta como coincidencia** (`sharepoint_local.coincidencias`): lo
+  que hay ahí no es otro archivo del mismo nombre, es la copia que bajaron versiones anteriores de ese mismo
+  archivo de SharePoint. Si contara, todo bloque con copia vieja daría dos coincidencias y se bajaría siempre,
+  aunque el original sincronizado esté ahí. Los homónimos de otras subcarpetas sí cuentan (con dos, se baja).
+  Probado a mano: un bloque en la raíz de la carpeta de bloques y su copia vieja, del mismo tamaño → se usó el
+  de la raíz, sin descargar. La descarga se probó apuntando `carpeta_bloques` (en `componedor.local.json`) a
+  una carpeta vacía.
+- **El plano** guarda de un archivo de la carpeta local solo el nombre y el SHA-256 (nada con el usuario de
+  Windows). Al reabrir: junto al editor primero (el flujo «Cargar DXF» no cambia); si no, por nombre + SHA-256
+  en la carpeta de bloques o de tablas y luego en la local. Si no está: ««P.dxf» no está en este equipo: ábralo
+  (ábrala, la tabla) de nuevo desde SharePoint («Abrir ▸ SharePoint»).», en el editor y en «Componer».
+- **DXF que cambiaron**: una copia de la carpeta local se trata como la copia vieja: si está igual, se compara
+  con los DXF del mismo nombre de la carpeta de bloques. Los avisos nombran la copia «P.dxf (carpeta local de
+  este equipo)», sin la ruta. Los planos con rutas a `bloques\sharepoint\` abren y se revisan igual; esa
+  carpeta no se tocó.
+- **Archivos**: `sharepoint_local.py` (nuevo), `sharepoint_editor.py`, `bloque_archivo.py` (carpetas extra),
+  `aplicacion_editor.py`, `revisar_dxf.py`, `tablas_editor.py`, `servidor.py` (`sha256` en `/api/tablas/abrir` y
+  `/vista`), `configuracion.py` (`ConfigTablas.carpetas`), `plano_tablas.py`, `tablas_hoja.py` (`ruta_tabla`),
+  `simbolo_hoja.py`, `plano_dxf.py`, `editor_html.py` (`dxf_junto_al_editor`); JS: `editor_bloque_archivo.js`,
+  `editor_panel_bloques.js`, `editor_ui.js`, `editor_panel_tablas.js`, `editor_servidor.js` (sin archivos JS nuevos).
+- **Pruebas**: `test_sharepoint_local.py` (23, nuevas), `test_sharepoint_editor.py` (reutilizar con una sola
+  coincidencia; descargar con dos o con otro tamaño), `test_tablas.py` (componer una tabla con solo su nombre).
+
+## F2 — «Componer PDF» exporta lo que falte y avisa los DXF cambiados (etapas 1 y 2, 2026-12-15, probada a mano y aprobada; commit 3070e3c, push hecho)
 
 Decisiones de Alan: el usuario no debe tener que exportar (lo hace «Componer PDF»); un DXF que cambió se
 AVISA al abrir el plano y no se vuelve a exportar a escondidas (etapa 2).
@@ -196,7 +228,8 @@ Primera subfase para leer SharePoint desde la app local, con la cuenta corporati
   enlace pegado; descarga con avance y «Cancelar»; guardar el plano con confirmación al reemplazar.
 - **Archivos nuevos**: `graph_sharepoint.py`, `sharepoint_editor.py`, `editor/editor_sharepoint.js`,
   `editor/editor_panel_abrir.js`. Rutas `/api/sharepoint/...` en `servidor.py`.
-- **Las descargas** van a `sharepoint/` dentro de `carpeta_bloques`, `carpeta_tablas` y de las ortofotos.
+- **Las descargas** iban a `sharepoint/` dentro de `carpeta_bloques`, `carpeta_tablas` y de las ortofotos. Desde
+  2026-12-16 los bloques y las tablas van a la carpeta local del equipo (ver arriba); las ortofotos, todavía no.
 - **Pruebas**: `test_sharepoint_editor.py` y `test_editor_sharepoint_js.py` (Graph simulado). No se corrió
   la suite completa. Recorrido en Edge sin ventana con SharePoint simulado: tabla, bloque, ortofoto,
   guardar y reemplazar, búsqueda.
@@ -585,10 +618,10 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 
 ## Pendientes
 
-- **«Traer de SharePoint» sin copia congelada.** Hoy deja el DXF en `<carpeta de bloques>\sharepoint\`: no se
-  entera de los cambios del original y, si la carpeta de bloques está sincronizada con SharePoint, OneDrive
-  puede estar subiendo esa copia a SharePoint. Cuando la carpeta de bloques ya sincroniza esa biblioteca,
-  usar el archivo sincronizado en vez de bajar una copia.
+- **Ortofotos de SharePoint sin copia en la carpeta sincronizada.** Bloques y tablas ya no dejan copias
+  (2026-12-16, ver arriba); las ortofotos siguen bajando a `<carpeta de ortofotos>\sharepoint\` con su `.tfw`.
+  Falta: carpeta local `%LOCALAPPDATA%\Componedor\sharepoint\ortofotos\`, usar la sincronizada si ya está
+  (una sola, mismo nombre y tamaño) y cómo guarda el plano su ruta. Se hará en un commit aparte.
 - **Botón «Actualizar bloque» (después de la v0.0.1).** Re-exportar un detalle desde el DXF nuevo
   conservando posición, escala, recuadro y ventana (`aBorrador` + la cola de exportación); esfuerzo y riesgo
   medios (el recuadro está en coordenadas del modelo: si el dibujo nuevo se movió, hay que ajustarlo).
