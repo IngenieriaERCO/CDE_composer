@@ -221,7 +221,7 @@ class AplicacionEditor:
         self.planos = PlanosEditor(self.ruta_html.parent)
         # «Agregar tabla» (tablas de Excel): tampoco usa el trabajador.
         from componedor.tablas_editor import TablasEditor  # aquí: tablas_editor importa este módulo
-        self.tablas = TablasEditor(carpeta_tablas, self.ruta_html.parent, config_tablas)
+        self.tablas = TablasEditor(carpeta_tablas, self.ruta_html.parent, config_tablas, cache=self.sharepoint.cache)
         self.config_tablas = config_tablas  # también para armar la hoja al capturar un símbolo
         self.config = config
         self._elegir = elegir
@@ -249,9 +249,11 @@ class AplicacionEditor:
         self._dialogo = threading.Lock()
         # «Agregar bloque»: un DXF por bloque. El trabajador tiene UN DXF a la vez: cada pedido
         # carga en su turno el que le toca (`_asegurar_sesion`).
-        # Lo bajado de SharePoint vive en una carpeta LOCAL (sharepoint_local.py): también se abre de ahí.
+        # Lo bajado de SharePoint: la caché (F5, R1b; el plano lo nombra con «sp:») y la carpeta LOCAL de antes
+        # (sharepoint_local.py), que los planos viejos todavía nombran: también se abre de ahí.
         local = sharepoint_local.carpeta_local("bloque")
-        self.biblioteca = (BibliotecaBloques(carpeta_bloques, extras=((local, sharepoint_local.SUBCARPETA_VIEJA),))
+        self.biblioteca = (BibliotecaBloques(carpeta_bloques, extras=(
+            (local, sharepoint_local.SUBCARPETA_VIEJA), (self.sharepoint.cache.base, "sp")))
                            if carpeta_bloques else None)
         # F2, etapa 2: ¿cambió el DXF de algún detalle desde que se exportó? (solo lee)
         self.revisor_dxf = RevisorDxf(self.ruta_html.parent,
@@ -485,8 +487,9 @@ class AplicacionEditor:
 
     # --- lo que se trae de SharePoint ------------------------------------------------------
 
-    def traer_de_sharepoint(self, drive, item, tipo, estilo=None) -> dict:
-        """Descarga el archivo y lo entrega a la función que corresponde. {"descarga": id}."""
+    def traer_de_sharepoint(self, drive, item, tipo, estilo=None, camino=None) -> dict:
+        """Descarga el archivo y lo entrega a la función que corresponde. {"descarga": id}. `camino`: las migas
+        del explorador hasta su carpeta (se recuerda dónde volver a abrir)."""
         preparar = None
         if tipo == "bloque":
             self._exigir_biblioteca()  # sin Exportador no se baja nada
@@ -497,12 +500,14 @@ class AplicacionEditor:
                 ruta = self.biblioteca.validar(ruta)
                 return {"elegido": ruta.name, "tarea": self._abrir_bloque(ruta, preparar)}
             if tipo == "tabla":
-                # Las dos resueltas: con nombres cortos de Windows la relativa saldría mal. De la carpeta
-                # local de SharePoint, solo el nombre (sharepoint_local.para_plano).
-                return {"archivo": sharepoint_local.para_plano(ruta.resolve(), self.ruta_html.parent.resolve(), "tabla")}
+                # De la caché (F5, R1b): «sp:<ruta en la biblioteca>», nunca la ruta de este equipo.
+                ref = self.sharepoint.cache.referencia(ruta)
+                if ref is None:
+                    raise ErrorAplicacion(500, f"«{ruta.name}» se bajó, pero no se sabe su ruta en SharePoint.")
+                return {"archivo": ref["archivo"]}
             return self.ortofoto.usar_archivo(ruta)
 
-        return self.sharepoint.traer(drive, item, tipo, al_terminar)
+        return self.sharepoint.traer(drive, item, tipo, al_terminar, camino)
 
     def revisar_dxf(self, texto) -> dict:
         """«DXF cambiado» (F2, etapa 2): el plano del editor (texto) → {"dxf": [{dxf, estado («cambiado» o
@@ -602,6 +607,9 @@ class AplicacionEditor:
         # Lo mismo que da «Cargar DXF», sin la lista de bloques internos: aquí no se usan.
         ligero = {k: catalogo[k] for k in ("sesion", "unidades", "margen_mm", "escalas", "avisos")}
         ligero["dxf"] = {**catalogo["dxf"], "archivo_plano": self.archivo_para_plano(ruta)}
+        ref = self.sharepoint.cache.referencia(ruta)
+        if ref is not None:  # de SharePoint (F5, R1b): lo que el plano guarda además de «sp:…»
+            ligero["dxf"]["sp"] = {k: v for k, v in ref.items() if k != "archivo"}
         ligero["sesion_activa"] = True
         self._bloques[ligero["dxf"]["sha256"]] = {
             **ligero, "ruta": ruta, "firma": hallado["firma"],
@@ -630,7 +638,11 @@ class AplicacionEditor:
         """Ruta del DXF para el plano.json: relativa a la carpeta del editor (los planos van
         ahí o en planos/, al mismo nivel), con «/»; absoluta si está en otro disco. Si es de la
         carpeta local de SharePoint, SOLO el nombre (la ruta local llevaría al usuario de Windows):
-        al reabrir se busca por su SHA-256."""
+        al reabrir se busca por su SHA-256. Si es de la caché de SharePoint (F5, R1b): «sp:<ruta en la
+        biblioteca>»."""
+        ref = self.sharepoint.cache.referencia(ruta)
+        if ref is not None:
+            return ref["archivo"]
         return sharepoint_local.para_plano(ruta, self.ruta_html.parent, "bloque")
 
     # --- estilo de impresión (CTB y transparencia) ------------------------------------------

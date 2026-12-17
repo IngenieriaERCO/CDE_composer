@@ -973,25 +973,27 @@ puede llevar sus propias rosas de los vientos de 8 puntas: **sueltas** o **de un
 ## Archivos de SharePoint (versión 12)
 
 Desde F5 los bloques y las tablas se toman de SharePoint (Microsoft Graph), no de una carpeta sincronizada
-con OneDrive. Un plano que usa alguno es **versión 12**: la 11 más la carpeta del proyecto y, en cada archivo
-de SharePoint, su id. Ninguna ruta del equipo ni del usuario de Windows: el plano abre igual en el equipo de
-cualquier compañero. (Datos de ejemplo, sintéticos.)
+con OneDrive. Un plano que usa alguno es **versión 12**: la 11 más, en cada archivo de SharePoint, su biblioteca y
+su id (y, opcional, una sección `sharepoint`). Ninguna ruta del equipo ni del usuario de Windows: el plano abre igual en
+el equipo de cualquier compañero con permiso. (Datos de ejemplo, sintéticos.)
 
 ```json
 {"version": 12, "formato": "../formatos/A1_ERCO.json",
- "sharepoint": {"drive": "b!bibliotecaSintetica", "carpeta": "01CARPETASINTETICA", "nombre": "Proyecto Sintético"},
- "dxf": [{"id": "d1", "archivo": "sp:00_bloques/PLANTA_EJEMPLO.dxf", "item": "01ITEMPLANTA",
+ "dxf": [{"id": "d1", "archivo": "sp:Proyecto Sintético/00_bloques/PLANTA_EJEMPLO.dxf",
+          "drive": "b!bibliotecaSintetica", "item": "01ITEMPLANTA",
           "sha256": "4b1d…", "quickxor": "AbCdEfGhIjKlMnOpQrStUvWxYz0=", "bytes": 664576,
           "modificado": "2026-12-10T08:15:00Z", "unidades": "m", "margen_mm": 5}],
  "hojas": [{"nombre": "Hoja 1", "detalles": [], "tablas": [
-   {"id": "T1", "archivo": "sp:02_Tablas/cantidades.xlsx", "item": "01ITEMTABLA", "sha256": "…",
-    "quickxor": "…", "bytes": 1234, "modificado": "…", "centro_mm": [450, 150], "ancho_mm": 150}]}]}
+   {"id": "T1", "archivo": "sp:Proyecto Sintético/02_Tablas/cantidades.xlsx", "drive": "b!bibliotecaSintetica",
+    "item": "01ITEMTABLA", "sha256": "…", "quickxor": "…", "bytes": 1234, "modificado": "…",
+    "centro_mm": [450, 150], "ancho_mm": 150}]}]}
 ```
 
 | Campo | Qué es |
 |---|---|
-| `sharepoint` | La carpeta del proyecto en SharePoint: `drive` (la biblioteca) y `carpeta` (la que contiene `00_bloques`, `01_Ortofotos`, `02_Tablas`…), ids de Microsoft Graph; `nombre`, para mostrar. |
-| `archivo` | `sp:` + la ruta dentro de esa carpeta, con `/` y sin `..` (`sp:00_bloques/PLANTA.dxf`). |
+| `sharepoint` | **Opcional**: una carpeta de SharePoint del plano (`drive` y `carpeta`, ids de Microsoft Graph; `nombre`, para mostrar). El editor no la inventa: solo la conserva si el plano la traía. |
+| `archivo` | `sp:` + la ruta del archivo **desde la raíz de su biblioteca**, con `/` y sin `..` (`sp:Proyecto/00_bloques/PLANTA.dxf`). La misma para todos los usuarios. |
+| `drive` | El id de Graph de la biblioteca del archivo. Sin él, vale el de `sharepoint` (si no hay ninguno, es un error). |
 | `item` | El id de Graph del archivo (no cambia si alguien lo renombra o lo mueve). Obligatorio con `sp:`. |
 | `quickxor` | El quickXorHash **que dio Graph** al agregarlo (en SharePoint, Graph no da SHA-256): sirve para saber si cambió sin bajarlo. Nunca uno calculado aquí. |
 | `bytes`, `modificado` | Tamaño y fecha de entonces (pistas). Una tabla lleva `bytes` solo en la versión 12. |
@@ -999,8 +1001,9 @@ cualquier compañero. (Datos de ejemplo, sintéticos.)
 - Al leer, cada archivo `sp:` es **su copia en la caché de este equipo**
   (`%LOCALAPPDATA%\Componedor\sharepoint\cache\`, una carpeta por id de archivo, sin copias «(2)»). El editor la
   baja; sin conexión se usa la que haya. Si no está, `componer` dice que no encuentra el archivo.
-- `sharepoint`, `item`, `quickxor`, `modificado` y `sp:` solo existen en la versión 12. El editor escribe la 12
-  solo si el plano tiene algún archivo `sp:`; si no, la de siempre.
+- `sharepoint`, `drive`, `item`, `quickxor`, `modificado` y `sp:` solo existen en la versión 12. El editor escribe
+  la 12 solo si el plano tiene algún archivo `sp:`; si no, la de siempre.
+- Un plano con ids de SharePoint es un dato del proyecto: **nunca va a git** (las pruebas usan datos inventados).
 - Un Componedor anterior rechaza la versión 12 sin tocar el archivo. Desde esta versión, un plano de una versión
   **más nueva** que la que entiende el Componedor da: «Este plano es de una versión más nueva del Componedor
   (versión N; este Componedor entiende hasta la 12): actualícelo.»

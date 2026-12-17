@@ -141,6 +141,7 @@
    *  un DXF con ese nombre junto al editor (`junto`: sus nombres en minúsculas): ese sería del flujo viejo
    *  «Cargar DXF», que no cambia. */
   function esBloqueDeArchivo(archivo, carpeta, junto) {
+    if (typeof archivo === "string" && archivo.startsWith("sp:")) return true; // de SharePoint (F5, R1b)
     if (esDeCarpeta(archivo, carpeta)) return true;
     return !!carpeta && soloNombre(archivo) && !(junto || []).includes(archivo.toLowerCase());
   }

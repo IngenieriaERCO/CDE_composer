@@ -1167,6 +1167,7 @@
     const t = { id: T.idLibre(d.info.nombre, usados), archivo: d.archivo, hoja: d.hoja || null, rango: d.rango || null,
       sha256: d.info.sha256, centro: [(ZONA[0] + ZONA[2]) / 2, (ZONA[1] + ZONA[3]) / 2],
       ancho: T.anchoInicial(d.info.natural_mm, ZONA), alto: null, info: d.info };
+    T.ponerSp(t, d.info); // de SharePoint (F5, R1b): biblioteca, id, quickXor… para el plano versión 12
     t.centro = T.centroLimitado(t, t.centro, ZONA);
     estado.tablas.push(t);
     estado.seleccion = t.id;
@@ -1189,6 +1190,7 @@
     t.rango = d.rango || null;
     t.sha256 = d.info.sha256;
     t.info = d.info;
+    T.ponerSp(t, d.info);
     t.ancho = Math.max(T.ANCHO_MIN_MM, Math.round(d.info.natural_mm[0] * s * 100) / 100);
     t.centro = T.centroLimitado(t, t.centro, ZONA);
     estado.seleccion = t.id;

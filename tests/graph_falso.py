@@ -73,10 +73,18 @@ class GraphFalso:
         it = self.items[ident]
         it.contenido, it.version = contenido, it.version + 1
 
+    def ruta_padre(self, it: ItemFalso) -> str:
+        """Como Graph: «/drives/<id>/root:/Carpeta/Sub» (codificada); la carpeta del proyecto está en la raíz."""
+        nombres, padre = [], it.padre
+        while padre:
+            nombres.insert(0, self.items[padre].nombre)
+            padre = self.items[padre].padre
+        return f"/drives/{DRIVE}/root:" + "".join("/" + parse.quote(n) for n in nombres)
+
     def json_item(self, it: ItemFalso) -> dict:
         datos = {"id": it.id, "name": it.nombre, "eTag": f'"{{{it.id}}},{it.version}"',
                  "cTag": f'"c:{{{it.id}}},{it.version}"', "lastModifiedDateTime": f"2026-12-{it.version:02d}T08:00:00Z",
-                 "parentReference": {"driveId": DRIVE, "id": it.padre}}
+                 "parentReference": {"driveId": DRIVE, "id": it.padre, "path": self.ruta_padre(it)}}
         if it.carpeta:
             datos["folder"] = {"childCount": len(it.hijos)}
             datos["size"] = 0
@@ -121,6 +129,8 @@ class GraphFalso:
                 estado, cab, datos = self.responder("GET", sub.path, parse.parse_qs(sub.query), None, True)
                 respuestas.append({"id": r["id"], "status": estado, "headers": cab, "body": datos})
             return 200, {}, {"responses": respuestas}
+        if partes == ["me"]:  # quién inició sesión (inventado)
+            return 200, {}, {"displayName": "Persona Sintética", "userPrincipalName": "prueba@ejemplo.com"}
         crudo = parse.unquote(ruta)
         if crudo.startswith(f"/v1.0/sites/{DOMINIO}:"):  # el sitio por su ruta
             if crudo.split(":", 1)[1].rstrip("/").lower() != SITIO.lower():

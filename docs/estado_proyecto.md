@@ -62,7 +62,32 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F5 con SharePoint por Graph — R1a: caché, lectura de Graph y plano v12 (2026-12-16, probada a mano y aprobada; commit en dev, sin push)
+## F5 con SharePoint por Graph — R1b, entrega 1: «Abrir» bloques y tablas a la caché (2026-12-17, probada a mano y aprobada; commit en dev, sin push)
+
+R1b se entrega en dos commits: (1) R1b-1 + R1b-2 (este), (2) R1b-3 a R1b-5 (abrir un plano v12 bajando lo que
+falte, «DXF cambió» con el quickXor de Graph, «Componer» con `sp:`, aviso al guardar si hay referencias locales).
+Ajuste del 2026-12-17 (Luis): sin «proyecto» en la interfaz.
+
+- **Dónde abre el explorador** (`carpetas_sharepoint.py`): «Abrir ▸ Bloque/Tabla ▸ SharePoint» abre en la carpeta
+  del último bloque (o tabla) que se abrió; la primera vez, en el último sitio visitado o en «Sitios». Sin carpetas
+  fijas ni sugeridas. Se recuerda en `%LOCALAPPDATA%\Componedor\sharepoint\carpetas.json` (solo ids y nombres;
+  escritura atómica; dañado = vacío). Lo anota el servidor al terminar de traer el archivo: las migas del
+  explorador si llevan a su carpeta; si no (búsqueda, enlace), su carpeta.
+- **Traer** (`sharepoint_editor.py`, `aplicacion_editor.py`, `tablas_editor.py`, `servidor.py`): bloques y tablas
+  se bajan a la caché (R1a). Ya no se reutilizan copias sincronizadas. «Este equipo» funciona como siempre.
+- **Reintento** (`cache_sharepoint.py`): si la descarga se corta por tiempo de espera o conexión, pide otra
+  dirección y reintenta hasta 3 veces (espera 2, 4, 8 s); si no, «Se interrumpió la descarga…» y no queda nada a medias.
+- **Plano v12 ajustado** (`plano_sharepoint.py`, `graph_lectura.py`, `editor_proyecto.js`): cada `sp:` lleva su
+  `drive`; `archivo` es la ruta desde la raíz de la biblioteca (`parentReference.path`); la sección `sharepoint` es
+  opcional y el editor no la rellena (antes, sin ella, guardaba el plano como versión 9 y perdía las referencias).
+- **Pruebas**: `test_carpetas_sharepoint.py` (20) y ajustes en `test_plano_sharepoint.py`,
+  `test_sharepoint_editor.py`, `test_sharepoint_local.py`, `test_editor_v12_js.py`, `test_editor_sharepoint_js.py`;
+  Graph falso con sitio, bibliotecas, `parentReference` y accesos directos. Verificación en Edge con un Graph falso
+  (fuera de git).
+- **Pendiente (entrega 2)**: abrir en otro equipo un plano v12 sin la caché (hoy: «no está en este equipo»); aviso
+  de referencias locales al guardar.
+
+## F5 con SharePoint por Graph — R1a: caché, lectura de Graph y plano v12 (2026-12-16, probada a mano y aprobada; commit d281118, push hecho)
 
 Cambio de rumbo de F5: el Componedor no depende de la sincronización de OneDrive; bloques, tablas, ortofoto,
 planos y entregables salen de SharePoint por Microsoft Graph. Se entrega en rebanadas: R1 (R1a y R1b: leer y usar

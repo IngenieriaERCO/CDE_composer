@@ -1,25 +1,27 @@
-"""plano.json versión 12: archivos que están en SharePoint (F5, R1a: lectura).
+"""plano.json versión 12: archivos que están en SharePoint (F5: R1a lectura; R1b, referencias por biblioteca).
 
 La versión 12 es la 11 más:
 
     "sharepoint": {"drive": "<id de la biblioteca>", "carpeta": "<id de la carpeta del proyecto>",
-                   "nombre": "<nombre para mostrar>"},
-    "dxf": [{"id": "d1", "archivo": "sp:00_bloques/PLANTA.dxf", "item": "<id del archivo>",
-             "sha256": "…", "quickxor": "…", "bytes": 664576, "modificado": "2026-12-10T08:15:00Z",
-             "unidades": "m", "margen_mm": 5}],
-    "hojas": [{…, "tablas": [{"id": "t1", "archivo": "sp:02_Tablas/cantidades.xlsx", "item": "…",
-                              "sha256": "…", "quickxor": "…", "bytes": 1234, "modificado": "…", …}]}]
+                   "nombre": "<nombre para mostrar>"},                       (opcional)
+    "dxf": [{"id": "d1", "archivo": "sp:Proyecto/00_bloques/PLANTA.dxf", "drive": "<id de la biblioteca>",
+             "item": "<id del archivo>", "sha256": "…", "quickxor": "…", "bytes": 664576,
+             "modificado": "2026-12-10T08:15:00Z", "unidades": "m", "margen_mm": 5}],
+    "hojas": [{…, "tablas": [{"id": "t1", "archivo": "sp:Proyecto/02_Tablas/cantidades.xlsx", "drive": "…",
+                              "item": "…", "sha256": "…", "quickxor": "…", "bytes": 1234, "modificado": "…", …}]}]
 
-- `sp:` = relativo a la carpeta del proyecto en SharePoint (la de "sharepoint"). Ninguna ruta del equipo
-  ni del usuario de Windows: el plano abre igual en cualquier equipo.
+- `sp:` = la ruta del archivo desde la raíz de SU biblioteca; `drive` = esa biblioteca e `item` = el archivo
+  (ids de Graph: no cambian si alguien lo renombra o lo mueve). Son los mismos para cualquier usuario con
+  permiso: ninguna ruta del equipo ni del usuario de Windows. Sin `drive`, vale el de "sharepoint".
+- "sharepoint" (opcional) es la carpeta de SharePoint del plano; el editor no la inventa: la conserva si el
+  plano la traía. Las referencias `sp:` no la necesitan.
 - Una tabla lleva también `bytes` (un DXF ya lo tenía).
-- `item`: el id de Graph del archivo (no cambia si alguien lo renombra o lo mueve). `quickxor`: el
-  quickXorHash que dio Graph al agregarlo (sirve para saber si cambió sin bajarlo; nunca uno calculado
-  aquí). `bytes` y `modificado`: pistas. `sha256`: el de la copia, como siempre.
+- `quickxor`: el quickXorHash que dio Graph al agregarlo (sirve para saber si cambió sin bajarlo; nunca uno
+  calculado aquí). `bytes` y `modificado`: pistas. `sha256`: el de la copia, como siempre.
 - Al leer, cada archivo `sp:` es su copia en la caché de este equipo (cache_sharepoint.py), que puede no
   estar todavía (el editor la baja). El resto del plano se valida como la versión 11.
 
-Las claves `sharepoint`, `item`, `quickxor` y `modificado` solo existen en la versión 12.
+Las claves `sharepoint`, `drive`, `item`, `quickxor` y `modificado` solo existen en la versión 12.
 """
 
 import copy
@@ -32,7 +34,7 @@ from componedor.cache_sharepoint import CacheSharePoint
 VERSION = 12
 PREFIJO = "sp:"
 CLAVES_SHAREPOINT = {"drive", "carpeta", "nombre"}
-CLAVES_REFERENCIA = ("item", "quickxor", "modificado")  # las de un DXF (que ya tenía "bytes")
+CLAVES_REFERENCIA = ("drive", "item", "quickxor", "modificado")  # las de un DXF (que ya tenía "bytes")
 CLAVES_REFERENCIA_TABLA = (*CLAVES_REFERENCIA, "bytes")  # una tabla no tenía "bytes"
 _ID = re.compile(r"^[A-Za-z0-9!_.,\-]{1,250}$")  # como graph_sharepoint.validar_id
 _QUICKXOR = re.compile(r"^[A-Za-z0-9+/]{27}=$")
@@ -135,10 +137,13 @@ def _referencia(entrada: dict, donde: str, proyecto: ProyectoSharePoint | None, 
         return
     n = len(problemas)
     if ruta_sp(archivo) is None:
-        problemas.append(f"{donde}.archivo: después de «sp:» va la ruta dentro de la carpeta del proyecto, con «/» "
-                         f"y sin «..» (p. ej. \"sp:00_bloques/PLANTA.dxf\")")
-    if proyecto is None:
-        problemas.append(f"{donde}.archivo: un archivo «sp:» necesita la carpeta del proyecto (\"sharepoint\")")
+        problemas.append(f"{donde}.archivo: después de «sp:» va la ruta desde la raíz de la biblioteca, con «/» "
+                         f"y sin «..» (p. ej. \"sp:Proyecto/00_bloques/PLANTA.dxf\")")
+    drive = extras.get("drive", proyecto.drive if proyecto else None)
+    if drive is None:
+        problemas.append(f"{donde}.drive: un archivo «sp:» necesita su biblioteca (\"drive\", o la de \"sharepoint\")")
+    elif not _id_valido(drive):
+        problemas.append(f"{donde}.drive: se esperaba el id de Microsoft Graph de la biblioteca (texto)")
     item = extras.get("item")
     if not _id_valido(item):
         problemas.append(f"{donde}.item: se esperaba el id de Microsoft Graph del archivo (texto)")
@@ -151,5 +156,5 @@ def _referencia(entrada: dict, donde: str, proyecto: ProyectoSharePoint | None, 
     modificado = extras.get("modificado")
     if modificado is not None and not (isinstance(modificado, str) and _FECHA.match(modificado)):
         problemas.append(f"{donde}.modificado: se esperaba una fecha \"AAAA-MM-DDTHH:MM:SSZ\"")
-    if len(problemas) == n and proyecto is not None:
-        entrada["archivo"] = str(cache.ruta(proyecto.drive, item, nombre_sp(archivo)))
+    if len(problemas) == n:
+        entrada["archivo"] = str(cache.ruta(drive, item, nombre_sp(archivo)))

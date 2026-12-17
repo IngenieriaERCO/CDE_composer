@@ -6,6 +6,10 @@
  * «SharePoint» abre el explorador: sitios y carpetas, búsqueda o un enlace pegado; el servidor
  * descarga lo elegido y se entrega a la misma función. «Guardar»: en este equipo o en una carpeta
  * de SharePoint. La lógica está en editor_sharepoint.js; todos los textos van con textContent.
+ *
+ * F5, R1b: el explorador abre donde se quedó la última vez para ese tipo: la carpeta del último bloque (o
+ * de la última tabla) que se abrió; la primera vez, el último sitio visitado. Lo recuerda el servidor
+ * (carpetas.json de este equipo) con las migas que se mandan al traer el archivo.
  */
 (function () {
   "use strict";
@@ -55,10 +59,12 @@
     for (const [tipo, t] of Object.entries(P.TIPOS)) {
       const original = document.getElementById(t.boton);
       const listo = !original.hidden && !original.disabled;
-      const local = boton("Este equipo", () => { d.close(); original.click(); }, { "data-tipo": tipo, "data-origen": "local" });
+      const local = boton("Este equipo", () => { d.close(); original.click(); },
+        { "data-tipo": tipo, "data-origen": "local" });
       local.disabled = !listo;
       local.title = listo ? "" : original.title || "No disponible en este momento.";
-      const nube = boton("SharePoint", () => { d.close(); explorar(tipo, "abrir"); }, { "data-tipo": tipo, "data-origen": "sharepoint" });
+      const nube = boton("SharePoint", () => { d.close(); explorar(tipo, "abrir"); },
+        { "data-tipo": tipo, "data-origen": "sharepoint" });
       nube.disabled = !cliente || (tipo !== "plano" && !listo);
       nube.title = !cliente ? SIN_SERVIDOR : nube.disabled ? local.title : "";
       const fila = nodo("div", { class: "fila-menu" });
@@ -86,9 +92,10 @@
   // ---------------------------------------------------------------------------------------
 
   const INICIO = { clase: "sitios", texto: "Sitios" };
-  let pila = [INICIO]; // dónde se quedó la última vez (mientras la página esté abierta)
-  let x = null; // {dialogo, cuerpo, cuenta, tipo, modo, pestana, turno, descarga}
+  let pila = [INICIO]; // dónde se quedó (mientras la página esté abierta; bloques y tablas: carpetas.json)
+  let x = null; // {dialogo, cuerpo, cuenta, tipo, modo, pestana, turno, descarga, inicio}
 
+  /** modo: "abrir" o "guardar" (tipo "plano"). */
   function explorar(tipo, modo) {
     const titulo = modo === "guardar" ? "Guardar el plano en SharePoint"
       : "Abrir desde SharePoint: " + P.TIPOS[tipo].titulo.toLowerCase();
@@ -99,8 +106,29 @@
     const cuenta = nodo("div", { class: "cuenta-sharepoint dato" });
     const cuerpo = nodo("div", { class: "cuerpo-sharepoint" });
     dialogo.append(cuenta, cuerpo);
-    x = { dialogo, cuerpo, cuenta, tipo, modo, pestana: "explorar", turno: 0, descarga: null };
+    x = { dialogo, cuerpo, cuenta, tipo, modo, pestana: "explorar", turno: 0, descarga: null, inicio: false };
     revisarSesion();
+  }
+
+  /** Dónde empezar: bloques y tablas, la carpeta del último que se abrió; si no hay, el último sitio
+   *  visitado (en esta página o el que recuerda el servidor), o «Sitios». Plano y ortofoto: donde se quedó
+   *  en esta página; la primera vez, el último sitio. */
+  async function prepararInicio(este) {
+    if (este.inicio) return;
+    este.inicio = true;
+    const propio = este.tipo === "bloque" || este.tipo === "tabla";
+    if (!propio && pila.length > 1) return;
+    let camino = [];
+    try {
+      camino = P.pilaDesde((await cliente.sharepoint("inicio", { tipo: este.tipo })).camino);
+    } catch (err) {
+      // sin carpetas.json no pasa nada
+    }
+    if (x !== este) return;
+    const sitioDeAqui = pila.filter((n) => n.clase === "sitio").pop();
+    const deCarpeta = camino.length && camino[camino.length - 1].clase === "carpeta";
+    if (propio && !deCarpeta && sitioDeAqui) camino = [sitioDeAqui];
+    if (camino.length || propio) pila = [INICIO].concat(camino);
   }
 
   const aviso = (texto, clase) => nodo("div", { class: clase || "dato" }, texto);
@@ -127,7 +155,8 @@
       if (x === este) revisarSesion();
     });
     este.cuenta.replaceChildren(nodo("span", {}, "Sesión: " + e.cuenta + " "), salir);
-    pintar();
+    await prepararInicio(este);
+    if (x === este) pintar();
   }
 
   function pintarEntrada(motivo) {
@@ -151,7 +180,8 @@
   /** Las pestañas y el contenido de la que está activa. */
   function pintar() {
     const pestanas = nodo("div", { class: "pestanas-sharepoint", role: "tablist" });
-    const lista = x.modo === "guardar" ? [["explorar", "Explorar"], ["enlace", "Pegar enlace"]]
+    const lista = x.modo === "guardar"
+      ? [["explorar", "Explorar"], ["enlace", "Pegar enlace"]]
       : [["explorar", "Explorar"], ["buscar", "Buscar"], ["enlace", "Pegar enlace"]];
     for (const [id, texto] of lista) {
       pestanas.appendChild(boton(texto, () => { x.pestana = id; pintar(); },
@@ -245,11 +275,12 @@
     } else {
       zona.append(caja);
       if (x.modo === "guardar") zona.append(barraGuardar(nivel));
+      const soloCarpetas = x.modo === "guardar";
       pedirEn(caja, () => cliente.sharepoint("carpeta", { drive: nivel.drive, item: nivel.item }), (r) => {
-        const vistas = P.visibles(r.entradas, x.tipo, x.modo === "guardar");
+        const vistas = P.visibles(r.entradas, x.tipo || "plano", soloCarpetas);
         const ul = nodo("ul", {});
         for (const e of vistas) ul.appendChild(filaEntrada(e));
-        const vacio = !r.entradas.length ? VACIA : x.modo === "guardar" ? "No hay subcarpetas."
+        const vacio = !r.entradas.length ? VACIA : soloCarpetas ? "No hay subcarpetas."
           : "Aquí no hay carpetas ni " + P.TIPOS[x.tipo].extensiones.join(" / ") + ".";
         caja.replaceChildren(vistas.length ? ul : aviso(vacio));
       });
@@ -290,7 +321,9 @@
           x.pestana = "explorar";
           return pintar();
         }
-        if (x.modo === "guardar") return caja.replaceChildren(aviso("Ese enlace es de un archivo: pegue el de una carpeta.", "error-sharepoint"));
+        if (x.modo === "guardar") {
+          return caja.replaceChildren(aviso("Ese enlace es de un archivo: pegue el de una carpeta.", "error-sharepoint"));
+        }
         if (!P.sirve(e.nombre, x.tipo)) {
           return caja.replaceChildren(aviso("«" + e.nombre + "» no es " + P.TIPOS[x.tipo].detalle + ".", "error-sharepoint"));
         }
@@ -321,7 +354,9 @@
     try {
       const panelDxf = window.EditorPanelDxf;
       const estilo = tipo === "bloque" && panelDxf && panelDxf.estiloPedido ? panelDxf.estiloPedido() : undefined;
-      const r = await cliente.sharepoint("traer", { drive: entrada.drive, item: entrada.id, tipo, estilo });
+      // Desde «Explorar», las migas llevan a la carpeta del archivo: el servidor las recuerda para la próxima vez.
+      const camino = este.pestana === "explorar" ? P.caminoDe(pila) : null;
+      const r = await cliente.sharepoint("traer", { drive: entrada.drive, item: entrada.id, tipo, estilo, camino });
       este.descarga = r.descarga;
       do {
         await espera(400);

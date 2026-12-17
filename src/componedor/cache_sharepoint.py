@@ -14,6 +14,10 @@
     coincide, la copia se guarda igual (el tamaño está bien) y queda anotado `quickxor_coincide: false`:
     ese archivo se reconoce después por tamaño y cTag/eTag, y nunca da «DXF cambió» por esto.
 - `en_cache`: la copia de este equipo sin preguntar a Graph (sin conexión), si está entera.
+- Si la descarga se corta (se acaba el tiempo de espera de lectura o se cae la conexión), se vuelve a pedir
+  la dirección y se empieza de nuevo, hasta `REINTENTOS_DESCARGA` veces (R1b).
+- `ruta_sp` es la ruta del archivo desde la raíz de su biblioteca (la del `sp:` del plano). `buscar_sp` da la
+  copia de un `sp:` y `referencia` lo contrario: de una copia, lo que el plano guarda de ella.
 - Solo escribe dentro de su carpeta. No borra nada en SharePoint ni archivos del usuario.
 """
 
@@ -30,17 +34,24 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib import error, request
 
+from componedor import graph_lectura as gl
 from componedor import sharepoint_local
 from componedor.graph_lectura import Ficha
 from componedor.quickxor import QuickXor
 
 INDICE = "indice.json"
 TROZO = 1024 * 1024
+REINTENTOS_DESCARGA = 3  # si la descarga se corta por tiempo de espera o conexión caída
+ESPERA_S = 60  # tiempo de espera de lectura de la descarga
 _PROHIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 class ErrorCache(Exception):
     """Algo de la caché que no se pudo hacer (mensaje en español)."""
+
+
+class _Cortada(Exception):
+    """La descarga se cortó (tiempo de espera, conexión caída): se puede volver a intentar."""
 
 
 @dataclass(frozen=True)
@@ -154,7 +165,7 @@ class CacheSharePoint:
         carpeta.mkdir(parents=True, exist_ok=True)
         parcial = carpeta / f".{time.time_ns()}.parcial"
         try:
-            sha, qx, bajados = self._bajar(url(), parcial, avance, cancelado)
+            sha, qx, bajados = self._bajar_con_reintentos(f, url, parcial, avance, cancelado)
             if f.bytes is not None and bajados != f.bytes:
                 raise ErrorCache(f"La descarga de «{f.nombre}» quedó incompleta ({bajados} de {f.bytes} bytes): "
                                  f"vuelva a intentarlo.")
@@ -176,6 +187,54 @@ class CacheSharePoint:
         finally:
             parcial.unlink(missing_ok=True)
 
+    def _bajar_con_reintentos(self, f: Ficha, url: Callable[[], str], parcial: Path, avance, cancelado
+                              ) -> tuple[str, str, int]:
+        """`_bajar`, empezando de nuevo (con una dirección nueva: la anterior puede haber vencido) si se
+        corta; 1, 2, 4 s entre intentos."""
+        for intento in range(REINTENTOS_DESCARGA + 1):
+            try:
+                return self._bajar(url(), parcial, avance, cancelado)
+            except _Cortada as e:
+                if intento == REINTENTOS_DESCARGA:
+                    raise ErrorCache(f"Se interrumpió la descarga de «{f.nombre}» ({e}), también después de "
+                                     f"{REINTENTOS_DESCARGA} reintentos: revise la conexión y vuelva a "
+                                     f"intentarlo.") from None
+                gl.dormir(2 ** intento)
+        raise AssertionError("inalcanzable")  # pragma: no cover
+
+    # --- de copia a referencia, y al revés ------------------------------------------------------
+
+    def buscar_sp(self, ruta_sp: str, drive: str | None = None, item: str | None = None) -> Path | None:
+        """La copia entera de un archivo `sp:`: por su id si se sabe; si no, por su ruta (una sola)."""
+        if drive and item:
+            return self.en_cache(drive, item)
+        halladas = [e for e in self._indice().values() if isinstance(e, dict) and e.get("ruta_sp") == ruta_sp
+                    and (drive is None or e.get("drive") == drive)]
+        if len(halladas) != 1:
+            return None  # ninguna, o la misma ruta en dos bibliotecas: no se adivina
+        return self.en_cache(halladas[0]["drive"], halladas[0]["item"])
+
+    def referencia(self, ruta: Path | str) -> dict | None:
+        """Lo que el plano guarda de una copia de la caché: {archivo: "sp:<ruta>", drive, item, quickxor,
+        bytes, modificado}; None si la ruta no es una copia de la caché (o no se sabe su ruta en SharePoint)."""
+        try:
+            ruta = Path(ruta).resolve()
+            if not ruta.is_relative_to(self.base.resolve()):
+                return None
+        except OSError:
+            return None
+        for e in self._indice().values():
+            if not isinstance(e, dict) or not e.get("ruta_sp") or not e.get("drive") or not e.get("item"):
+                continue
+            if (self.carpeta(e["drive"], e["item"]) / e.get("nombre", "")).resolve() == ruta:
+                ref = {"archivo": "sp:" + e["ruta_sp"], "drive": e["drive"], "item": e["item"],
+                       "bytes": e.get("bytes")}
+                for clave in ("quickxor", "modificado"):
+                    if e.get(clave):
+                        ref[clave] = e[clave]
+                return ref
+        return None
+
     def _anotar_uso(self, drive: str, item: str, ruta_sp: str | None) -> None:
         with self._candado:
             archivos = self._indice()
@@ -194,7 +253,7 @@ class CacheSharePoint:
             raise ErrorCache("Dirección de descarga no segura (se esperaba https).")
         sha, qx, bajados = hashlib.sha256(), QuickXor(), 0
         try:
-            with request.urlopen(url, timeout=60) as respuesta, open(destino, "wb") as salida:
+            with request.urlopen(url, timeout=ESPERA_S) as respuesta, open(destino, "wb") as salida:
                 while trozo := respuesta.read(TROZO):
                     if cancelado():
                         raise ErrorCache("Descarga cancelada.")
@@ -205,6 +264,20 @@ class CacheSharePoint:
                     avance(bajados)
         except error.HTTPError as e:
             raise ErrorCache(f"SharePoint respondió {e.code} al bajar el archivo: vuelva a intentarlo.") from None
-        except (error.URLError, TimeoutError, ConnectionError, OSError, http.client.HTTPException) as e:
+        except (TimeoutError, ConnectionError, http.client.IncompleteRead) as e:
+            raise _Cortada(_motivo(e)) from None
+        except error.URLError as e:
+            if isinstance(e.reason, TimeoutError | ConnectionError):
+                raise _Cortada(_motivo(e.reason)) from None
+            raise ErrorCache(f"Se interrumpió la descarga: {e.reason}") from None
+        except (OSError, http.client.HTTPException) as e:
             raise ErrorCache(f"Se interrumpió la descarga: {getattr(e, 'reason', e)}") from None
         return sha.hexdigest(), qx.resumen(), bajados
+
+
+def _motivo(e: Exception) -> str:
+    if isinstance(e, TimeoutError):
+        return "se acabó el tiempo de espera"
+    if isinstance(e, http.client.IncompleteRead):
+        return "la conexión se cerró antes de terminar"
+    return "se cayó la conexión"

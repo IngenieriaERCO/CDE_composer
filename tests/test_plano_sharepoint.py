@@ -92,7 +92,9 @@ def test_la_v12_admite_todo_lo_de_la_11(tmp_path, cache):
 
 
 @pytest.mark.parametrize("cambio, texto", [
-    ({"dxf": [_dxf()]}, "necesita la carpeta del proyecto"),
+    ({"dxf": [_dxf()]}, "dxf[0].drive: un archivo «sp:» necesita su biblioteca"),
+    ({"sharepoint": SP, "dxf": [_dxf(drive="a/b")]}, "dxf[0].drive: se esperaba"),
+    ({"sharepoint": {**SP, "carpetas": {}}}, "sharepoint.carpetas: campo no reconocido"),
     ({"sharepoint": {**SP, "drive": "a/b"}, "dxf": [_dxf()]}, "sharepoint.drive"),
     ({"sharepoint": {**SP, "otra": 1}}, "sharepoint.otra: campo no reconocido"),
     ({"sharepoint": "x"}, "sharepoint: se esperaba"),
@@ -126,7 +128,7 @@ def test_una_tabla_sp_sin_su_carpeta_de_proyecto(tmp_path, cache):
     escribir_formato(tmp_path / "formato.json")
     tabla = {"id": "T1", "archivo": "sp:02_Tablas/cantidades.xlsx", "item": "01ITEMTABLA", "centro_mm": [300, 200],
              "ancho_mm": 120}
-    with pytest.raises(ProyectoInvalido, match=r"hojas\[0\].tablas\[0\].archivo: un archivo «sp:» necesita"):
+    with pytest.raises(ProyectoInvalido, match=r"hojas\[0\].tablas\[0\].drive: un archivo «sp:» necesita"):
         leer_proyecto(_proyecto(tmp_path, tablas=[tabla]), cache)
 
 
@@ -188,3 +190,19 @@ def test_un_plano_v11_se_reconoce_como_proyecto(tmp_path):
     escribir_formato(tmp_path / "formato.json")
     with pytest.raises(PlanoInvalido, match="es un proyecto de varias hojas"):
         leer_plano(_proyecto(tmp_path, version=11))
+
+
+# --- R1b: cada referencia con su biblioteca ------------------------------------------------------
+
+def test_cada_referencia_usa_su_propia_biblioteca(tmp_path, cache):
+    """Bloques de otra biblioteca que la del proyecto: la copia es la de SU biblioteca; sin "sharepoint"
+    también vale: la sección es opcional y las referencias se bastan solas."""
+    from componedor import plano_sharepoint
+    otra = "b!otraBibliotecaSintetica"
+    for extra in ({"sharepoint": SP}, {}):
+        problemas = []
+        datos = plano_sharepoint.preparar({"dxf": [_dxf(drive=otra, archivo="sp:Otro Proyecto/00_bloques/P.dxf")],
+                                           **extra}, problemas, cache)
+        assert problemas == []
+        assert Path(datos["dxf"][0]["archivo"]) == cache.ruta(otra, "01ITEMPLANTA", "P.dxf")
+        assert "drive" not in datos["dxf"][0]

@@ -107,7 +107,10 @@ def test_traer_bloque_y_tabla_no_escribe_en_bloques_tablas_ni_en_el_proyecto(mon
         fin = _terminar(e, e.traer("drv1", item, tipo, lambda ruta: {"ruta": ruta})["descarga"])
         assert fin["estado"] == "terminada" and fin["reutilizado"] is False
     assert _arbol(proyecto) == antes
-    assert (LOCAL_B() / "P.dxf").read_bytes() == b"dibujo" and (LOCAL_T() / "T.xlsx").read_bytes() == b"excel"
+    # Desde F5, R1b, van a la caché de este equipo (por su id), no a la carpeta local de antes.
+    assert e.cache.en_cache("drv1", "i1").read_bytes() == b"dibujo"
+    assert e.cache.en_cache("drv1", "i2").read_bytes() == b"excel"
+    assert not LOCAL_B().exists() and not LOCAL_T().exists()
 
 
 # --- bloques: la biblioteca y el plano --------------------------------------------------------------

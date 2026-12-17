@@ -1,7 +1,7 @@
 /*
- * Editor de planos — «Abrir» y «Guardar» en SharePoint: lógica. Sin pantalla: funciona en el
- * navegador (window.EditorSharePoint) y en Node (module.exports), para probarla desde pytest.
- * La pantalla está en editor_panel_abrir.js.
+ * Editor de planos — «Abrir» y «Guardar» en SharePoint: lógica. Sin pantalla: funciona en el navegador
+ * (window.EditorSharePoint) y en Node (module.exports), para probarla desde pytest. La pantalla está en
+ * editor_panel_abrir.js.
  */
 (function (raiz, fabrica) {
   "use strict";
@@ -52,5 +52,36 @@
   /** 0 a 100, o null si no se sabe el total. */
   const porcentaje = (bytes, total) => (total > 0 ? Math.min(100, Math.floor((100 * bytes) / total)) : null);
 
-  return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje };
+  // ---------------------------------------------------------------------------------------
+  // Dónde abre el explorador (F5, R1b): las migas de la carpeta del último bloque (o tabla) que se abrió.
+  // El servidor las guarda en carpetas.json de este equipo: solo ids y nombres, nunca una dirección.
+  // ---------------------------------------------------------------------------------------
+
+  const esTexto = (v) => typeof v === "string" && v.length > 0;
+
+  /** Un nivel de las migas con solo sus claves, o null: {clase: "sitio", id, texto} o
+   *  {clase: "carpeta", drive, item (null = la raíz de la biblioteca), texto}. */
+  function nivelLimpio(n) {
+    if (!n || !esTexto(n.texto)) return null;
+    if (n.clase === "sitio" && esTexto(n.id)) return { clase: "sitio", id: n.id, texto: n.texto };
+    if (n.clase === "carpeta" && esTexto(n.drive) && (n.item === null || n.item === undefined || esTexto(n.item))) {
+      return { clase: "carpeta", drive: n.drive, item: n.item || null, texto: n.texto };
+    }
+    return null;
+  }
+
+  /** Las migas (sin «Sitios») que se mandan al traer un archivo desde «Explorar»; null si no llevan a una carpeta. */
+  function caminoDe(pila) {
+    const niveles = (pila || []).filter((n) => n && n.clase !== "sitios").map(nivelLimpio);
+    if (!niveles.length || niveles.some((n) => !n) || niveles[niveles.length - 1].clase !== "carpeta") return null;
+    return niveles;
+  }
+
+  /** Las migas que da el servidor (`inicio`) para empezar: [] si alguna no tiene la forma esperada. */
+  function pilaDesde(camino) {
+    const niveles = Array.isArray(camino) ? camino.map(nivelLimpio) : [];
+    return niveles.some((n) => !n) ? [] : niveles;
+  }
+
+  return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje, nivelLimpio, caminoDe, pilaDesde };
 });

@@ -7,7 +7,9 @@ previa. Solo lee; nunca escribe en la carpeta de tablas.
 - `abrir(archivo_plano, hoja, rango)`: lee la tabla y prepara su vista previa (PNG, el mismo
   dibujo que `componer`). El editor manda la ruta del plano; aquí se exige que caiga DENTRO de la
   carpeta de tablas o de la carpeta local de SharePoint de este equipo (nunca se lee otra cosa).
-- Una tabla bajada de SharePoint se guarda en el plano SOLO con su nombre («tabla.xlsx», sin la ruta
+- Una tabla de SharePoint (F5, R1b) está en la caché de este equipo y el plano la nombra con
+  «sp:<ruta en la biblioteca>» (más su biblioteca y su id, `sp` en la ficha): se busca en la caché.
+- Antes de R1b, una tabla bajada de SharePoint se guardaba en el plano SOLO con su nombre («tabla.xlsx», sin la ruta
   local, que lleva el usuario de Windows). Se busca: junto al editor; si no, por nombre + SHA-256 en
   la carpeta de tablas y luego en la carpeta local (sharepoint_local.py). Si no está: «no está en
   este equipo: ábrala de nuevo desde SharePoint».
@@ -19,7 +21,9 @@ from pathlib import Path
 
 from componedor import sharepoint_local
 from componedor.aplicacion_editor import ErrorAplicacion
+from componedor.cache_sharepoint import CacheSharePoint
 from componedor.configuracion import ConfigTablas
+from componedor.plano_sharepoint import es_sp, ruta_sp
 from componedor.tablas_excel import TablaInvalida, leer_tabla
 from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, png_tabla
 
@@ -30,8 +34,10 @@ PREFIJO_OCULTO = "000_"
 
 
 class TablasEditor:
-    def __init__(self, carpeta: Path | None, carpeta_editor: Path, config: ConfigTablas | None = None):
+    def __init__(self, carpeta: Path | None, carpeta_editor: Path, config: ConfigTablas | None = None,
+                 cache: CacheSharePoint | None = None):
         self.carpeta = Path(carpeta) if carpeta else None
+        self.cache = cache or CacheSharePoint()
         self.carpeta_editor = Path(carpeta_editor)
         self.config = config or ConfigTablas()
         self._previas: dict[str, bytes] = {}
@@ -39,6 +45,9 @@ class TablasEditor:
         self._candado = threading.Lock()
 
     def _para_plano(self, ruta: Path) -> str:
+        ref = self.cache.referencia(ruta)
+        if ref is not None:
+            return ref["archivo"]
         return sharepoint_local.para_plano(ruta, self.carpeta_editor, "tabla")
 
     def listar(self) -> dict:
@@ -63,6 +72,8 @@ class TablasEditor:
             raise ErrorAplicacion(400, "Falta el archivo de la tabla.")
         if sha256 is not None and not isinstance(sha256, str):
             raise ErrorAplicacion(400, "«sha256» debe ser un texto.")
+        if es_sp(archivo_plano):
+            return self._ruta_sp(archivo_plano)
         local = sharepoint_local.carpeta_local("tabla")
         ruta = (self.carpeta_editor / archivo_plano).resolve()
         if sharepoint_local.solo_nombre(archivo_plano) and not ruta.is_file():
@@ -80,6 +91,17 @@ class TablasEditor:
         if not ruta.is_file():
             raise ErrorAplicacion(404, f"No se encontró la tabla «{archivo_plano}».")
         return ruta
+
+    def _ruta_sp(self, archivo_plano: str) -> Path:
+        """La copia en la caché de una tabla «sp:…» (F5, R1b)."""
+        ruta = ruta_sp(archivo_plano)
+        if ruta is None or not ruta.lower().endswith(".xlsx"):
+            raise ErrorAplicacion(400, f"«{archivo_plano}» no es un Excel de SharePoint.")
+        hallada = self.cache.buscar_sp(ruta)
+        if hallada is None:
+            raise ErrorAplicacion(404, f"«{ruta.rsplit('/', 1)[-1]}» no está en este equipo: ábrala de nuevo desde "
+                                       "SharePoint.")
+        return hallada
 
     def abrir(self, archivo_plano, hoja=None, rango=None, sha256=None) -> dict:
         ruta = self._ruta(archivo_plano, sha256)
@@ -100,7 +122,13 @@ class TablasEditor:
             "natural_mm": [round(m.ancho_mm, 3), round(m.alto_mm, 3)],
             # Altura de las mayúsculas más chicas a tamaño natural (en la hoja: por la escala).
             "letra_mm": round(m.letra_min_mm, 4) if m.letra_min_mm else None,
-            "avisos": m.avisos, "imagenes": tabla.imagenes, "url": f"/api/tablas/previa/{ident}"}}
+            "avisos": m.avisos, "imagenes": tabla.imagenes, "url": f"/api/tablas/previa/{ident}",
+            # De SharePoint (F5, R1b): lo que el plano guarda además de «sp:…» (biblioteca, id, quickXor…).
+            "sp": self._extras_sp(ruta)}}
+
+    def _extras_sp(self, ruta: Path) -> dict | None:
+        ref = self.cache.referencia(ruta)
+        return {k: v for k, v in ref.items() if k != "archivo"} if ref else None
 
     def _guardar_png(self, png: bytes) -> str:
         with self._candado:

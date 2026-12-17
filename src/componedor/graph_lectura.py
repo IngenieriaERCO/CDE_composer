@@ -11,13 +11,15 @@ delegado de la persona: solo ve lo que su cuenta puede ver.
 - 429 (demasiados pedidos) y 503/504: se espera lo que dice `Retry-After` (o 1, 2, 4 s) y se reintenta,
   hasta 3 veces.
 - Solo https: una dirección que no lo sea (una página siguiente o una descarga) se rechaza (`_segura`).
+- `en_biblioteca`: la ruta del elemento desde la raíz de su biblioteca (de `parentReference.path`), la que
+  guarda el plano en `sp:` (R1b): la misma para todos los usuarios.
 """
 
 import json
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
-from urllib import error, request
+from urllib import error, parse, request
 
 from componedor import graph_cliente as g
 from componedor.graph_sharepoint import validar_id
@@ -41,6 +43,8 @@ class Ficha:
     quickxor: str | None  # file.hashes.quickXorHash (None si Graph no lo da)
     es_carpeta: bool = False
     ruta: str = ""  # relativa a la carpeta listada («sub/P.dxf»); vacía si no vino de `listar`
+    en_biblioteca: str = ""  # desde la raíz de su biblioteca («Proyecto/00_bloques/P.dxf»): la de `sp:`
+    padre: str = ""  # id de la carpeta que lo contiene (parentReference.id)
 
 
 def _segura(url: str) -> bool:
@@ -52,6 +56,17 @@ def dormir(segundos: float) -> None:
     time.sleep(segundos)
 
 
+def ruta_en_biblioteca(item: dict) -> str:
+    """«Carpeta/Sub/nombre» desde la raíz de la biblioteca (`parentReference.path` = «/drives/<id>/root:/…»);
+    "" para la raíz misma."""
+    padre = (item.get("parentReference") or {}).get("path") or ""
+    nombre = item.get("name", "")
+    if "root:" not in padre:
+        return ""  # la raíz de la biblioteca (o Graph no dio la ruta)
+    carpeta = parse.unquote(padre.split("root:", 1)[1]).strip("/")
+    return f"{carpeta}/{nombre}" if carpeta else nombre
+
+
 def _ficha(item: dict, drive: str, ruta: str = "") -> Ficha:
     archivo = item.get("file") or {}
     hashes = archivo.get("hashes") or {}
@@ -59,7 +74,8 @@ def _ficha(item: dict, drive: str, ruta: str = "") -> Ficha:
     return Ficha(drive or padre.get("driveId", ""), item.get("id", ""), item.get("name", ""),
                  item.get("size") if isinstance(item.get("size"), int) else None,
                  item.get("eTag"), item.get("cTag"), item.get("lastModifiedDateTime"),
-                 hashes.get("quickXorHash"), "folder" in item, ruta)
+                 hashes.get("quickXorHash"), "folder" in item, ruta, ruta_en_biblioteca(item),
+                 padre.get("id") or "")
 
 
 def _mensaje(codigo: int, texto: str) -> str:

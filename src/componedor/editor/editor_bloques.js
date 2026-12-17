@@ -265,8 +265,9 @@
   const esObjeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   const esNumero = (v) => typeof v === "number" && isFinite(v);
   const CLAVES_DXF = ["archivo", "bytes", "id", "margen_mm", "sha256", "unidades", "zonas"];
-  // Versión 12 (plano_sharepoint.py): un DXF de SharePoint («sp:…») lleva además su id, su quickXorHash y su fecha.
-  const CLAVES_DXF_SP = ["item", "modificado", "quickxor"];
+  // Versión 12 (plano_sharepoint.py): un DXF de SharePoint («sp:…») lleva además su biblioteca, su id, su
+  // quickXorHash y su fecha.
+  const CLAVES_DXF_SP = ["drive", "item", "modificado", "quickxor"];
   const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "etiqueta_escala", "excluir", "nombre", "ortofoto",
     "tamano_m", "titulo", "ventana", "zona"];
   const CLAVES_PENDIENTE = ["centro_mm", "etiqueta_escala", "id", "origen", "ortofoto", "titulo"];
@@ -278,7 +279,7 @@
 
   /** La entrada "dxf" de un DXF cargado (sin id: se pone al guardar). catalogo: la carpeta. */
   function entradaDxf(catalogo) {
-    return {
+    const e = {
       id: null,
       archivo: catalogo.dxf.archivo_plano || catalogo.dxf.ruta || catalogo.dxf.nombre,
       sha256: catalogo.dxf.sha256,
@@ -287,6 +288,12 @@
       margen_mm: catalogo.margen_mm,
       nombre: catalogo.dxf.nombre,
     };
+    // De SharePoint (F5, R1b): su biblioteca, su id, su quickXorHash y su fecha, para el plano versión 12.
+    const sp = catalogo.dxf.sp;
+    if (sp && typeof e.archivo === "string" && e.archivo.startsWith("sp:")) {
+      for (const k of CLAVES_DXF_SP) if (typeof sp[k] === "string") e[k] = sp[k];
+    }
+    return e;
   }
 
   /** Nombre del archivo de una ruta del plano (con / o \; sin el «sp:» de SharePoint). */

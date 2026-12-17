@@ -108,3 +108,89 @@ def test_un_sp_sin_item_se_rechaza(entorno_editor):  # noqa: F811
     r = _p("return P.leerProyecto(JSON.stringify(entrada.proyecto), entrada.datos).errores;",
            {"proyecto": _proyecto(datos, sharepoint=SP, dxf=[dxf]), "datos": datos})
     assert any("item: se esperaba el id del archivo en SharePoint" in e for e in r)
+
+
+# --- R1b: referencias con su biblioteca y las migas del explorador -------------------------------------------
+
+def _modulo(nombre):
+    import componedor
+    return str(__import__("pathlib").Path(componedor.__path__[0]) / "editor" / nombre)
+
+
+def test_v12_con_biblioteca_por_referencia(entorno_editor, tmp_path):  # noqa: F811
+    carpeta, datos = entorno_editor
+    sp = SP
+    dxf = {**DXF_SP, "archivo": "sp:Proyecto/00_bloques/PLANTA_EJEMPLO.dxf", "drive": "b!otraBiblioteca"}
+    proyecto = _proyecto(datos, sharepoint=sp, dxf=[dxf])
+    proyecto["hojas"][0]["tablas"] = [{**TABLA_SP, "drive": SP["drive"]}]
+    r = _correr(proyecto, datos)
+    salida = json.loads(r["texto"])
+    assert r["errores"] == [] and salida["sharepoint"] == sp and salida["dxf"] == [dxf]
+    assert salida["hojas"][0]["tablas"][0]["drive"] == SP["drive"]
+    ruta = carpeta / "editor" / "obra.json"
+    ruta.write_text(r["texto"], encoding="utf-8")
+    assert leer_proyecto(ruta, CacheSharePoint(tmp_path / "cache")).problemas == []
+
+
+def test_un_bloque_de_sharepoint_lleva_su_referencia_al_plano():
+    r = _p("""const B = require(entrada.bloques);
+      const catalogo = {dxf: {archivo_plano: "sp:Proyecto/00_bloques/P.dxf", nombre: "P.dxf", sha256: "a".repeat(64),
+        bytes: 10, sp: {drive: "b!d", item: "01P", quickxor: "q", modificado: "2026-12-10T08:15:00Z", bytes: 10}},
+        unidades: {nombre: "m"}, margen_mm: 5};
+      const local = {dxf: {archivo_plano: "../bloques/P.dxf", nombre: "P.dxf", sha256: "a".repeat(64),
+        sp: {drive: "b!d", item: "01P"}}, unidades: {nombre: "m"}, margen_mm: 5};
+      const e = B.entradaDxf(catalogo);
+      e.id = "d1";
+      return [e, B.listaDxf([e])[0], B.entradaDxf(local)];""", {"bloques": _modulo("editor_bloques.js")})
+    assert r[0]["drive"] == "b!d" and r[0]["item"] == "01P" and r[0]["quickxor"] == "q"
+    assert r[1] == {"id": "d1", "archivo": "sp:Proyecto/00_bloques/P.dxf", "sha256": "a" * 64, "bytes": 10,
+                    "unidades": "m", "margen_mm": 5, "drive": "b!d", "item": "01P",
+                    "modificado": "2026-12-10T08:15:00Z", "quickxor": "q"}
+    assert "item" not in r[2]  # una ruta local no lleva claves de SharePoint
+
+
+def test_una_tabla_toma_o_suelta_su_referencia_de_sharepoint():
+    r = _p("""const T = require(entrada.tablas);
+      const sp = {drive: "b!d", item: "01T", quickxor: "q", bytes: 9, modificado: "2026-12-10T08:15:00Z"};
+      const t = T.ponerSp({archivo: "sp:Proyecto/02_Tablas/c.xlsx"}, {sp});
+      const despues = T.ponerSp(Object.assign({}, t, {archivo: "c.xlsx"}), {sp: null});
+      return [t, despues];""", {"tablas": _modulo("editor_tablas.js")})
+    assert r[0] == {"archivo": "sp:Proyecto/02_Tablas/c.xlsx", "drive": "b!d", "item": "01T", "quickxor": "q",
+                    "bytes": 9, "modificado": "2026-12-10T08:15:00Z"}
+    assert r[1] == {"archivo": "c.xlsx"}
+
+
+def test_v12_sin_seccion_sharepoint_no_la_inventa(entorno_editor, tmp_path):  # noqa: F811
+    """Las referencias «sp:» se bastan solas: el editor no rellena "sharepoint" si el plano no la traía."""
+    carpeta, datos = entorno_editor
+    dxf = {**DXF_SP, "archivo": "sp:Proyecto/00_bloques/PLANTA_EJEMPLO.dxf", "drive": SP["drive"]}
+    proyecto = _proyecto(datos, dxf=[dxf])
+    proyecto["hojas"][0]["tablas"] = [{**TABLA_SP, "drive": SP["drive"]}]
+    r = _correr(proyecto, datos)
+    salida = json.loads(r["texto"])
+    assert r["errores"] == [] and salida["version"] == 12 and "sharepoint" not in salida
+    ruta = carpeta / "editor" / "obra.json"
+    ruta.write_text(r["texto"], encoding="utf-8")
+    assert leer_proyecto(ruta, CacheSharePoint(tmp_path / "cache")).problemas == []
+
+
+def test_las_migas_que_se_mandan_y_las_que_se_aceptan():
+    r = _p("""const S = require(entrada.sp);
+      const pila = [{clase: "sitios", texto: "Sitios", filtro: "x"}, {clase: "sitio", id: "h,1,2", texto: "Sitio"},
+        {clase: "carpeta", drive: "b!d", item: null, texto: "Documentos"},
+        {clase: "carpeta", drive: "b!d", item: "01B", texto: "00_bloques", extra: "no va"}];
+      return [S.caminoDe(pila), S.caminoDe(pila.slice(0, 2)), S.caminoDe([pila[0]]),
+        S.pilaDesde([{clase: "sitio", id: "h,1,2", texto: "Sitio"}]), S.pilaDesde([{clase: "x"}]), S.pilaDesde(null)];""",
+           {"sp": _modulo("editor_sharepoint.js")})
+    assert r[0] == [{"clase": "sitio", "id": "h,1,2", "texto": "Sitio"},
+                    {"clase": "carpeta", "drive": "b!d", "item": None, "texto": "Documentos"},
+                    {"clase": "carpeta", "drive": "b!d", "item": "01B", "texto": "00_bloques"}]
+    assert r[1] is None and r[2] is None  # no terminan en una carpeta
+    assert r[3] == [{"clase": "sitio", "id": "h,1,2", "texto": "Sitio"}] and r[4] == [] and r[5] == []
+
+
+def test_un_bloque_sp_es_de_agregar_bloque_aunque_no_haya_carpeta_local():
+    r = _p("""const A = require(entrada.a);
+      return [A.esBloqueDeArchivo("sp:Proyecto/00_bloques/P.dxf", null, []), A.esBloqueDeArchivo("P.dxf", null, [])];""",
+           {"a": _modulo("editor_bloque_archivo.js")})
+    assert r == [True, False]

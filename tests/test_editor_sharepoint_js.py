@@ -59,3 +59,14 @@ def test_la_barra_tiene_abrir_y_guardar_y_los_de_antes_quedan_ocultos():
                   "btn-cargar-ortofoto"):
         assert f'id="{ident}"' in ocultos and f'id="{ident}"' not in visibles
     assert MARCADORES["/*@@JS_PANEL_ABRIR@@*/"] == "editor_panel_abrir.js"
+
+
+
+def test_ya_no_hay_panel_del_proyecto_ni_aviso_al_abrir_de_este_equipo():
+    """F5, R1b (ajuste): sin «Proyecto de SharePoint»; «Este equipo» abre como siempre, sin aviso."""
+    html = (CARPETA_JS / "editor.html").read_text(encoding="utf-8")
+    assert "panel-proyecto" not in html and "PANEL_PROYECTO" not in html
+    assert "editor_panel_proyecto.js" not in MARCADORES.values()
+    abrir = (CARPETA_JS / "editor_panel_abrir.js").read_text(encoding="utf-8")
+    assert "confirm(P.AVISO_LOCAL" not in abrir and "EditorPanelProyecto" not in abrir
+    assert '"inicio"' in abrir and "caminoDe(pila)" in abrir

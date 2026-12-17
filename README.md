@@ -96,20 +96,25 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
 - Tres formas de llegar a un archivo: **Explorar** (sitios, bibliotecas y carpetas), **Buscar** (por
   nombre) y **Pegar enlace** (de la carpeta o del archivo). Si su permiso está solo en subcarpetas, las
   carpetas de arriba se ven vacías: use el enlace o la búsqueda.
-- Bloques y tablas: si el archivo ya está en la carpeta de bloques o de tablas (sincronizada con OneDrive)
-  con el **mismo nombre y tamaño**, y es **uno solo**, se usa ese y no se descarga nada. Si no (no está, hay
-  varios iguales o cambió el tamaño), se **descarga** a una carpeta local del equipo, que OneDrive no sube:
-  `%LOCALAPPDATA%\Componedor\sharepoint\bloques\` o `...\tablas\`. Las copias viejas de `bloques\sharepoint\` no
-  cuentan como «iguales»: son copias de ese mismo archivo, no homónimos. Nunca se escribe nada en la carpeta de
-  bloques, en la de tablas ni en la del proyecto. El plano guarda de esos archivos **solo el nombre** (y su
-  SHA-256), nunca la ruta local; en otro equipo que no los tenga, el editor y «Componer» dicen «no está en
-  este equipo: ábralo de nuevo desde SharePoint».
+- **Dónde abre**: «Abrir ▸ Bloque ▸ SharePoint» abre el explorador en la carpeta del **último bloque** que se
+  abrió (y «Abrir ▸ Tabla», en la de la última tabla). La primera vez, en el último sitio visitado o en la lista de
+  sitios. No hay carpetas fijas. Se recuerda **en este equipo** en
+  `%LOCALAPPDATA%\Componedor\sharepoint\carpetas.json` (solo ids y nombres; nunca un enlace pegado).
+- Bloques y tablas de SharePoint se **descargan a la caché** de este equipo
+  (`%LOCALAPPDATA%\Componedor\sharepoint\cache\`, una carpeta por archivo, sin copias «(2)»; lo que ya está y no
+  cambió no se baja otra vez). Si la descarga se corta por tiempo de espera, reintenta sola hasta 3 veces.
+  Ya no se usan las copias sincronizadas con OneDrive, y nunca se escribe nada en las carpetas de SharePoint.
+- El plano guarda de esos archivos una referencia `sp:` (ruta desde la raíz de la biblioteca + ids de
+  Microsoft Graph), igual para todos los usuarios ([formato, versión 12](docs/formato_plano.md#archivos-de-sharepoint-versión-12));
+  nunca una ruta del equipo.
+- «Abrir ▸ … ▸ Este equipo» funciona como siempre. (Pendiente, siguiente entrega: al guardar, avisar si el plano
+  tiene bloques o tablas con ruta local, porque no podrá abrirse desde SharePoint ni por otros usuarios.)
 - Ortofotos: por ahora siguen bajando a `ortofotos\sharepoint\` (pendiente). El plano no se guarda en
-  disco: se abre directo. Lo descargado no reemplaza un archivo distinto del mismo nombre.
-- Las copias que ya bajaron versiones anteriores a `bloques\sharepoint\` no se tocan: los planos que las
-  nombran abren igual.
-- Un plano abierto en **otro equipo** necesita también sus bloques, tablas y ortofoto: tráigalos con
-  «Abrir».
+  disco: se abre directo.
+- Las copias que bajaron versiones anteriores (`bloques\sharepoint\`, `%LOCALAPPDATA%\Componedor\sharepoint\bloques\`)
+  no se tocan: los planos que las nombran abren igual.
+- Pendiente (siguiente entrega): al abrir en **otro equipo** un plano con archivos `sp:`, bajarlos solos; por
+  ahora el editor dice «no está en este equipo: ábralo de nuevo desde SharePoint».
 - «Guardar» en SharePoint pide confirmación antes de reemplazar un archivo.
 
 ## Carpetas de trabajo

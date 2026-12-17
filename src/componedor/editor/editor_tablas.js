@@ -23,8 +23,9 @@
   const ANCHO_MIN_MM = 10;
   const LETRA_MINIMA_MM = 2.0;
   const CLAVES = ["id", "archivo", "hoja", "rango", "sha256", "centro_mm", "ancho_mm", "alto_mm"];
-  // Versión 12 (plano_sharepoint.py): una tabla de SharePoint («sp:…») lleva además su id, quickXorHash, tamaño y fecha.
-  const CLAVES_SP = ["item", "quickxor", "bytes", "modificado"];
+  // Versión 12 (plano_sharepoint.py): una tabla de SharePoint («sp:…») lleva además su biblioteca, su id,
+  // quickXorHash, tamaño y fecha.
+  const CLAVES_SP = ["drive", "item", "quickxor", "bytes", "modificado"];
   const EPS = 1e-6;
   const mm1 = (v) => v.toFixed(1).replace(".", ",");
   const r2 = (v) => Math.round(v * 100) / 100;
@@ -161,6 +162,17 @@
     return { tablas, errores };
   }
 
+  /** Pone en la tabla `t` lo que el plano guarda de su Excel de SharePoint (F5, R1b): la ficha del servidor
+   *  trae `sp` {drive, item, quickxor, bytes, modificado} si es «sp:…»; si no, se quitan. */
+  function ponerSp(t, ficha) {
+    const sp = ficha && ficha.sp && typeof t.archivo === "string" && t.archivo.startsWith("sp:") ? ficha.sp : {};
+    for (const k of CLAVES_SP) {
+      if (sp[k] !== undefined && sp[k] !== null) t[k] = sp[k];
+      else delete t[k];
+    }
+    return t;
+  }
+
   /** La entrada de "tablas" del plano.json (sin la ficha, que se vuelve a pedir al abrir). */
   function paraGuardar(t) {
     const o = { id: t.id, archivo: t.archivo };
@@ -265,5 +277,5 @@
 
   return { letraColumna, numeroColumna, leerRango, textoRango, expandirCombinadas, enEje, rangoDeArrastre, rectDeRango,
     ANCHO_MIN_MM, LETRA_MINIMA_MM, alto, rect, escala, letra, anchoPorTirador, anchoInicial,
-    centroLimitado, advertencias, leer, paraGuardar, idLibre, interseccion };
+    centroLimitado, advertencias, leer, paraGuardar, ponerSp, idLibre, interseccion };
 });

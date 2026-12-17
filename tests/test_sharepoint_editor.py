@@ -4,6 +4,7 @@ Datos sintéticos (dominio contoso); Microsoft Graph está simulado y ninguna pr
 """
 
 import filecmp
+import hashlib
 import http.client
 import json
 import time
@@ -13,11 +14,14 @@ import pytest
 from conftest import ZONA_A1
 
 from componedor import graph_cliente as g
+from componedor import graph_lectura as gl
 from componedor import graph_sharepoint as sp
 from componedor import sharepoint_local
 from componedor.aplicacion_editor import AplicacionEditor
+from componedor.cache_sharepoint import CacheSharePoint
 from componedor.graph_autenticacion import SesionRequerida
 from componedor.graph_configuracion import ConfigGraph
+from componedor.quickxor import quickxor_de_bytes
 from componedor.servidor import CABECERA_TOKEN, ServidorEditor, ruta_conocida
 from componedor.sharepoint_editor import (ErrorSharePoint, SharePointEditor, colocar_sin_pisar,
                                           nombre_seguro)
@@ -28,9 +32,12 @@ WEB = "https://contoso.sharepoint.com/sites/Prueba/Documentos%20compartidos"
 
 def _item(ident, nombre, carpeta=False, tamano=10):
     datos = {"id": ident, "name": nombre, "size": tamano, "webUrl": f"{WEB}/A/{parse.quote(nombre)}",
-             "parentReference": {"driveId": "drv1", "id": "padre"}}
+             "cTag": f'"c:{{{ident}}},1"', "eTag": f'"{{{ident}}},1"',
+             "parentReference": {"driveId": "drv1", "id": "padre", "path": "/drives/drv1/root:/A"}}
     if carpeta:
         datos["folder"] = {}
+    else:
+        datos["file"] = {"hashes": {}}
     return datos
 
 
@@ -45,6 +52,17 @@ class Red:
         monkeypatch.setattr(g, "_post", self.post)
         monkeypatch.setattr(g, "_pedir", self.pedir)
         monkeypatch.setattr(sp, "descargar", self.descargar)
+        # Bloques y tablas (F5, R1b): la ficha por graph_lectura y la descarga de la caché, sin red.
+        monkeypatch.setattr(gl, "_pedir", lambda token, url, cuerpo=None: self.get(token, url.split("?")[0]))
+        monkeypatch.setattr(CacheSharePoint, "_bajar", staticmethod(self.bajar))
+        self.bajadas = []
+
+    def bajar(self, url, destino, avance, cancelado):
+        contenido = self.archivos[url.rsplit("/", 1)[1]][1]
+        self.bajadas.append(url)
+        destino.write_bytes(contenido)
+        avance(len(contenido))
+        return hashlib.sha256(contenido).hexdigest(), quickxor_de_bytes(contenido), len(contenido)
 
     def get(self, token, url):
         if "/me?" in url:
@@ -198,50 +216,34 @@ def _arbol(carpeta):
     return {str(r.relative_to(carpeta)): r.read_bytes() for r in sorted(carpeta.rglob("*")) if r.is_file()}
 
 
-def test_traer_un_bloque_lo_deja_en_la_carpeta_local_y_lo_entrega(monkeypatch, tmp_path):
-    Red(monkeypatch, {"i1": ("obra.dxf", b"contenido")})
+def test_traer_un_bloque_lo_deja_en_la_cache_y_lo_entrega(monkeypatch, tmp_path):
+    """F5, R1b: a la caché de este equipo (por su id), nunca a la carpeta de bloques ni a la carpeta local vieja."""
+    red = Red(monkeypatch, {"i1": ("obra.dxf", b"contenido")})
     (tmp_path / "bloques").mkdir()
     e = _editor(bloque=tmp_path / "bloques")
     ident = e.traer("drv1", "i1", "bloque", lambda ruta: {"ruta": str(ruta)})["descarga"]
     fin = _terminar(e, ident)
-    local = sharepoint_local.carpeta_local("bloque")
-    assert fin["estado"] == "terminada" and fin["resultado"] == {"ruta": str(local / "obra.dxf")}
-    assert fin["reutilizado"] is False
-    assert (local / "obra.dxf").read_bytes() == b"contenido"
-    assert not list(local.glob("*.parcial"))
+    copia = e.cache.en_cache("drv1", "i1")
+    assert fin["estado"] == "terminada" and fin["resultado"] == {"ruta": str(copia)} and fin["reutilizado"] is False
+    assert copia.read_bytes() == b"contenido"
+    assert e.cache.referencia(copia)["archivo"] == "sp:A/obra.dxf"
     assert _arbol(tmp_path / "bloques") == {}  # nada nuevo en la carpeta de bloques (sincronizada)
+    assert not sharepoint_local.carpeta_local("bloque").exists()
+    # La segunda vez, la misma versión: no se baja.
+    fin = _terminar(e, e.traer("drv1", "i1", "bloque", lambda ruta: {})["descarga"])
+    assert fin["reutilizado"] is True and len(red.bajadas) == 1
 
 
-def test_traer_usa_el_dxf_sincronizado_si_hay_uno_solo_igual(monkeypatch, tmp_path):
-    red = Red(monkeypatch, {"i1": ("Obra.dxf", b"contenido")})
-    bajadas = []
-    monkeypatch.setattr(sp, "descargar", lambda *a, **k: bajadas.append(a) or red.descargar(*a, **k))
+def test_traer_no_usa_una_copia_sincronizada_aunque_sea_igual(monkeypatch, tmp_path):
+    """Antes se tomaba la copia de la carpeta sincronizada; desde R1b, nunca (daría una referencia local)."""
+    red = Red(monkeypatch, {"i1": ("obra.dxf", b"contenido")})
     (tmp_path / "bloques" / "VIA").mkdir(parents=True)
-    (tmp_path / "bloques" / "VIA" / "obra.dxf").write_bytes(b"CONTENIDO")  # mismo nombre y tamaño
-    (tmp_path / "bloques" / "sharepoint").mkdir()
-    (tmp_path / "bloques" / "sharepoint" / "obra.dxf").write_bytes(b"contenido")  # copia vieja: no cuenta
+    (tmp_path / "bloques" / "VIA" / "obra.dxf").write_bytes(b"contenido")
     antes = _arbol(tmp_path / "bloques")
     e = _editor(bloque=tmp_path / "bloques")
     fin = _terminar(e, e.traer("drv1", "i1", "bloque", lambda ruta: {"ruta": ruta})["descarga"])
-    assert fin["estado"] == "terminada" and fin["reutilizado"] is True
-    assert fin["resultado"]["ruta"] == tmp_path / "bloques" / "VIA" / "obra.dxf"
-    assert bajadas == [] and not sharepoint_local.carpeta_local("bloque").exists()
+    assert fin["resultado"]["ruta"] == e.cache.en_cache("drv1", "i1") and len(red.bajadas) == 1
     assert _arbol(tmp_path / "bloques") == antes
-
-
-@pytest.mark.parametrize("caso", ["dos iguales", "otro tamaño"])
-def test_traer_descarga_si_no_hay_uno_solo_igual(monkeypatch, tmp_path, caso):
-    Red(monkeypatch, {"i1": ("obra.dxf", b"contenido")})
-    for sub in (["A", "B"] if caso == "dos iguales" else ["A"]):
-        (tmp_path / "bloques" / sub).mkdir(parents=True)
-        (tmp_path / "bloques" / sub / "obra.dxf").write_bytes(b"x" * (9 if caso == "dos iguales" else 5))
-    antes = _arbol(tmp_path / "bloques")
-    e = _editor(bloque=tmp_path / "bloques")
-    fin = _terminar(e, e.traer("drv1", "i1", "bloque", lambda ruta: {"ruta": ruta})["descarga"])
-    local = sharepoint_local.carpeta_local("bloque")
-    assert fin["reutilizado"] is False and fin["resultado"]["ruta"] == local / "obra.dxf"
-    assert (local / "obra.dxf").read_bytes() == b"contenido"
-    assert _arbol(tmp_path / "bloques") == antes  # «no adivinar»: no se toca ninguno de los sincronizados
 
 
 def test_traer_un_plano_no_lo_guarda_en_disco(monkeypatch):
@@ -261,8 +263,8 @@ def test_traer_ortofoto_trae_sus_archivos_de_georreferencia(monkeypatch, tmp_pat
 def test_traer_rechaza_otro_tipo_de_archivo_antes_de_descargar(monkeypatch, tmp_path):
     Red(monkeypatch, {"i1": ("virus.exe", b"x")})
     with pytest.raises(ErrorSharePoint, match="virus.exe"):
-        _editor(bloque=tmp_path).traer("drv1", "i1", "bloque")
-    assert not list(tmp_path.iterdir())
+        (e := _editor(bloque=tmp_path)).traer("drv1", "i1", "bloque")
+    assert not list(tmp_path.iterdir()) and not e.cache.base.exists()
 
 
 def test_traer_informa_el_fallo_de_la_funcion_que_recibe(monkeypatch, tmp_path):
@@ -341,8 +343,8 @@ def test_api_estado_carpeta_y_traer_tabla(servidor, tmp_path):
                            {"drive": "drv1", "item": "i2", "tipo": "tabla"})
     assert estado == 200
     fin = _terminar(servidor.app.sharepoint, datos["descarga"])
-    assert fin["resultado"] == {"archivo": "tabla.xlsx"}  # solo el nombre: sin la ruta local (usuario de Windows)
-    assert (sharepoint_local.carpeta_local("tabla") / "tabla.xlsx").read_bytes() == b"x"
+    assert fin["resultado"] == {"archivo": "sp:A/tabla.xlsx"}  # su ruta en SharePoint: sin la ruta local
+    assert servidor.app.sharepoint.cache.en_cache("drv1", "i2").read_bytes() == b"x"
     assert not (tmp_path / "tablas").exists() and _arbol(tmp_path / "editor") == {"editor.html": b"<!DOCTYPE html>"}
     assert _pedir(servidor, "GET", f"/api/sharepoint/descargas/{datos['descarga']}")[1]["estado"] == "terminada"
 

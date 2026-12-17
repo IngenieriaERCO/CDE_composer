@@ -1,12 +1,16 @@
 """SharePoint para el editor (lado del servidor local): sesión, explorar, traer y guardar.
 
-Bloques y tablas (sharepoint_local.py): si el archivo ya está en la carpeta sincronizada (mismo nombre y
-tamaño, una sola coincidencia), se usa ese y no se baja nada; si no, se baja a la carpeta LOCAL del equipo
-(`%LOCALAPPDATA%/Componedor/sharepoint/bloques` o `/tablas`), nunca a la carpeta de bloques ni a la de
-tablas: si son de OneDrive, la copia se subía a SharePoint y quedaba duplicada. Las ortofotos siguen
-yendo a la subcarpeta `sharepoint` de su carpeta (pendiente). Nunca se pisa un archivo local distinto:
-se guarda con otro nombre («plano (2).dxf»). El navegador solo manda ids de Graph o un enlace pegado;
-las carpetas de destino las decide el servidor.
+Bloques y tablas (F5, R1b): se bajan a la caché de este equipo (cache_sharepoint.py, una copia por id de
+Graph, verificada) y el plano los nombra con `sp:` (su ruta desde la raíz de la biblioteca, más su biblioteca
+y su id): la misma referencia para cualquier usuario. Nunca a la carpeta de bloques ni a la de tablas, ni se
+toma una copia sincronizada con OneDrive. Las ortofotos siguen yendo a la subcarpeta `sharepoint` de su
+carpeta (R4). Nunca se pisa un archivo local distinto: se guarda con otro nombre («plano (2).dxf»).
+
+Dónde abre el explorador (carpetas_sharepoint.py): en la carpeta del último bloque (o de la última tabla) que
+se abrió; la primera vez, en el último sitio visitado. Se anota al terminar de traer un archivo, con las migas
+del explorador si llevan a su carpeta, o con su carpeta si se llegó por la búsqueda o por un enlace.
+
+El navegador solo manda ids de Graph o un enlace pegado; las carpetas de destino las decide el servidor.
 """
 
 import filecmp
@@ -19,8 +23,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from componedor import graph_cliente as g
+from componedor import graph_lectura as gl
 from componedor import graph_sharepoint as sp
-from componedor import sharepoint_local
+from componedor.cache_sharepoint import CacheSharePoint, ErrorCache
+from componedor.carpetas_sharepoint import CarpetasRecientes
+from componedor.carpetas_sharepoint import camino as camino_limpio
 from componedor.graph_configuracion import ConfigGraph
 
 EXTENSIONES = {"plano": (".json",), "bloque": (".dxf",), "tabla": (".xlsx",),
@@ -33,6 +40,7 @@ _PROHIBIDOS = re.compile(r'[<>:"/\\|?*#%\x00-\x1f]')
 _RESERVADOS = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
 _NUMERADO = re.compile(r" \(\d+\)$")
 SIN_CONFIG = "componedor.json no tiene la sección «sharepoint»."
+A_CACHE = ("bloque", "tabla")  # se bajan a la caché y el plano los nombra con «sp:»
 
 
 class ErrorSharePoint(Exception):
@@ -89,9 +97,12 @@ def _error(e: Exception) -> ErrorSharePoint:
 
 class SharePointEditor:
     def __init__(self, config: ConfigGraph | None, carpetas: dict[str, Path | None] | None = None,
-                 token_fn: Callable[[ConfigGraph, bool], str] | None = None):
+                 token_fn: Callable[[ConfigGraph, bool], str] | None = None, cache: CacheSharePoint | None = None,
+                 recientes: CarpetasRecientes | None = None):
         self.config = config
         self.carpetas = dict(carpetas or {})
+        self.cache = cache or CacheSharePoint()
+        self.recientes = recientes or CarpetasRecientes()
         self._token_fn = token_fn
         self._token: tuple[str, float] | None = None
         self._descargas: dict[str, dict] = {}
@@ -172,6 +183,30 @@ class SharePointEditor:
             raise ErrorSharePoint(400, "Falta el enlace.")
         return {"entrada": self._con_token(lambda t: sp.resolver_enlace(t, url)).datos()}
 
+    # --- dónde abre el explorador (carpetas.json de este equipo) -----------------------------------------
+
+    def inicio(self, tipo) -> dict:
+        """{camino}: las migas donde abre el explorador para ese tipo ([] = la lista de sitios)."""
+        self._extensiones(tipo)
+        return {"camino": self.recientes.inicio(tipo)}
+
+    def _recordar(self, tipo, drive: str, padre: str, en_biblioteca: str, pedido) -> None:
+        """Anota la carpeta del archivo que se abrió. Las migas del explorador valen si terminan en esa
+        carpeta; si no (búsqueda, enlace), solo la carpeta. Nunca impide abrir el archivo."""
+        limpio = camino_limpio(pedido)
+        en_raiz = "/" not in en_biblioteca
+        if limpio and not (limpio[-1]["drive"] == drive
+                           and (limpio[-1]["item"] == padre or (en_raiz and limpio[-1]["item"] is None))):
+            limpio = None
+        if limpio is None and drive and padre:
+            texto = en_biblioteca.rsplit("/", 2)[-2] if not en_raiz else "Biblioteca"
+            limpio = [{"clase": "carpeta", "drive": drive, "item": None if en_raiz else padre, "texto": texto}]
+        try:
+            if limpio:
+                self.recientes.recordar(tipo, limpio)
+        except OSError:
+            pass  # solo se pierde dónde abre la próxima vez
+
     @staticmethod
     def _extensiones(tipo) -> tuple[str, ...]:
         if tipo not in EXTENSIONES:
@@ -180,51 +215,75 @@ class SharePointEditor:
 
     # --- traer ---------------------------------------------------------------------------------
 
-    def traer(self, drive, item, tipo, al_terminar: Callable[[Path], dict] | None = None) -> dict:
-        """Empieza a traer un archivo en segundo plano. {"descarga": id}."""
+    def traer(self, drive, item, tipo, al_terminar: Callable[[Path], dict] | None = None, camino=None) -> dict:
+        """Empieza a traer un archivo en segundo plano. {"descarga": id}. `camino`: las migas del explorador."""
         extensiones = self._extensiones(tipo)
+        if tipo in A_CACHE:
+            return self._traer_a_cache(drive, item, tipo, extensiones, al_terminar, camino)
         ficha = self._con_token(lambda t: sp.ficha_descarga(t, drive, item))
         nombre = nombre_seguro(ficha["nombre"], extensiones)
-        carpeta = sincronizado = None
+        carpeta = None
         if tipo == "plano":
             if ficha["tamano"] > TAMANO_MAXIMO_PLANO:
                 raise ErrorSharePoint(413, "El plano es demasiado grande (más de 20 MB).")
         else:
             if self.carpetas.get(tipo) is None:
                 raise ErrorSharePoint(409, f"componedor.json no dice dónde guardar: {tipo}.")
-            if tipo in sharepoint_local.CARPETAS:
-                carpeta = sharepoint_local.carpeta_local(tipo)
-                iguales = sharepoint_local.coincidencias(self.carpetas[tipo], nombre, ficha["tamano"])
-                sincronizado = iguales[0] if len(iguales) == 1 else None  # varias: no se adivina
-            else:
-                carpeta = Path(self.carpetas[tipo]) / SUBCARPETA
+            carpeta = Path(self.carpetas[tipo]) / SUBCARPETA  # la ortofoto (R4 la llevará a la caché)
         with self._candado:
             ident = f"d-{next(self._numeros)}"
             tarea = {"estado": "en_curso", "nombre": nombre, "bytes": 0, "total": ficha["tamano"],
-                     "resultado": None, "error": None, "cancelar": False, "reutilizado": sincronizado is not None}
+                     "resultado": None, "error": None, "cancelar": False, "reutilizado": False}
             self._descargas[ident] = tarea
-        if sincronizado is not None:
-            threading.Thread(target=self._usar, daemon=True, args=(tarea, sincronizado, al_terminar)).start()
-            return {"descarga": ident}
         threading.Thread(target=self._bajar, daemon=True,
-                         args=(tarea, ident, drive, ficha, carpeta, tipo, al_terminar)).start()
+                         args=(tarea, ident, drive, ficha, carpeta, tipo, al_terminar, camino)).start()
         return {"descarga": ident}
 
-    @staticmethod
-    def _usar(tarea, ruta: Path, al_terminar) -> None:
-        """El archivo ya estaba en la carpeta sincronizada: se entrega ese, sin bajar nada."""
+    def _traer_a_cache(self, drive, item, tipo, extensiones, al_terminar, camino) -> dict:
+        """Bloques y tablas: a la caché (por id, verificada; si ya está la misma versión, no se baja)."""
         try:
-            tarea["bytes"] = tarea["total"]
-            tarea["resultado"] = al_terminar(ruta) if al_terminar else {}
+            sp.validar_id(drive, "biblioteca")
+            sp.validar_id(item, "archivo")
+        except g.ErrorGraph as e:
+            raise ErrorSharePoint(400, str(e)) from None
+        ficha = self._con_token(lambda t: gl.ficha(t, drive, item))
+        if ficha.es_carpeta:
+            raise ErrorSharePoint(400, f"«{ficha.nombre}» es una carpeta.")
+        nombre = nombre_seguro(ficha.nombre, extensiones)  # otro tipo: 400 antes de bajar nada
+        with self._candado:
+            ident = f"d-{next(self._numeros)}"
+            tarea = {"estado": "en_curso", "nombre": nombre, "bytes": 0, "total": ficha.bytes,
+                     "resultado": None, "error": None, "cancelar": False, "reutilizado": False}
+            self._descargas[ident] = tarea
+        threading.Thread(target=self._bajar_a_cache, daemon=True,
+                         args=(tarea, ficha, tipo, al_terminar, camino)).start()
+        return {"descarga": ident}
+
+    def _bajar_a_cache(self, tarea: dict, ficha: gl.Ficha, tipo: str, al_terminar, camino) -> None:
+        try:
+            copia = self.cache.traer(
+                ficha, lambda: self._con_token(lambda t: gl.url_descarga(t, ficha.drive, ficha.item)),
+                lambda n: tarea.update(bytes=n), lambda: tarea["cancelar"],
+                ruta_sp=ficha.en_biblioteca or ficha.nombre)
+            if tarea["cancelar"]:
+                tarea["estado"] = "cancelada"
+                return
+            tarea["reutilizado"] = not copia.bajada
+            tarea["bytes"] = tarea["total"] or tarea["bytes"]
+            tarea["resultado"] = al_terminar(copia.ruta) if al_terminar else {}
+            self._recordar(tipo, ficha.drive, ficha.padre, ficha.en_biblioteca, camino)
             tarea["estado"] = "terminada"
+        except ErrorCache as e:
+            tarea["estado"] = "cancelada" if tarea["cancelar"] else "fallida"
+            tarea["error"] = str(e)
         except Exception as e:  # noqa: BLE001 - se informa al editor, no tumba el servidor
             tarea["error"] = getattr(e, "mensaje", None) or str(e)
             tarea["estado"] = "fallida"
 
-    def _bajar(self, tarea, ident, drive, ficha, carpeta, tipo, al_terminar) -> None:
+    def _bajar(self, tarea, ident, drive, ficha, carpeta, tipo, al_terminar, camino=None) -> None:
         try:
             if tipo == "plano":
-                self._bajar_plano(tarea, ficha)
+                self._bajar_plano(tarea, ficha, camino)
                 return
             carpeta.mkdir(parents=True, exist_ok=True)
             parcial = carpeta / f".{ident}-{time.time_ns()}.parcial"
@@ -238,12 +297,20 @@ class SharePointEditor:
             if tipo == "ortofoto":
                 self._complementos(drive, ficha, ruta)
             tarea["resultado"] = al_terminar(ruta) if al_terminar else {}
+            self._recordar_sitio(tipo, camino)
             tarea["estado"] = "terminada"
         except Exception as e:  # noqa: BLE001 - se informa al editor, no tumba el servidor
             tarea["error"] = getattr(e, "mensaje", None) or str(e)
             tarea["estado"] = "fallida"
 
-    def _bajar_plano(self, tarea: dict, ficha: dict) -> None:
+    def _recordar_sitio(self, tipo, camino) -> None:
+        """Plano u ortofoto: solo el último sitio visitado (sus carpetas no se recuerdan)."""
+        try:
+            self.recientes.recordar(tipo, camino)
+        except OSError:
+            pass
+
+    def _bajar_plano(self, tarea: dict, ficha: dict, camino=None) -> None:
         """El plano no se guarda en disco: se entrega su texto al editor, como al abrir uno local."""
         with tempfile.TemporaryDirectory() as temporal:
             parcial = Path(temporal) / "plano.json"
@@ -252,6 +319,7 @@ class SharePointEditor:
                 return
             texto = parcial.read_text(encoding="utf-8-sig")
         tarea["resultado"] = {"nombre": tarea["nombre"], "texto": texto}
+        self._recordar_sitio("plano", camino)
         tarea["estado"] = "terminada"
 
     @staticmethod

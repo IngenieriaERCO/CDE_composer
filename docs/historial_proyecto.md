@@ -4189,3 +4189,27 @@ escribe nada en SharePoint.
   repite la dirección: `ENLACE_ESPERADO` dice solo la forma esperada. `url_descarga` ya no usa `$select` y `listar`
   salta lo que no tiene la faceta «file» (accesos directos: tamaño 0, eran «los más pequeños»). El diagnóstico dice
   si falló al abrir el enlace o en qué archivo. El Graph falso resuelve sitio, bibliotecas y `root:/…`.
+
+## F5 con SharePoint por Graph — R1b, entrega 1 (2026-12-17)
+
+Cambios de Alan: carpetas no fijas; el plano debe poder vivir en SharePoint y abrirlo otro usuario: referencias
+`sp:` iguales para todos. Decisiones: nunca exportar en silencio de la versión actual; un archivo reemplazado (otro
+id, misma ruta) siempre se pregunta; dos commits. Ajuste de Luis antes de la prueba a mano: sin «proyecto» en la
+interfaz (se quitaron el panel «Proyecto de SharePoint», «Usar carpeta local», la sugerencia `sharepoint.carpetas`
+y el aviso al abrir de «Este equipo»; el aviso irá al guardar, R1b-5). Lo quitado está en
+`_para_borrar/r1b_proyecto_2026-12-17/`.
+
+- `carpetas_sharepoint.py`: `CarpetasRecientes` (`inicio`, `recordar`), `camino`, `nivel`; `carpetas.json` con la
+  última carpeta de bloques y de tablas (las migas del explorador) y el último sitio.
+- `graph_lectura.Ficha`: `en_biblioteca` (de `parentReference.path`) y `padre` (`parentReference.id`).
+- `cache_sharepoint.py`: `_bajar_con_reintentos` (`REINTENTOS_DESCARGA = 3`, nueva dirección en cada intento,
+  `gl.dormir(2**n)`), `_Cortada`, `buscar_sp`, `referencia`.
+- `plano_sharepoint.py`: `drive` por referencia (si falta, el de `sharepoint`), mensajes de ruta desde la raíz de
+  la biblioteca. `editor_proyecto.js`: con algún `sp:` escribe la versión 12 aunque no haya sección `sharepoint`.
+- `sharepoint_editor.py`: `inicio`; `traer(…, camino)` anota la carpeta antes de dar la descarga por terminada;
+  bloques y tablas a la caché; se quitó la reutilización de copias sincronizadas. `servidor.py`: ruta `inicio`.
+- Editor: `editor_panel_abrir.js` (`prepararInicio`, manda las migas al traer), `editor_sharepoint.js`
+  (`nivelLimpio`, `caminoDe`, `pilaDesde`), `editor_bloques.js`/`editor_tablas.js`/`editor_ui.js` copian `drive`,
+  `item`, `quickxor`, `modificado`.
+- Pruebas: `test_carpetas_sharepoint.py` y ajustes; Graph falso con `/me`, sitio, bibliotecas, `root:/…`,
+  `parentReference` y accesos directos.

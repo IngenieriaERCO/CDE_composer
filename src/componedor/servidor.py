@@ -86,7 +86,7 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/
               "/api/componer", "/api/componer/nombre",
               *(f"/api/sharepoint/{a}" for a in ("entrar", "salir", "sitios", "bibliotecas",
                                                   "carpeta", "buscar", "enlace", "traer",
-                                                  "guardar")))
+                                                  "guardar", "inicio")))
 
 
 def limite_cuerpo(ruta: str) -> int:
@@ -414,7 +414,7 @@ def _manejador(servidor: ServidorEditor):
             accion = ruta.removeprefix("/api/sharepoint/")
             v = cuerpo.get
             if accion == "traer":
-                return app.traer_de_sharepoint(v("drive"), v("item"), v("tipo"), v("estilo"))
+                return app.traer_de_sharepoint(v("drive"), v("item"), v("tipo"), v("estilo"), v("camino"))
             return {
                 "estado": sharepoint.estado,
                 "entrar": sharepoint.entrar,
@@ -426,6 +426,8 @@ def _manejador(servidor: ServidorEditor):
                 "enlace": lambda: sharepoint.enlace(v("url")),
                 "guardar": lambda: sharepoint.guardar(v("drive"), v("carpeta"), v("nombre"),
                                                       v("texto"), v("reemplazar")),
+                # Dónde abre el explorador: la última carpeta de ese tipo (F5, R1b).
+                "inicio": lambda: sharepoint.inicio(v("tipo")),
             }[accion]()
 
         def _pagina(self) -> None:

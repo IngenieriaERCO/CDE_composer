@@ -181,7 +181,8 @@
    * El objeto plano.json versión 8 del proyecto. `hojas`: [{nombre, colocaciones, extra, cuadricula}] con el
    * `extra` de EditorLogica.objetoPlano de cada hoja (rosa, rotulo, original, copiado); `comun`:
    * {ortofoto, sharepoint}. Los DXF reciben el mismo id en todas las hojas (mismo sha256 = mismo DXF). Con algún
-   * archivo «sp:» (de SharePoint) es la versión 12 y lleva "sharepoint"; sin ninguno, se escribe como antes.
+   * archivo «sp:» (de SharePoint) es la versión 12, con "sharepoint" solo si el plano la traía (las referencias
+   * «sp:» se bastan solas); sin ninguno, se escribe como antes.
    */
   function objetoProyecto(hojas, datos, comun) {
     comun = comun || {};
@@ -231,11 +232,13 @@
     if (hojasSalida.some((h) => (h.zonas || []).some((z) => z.ventana !== undefined))) salida.version = VERSION_BORRADOR_GIRADO;
     const conSp = (salida.dxf || []).some((d) => esSp(d.archivo)) ||
       hojasSalida.some((h) => (h.tablas || []).some((t) => esSp(t.archivo)));
-    if (conSp && esObjeto(comun.sharepoint)) {
+    if (conSp) {
       const ordenada = {};
       for (const [k, v] of Object.entries(salida)) {
         ordenada[k] = v;
-        if (k === (salida.plantilla !== undefined ? "plantilla" : "formato")) ordenada.sharepoint = clonar(comun.sharepoint);
+        if (esObjeto(comun.sharepoint) && k === (salida.plantilla !== undefined ? "plantilla" : "formato")) {
+          ordenada.sharepoint = clonar(comun.sharepoint);
+        }
       }
       ordenada.version = VERSION_SHAREPOINT;
       return ordenada;
