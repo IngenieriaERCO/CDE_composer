@@ -83,5 +83,154 @@
     return niveles.some((n) => !n) ? [] : niveles;
   }
 
-  return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje, nivelLimpio, caminoDe, pilaDesde };
+  // ---------------------------------------------------------------------------------------
+  // Abrir un plano versión 12 en cualquier equipo (F5, R1b-3 a R1b-5): sus «sp:» a la caché, los que cambiaron
+  // o se reemplazaron, y el aviso de referencias locales al guardar. Todo sobre el objeto plano.json.
+  // ---------------------------------------------------------------------------------------
+
+  const esSp = (a) => typeof a === "string" && a.startsWith("sp:");
+  const nombreDe = (archivo) => String(archivo).replace(/^sp:/, "").split(/[\\/]/).pop();
+  const CLAVES_VERSION = ["quickxor", "modificado"];
+
+  /** Las tablas de un plano: las de cada hoja (versión 8 o más) o las de la hoja sola (versiones viejas). */
+  function tablasDe(plano) {
+    if (!plano) return [];
+    if (Array.isArray(plano.hojas)) return [].concat(...plano.hojas.map((h) => (h && Array.isArray(h.tablas) ? h.tablas : [])));
+    return Array.isArray(plano.tablas) ? plano.tablas : [];
+  }
+
+  /** Lo que se manda a «preparar»: una referencia por archivo «sp:» (bloques de la lista "dxf" y tablas). */
+  function referenciasSp(plano) {
+    const porDefecto = plano && plano.sharepoint && esTexto(plano.sharepoint.drive) ? plano.sharepoint.drive : null;
+    const salida = [];
+    const vistos = new Set();
+    const agregar = (tipo, e) => {
+      if (!e || !esSp(e.archivo) || !esTexto(e.item)) return;
+      const drive = esTexto(e.drive) ? e.drive : porDefecto;
+      if (!drive) return;
+      const clave = tipo + "|" + drive + "|" + e.item;
+      if (vistos.has(clave)) return;
+      vistos.add(clave);
+      const r = { tipo, archivo: e.archivo, drive, item: e.item };
+      for (const k of CLAVES_VERSION.concat(["sha256"])) if (esTexto(e[k])) r[k] = e[k];
+      if (typeof e.bytes === "number") r.bytes = e.bytes;
+      salida.push(r);
+    };
+    ((plano && plano.dxf) || []).forEach((d) => agregar("bloque", d));
+    tablasDe(plano).forEach((t) => agregar("tabla", t));
+    return salida;
+  }
+
+  /** Los bloques y tablas con ruta de este equipo (no «sp:»): [{tipo: "Bloque" | "Tabla", nombre}], sin repetir. */
+  function referenciasLocales(plano) {
+    const salida = [];
+    const vistos = new Set();
+    const agregar = (tipo, archivo) => {
+      if (!esTexto(archivo) || esSp(archivo) || vistos.has(tipo + "|" + archivo)) return;
+      vistos.add(tipo + "|" + archivo);
+      salida.push({ tipo, nombre: nombreDe(archivo) });
+    };
+    ((plano && plano.dxf) || []).forEach((d) => d && agregar("Bloque", d.archivo));
+    tablasDe(plano).forEach((t) => t && agregar("Tabla", t.archivo));
+    return salida;
+  }
+
+  const AVISO_LOCALES = "Este plano tiene referencias locales: no podrá abrirse desde SharePoint ni por otros usuarios.";
+
+  /** «Bloque: VIA.dxf» (para la lista del aviso). */
+  const textoLocal = (r) => r.tipo + ": " + r.nombre;
+
+  /** ¿Hay que dejar la copia del plano de antes? Se abrió en la versión 11 o anterior y se guarda en la 12. */
+  function necesitaCopiaV12(original, plano) {
+    return !!(original && typeof original.texto === "string" && typeof original.version === "number" &&
+      original.version < 12 && !original.copiado && plano && plano.version === 12);
+  }
+
+  /** La línea que dice dónde quedó la copia (sin la ruta del equipo: con %LOCALAPPDATA%). */
+  const textoCopiaV12 = (archivo, version) => "Copia del plano de antes (versión " + version + ") en " +
+    "%LOCALAPPDATA%\\Componedor\\copias\\" + archivo + ".";
+
+  /** Lo que dice el editor al terminar «preparar»: {lineas (avisos), reemplazados, movidos, bajados, faltan}. */
+  function resumenPreparar(resultado) {
+    const archivos = (resultado && resultado.archivos) || [];
+    const lineas = [];
+    if (resultado && resultado.sin_conexion) {
+      lineas.push("SharePoint: " + resultado.sin_conexion + ". Se usa lo que ya está en este equipo.");
+    }
+    for (const a of archivos) {
+      if (["falta", "no_existe", "error", "cambiado"].includes(a.estado) && a.mensaje) lineas.push(a.mensaje);
+    }
+    return {
+      lineas,
+      reemplazados: archivos.filter((a) => a.estado === "reemplazado" && a.actual),
+      movidos: archivos.filter((a) => a.estado === "igual" && a.actual && esSp(a.actual.archivo) && a.actual.archivo !== a.archivo),
+      bajados: archivos.filter((a) => a.bajado).length,
+      faltan: archivos.filter((a) => a.estado === "falta").length,
+    };
+  }
+
+  /** Cambia en el plano (objeto) la referencia {tipo, drive, item} por `actual` ({archivo, item, quickxor,
+   *  modificado, bytes}; para un bloque, también `sha256` si se sabe). Devuelve cuántas entradas cambió. */
+  function cambiarReferencia(plano, ref, actual) {
+    const porDefecto = plano && plano.sharepoint && plano.sharepoint.drive;
+    const lista = ref.tipo === "bloque" ? ((plano && plano.dxf) || []) : tablasDe(plano);
+    let n = 0;
+    for (const e of lista) {
+      if (!e || !esSp(e.archivo) || e.item !== ref.item || (esTexto(e.drive) ? e.drive : porDefecto) !== ref.drive) continue;
+      if (esSp(actual.archivo)) e.archivo = actual.archivo;
+      if (esTexto(actual.item)) e.item = actual.item;
+      for (const k of CLAVES_VERSION) {
+        if (esTexto(actual[k])) e[k] = actual[k];
+        else delete e[k];
+      }
+      if (typeof actual.bytes === "number") e.bytes = actual.bytes;
+      if (ref.tipo === "bloque" && esTexto(actual.sha256)) e.sha256 = actual.sha256;
+      if (ref.tipo === "tabla") delete e.sha256; // la tabla nueva: su huella la pone el servidor al abrirla
+      n++;
+    }
+    return n;
+  }
+
+  /** Las entradas "dxf" del plano que usan los bloques y zonas SIN exportar (de todas las hojas). */
+  function dxfPendientes(plano) {
+    const ids = new Set();
+    const hojas = plano && Array.isArray(plano.hojas) ? plano.hojas : (plano ? [plano] : []);
+    for (const h of hojas) {
+      if (!h) continue;
+      const exportados = new Set();
+      for (const d of h.detalles || []) {
+        if (!d) continue;
+        if (typeof d.manifiesto === "string") exportados.add(d.id);
+        else if (d.origen && esTexto(d.origen.dxf)) ids.add(d.origen.dxf);
+      }
+      for (const z of h.zonas || []) if (z && esTexto(z.dxf) && !exportados.has(z.nombre)) ids.add(z.dxf);
+    }
+    return ((plano && plano.dxf) || []).filter((d) => d && ids.has(d.id)).map((d) => {
+      const drive = esTexto(d.drive) ? d.drive : plano.sharepoint && plano.sharepoint.drive;
+      return Object.assign({}, d, drive ? { drive } : {});
+    });
+  }
+
+  /** Decisión B: los DXF de bloques SIN exportar cuyo archivo cambió en SharePoint y de los que este equipo solo
+   *  tiene la versión actual. `pendientes`: las entradas "dxf" que usan los bloques sin exportar;
+   *  `cambiados`: los resultados de «preparar» (estado «cambiado»). [{ref, actual, nombre}] */
+  function soloVersionActual(pendientes, cambiados) {
+    const salida = [];
+    for (const d of pendientes || []) {
+      const c = (cambiados || []).find((a) => a.tipo === "bloque" && a.item === d.item && a.drive === d.drive &&
+        a.estado === "cambiado" && a.version_en_cache === "actual");
+      if (c && !salida.some((s) => s.ref.item === c.item && s.ref.drive === c.drive)) {
+        salida.push({ ref: { tipo: "bloque", drive: c.drive, item: c.item }, actual: c.actual, nombre: nombreDe(d.archivo) });
+      }
+    }
+    return salida;
+  }
+
+  /** El aviso que queda en el registro de la composición (decisión B). */
+  const avisoVersionActual = (nombre) => "«" + nombre + "»: se usó la versión actual de SharePoint (el PDF salió " +
+    "con el DXF nuevo, no con el que tenía el plano).";
+
+  return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje, nivelLimpio, caminoDe, pilaDesde,
+    referenciasSp, referenciasLocales, AVISO_LOCALES, textoLocal, necesitaCopiaV12, textoCopiaV12, resumenPreparar,
+    cambiarReferencia, dxfPendientes, soloVersionActual, avisoVersionActual };
 });

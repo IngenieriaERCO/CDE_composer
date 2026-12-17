@@ -424,6 +424,22 @@
       if (nombre === null) return;
       x.ultimoNombre = nombre;
     }
+    // Decisión B (F5): un DXF de SharePoint que cambió y del que solo está la versión actual no se exporta en
+    // silencio. Va ANTES de «DXF cambió» (después ya no aparece como cambiado).
+    const PP = window.EditorPanelPreparar;
+    if (PP) {
+      x.preguntando = true;
+      let b;
+      try {
+        b = await PP.confirmarVersionActual();
+      } catch (err) {
+        b = { seguir: false };
+        ui.mensaje("No se pudo usar la versión actual del DXF: " + err.message, "error");
+      } finally {
+        x.preguntando = false;
+      }
+      if (!b.seguir) return;
+    }
     let cambiados = [];
     if (RV() && RV().revisar && R()) {
       try {
@@ -448,7 +464,7 @@
     }
     let r;
     try {
-      r = await cliente.componer(C.cuerpo(UI().textoPlano(), nombre, null));
+      r = await cliente.componer(C.cuerpo(UI().textoPlano(), nombre, null, PP ? PP.avisos() : []));
     } catch (err) {
       mostrar("No se empezó a componer", [nodo("div", { class: "dato error" }, err.message),
         botones([["Cerrar", cerrar, { id: "btn-cerrar-componer" }]])], "fallida");

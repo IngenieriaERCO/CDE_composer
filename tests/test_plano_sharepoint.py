@@ -15,8 +15,9 @@ from conftest import (
 )
 from test_tablas import cuadro, libro, requiere_narrow
 
-from componedor.cache_sharepoint import CacheSharePoint
+from componedor.cache_sharepoint import CacheSharePoint, carpeta_cache
 from componedor.componer import componer_plano
+from componedor.componer_proyecto import componer_archivo_proyecto
 from componedor.plano import PlanoInvalido, leer_plano, plano_desde_datos
 from componedor.plano_proyecto import ProyectoInvalido, es_proyecto, leer_proyecto
 from componedor.plano_sharepoint import es_sp, nombre_sp, ruta_sp
@@ -157,6 +158,31 @@ def test_componer_con_una_tabla_de_sharepoint_desde_la_cache(obra, cache):
     componer_plano(plano, obra / "salida.pdf")
     with pymupdf.open(obra / "salida.pdf") as doc:
         assert "CUADRO DE PRUEBA" in doc[0].get_text()
+
+
+@requiere_narrow
+def test_componer_bat_lee_la_tabla_de_la_cache_de_este_equipo(obra):
+    """Componer.bat (componer_archivo_proyecto, sin pasar caché): usa la de este equipo."""
+    destino = CacheSharePoint().carpeta(SP["drive"], "01ITEMTABLA") / "cantidades.xlsx"
+    destino.parent.mkdir(parents=True)
+    libro(destino, cuadro)
+    tabla = {"id": "T1", "archivo": "sp:02_Tablas/cantidades.xlsx", "item": "01ITEMTABLA", "quickxor": QX,
+             "bytes": destino.stat().st_size, "centro_mm": [450, 150], "ancho_mm": 150}
+    componer_archivo_proyecto(_proyecto(obra, tablas=[tabla], sharepoint=SP), obra / "salida.pdf")
+    with pymupdf.open(obra / "salida.pdf") as doc:
+        assert "CUADRO DE PRUEBA" in doc[0].get_text()
+
+
+def test_componer_sin_la_tabla_en_este_equipo_lo_dice_sin_rutas_del_equipo(obra):
+    """La tabla «sp:» no está en la caché (otro equipo, sin conexión): mensaje claro, sin la ruta de la caché."""
+    tabla = {"id": "T1", "archivo": "sp:02_Tablas/cantidades.xlsx", "item": "01ITEMTABLA", "quickxor": QX,
+             "bytes": 10, "centro_mm": [450, 150], "ancho_mm": 150}
+    (hoja,) = leer_proyecto(_proyecto(obra, tablas=[tabla], sharepoint=SP)).hojas
+    assert hoja.problemas == []  # el plano se lee; lo que falta lo dice al componer
+    with pytest.raises(Exception) as e:
+        componer_plano(hoja.plano, obra / "salida.pdf")
+    assert "«cantidades.xlsx» no está en este equipo: conéctese a SharePoint una vez para bajarlo" in str(e.value)
+    assert str(carpeta_cache()) not in str(e.value) and "AppData" not in str(e.value)
 
 
 # --- versión más nueva --------------------------------------------------------------------------

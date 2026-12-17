@@ -4,7 +4,8 @@ por su ruta («root:/…»), la ficha de un archivo (con su dirección de descar
 páginas, `$batch` y la descarga (que NO debe llevar el token).
 
 Fallos a pedido: `fallos[item] = [429, 503, ...]` (uno por pedido, con Retry-After: 0), `cortar[item] = n`
-(la descarga se corta tras n bytes) y `cambiar(item, contenido)` (otra versión: cambian cTag y eTag).
+(la descarga se corta tras n bytes), `cambiar(item, contenido)` (otra versión: cambian cTag y eTag), `quitar(item)`
+y `resubir(item, nuevo_id, contenido)` (otro id en la misma ruta).
 
 El http:// solo existe aquí: las pruebas lo habilitan reemplazando `_segura` del código (`habilitar`).
 """
@@ -72,6 +73,18 @@ class GraphFalso:
     def cambiar(self, ident: str, contenido: bytes) -> None:
         it = self.items[ident]
         it.contenido, it.version = contenido, it.version + 1
+
+    def quitar(self, ident: str) -> None:
+        """Se borra en SharePoint: su id deja de existir."""
+        it = self.items.pop(ident)
+        if it.padre:
+            self.items[it.padre].hijos.remove(ident)
+
+    def resubir(self, viejo: str, nuevo: str, contenido: bytes) -> str:
+        """Se borra y se sube otra vez con el mismo nombre en la misma carpeta: otro id, la misma ruta."""
+        it = self.items[viejo]
+        self.quitar(viejo)
+        return self.agregar_archivo(nuevo, it.nombre, it.padre, contenido)
 
     def ruta_padre(self, it: ItemFalso) -> str:
         """Como Graph: «/drives/<id>/root:/Carpeta/Sub» (codificada); la carpeta del proyecto está en la raíz."""

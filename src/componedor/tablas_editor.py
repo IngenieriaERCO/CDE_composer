@@ -8,7 +8,8 @@ previa. Solo lee; nunca escribe en la carpeta de tablas.
   dibujo que `componer`). El editor manda la ruta del plano; aquí se exige que caiga DENTRO de la
   carpeta de tablas o de la carpeta local de SharePoint de este equipo (nunca se lee otra cosa).
 - Una tabla de SharePoint (F5, R1b) está en la caché de este equipo y el plano la nombra con
-  «sp:<ruta en la biblioteca>» (más su biblioteca y su id, `sp` en la ficha): se busca en la caché.
+  «sp:<ruta en la biblioteca>» (más su biblioteca y su id, `sp` en la ficha): se busca en la caché. Si no está:
+  «no está en este equipo: conéctese a SharePoint una vez para bajarlo» (cache_sharepoint.no_esta).
 - Antes de R1b, una tabla bajada de SharePoint se guardaba en el plano SOLO con su nombre («tabla.xlsx», sin la ruta
   local, que lleva el usuario de Windows). Se busca: junto al editor; si no, por nombre + SHA-256 en
   la carpeta de tablas y luego en la carpeta local (sharepoint_local.py). Si no está: «no está en
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from componedor import sharepoint_local
 from componedor.aplicacion_editor import ErrorAplicacion
-from componedor.cache_sharepoint import CacheSharePoint
+from componedor.cache_sharepoint import CacheSharePoint, no_esta
 from componedor.configuracion import ConfigTablas
 from componedor.plano_sharepoint import es_sp, ruta_sp
 from componedor.tablas_excel import TablaInvalida, leer_tabla
@@ -99,8 +100,7 @@ class TablasEditor:
             raise ErrorAplicacion(400, f"«{archivo_plano}» no es un Excel de SharePoint.")
         hallada = self.cache.buscar_sp(ruta)
         if hallada is None:
-            raise ErrorAplicacion(404, f"«{ruta.rsplit('/', 1)[-1]}» no está en este equipo: ábrala de nuevo desde "
-                                       "SharePoint.")
+            raise ErrorAplicacion(404, no_esta(ruta.rsplit("/", 1)[-1]) + ".")
         return hallada
 
     def abrir(self, archivo_plano, hoja=None, rango=None, sha256=None) -> dict:

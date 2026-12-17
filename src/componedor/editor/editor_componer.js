@@ -67,8 +67,11 @@
     return base.replace(/\.hojas\.json$/i, "").replace(/\.json$/i, "");
   }
 
-  function cuerpo(texto, nombre, hoja) {
-    return { plano: texto, nombre: nombre || "", hoja: hoja === undefined ? null : hoja };
+  /** `avisos`: textos del editor que van también al registro de la composición (decisión B de R1b). */
+  function cuerpo(texto, nombre, hoja, avisos) {
+    const c = { plano: texto, nombre: nombre || "", hoja: hoja === undefined ? null : hoja };
+    if (Array.isArray(avisos) && avisos.length) c.avisos = avisos.slice();
+    return c;
   }
 
   function etapa(foto) {

@@ -148,6 +148,8 @@ from componedor.trabajador import (
     resolver_comando,
 )
 from componedor.ventana_detalle import envolvente_cad, leer_ventana
+from componedor.graph_cliente import ErrorGraph
+from componedor.graph_sharepoint import validar_id
 from componedor.sharepoint_editor import SharePointEditor
 
 ESPERA_PREPARADA_S = 60.0  # por la vista preparada de un bloque (son archivos pequeños)
@@ -259,7 +261,8 @@ class AplicacionEditor:
         self.revisor_dxf = RevisorDxf(self.ruta_html.parent,
                                       self.biblioteca.carpeta if self.biblioteca else None,
                                       self.biblioteca.nombre_carpeta if self.biblioteca else None,
-                                      carpeta_local=local)
+                                      carpeta_local=local, cache=self.sharepoint.cache,
+                                      fichas_sp=self.sharepoint.fichas_para_revisar)
         self.modelspace = modelspace
         self.firmas = Path(firmas) if firmas else None  # una carpeta por persona (Fase 14)
         self._bloques: dict[str, dict] = {}  # sha256 → su registro (`_al_abrir_bloque`)
@@ -525,10 +528,13 @@ class AplicacionEditor:
             raise ErrorAplicacion(400, "El plano del editor debe ser un objeto JSON.")
         return {"dxf": self.revisor_dxf.revisar(datos)}
 
-    def abrir_bloque(self, sha256, estilo=None) -> dict:
+    def abrir_bloque(self, sha256, estilo=None, actual=None) -> dict:
         """Abre un bloque de un plano guardado, por su SHA-256. {"tarea"}; 404 si ningún archivo
-        de la carpeta lo tiene."""
+        de la carpeta lo tiene. `actual` = {"drive", "item"} (F5, R1b, decisión B): el usuario eligió «Usar la
+        versión actual» de un DXF de SharePoint que cambió: se abre la copia de la caché, sea cual sea su SHA."""
         biblioteca = self._exigir_biblioteca()
+        if actual is not None:
+            return {"tarea": self._abrir_bloque(self._version_actual(biblioteca, actual), self._preparar(estilo))}
         if not isinstance(sha256, str) or not sha256:
             raise ErrorAplicacion(400, "Falta «sha256».")
         preparar = self._preparar(estilo)
@@ -537,6 +543,20 @@ class AplicacionEditor:
             raise ErrorAplicacion(404, "El DXF de este bloque ya no está en la carpeta de bloques, "
                                        "o cambió desde que se agregó: quítelo y agréguelo otra vez.")
         return {"tarea": self._abrir_bloque(ruta, preparar)}
+
+    def _version_actual(self, biblioteca: BibliotecaBloques, actual) -> Path:
+        """La copia de la caché de un DXF de SharePoint (por su biblioteca y su id)."""
+        if not isinstance(actual, dict) or set(actual) != {"drive", "item"}:
+            raise ErrorAplicacion(400, "«actual» debe ser {\"drive\", \"item\"} (ids de Microsoft Graph).")
+        try:
+            validar_id(actual["drive"], "biblioteca")
+            validar_id(actual["item"], "archivo")
+        except ErrorGraph as e:
+            raise ErrorAplicacion(400, str(e)) from None
+        ruta = self.sharepoint.cache.en_cache(actual["drive"], actual["item"])
+        if ruta is None:
+            raise ErrorAplicacion(404, "Ese DXF no está en este equipo: conéctese a SharePoint una vez para bajarlo.")
+        return biblioteca.validar(ruta)
 
     def _exigir_biblioteca(self) -> BibliotecaBloques:
         motivo = self.motivo_sin_exportador()

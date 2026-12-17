@@ -92,7 +92,9 @@
       abrirTabla: (archivo, hoja, rango, sha256) => pedir("POST", "/api/tablas/abrir", { archivo, hoja: hoja || null, rango: rango || null, sha256: sha256 || null }),
       // «Agregar bloque»: lo elige el cuadro nativo; al abrir un plano, por su SHA-256.
       elegirBloque: (estilo) => pedir("POST", "/api/bloque/elegir", estilo ? { estilo } : {}),
-      abrirBloque: (sha256, estilo) => pedir("POST", "/api/bloque/abrir", estilo ? { sha256, estilo } : { sha256 }),
+      // `actual` ({drive, item}): la versión actual de un DXF de SharePoint, de la caché (decisión B, F5).
+      abrirBloque: (sha256, estilo, actual) => pedir("POST", "/api/bloque/abrir", Object.assign(
+        sha256 ? { sha256 } : {}, estilo ? { estilo } : {}, actual ? { actual } : {})),
       // Zonas del Model Space (Fase 10d): solo números y nombres de capa; nunca rutas.
       previaZona: (cuerpo) => pedir("POST", "/api/previa/zona", cuerpo),
       exportarZona: (cuerpo) => pedir("POST", "/api/exportar/zona", cuerpo),
@@ -143,6 +145,8 @@
       revisarNombrePdf: (nombre) => pedir("POST", "/api/componer/nombre", { nombre }),
       // F2 etapa 2: ¿cambió el DXF de algún detalle desde que se exportó? (solo lee)
       revisarDxf: (plano) => pedir("POST", "/api/dxf/revisar", { plano }),
+      // La copia del plano original antes de pasarlo a la versión 12 (F5): {archivo} (solo el nombre).
+      copiaV12: (nombre, texto) => pedir("POST", "/api/plano/copia_v12", { nombre, texto }),
     };
   }
 

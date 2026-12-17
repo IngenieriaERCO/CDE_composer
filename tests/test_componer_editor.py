@@ -192,6 +192,19 @@ def test_compone_el_proyecto_entero_en_resultados_con_avisos_por_hoja(obra):
     assert c.abrir(foto["id"], "pdf") == {"ok": True}
 
 
+def test_los_avisos_del_editor_van_al_registro_de_la_composicion(obra):
+    """Decisión B (F5, R1b): «se usó la versión actual de X» queda también en el registro, primero y sin hoja."""
+    c = composicion(obra)
+    aviso = "VIA.dxf: se usó la versión actual de SharePoint (el PDF salió con el DXF nuevo)."
+    foto = esperar(c, c.componer(texto(), "Obra", None, [aviso])["tarea"]["id"])
+    assert foto["estado"] == "terminada", foto["error"]
+    assert foto["resultado"]["avisos"][0] == {"hoja": None, "nombre_hoja": None, "texto": aviso}
+    for malo in ("x", [1], [""], ["a"] * 51, ["a" * 501]):
+        with pytest.raises(ErrorAplicacion) as e:
+            c.componer(texto(), "Obra", None, malo)
+        assert e.value.estado_http == 400
+
+
 def test_la_segunda_vez_no_pisa_y_sin_nombre_usa_la_fecha(obra):
     c = composicion(obra)
     primero = esperar(c, c.componer(texto(), "Obra")["tarea"]["id"])

@@ -55,6 +55,9 @@
     // guardarlo idéntico si no se cambia nada.
     rotulo: R.crearModelo(null, DEFINICION_ROTULO),
     original: null,
+    // El plano tal como se abrió ({texto, version, copiado}; F5): si se guarda en la versión 12 un plano de una
+    // versión anterior, el servidor deja antes una copia del original (copias_plano.py).
+    planoAbierto: null,
     // Ortofoto del plano (versión 4): {archivo, bytes, crs, crs_dibujo, opacidad} o null. Se
     // conserva aunque el editor esté sin servidor (se guarda igual).
     ortofoto: null,
@@ -3272,9 +3275,52 @@
     setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
   }
 
+  /** Antes de guardar (F5): avisa las referencias locales (Guardar igual / Cancelar) y, si un plano de una versión
+   *  anterior pasa a la 12, pide al servidor la copia del original. {seguir, linea}: `linea`, el aviso de la copia. */
+  async function antesDeGuardar(texto, nombre) {
+    const SP = window.EditorSharePoint;
+    let objeto;
+    try {
+      objeto = JSON.parse(texto);
+    } catch (err) {
+      return { seguir: true, linea: "" };
+    }
+    if (!SP) return { seguir: true, linea: "" };
+    const locales = SP.referenciasLocales(objeto);
+    if (locales.length && window.EditorDialogo) {
+      const seguir = await window.EditorDialogo.preguntar({ id: "dialogo-locales", titulo: "Referencias locales",
+        texto: SP.AVISO_LOCALES, lista: locales.map(SP.textoLocal),
+        botones: [{ texto: "Guardar igual", valor: true, principal: true, id: "btn-guardar-igual" },
+          { texto: "Cancelar", valor: false, id: "btn-cancelar-locales" }] });
+      if (!seguir) return { seguir: false, linea: "" };
+    }
+    const abierto = estado.planoAbierto;
+    if (!abierto || abierto.copiado || !SP.necesitaCopiaV12(abierto, objeto) || !window.EditorServidor) {
+      return { seguir: true, linea: "" };
+    }
+    const conexion = window.EditorServidor.detectar(window.location);
+    if (!conexion) return { seguir: true, linea: "" };
+    try {
+      const r = await window.EditorServidor.crearCliente(conexion, window.fetch.bind(window))
+        .copiaV12(estado.archivo || nombre, abierto.texto);
+      abierto.copiado = true;
+      return { seguir: true, linea: SP.textoCopiaV12(r.archivo, abierto.version) };
+    } catch (err) {
+      const seguir = window.EditorDialogo ? await window.EditorDialogo.preguntar({ id: "dialogo-copia-v12",
+        titulo: "No se pudo guardar la copia del original",
+        texto: "No se pudo guardar la copia del plano original antes de pasarlo a la versión 12: " + err.message,
+        botones: [{ texto: "Guardar igual", valor: true, id: "btn-guardar-sin-copia" },
+          { texto: "Cancelar", valor: false, principal: true, id: "btn-cancelar-copia" }] }) : true;
+      return { seguir: !!seguir, linea: "" };
+    }
+  }
+
   async function guardar() {
     // Una hoja vacía (solo el rótulo) se guarda en la versión 7; componer avisa.
     const texto = textoPlano();
+    const previo = await antesDeGuardar(texto, P8.nombreParaGuardar(estado.archivo, estado.viejo));
+    if (!previo.seguir) return;
+    lineaCopia = previo.linea;
     if (window.showSaveFilePicker) {
       try {
         const archivo = await window.showSaveFilePicker({
@@ -3311,12 +3357,16 @@
     DATOS, { ortofoto: estado.ortofoto, sharepoint: estado.sharepoint });
   }
 
+  let lineaCopia = ""; // la línea del aviso de la copia del original (antesDeGuardar), para `guardado`
+
   function guardado(nombre, descargado) {
     estado.cambios = false;
     textoGuardado = textoPlano();
     mostrarComando(nombre);
     // Bloques sin exportar: se guarda igual (versión 3), con aviso; componer los pedirá.
     const avisos = advertenciasBloques().map((a) => a.texto);
+    if (lineaCopia) avisos.unshift(lineaCopia);
+    lineaCopia = "";
     const extra = avisos.length ? "\n- " + avisos.join("\n- ") : "";
     if (descargado) {
       mensaje("Se descargó '" + nombre + "' en la carpeta de descargas del navegador.\n" +
@@ -3335,7 +3385,38 @@
       mensaje("No se pudo abrir el plano:\n- " + l.errores.join("\n- "), "error");
       return false; // el plano de antes sigue abierto, con su nombre
     }
-    return abrirHojas(l.hojas, archivo, !P8.VERSIONES.includes(l.version), l.ortofoto || null, l.sharepoint || null);
+    const listo = abrirHojas(l.hojas, archivo, !P8.VERSIONES.includes(l.version), l.ortofoto || null,
+      l.sharepoint || null);
+    if (listo) estado.planoAbierto = { texto, version: l.version, copiado: false };
+    return listo;
+  }
+
+  let prepararAlAbrir = true; // false mientras se reabre el plano con sus referencias de SharePoint al día
+
+  /** Vuelve a abrir el plano (F5, editor_panel_preparar.js) con sus referencias «sp:» al día, conservando su nombre,
+   *  el plano original y si había cambios; `cambio`: las referencias cambiaron (hay algo por guardar). */
+  function reabrirSp(texto, cambio) {
+    const antes = { archivo: estado.archivo, viejo: estado.viejo, abierto: estado.planoAbierto,
+      cambios: estado.cambios, guardado: textoGuardado };
+    prepararAlAbrir = false;
+    const l = P8.leerProyecto(texto, DATOS);
+    if (l.errores.length) {
+      mensaje("No se pudo abrir el plano:\n- " + l.errores.join("\n- "), "error");
+      return false;
+    }
+    let listo;
+    try {
+      listo = abrirHojas(l.hojas, antes.archivo, antes.viejo, l.ortofoto || null, l.sharepoint || null);
+    } finally {
+      prepararAlAbrir = true;
+    }
+    if (!listo) return false;
+    estado.viejo = antes.viejo;
+    estado.planoAbierto = antes.abierto;
+    estado.cambios = !!(antes.cambios || cambio || estado.cambios);
+    textoGuardado = estado.cambios ? null : antes.guardado;
+    actualizar();
+    return true;
   }
 
   /** Varias hojas ya leídas ([{nombre, resultado}] de EditorLogica.leerPlano) como el proyecto
@@ -3349,6 +3430,7 @@
     estado.sharepoint = sharepoint || null;
     estado.archivo = archivo || null;
     estado.viejo = !!viejo;
+    if (prepararAlAbrir) estado.planoAbierto = null; // `abrir` lo pone (un índice o una copia: sin original)
     calcularAutomaticos();
     if (PO() && PO().repintar) PO().repintar();
     if (window.EditorPanelLocalizacion) window.EditorPanelLocalizacion.repintar();
@@ -3365,7 +3447,9 @@
       P8.nombreParaGuardar(archivo, true) + "» (el archivo original no se toca)." : "";
     if (avisos.length) mensaje(resumen + extra + "\n- " + avisos.join("\n- "), "");
     else mensaje(resumen + extra, "ok");
-    if (window.EditorPanelRevisarDxf) window.EditorPanelRevisarDxf.alAbrir(); // ¿cambió algún DXF? (F2)
+    // Archivos de SharePoint (F5): bajar lo que falte y luego «DXF cambió» (F2); sin ellos, solo «DXF cambió».
+    if (prepararAlAbrir && window.EditorPanelPreparar) window.EditorPanelPreparar.alAbrir();
+    else if (prepararAlAbrir && window.EditorPanelRevisarDxf) window.EditorPanelRevisarDxf.alAbrir();
     return true;
   }
 
@@ -3835,7 +3919,7 @@
     }, catalogoCambiado, refrescar: () => actualizar(),
     // Varias hojas (editor_panel_hojas.js): el plano como texto y objeto, abrir otro con su
     // nombre, si hay cambios, el rótulo y los valores automáticos (hoja, de, número de plano).
-    textoPlano, abrirTexto: abrir, archivo: () => estado.archivo, hayCambios: () => !!estado.cambios,
+    textoPlano, abrirTexto: abrir, reabrirSp, antesDeGuardar, archivo: () => estado.archivo, hayCambios: () => !!estado.cambios,
     hojasParaExportar,
     // Guardar en SharePoint (editor_panel_abrir.js): el nombre propuesto y marcar lo subido.
     nombreParaGuardar: () => P8.nombreParaGuardar(estado.archivo, estado.viejo),
@@ -3850,6 +3934,7 @@
     // viejo), con cambios por guardar: el archivo real no se toca hasta guardar.
     abrirRecuperado: (texto, archivo, viejo) => {
       if (!abrir(texto, archivo)) return false;
+      estado.planoAbierto = null; // es la copia automática, no el archivo original
       estado.viejo = !!viejo;
       estado.cambios = true;
       textoGuardado = null; // el archivo real no es esta copia

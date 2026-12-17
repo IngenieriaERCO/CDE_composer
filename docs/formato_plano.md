@@ -1000,7 +1000,14 @@ el equipo de cualquier compañero con permiso. (Datos de ejemplo, sintéticos.)
 
 - Al leer, cada archivo `sp:` es **su copia en la caché de este equipo**
   (`%LOCALAPPDATA%\Componedor\sharepoint\cache\`, una carpeta por id de archivo, sin copias «(2)»). El editor la
-  baja; sin conexión se usa la que haya. Si no está, `componer` dice que no encuentra el archivo.
+  baja al abrir el plano (una consulta a Graph por todos); sin conexión se usa la que haya. Si no está, el editor y
+  `componer` dicen lo mismo en todos los casos: «"X" no está en este equipo: conéctese a SharePoint una vez para
+  bajarlo» (sin rutas del equipo).
+- «Cambió» se decide con el `quickxor` del plano frente al que da Graph hoy (si Graph no lo da: `bytes` y
+  `modificado`). Si el editor usa la versión actual de un archivo, cambia en el plano `item`, `quickxor`, `bytes`,
+  `modificado` (y el `sha256` de un DXF).
+- El editor guarda una copia del plano original (versión 11 o anterior) la primera vez que lo guarda en la 12:
+  `%LOCALAPPDATA%\Componedor\copias\<plano>.antes_v12.<AAAAMMDD-HHMMSS>.bak`, las últimas 5 por plano.
 - `sharepoint`, `drive`, `item`, `quickxor`, `modificado` y `sp:` solo existen en la versión 12. El editor escribe
   la 12 solo si el plano tiene algún archivo `sp:`; si no, la de siempre.
 - Un plano con ids de SharePoint es un dato del proyecto: **nunca va a git** (las pruebas usan datos inventados).

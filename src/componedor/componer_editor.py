@@ -65,6 +65,7 @@ from componedor.simbolo_hoja import plano_de_texto
 
 PREFIJO_TRABAJO = ".componiendo-"  # la copia del plano en la carpeta del editor (sus rutas son relativas a ella)
 MAX_NOMBRE = 120
+MAX_AVISOS_EDITOR, MAX_AVISO = 50, 500  # «avisos» del editor (decisión B de R1b)
 PROHIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 RESERVADOS = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
               *(f"LPT{i}" for i in range(1, 10))}
@@ -147,15 +148,22 @@ class ComposicionEditor:
 
     # --- API (la usa el servidor desde sus hilos) ---------------------------------------------
 
-    def componer(self, texto, nombre=None, hoja=None) -> dict:
+    def componer(self, texto, nombre=None, hoja=None, avisos=None) -> dict:
         """Empieza a componer. {"tarea": foto}. 400 si el pedido no vale; 409 si ya se está
-        componiendo (aquí, con Componer.bat u otro editor)."""
+        componiendo (aquí, con Componer.bat u otro editor). `avisos`: textos del editor que van también al
+        registro de la composición (p. ej. «se usó la versión actual de X», F5 R1b, decisión B)."""
         if not isinstance(texto, str) or not texto.strip():
             raise ErrorAplicacion(400, "Falta el plano del editor.")
         if len(texto) > TAMANO_MAXIMO_PLANO:
             raise ErrorAplicacion(413, "El plano es demasiado grande para componerlo desde el editor.")
         if hoja is not None and not (isinstance(hoja, int) and not isinstance(hoja, bool) and hoja >= 0):
             raise ErrorAplicacion(400, "«hoja» debe ser el número de una hoja (0, 1, …) o null.")
+        if avisos is None:
+            avisos = []
+        if not (isinstance(avisos, list) and len(avisos) <= MAX_AVISOS_EDITOR
+                and all(isinstance(a, str) and a.strip() and len(a) <= MAX_AVISO for a in avisos)):
+            raise ErrorAplicacion(400, f"«avisos» debe ser una lista de hasta {MAX_AVISOS_EDITOR} textos "
+                                       f"(de hasta {MAX_AVISO} caracteres).")
         try:
             datos = json.loads(texto)
         except json.JSONDecodeError as e:
@@ -172,7 +180,7 @@ class ComposicionEditor:
             if not candado.tomar():
                 raise ErrorAplicacion(409, candado.mensaje_ocupado())
             tarea = Tarea(f"c-{next(self._ids)}", "componer", "componer",
-                          {"nombre": limpio, "hoja": hoja})
+                          {"nombre": limpio, "hoja": hoja, "avisos": [a.strip() for a in avisos]})
             tarea.avance = {"stage": "revisar", "message": "Revisando el plano…"}
             self._tareas[tarea.id] = tarea
             self._en_curso = tarea.id
@@ -292,6 +300,8 @@ class ComposicionEditor:
             if tarea.cancelando:
                 tarea.estado = CANCELADA
                 return
+            resultado["avisos"] = [{"hoja": None, "nombre_hoja": None, "texto": a}
+                                   for a in tarea.datos["avisos"]] + resultado["avisos"]
             self._avance(tarea, "guardar", "Guardando el PDF…")
             try:
                 final = self._guardar(pdf, nombre, resultado)

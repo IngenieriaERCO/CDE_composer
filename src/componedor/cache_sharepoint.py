@@ -62,6 +62,21 @@ class Copia:
     sha256: str
 
 
+def no_esta(nombre: str) -> str:
+    """El mensaje de un archivo `sp:` que no está en la caché de este equipo (sin rutas del equipo, sin punto final).
+    El MISMO texto en todos los casos: bloques, tablas, vista previa, «Componer» y al abrir el plano (el editor lo
+    repite en editor_bloque_archivo.js, `noEstaSp`)."""
+    return f"«{nombre}» no está en este equipo: conéctese a SharePoint una vez para bajarlo"
+
+
+def es_de_la_cache(ruta: Path | str) -> bool:
+    """¿La ruta está dentro de la caché de este equipo? (para no mostrar esa ruta en un mensaje)"""
+    try:
+        return Path(ruta).resolve().is_relative_to(carpeta_cache().resolve())
+    except (OSError, ValueError):
+        return False
+
+
 def carpeta_cache() -> Path:
     return sharepoint_local.carpeta_base() / "cache"
 
@@ -213,6 +228,11 @@ class CacheSharePoint:
         if len(halladas) != 1:
             return None  # ninguna, o la misma ruta en dos bibliotecas: no se adivina
         return self.en_cache(halladas[0]["drive"], halladas[0]["item"])
+
+    def por_sha256(self, sha256: str) -> dict | None:
+        """La entrada del índice de la copia con ese SHA-256 (la más reciente si hay varias), o None."""
+        halladas = [e for e in self._indice().values() if isinstance(e, dict) and e.get("sha256") == sha256]
+        return max(halladas, key=lambda e: e.get("usado") or "") if halladas else None
 
     def referencia(self, ruta: Path | str) -> dict | None:
         """Lo que el plano guarda de una copia de la caché: {archivo: "sp:<ruta>", drive, item, quickxor,

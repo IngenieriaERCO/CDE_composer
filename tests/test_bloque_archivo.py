@@ -206,6 +206,32 @@ def test_abrir_un_bloque_de_un_plano_guardado_por_su_sha256(armar, tmp_path):
         app.abrir_bloque(None)
 
 
+def test_usar_la_version_actual_de_un_dxf_de_sharepoint_abre_la_copia_de_la_cache(armar, tmp_path):
+    """Decisión B (F5, R1b): el DXF cambió en SharePoint y en este equipo solo está la versión actual. Por su SHA
+    del plano no se encuentra; con «Usar la versión actual» se abre la copia de la caché, por biblioteca e id."""
+    app = armar()
+    cache = app.sharepoint.cache
+    copia = bloque(cache.carpeta("b!biblio", "i_via") / "VIA.dxf")
+    datos = copia.read_bytes()
+    cache._guardar_indice({"b!biblio|i_via": {
+        "drive": "b!biblio", "item": "i_via", "nombre": "VIA.dxf", "bytes": len(datos),
+        "sha256": hashlib.sha256(datos).hexdigest(), "ruta_sp": "Proyecto/00_bloques/VIA.dxf"}})
+    with pytest.raises(ErrorAplicacion) as e:
+        app.abrir_bloque("0" * 64)  # el SHA que guardó el plano (la versión de antes)
+    assert e.value.estado_http == 404
+    b = terminada(app, app.abrir_bloque(None, actual={"drive": "b!biblio", "item": "i_via"}))
+    assert b["catalogo"]["dxf"]["sha256"] == hashlib.sha256(datos).hexdigest()
+    assert b["catalogo"]["dxf"]["archivo_plano"] == "sp:Proyecto/00_bloques/VIA.dxf"
+    assert b["catalogo"]["dxf"]["sp"]["item"] == "i_via"
+    with pytest.raises(ErrorAplicacion, match="no está en este equipo: conéctese a SharePoint una vez para bajarlo") as e:
+        app.abrir_bloque(None, actual={"drive": "b!biblio", "item": "i_otro"})
+    assert e.value.estado_http == 404
+    for malo in ({"drive": "b!biblio"}, {"drive": "b!biblio", "item": "../x"}, "x"):
+        with pytest.raises(ErrorAplicacion) as e:
+            app.abrir_bloque(None, actual=malo)
+        assert e.value.estado_http == 400
+
+
 # --- por turnos ---------------------------------------------------------------------------------
 
 def test_vistas_previas_y_exportar_de_varios_bloques_por_turnos(armar, tmp_path):

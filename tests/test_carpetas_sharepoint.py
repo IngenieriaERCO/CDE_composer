@@ -216,8 +216,8 @@ def test_una_tabla_de_sharepoint_queda_con_sp_y_se_abre_desde_la_cache(falso, ed
         # Un bloque de la caché: el plano lo nombra con «sp:».
         fin = _terminar(editor, editor.traer(DRIVE, ids["planta"], "bloque", lambda r: {"ruta": r})["descarga"])
         assert app.archivo_para_plano(fin["resultado"]["ruta"]) == "sp:Proyecto Sintético/00_bloques/PLANTA_EJEMPLO.dxf"
-        # Sin la copia en este equipo: lo dice.
-        with pytest.raises(Exception, match="no está en este equipo"):
+        # Sin la copia en este equipo: lo dice (el mismo texto que al abrir el plano y al componer).
+        with pytest.raises(Exception, match="«otra.xlsx» no está en este equipo: conéctese a SharePoint una vez para bajarlo"):
             app.tablas.abrir("sp:Proyecto Sintético/02_Tablas/otra.xlsx")
     finally:
         app.cerrar()

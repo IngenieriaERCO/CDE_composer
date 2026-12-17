@@ -47,6 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from componedor import copias_plano
 from componedor.aplicacion_editor import AplicacionEditor, ErrorAplicacion
 from componedor.localizacion_editor import ErrorLocalizacion
 from componedor.ortofoto_editor import ErrorOrtofoto
@@ -59,7 +60,7 @@ LIMITE_CUERPO = 64 * 1024
 # tablas pasa de 64 KB (uno real pesaba 75 KB y el servidor lo rechazaba con 413 en silencio).
 LIMITE_PLANO = 5 * 1024 * 1024
 RUTAS_CON_PLANO = ("/api/autoguardado/guardar", "/api/simbolos/hoja", "/api/sharepoint/guardar",
-                   "/api/componer", "/api/dxf/revisar")
+                   "/api/componer", "/api/dxf/revisar", "/api/sharepoint/preparar", "/api/plano/copia_v12")
 # Lo que se lee y descarta de un pedido rechazado (`_descartar_cuerpo`).
 TOPE_DESCARTE = 1024 * 1024
 ESPERA_DESCARTE_S = 1.0
@@ -78,7 +79,7 @@ RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/local
               "/api/personas", "/api/tablas", "/api/simbolos", "/api/sharepoint/estado")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona",
-              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/tablas/abrir", "/api/tablas/vista",
+              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/plano/copia_v12", "/api/tablas/abrir", "/api/tablas/vista",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir", "/api/simbolos/hoja", "/api/simbolos/guardar",
@@ -86,7 +87,7 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/
               "/api/componer", "/api/componer/nombre",
               *(f"/api/sharepoint/{a}" for a in ("entrar", "salir", "sitios", "bibliotecas",
                                                   "carpeta", "buscar", "enlace", "traer",
-                                                  "guardar", "inicio")))
+                                                  "guardar", "inicio", "preparar")))
 
 
 def limite_cuerpo(ruta: str) -> int:
@@ -329,10 +330,17 @@ def _manejador(servidor: ServidorEditor):
                                         cuerpo.get("sha256"))
             if ruta == "/api/personas/matricula":
                 return app.matricula(cuerpo.get("nombre"))
+            if ruta == "/api/plano/copia_v12":  # el plano de antes, la primera vez que se guarda como v12 (R1b-5)
+                try:
+                    return copias_plano.guardar_copia(cuerpo.get("nombre"), cuerpo.get("texto"))
+                except copias_plano.CopiaInvalida as e:
+                    raise ErrorAplicacion(400, str(e)) from None
+                except OSError as e:
+                    raise ErrorAplicacion(500, f"No se pudo guardar la copia del plano de antes: {e.strerror or e}") from None
             if ruta == "/api/bloque/elegir":
                 return app.elegir_bloque(cuerpo.get("estilo"))
             if ruta == "/api/bloque/abrir":
-                return app.abrir_bloque(cuerpo.get("sha256"), cuerpo.get("estilo"))
+                return app.abrir_bloque(cuerpo.get("sha256"), cuerpo.get("estilo"), cuerpo.get("actual"))
             if ruta == "/api/exportar":
                 return app.exportar(cuerpo.get("bloques"), cuerpo.get("estilo"))
             if ruta == "/api/trabajador/detener":
@@ -393,7 +401,8 @@ def _manejador(servidor: ServidorEditor):
             if ruta == "/api/componer/nombre":  # el cuadro del nombre: ¿sirve? (antes de exportar)
                 return composicion.revisar_nombre(cuerpo.get("nombre"))
             if ruta == "/api/componer":
-                return composicion.componer(cuerpo.get("plano"), cuerpo.get("nombre"), cuerpo.get("hoja"))
+                return composicion.componer(cuerpo.get("plano"), cuerpo.get("nombre"), cuerpo.get("hoja"),
+                                            cuerpo.get("avisos"))
             if metodo == "GET" and (m := RUTA_COMPOSICION.match(ruta)):
                 return composicion.foto(m.group(1))
             m = RUTA_ACCION_COMPOSICION.match(ruta)
@@ -428,6 +437,8 @@ def _manejador(servidor: ServidorEditor):
                                                       v("texto"), v("reemplazar")),
                 # Dónde abre el explorador: la última carpeta de ese tipo (F5, R1b).
                 "inicio": lambda: sharepoint.inicio(v("tipo")),
+                # Abrir un plano versión 12: sus «sp:» a la caché (R1b-3).
+                "preparar": lambda: sharepoint.preparar(v("archivos")),
             }[accion]()
 
         def _pagina(self) -> None:

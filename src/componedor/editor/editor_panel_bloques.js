@@ -66,9 +66,8 @@
         const fin = await S.seguirTarea(cliente, r.tarea.id, () => {}, 200);
         abiertos.set(dxf.sha256, fin.estado === "terminada" ? registro(fin.resultado) : { error: D.textoError(fin) });
       } catch (err) {
-        // Guardado solo con su nombre (bajado de SharePoint) y no está en este equipo: decirlo claro.
-        const noEsta = err.estadoHttp === 404 && A.soloNombre(dxf.archivo);
-        abiertos.set(dxf.sha256, { error: noEsta ? A.noEsta(dxf.archivo) : err.message });
+        // Guardado solo con su nombre, o «sp:…» de SharePoint, y no está en este equipo: decirlo claro.
+        abiertos.set(dxf.sha256, { error: A.avisoNoEsta(dxf.archivo, err.estadoHttp) || err.message });
       }
       if (UI()) UI().refrescar();
     })();

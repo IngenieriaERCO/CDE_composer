@@ -295,3 +295,74 @@ def test_aplicacion_y_ruta(obra):
     finally:
         app.cerrar()
     assert ruta_conocida("POST", "/api/dxf/revisar") and limite_cuerpo("/api/dxf/revisar") == LIMITE_PLANO
+
+
+# --- DXF de SharePoint por Graph (F5, R1b-4) --------------------------------------------------------
+
+QX_VIEJO, QX_NUEVO = "A" * 27 + "=", "B" * 27 + "="
+
+
+def _ficha(item, quickxor=QX_VIEJO, tamano=10, modificado="2026-12-01T08:00:00Z"):
+    return SimpleNamespace(drive="b!biblio", item=item, quickxor=quickxor, bytes=tamano, modificado=modificado)
+
+
+def _plano_sp(contenido=b"dxf sp", **extra):
+    entrada = {"id": "d1", "archivo": "sp:Proyecto/00_bloques/VIA.dxf", "sha256": sha(contenido), "bytes": 10,
+               "drive": "b!biblio", "item": "i_via", "quickxor": QX_VIEJO, "modificado": "2026-12-01T08:00:00Z",
+               "margen_mm": 5} | extra
+    return {"version": 12, "dxf": [entrada], "hojas": [{"nombre": "Planta", "detalles": [
+        {"id": "B1", "origen": {"dxf": "d1", "bloque": "B", "handle": "1A"}}]}]}
+
+
+def _revisor_sp(obra, respuesta, cache=None):
+    pedidos = []
+
+    def fichas(pares):
+        pedidos.append(list(pares))
+        return {p: respuesta(p) for p in pares}
+
+    return rd.RevisorDxf(obra / "editor", cache=cache, fichas_sp=fichas), pedidos
+
+
+def test_sp_igual_si_graph_da_el_mismo_quickxor(obra):
+    r, pedidos = _revisor_sp(obra, lambda p: _ficha(p[1], tamano=999))  # el tamaño no cuenta con quickXor
+    assert r.revisar(_plano_sp()) == [] and pedidos == [[("b!biblio", "i_via")]]
+
+
+def test_sp_cambiado_si_graph_da_otro_quickxor(obra):
+    r, _ = _revisor_sp(obra, lambda p: _ficha(p[1], QX_NUEVO))
+    (aviso,) = r.revisar(_plano_sp())
+    assert aviso["estado"] == rd.CAMBIADO and aviso["dxf"] == "VIA.dxf" and "cambió en SharePoint" in aviso["motivo"]
+    assert aviso["detalles"] == [{"hoja": 0, "nombre_hoja": "Planta", "id": "B1"}]
+
+
+def test_sp_sin_quickxor_compara_tamano_y_fecha(obra):
+    r, _ = _revisor_sp(obra, lambda p: _ficha(p[1], None, modificado="2026-12-09T08:00:00Z"))
+    (aviso,) = r.revisar(_plano_sp(quickxor=None))
+    assert aviso["estado"] == rd.CAMBIADO and "tamaño o fecha" in aviso["motivo"]
+
+
+def test_sp_sin_conexion_es_no_verificado(obra):
+    r, _ = _revisor_sp(obra, lambda p: "sin conexión con Microsoft Graph")
+    (aviso,) = r.revisar(_plano_sp())
+    assert aviso["estado"] == rd.NO_VERIFICADO and "sin conexión" in aviso["motivo"]
+    assert rd.RevisorDxf(obra / "editor").revisar(_plano_sp())[0]["estado"] == rd.NO_VERIFICADO  # sin Graph
+
+
+def test_sp_exportado_se_une_a_su_dxf_por_el_sha_del_paquete(obra):
+    """Un detalle exportado de un DXF de SharePoint: el de la lista del plano o, si ya no está, el de la caché."""
+    contenido = b"dxf sp"
+    m = paquete(obra, "VIA", "B1_1-50", "VIA.dxf", contenido)
+    datos = _plano_sp(contenido)
+    datos["hojas"][0]["detalles"].append({"id": "B2", "manifiesto": m, "posicion_mm": [10, 10]})
+    r, pedidos = _revisor_sp(obra, lambda p: _ficha(p[1], QX_NUEVO))
+    (aviso,) = r.revisar(datos)
+    assert [d["id"] for d in aviso["detalles"]] == ["B1", "B2"] and pedidos == [[("b!biblio", "i_via")]]
+    # Sin la entrada en la lista (ya no hay pendientes de ese DXF): por la copia de la caché.
+    cache = SimpleNamespace(por_sha256=lambda s: {"drive": "b!biblio", "item": "i_via", "quickxor": QX_VIEJO,
+                                                    "bytes": 10} if s == sha(contenido) else None)
+    solo = {"version": 12, "dxf": [], "hojas": [{"nombre": "Planta", "detalles": [datos["hojas"][0]["detalles"][1]]}]}
+    r, _ = _revisor_sp(obra, lambda p: _ficha(p[1], QX_NUEVO), cache)
+    assert [d["id"] for d in r.revisar(solo)[0]["detalles"]] == ["B2"]
+    r, _ = _revisor_sp(obra, lambda p: _ficha(p[1]), cache)
+    assert r.revisar(solo) == []

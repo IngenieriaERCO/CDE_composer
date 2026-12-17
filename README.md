@@ -107,14 +107,29 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
 - El plano guarda de esos archivos una referencia `sp:` (ruta desde la raíz de la biblioteca + ids de
   Microsoft Graph), igual para todos los usuarios ([formato, versión 12](docs/formato_plano.md#archivos-de-sharepoint-versión-12));
   nunca una ruta del equipo.
-- «Abrir ▸ … ▸ Este equipo» funciona como siempre. (Pendiente, siguiente entrega: al guardar, avisar si el plano
-  tiene bloques o tablas con ruta local, porque no podrá abrirse desde SharePoint ni por otros usuarios.)
+- «Abrir ▸ … ▸ Este equipo» funciona como siempre. Al **guardar** (aquí o en SharePoint), si el plano tiene bloques
+  o tablas con ruta de este equipo, avisa «Este plano tiene referencias locales: no podrá abrirse desde SharePoint
+  ni por otros usuarios», con la lista, y pregunta «Guardar igual» / «Cancelar».
+- Cuando un plano de una versión anterior se guarda por primera vez en la versión 12, el servidor deja antes una
+  copia del original en `%LOCALAPPDATA%\Componedor\copias\` (`<plano>.antes_v12.<fecha>.bak`; solo las últimas 5
+  por plano) y el editor lo dice en una línea.
 - Ortofotos: por ahora siguen bajando a `ortofotos\sharepoint\` (pendiente). El plano no se guarda en
   disco: se abre directo.
 - Las copias que bajaron versiones anteriores (`bloques\sharepoint\`, `%LOCALAPPDATA%\Componedor\sharepoint\bloques\`)
   no se tocan: los planos que las nombran abren igual.
-- Pendiente (siguiente entrega): al abrir en **otro equipo** un plano con archivos `sp:`, bajarlos solos; por
-  ahora el editor dice «no está en este equipo: ábralo de nuevo desde SharePoint».
+- Al **abrir** un plano con archivos `sp:` (en cualquier equipo), el editor pregunta a SharePoint por todos en una
+  sola consulta y baja a la caché lo que falte. Sin conexión usa la caché y dice qué archivo falta («conéctese a
+  SharePoint una vez para bajarlo»).
+  - **Cambió en SharePoint**: lo sabe por el quickXor que da Graph hoy frente al guardado en el plano (si Graph no
+    lo da, por tamaño y fecha); «Revisar DXF» usa lo mismo. Si la caché aún tiene la versión del plano, se usa esa.
+  - Un DXF con bloques **sin exportar** que cambió y del que este equipo solo tiene la versión actual **no se
+    exporta en silencio**: «Exportar» y «Componer PDF» preguntan «Usar la versión actual (el PDF saldrá con el DXF
+    nuevo)» / «Cancelar»; si se usa, el aviso queda también en el registro de la composición.
+  - **Reemplazado** (se borró y se subió otro con el mismo nombre): pregunta «Usar el nuevo» / «No usarlo»; nunca lo
+    usa solo. **Movido** o renombrado (mismo archivo): el plano pasa a nombrarlo por su ruta nueva.
+  - «Componer PDF» y `Componer.bat` leen los `sp:` de la caché (también sin conexión).
+- **Límite conocido**: un detalle ya exportado guarda solo su paquete de este equipo (`data\input`), no de qué DXF
+  salió; en otro equipo no se puede volver a exportar.
 - «Guardar» en SharePoint pide confirmación antes de reemplazar un archivo.
 
 ## Carpetas de trabajo

@@ -10,6 +10,10 @@ Dónde abre el explorador (carpetas_sharepoint.py): en la carpeta del último bl
 se abrió; la primera vez, en el último sitio visitado. Se anota al terminar de traer un archivo, con las migas
 del explorador si llevan a su carpeta, o con su carpeta si se llegó por la búsqueda o por un enlace.
 
+Abrir un plano versión 12 (R1b-3, preparar_sharepoint.py): `preparar` baja a la caché los `sp:` que falten,
+con una consulta `$batch`, y dice cuáles cambiaron, se reemplazaron o faltan. Sus fichas quedan en memoria para
+«DXF cambió» (`fichas_para_revisar`).
+
 El navegador solo manda ids de Graph o un enlace pegado; las carpetas de destino las decide el servidor.
 """
 
@@ -25,6 +29,7 @@ from pathlib import Path
 from componedor import graph_cliente as g
 from componedor import graph_lectura as gl
 from componedor import graph_sharepoint as sp
+from componedor import preparar_sharepoint as ps
 from componedor.cache_sharepoint import CacheSharePoint, ErrorCache
 from componedor.carpetas_sharepoint import CarpetasRecientes
 from componedor.carpetas_sharepoint import camino as camino_limpio
@@ -106,6 +111,7 @@ class SharePointEditor:
         self._token_fn = token_fn
         self._token: tuple[str, float] | None = None
         self._descargas: dict[str, dict] = {}
+        self.fichas = ps.FichasRecientes()  # las de Graph de los últimos minutos (preparar y «DXF cambió»)
         self._numeros = itertools.count(1)
         self._candado = threading.Lock()
 
@@ -352,6 +358,39 @@ class SharePointEditor:
         if ident in self._descargas:
             self._descargas[ident]["cancelar"] = True
         return {}
+
+    # --- abrir un plano versión 12 (R1b-3) --------------------------------------------------------
+
+    def preparar(self, referencias) -> dict:
+        """Empieza a poner en la caché los archivos «sp:» de un plano. {"descarga": id}: la tarea dice cuántos
+        van (`hechos` de `total`) y, al terminar, `resultado` = {"archivos": [...], "sin_conexion"}."""
+        try:
+            refs = ps.leer_referencias(referencias)
+        except ps.ReferenciaInvalida as e:
+            raise ErrorSharePoint(400, str(e)) from None
+        with self._candado:
+            ident = f"d-{next(self._numeros)}"
+            tarea = {"estado": "en_curso", "nombre": "", "bytes": 0, "total": len(refs), "hechos": 0,
+                     "resultado": None, "error": None, "cancelar": False, "reutilizado": False}
+            self._descargas[ident] = tarea
+        threading.Thread(target=self._preparar, args=(tarea, refs), daemon=True).start()
+        return {"descarga": ident}
+
+    def _preparar(self, tarea: dict, refs) -> None:
+        try:
+            tarea["resultado"] = ps.preparar(
+                refs, lambda: self._pedir_token(False), self.cache, self.fichas,
+                lambda n, nombre: tarea.update(hechos=n, nombre=nombre), lambda: tarea["cancelar"])
+            tarea["estado"] = "cancelada" if tarea["cancelar"] else "terminada"
+        except Exception as e:  # noqa: BLE001 - se informa al editor, no tumba el servidor
+            tarea["error"] = getattr(e, "mensaje", None) or str(e)
+            tarea["estado"] = "fallida"
+
+    def fichas_para_revisar(self, pares) -> dict:
+        """Para «DXF cambió»: {(biblioteca, id): Ficha o el motivo por el que no se sabe}."""
+        if self.config is None:
+            return {p: SIN_CONFIG for p in pares}
+        return ps.fichas_para_revisar(list(pares), lambda: self._pedir_token(False), self.fichas)
 
     # --- guardar -------------------------------------------------------------------------------
 

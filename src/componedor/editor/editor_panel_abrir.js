@@ -406,6 +406,12 @@
       const archivo = P.nombreDeGuardado(nombre.value);
       if (!archivo) return UI().mensaje("Escriba el nombre del archivo.", "error");
       const texto = UI().textoPlano();
+      // Referencias locales (F5): aviso «Guardar igual» / «Cancelar» (aquí no se deja copia del original).
+      const locales = (() => { try { return P.referenciasLocales(JSON.parse(texto)); } catch (e) { return []; } })();
+      if (locales.length && window.EditorDialogo && !(await window.EditorDialogo.preguntar({ id: "dialogo-locales",
+        titulo: "Referencias locales", texto: P.AVISO_LOCALES, lista: locales.map(P.textoLocal),
+        botones: [{ texto: "Guardar igual", valor: true, principal: true, id: "btn-guardar-igual" },
+          { texto: "Cancelar", valor: false, id: "btn-cancelar-locales" }] }))) return;
       const cuerpo = { drive: nivel.drive, carpeta: nivel.item || "root", nombre: archivo, texto, reemplazar: false };
       const dialogo = x.dialogo;
       guardar.disabled = true;

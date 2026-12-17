@@ -4219,3 +4219,28 @@ y el aviso al abrir de «Este equipo»; el aviso irá al guardar, R1b-5). Lo qui
 Pedido antes del commit 2 de R1b: sin nombres de proyectos reales en git. Reemplazo de texto en documentos,
 comentarios, datos de prueba y nombres de pruebas (`VIA_SINTETICA`, `PRSI`); `test_trabajador.py` y
 `test_exportar_editor.py` leen el DXF real solo de `COMPONEDOR_DXF_REAL`. Sin cambios de comportamiento.
+
+## F5 con SharePoint por Graph — R1b, entrega 2 (2026-12-17)
+
+Objetivo: un plano v12 se abre en cualquier equipo. Solo lectura contra SharePoint.
+
+- `graph_lectura.ficha_por_ruta` (GET `root:/<ruta>`; 400 con ruta vacía o «..»).
+- `preparar_sharepoint.py`: `Referencia`, `leer_referencias`, `cambio` (quickXor; si falta, tamaño y fecha),
+  `FichasRecientes` (5 min), `preparar` (un `$batch`; si cambió y la caché tiene la versión del plano por quickXor o
+  SHA-256, se queda con ella; si no, baja la actual; 404 → `ficha_por_ruta` → reemplazado o no existe; sin conexión →
+  sin verificar o falta), `fichas_para_revisar`.
+- `sharepoint_editor.preparar` (tarea con avance), `servidor.py`: `/api/sharepoint/preparar`, `/api/plano/copia_v12`,
+  `avisos` en `/api/componer`, `actual` en `/api/bloque/abrir`.
+- `revisar_dxf.py`: origen `sp` (por la lista `dxf` o por el SHA-256 de un paquete en la caché) comparado con Graph.
+- `cache_sharepoint.py`: `no_esta`, `es_de_la_cache`, `por_sha256`; `plano_dxf.py` y `tablas_excel.py` dicen «no está
+  en este equipo» para lo de la caché.
+- `componer_editor.py`: hasta 50 avisos del editor (500 caracteres cada uno) al principio del resultado.
+- `copias_plano.py`: `guardar_copia` (escritura atómica, nombre `<base>.antes_v12.<fecha>[_n].bak`, poda a 5).
+- Editor: `editor_dialogo.js` (preguntas con botones, Promise), `editor_panel_preparar.js` (al abrir, decisión C,
+  movidos, decisión B), `editor_sharepoint.js` (`referenciasSp`, `referenciasLocales`, `necesitaCopiaV12`,
+  `resumenPreparar`, `cambiarReferencia`, `dxfPendientes`, `soloVersionActual`), `editor_ui.js` (`planoAbierto`,
+  `reabrirSp`, `antesDeGuardar`), avisos en «Guardar ▸ SharePoint», decisión B en «Componer PDF» y «Exportar»,
+  `editor_bloque_archivo.avisoNoEsta`.
+- Descartados `raices.py` y `buscar_archivo.py` (a `_para_borrar/f5_pasos_1_2_2026-12-17/`).
+- Ajuste tras la prueba a mano: un solo texto para un `sp:` que falta, `cache_sharepoint.no_esta` (también
+  `tablas_editor`, `abrir_bloque` y `noEstaSp` del editor).

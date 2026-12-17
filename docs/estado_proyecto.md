@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-16)
+# Estado del proyecto (2026-12-17)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -62,14 +62,43 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## Limpieza de nombres reales en git (2026-12-17, probada a mano y aprobada; commit en dev, sin push)
+## F5 con SharePoint por Graph — R1b, entrega 2: abrir un plano v12 en cualquier equipo (2026-12-17, sin commit)
+
+Todo es de solo lectura contra SharePoint (escribir es R2).
+
+- **Abrir** (`preparar_sharepoint.py`, `sharepoint_editor.preparar`, `editor_panel_preparar.js`): al abrir un plano con
+  `sp:`, una consulta `$batch` por todos; baja a la caché lo que falte (lotes de 20, reintentos 429/503). Estados por
+  archivo: igual, cambiado, reemplazado, no existe, sin verificar, falta. Sin conexión: la caché, y dice qué falta.
+  Movido (mismo id): el plano pasa a la ruta nueva. Reemplazado (otro id en la misma ruta, `ficha_por_ruta`):
+  pregunta «Usar el nuevo» / «No usarlo» (decisión C). Fichas recordadas 5 min (`FichasRecientes`).
+- **DXF cambió** (`revisar_dxf.py`): los `sp:` se comparan con el quickXor de Graph (o tamaño y fecha), nunca con uno
+  calculado aquí; también un paquete exportado de una copia de la caché.
+- **Decisión B** (`editor_panel_preparar.confirmarVersionActual`, en «Componer PDF» y en los botones de «Exportar»):
+  un DXF sin exportar que cambió y del que solo está la versión actual: «Usar la versión actual (el PDF saldrá con
+  el DXF nuevo)» / «Cancelar». El aviso va a la composición (`/api/componer` acepta `avisos`).
+- **Componer con `sp:`**: lee la caché (también `Componer.bat`); «no está en este equipo» claro para bloques y tablas
+  (`cache_sharepoint.no_esta`); `abrir_bloque` abre la versión actual de la caché por `{drive, item}`.
+- **Un solo texto** para un archivo `sp:` que falta (bloques, tablas, vista previa, «Componer» y al abrir, ajuste
+  tras la prueba a mano): «"X" no está en este equipo: conéctese a SharePoint una vez para bajarlo». Los planos de
+  antes de R1b que guardan solo el nombre siguen con «ábralo de nuevo desde SharePoint» (ahí no se baja solo).
+- **Guardar**: aviso de referencias locales (aquí y en SharePoint, `editor_dialogo.js`); copia del original al pasar a
+  la v12 (`copias_plano.py`, `POST /api/plano/copia_v12`, últimas 5 por plano).
+- **Descartado**: `raices.py` y `buscar_archivo.py` (pasos 1 y 2 de F5 de antes del cambio de rumbo), en
+  `_para_borrar/f5_pasos_1_2_2026-12-17/`.
+- **Pruebas**: `test_preparar_sharepoint.py` (24), `test_copias_plano.py` (13), `test_editor_preparar_js.py` (12) y
+  casos nuevos en `test_revisar_dxf.py`, `test_bloque_archivo.py`, `test_plano_sharepoint.py`,
+  `test_componer_editor.py`. Verificación en Edge con un Graph falso y dos «equipos» (fuera de git).
+- **Límite conocido (por decidir)**: un detalle exportado guarda solo `manifiesto` (su paquete en `data\input` de este
+  equipo), no su `origen`; en otro equipo ese paquete no existe y no se puede volver a exportar.
+
+## Limpieza de nombres reales en git (2026-12-17, probada a mano y aprobada; commit 14115f9, sin push)
 
 - Los nombres de proyectos reales que quedaban en documentos, código y pruebas se cambiaron por nombres inventados
   (`VIA_SINTETICA`, `PRSI`). El comportamiento no cambia: son textos de ejemplo, comentarios y datos de prueba.
 - Las dos pruebas con el Exportador real ya no buscan un DXF por su nombre: la ruta va en la variable
   `COMPONEDOR_DXF_REAL` (sin ella, se omiten).
 
-## F5 con SharePoint por Graph — R1b, entrega 1: «Abrir» bloques y tablas a la caché (2026-12-17, probada a mano y aprobada; commit en dev, sin push)
+## F5 con SharePoint por Graph — R1b, entrega 1: «Abrir» bloques y tablas a la caché (2026-12-17, probada a mano y aprobada; commit 694a922, push hecho)
 
 R1b se entrega en dos commits: (1) R1b-1 + R1b-2 (este), (2) R1b-3 a R1b-5 (abrir un plano v12 bajando lo que
 falte, «DXF cambió» con el quickXor de Graph, «Componer» con `sp:`, aviso al guardar si hay referencias locales).
@@ -91,8 +120,7 @@ Ajuste del 2026-12-17 (el equipo): sin «proyecto» en la interfaz.
   `test_sharepoint_editor.py`, `test_sharepoint_local.py`, `test_editor_v12_js.py`, `test_editor_sharepoint_js.py`;
   Graph falso con sitio, bibliotecas, `parentReference` y accesos directos. Verificación en Edge con un Graph falso
   (fuera de git).
-- **Pendiente (entrega 2)**: abrir en otro equipo un plano v12 sin la caché (hoy: «no está en este equipo»); aviso
-  de referencias locales al guardar.
+- **Entrega 2**: hecha (sección de arriba).
 
 ## F5 con SharePoint por Graph — R1a: caché, lectura de Graph y plano v12 (2026-12-16, probada a mano y aprobada; commit d281118, push hecho)
 

@@ -356,6 +356,11 @@ def candados_locales_de_prueba(tmp_path_factory, monkeypatch):
 
     local = tmp_path_factory.mktemp("sharepoint_local")
     monkeypatch.setattr(sharepoint_local, "carpeta_base", lambda: local)
+    # Ni las copias del plano de antes de la versión 12 (copias_plano.py).
+    from componedor import copias_plano
+
+    copias = tmp_path_factory.mktemp("copias")
+    monkeypatch.setattr(copias_plano, "carpeta_copias", lambda: copias)
 
 
 def escribir_json(ruta: Path, datos: dict) -> Path:

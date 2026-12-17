@@ -636,7 +636,7 @@
       todas.disabled = !borradoresProyecto || enCurso || x.pidiendo;
       todas.title = "Los bloques y zonas sin exportar de TODAS las hojas, uno a la vez, hoja por hoja; cada uno " +
         "queda como detalle en el lugar de su borrador, en su hoja. Si uno falla, sigue con el resto.";
-      todas.addEventListener("click", () => exportarTodas(false));
+      todas.addEventListener("click", conVersion(() => exportarTodas(false)));
       caja.appendChild(todas);
       if (zonasProyecto) {
         const re = nodo("button", { type: "button", id: "btn-reexportar-todas" },
@@ -644,7 +644,7 @@
         re.disabled = enCurso || x.pidiendo;
         re.title = "Exporta otra vez TODAS las zonas de TODAS las hojas (para cuando cambió el DXF), cada una en su " +
           "lugar de hoy. Primero «Volver a cargar» el DXF.";
-        re.addEventListener("click", () => exportarTodas(true));
+        re.addEventListener("click", conVersion(() => exportarTodas(true)));
         caja.appendChild(re);
       }
     }
@@ -654,7 +654,7 @@
     boton.disabled = !bloques || enCurso || x.pidiendo;
     boton.title = "Un paquete (PDF + manifiesto) por bloque y por zona, a su escala, en la carpeta de paquetes " +
       "del DXF; cada uno queda como detalle en el lugar de su borrador";
-    boton.addEventListener("click", () => exportar(false));
+    boton.addEventListener("click", conVersion(() => exportar(false)));
     caja.appendChild(boton);
     if (todasLasZonas) {
       const otra = nodo("button", { type: "button", id: "btn-reexportar-zonas" },
@@ -662,7 +662,7 @@
       otra.disabled = enCurso || x.pidiendo;
       otra.title = "Exporta otra vez TODAS las zonas del plano (para cuando cambió el DXF), cada una con su " +
         "nombre, capas y escala, en el lugar donde está hoy en la hoja. Primero «Volver a cargar» el DXF.";
-      otra.addEventListener("click", () => exportar(true));
+      otra.addEventListener("click", conVersion(() => exportar(true)));
       caja.appendChild(otra);
     }
     if (vista.estilo) {
@@ -763,6 +763,19 @@
   }
 
   /** La cola; al terminar, su resumen (null si no se empezó: sin editor o con otra en marcha). */
+  /** Decisión B (F5) antes de exportar: false si el usuario cancela. */
+  async function versionActualConfirmada() {
+    const PP = window.EditorPanelPreparar;
+    if (!PP) return true;
+    try {
+      return (await PP.confirmarVersionActual()).seguir;
+    } catch (err) {
+      if (UI()) UI().mensaje("No se pudo usar la versión actual del DXF: " + err.message, "error");
+      return false;
+    }
+  }
+  const conVersion = (f) => async () => { if (await versionActualConfirmada()) f(); };
+
   async function exportarTodas(soloZonas) {
     const ui = UI();
     if (!ui || (x.todas && x.todas.enMarcha)) return null;

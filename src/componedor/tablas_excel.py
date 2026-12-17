@@ -28,6 +28,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from componedor.cache_sharepoint import es_de_la_cache, no_esta
 from componedor.tablas_formato import formatear
 
 MM_POR_ANCHO = 1.985  # mm por unidad de ancho de columna de Excel (impreso al 100 %)
@@ -297,6 +298,8 @@ def _abrir(ruta: Path, data_only: bool):
     from openpyxl.utils.exceptions import InvalidFileException
 
     if not ruta.is_file():
+        if es_de_la_cache(ruta):  # «sp:» (F5, R1b): sin la ruta de la caché, que lleva al usuario de Windows
+            raise TablaInvalida(no_esta(ruta.name) + ".")
         raise TablaInvalida(f"No se encontró el Excel «{ruta}».")
     if ruta.suffix.lower() != ".xlsx":
         raise TablaInvalida(f"«{ruta.name}» no es un .xlsx (guárdelo como «Libro de Excel»).")

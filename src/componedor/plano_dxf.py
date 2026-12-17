@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from componedor import sharepoint_local
+from componedor.cache_sharepoint import es_de_la_cache, no_esta
 from componedor.titulo_detalle import TituloDetalle, leer_titulo
 
 CLAVES_DXF = {"id", "archivo", "sha256", "bytes", "unidades", "margen_mm"}
@@ -232,7 +233,9 @@ def texto_pendientes(pendientes: tuple[BloquePendiente, ...], dxfs: tuple[DxfPla
                 linea += (f" — NO CABE en '{nombre_zona}' a 1:{b.escala:g} (página "
                           f"{pagina[0]:.1f} × {pagina[1]:.1f} mm; sobran {dx:.1f} × "
                           f"{dy:.1f} mm): cambie la escala en el editor")
-            if not dxf.archivo.is_file() and dxf.solo_nombre:
+            if not dxf.archivo.is_file() and es_de_la_cache(dxf.archivo):  # «sp:» (F5, R1b)
+                linea += f" ({no_esta(dxf.archivo.name)})"
+            elif not dxf.archivo.is_file() and dxf.solo_nombre:
                 linea += f" ({sharepoint_local.no_esta(dxf.archivo.name, punto=False)})"
             elif not dxf.archivo.is_file():
                 linea += f" (el DXF ya no está en '{dxf.archivo}')"

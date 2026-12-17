@@ -151,6 +151,20 @@
     return "«" + nombre + "» no está en este equipo: ábralo de nuevo desde SharePoint («Abrir ▸ SharePoint»).";
   }
 
+  /** El aviso cuando un DXF de SharePoint («sp:…», o la versión que usa el plano) no está en este equipo: el mismo
+   *  texto que el servidor (cache_sharepoint.no_esta), con el nombre del archivo. */
+  function noEstaSp(archivo) {
+    return "«" + String(archivo).replace(/^sp:/, "").split("/").pop() + "» no está en este equipo: conéctese a " +
+      "SharePoint una vez para bajarlo.";
+  }
+
+  /** El aviso de un bloque que no se pudo abrir porque no está (404), o null si no es ese caso. */
+  function avisoNoEsta(archivo, estadoHttp) {
+    if (estadoHttp !== 404) return null;
+    if (typeof archivo === "string" && archivo.startsWith("sp:")) return noEstaSp(archivo);
+    return soloNombre(archivo) ? noEsta(archivo) : null;
+  }
+
   return { analizarEscala, escalaDibujo, textoTamano, avisoOtraEscala, nombreLibre, esDeCarpeta, escalaTexto,
-    soloNombre, esBloqueDeArchivo, noEsta };
+    soloNombre, esBloqueDeArchivo, noEsta, noEstaSp, avisoNoEsta };
 });

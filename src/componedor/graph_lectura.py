@@ -11,6 +11,7 @@ delegado de la persona: solo ve lo que su cuenta puede ver.
 - 429 (demasiados pedidos) y 503/504: se espera lo que dice `Retry-After` (o 1, 2, 4 s) y se reintenta,
   hasta 3 veces.
 - Solo https: una dirección que no lo sea (una página siguiente o una descarga) se rechaza (`_segura`).
+- `ficha_por_ruta`: lo que hay hoy en una ruta (un archivo reemplazado: otro id, la misma ruta; R1b).
 - `en_biblioteca`: la ruta del elemento desde la raíz de su biblioteca (de `parentReference.path`), la que
   guarda el plano en `sp:` (R1b): la misma para todos los usuarios.
 """
@@ -128,6 +129,17 @@ def ficha(token: str, drive: str, item: str) -> Ficha:
     validar_id(drive, "biblioteca")
     validar_id(item, "archivo")
     return _ficha(_pedir(token, f"{g.GRAPH}/drives/{drive}/items/{item}?$select={CAMPOS}"), drive)
+
+
+def ficha_por_ruta(token: str, drive: str, ruta: str) -> Ficha:
+    """La ficha del elemento que está HOY en `ruta` (desde la raíz de la biblioteca): para saber si un archivo
+    que ya no existe con su id se subió de nuevo con el mismo nombre (R1b, decisión C). 404 si no hay nada."""
+    validar_id(drive, "biblioteca")
+    partes = [p for p in str(ruta).split("/") if p]
+    if not partes or any(p in (".", "..") for p in partes):
+        raise g.ErrorGraph("Ruta de SharePoint no válida.", 400)
+    camino = "/".join(parse.quote(p, safe="") for p in partes)
+    return _ficha(_pedir(token, f"{g.GRAPH}/drives/{drive}/root:/{camino}?$select={CAMPOS}"), drive)
 
 
 def url_descarga(token: str, drive: str, item: str) -> str:

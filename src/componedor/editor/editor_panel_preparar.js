@@ -1,0 +1,182 @@
+/*
+ * Editor de planos — abrir un plano versión 12 en cualquier equipo (F5, R1b-3 a R1b-5).
+ *
+ * Al abrir un plano con archivos «sp:» (bloques y tablas de SharePoint), los manda al servidor
+ * (POST /api/sharepoint/preparar): una consulta $batch, y baja a la caché de este equipo lo que falte. Después:
+ *
+ * - avisa lo que falta (sin conexión), lo que ya no existe y lo que cambió en SharePoint;
+ * - un archivo reemplazado (otro id en la misma ruta; decisión C): pregunta «Usar el nuevo» / «No usarlo», y
+ *   NUNCA lo usa sin preguntar;
+ * - un archivo movido en SharePoint (mismo id, otra ruta): el plano pasa a nombrarlo por su ruta nueva;
+ * - si algo cambió en el plano o se bajó, lo vuelve a abrir (las tablas y los bloques se piden otra vez a la
+ *   caché) y luego pide «DXF cambió» (editor_panel_revisar_dxf.js).
+ *
+ * Decisión B (`confirmarVersionActual`, antes de exportar o componer): un DXF de bloques sin exportar que cambió
+ * en SharePoint y del que este equipo solo tiene la versión actual NO se exporta en silencio: «Usar la versión
+ * actual (el PDF saldrá con el DXF nuevo)» / «Cancelar».
+ *
+ * Sin servidor (file://) solo pide «DXF cambió».
+ *
+ * Los avisos de la decisión B se juntan mientras el plano siga abierto (`avisos()`): «Componer PDF» los manda al
+ * registro de la composición aunque se haya exportado antes con «Exportar».
+ *
+ * window.EditorPanelPreparar = { alAbrir, resultados, confirmarVersionActual, avisos }
+ */
+(function () {
+  "use strict";
+
+  const S = window.EditorServidor;
+  const P = window.EditorSharePoint;
+  const UI = () => window.EditorUI;
+  const PB = () => window.EditorPanelBloques;
+  const RV = () => window.EditorPanelRevisarDxf;
+  const D = () => window.EditorDialogo;
+  const revisar = () => { if (RV()) RV().alAbrir(); };
+  const conexion = S && P ? S.detectar(window.location) : null;
+  if (!conexion) {
+    window.EditorPanelPreparar = { alAbrir: revisar, resultados: () => [],
+      confirmarVersionActual: async () => ({ seguir: true, avisos: [] }), avisos: () => [] };
+    return;
+  }
+  const cliente = S.crearCliente(conexion, window.fetch.bind(window));
+  let turno = 0;
+  let ultimos = []; // los resultados de la última preparación (por archivo)
+  let avisosB = []; // «se usó la versión actual» (decisión B), para el registro de la composición
+  const pausa = (ms) => new Promise((listo) => setTimeout(listo, ms));
+
+  const plano = () => JSON.parse(UI().textoPlano());
+
+  /** Sigue la tarea de «preparar» (con su avance en la línea de mensajes). Su resultado, o null si otro plano
+   *  se abrió mientras tanto. */
+  async function seguir(ident, mio) {
+    for (;;) {
+      const t = await cliente.descargaSharePoint(ident);
+      if (mio !== turno) return null;
+      if (t.estado === "terminada") return t.resultado;
+      if (t.estado !== "en_curso") throw new Error(t.error || "La preparación se canceló.");
+      UI().mensaje("SharePoint: revisando los archivos del plano… " + (t.hechos || 0) + " de " + t.total +
+        (t.nombre ? " («" + t.nombre + "»)" : ""), "");
+      await pausa(300);
+    }
+  }
+
+  /** Abre de la caché la versión actual de un DXF (por biblioteca e id) y da su SHA-256 (o null si falla). */
+  async function shaActual(drive, item) {
+    const r = await cliente.abrirBloque(null, null, { drive, item });
+    const fin = await S.seguirTarea(cliente, r.tarea.id, () => {}, 200);
+    if (fin.estado !== "terminada") throw new Error((fin.error && fin.error.mensaje) || "No se pudo abrir el DXF.");
+    return fin.resultado.catalogo.dxf.sha256;
+  }
+
+  /** Vuelve a abrir el plano con sus referencias nuevas (o solo para que tablas y bloques se pidan otra vez). */
+  function reabrir(objeto, cambio) {
+    UI().reabrirSp(JSON.stringify(objeto), cambio);
+    if (PB() && UI().hojasParaExportar) PB().abrirTodos([].concat(...UI().hojasParaExportar().map((h) => h.colocaciones)));
+  }
+
+  async function alAbrir() {
+    const mio = ++turno;
+    ultimos = [];
+    avisosB = [];
+    const ui = UI();
+    let objeto;
+    try {
+      objeto = plano();
+    } catch (err) {
+      revisar();
+      return;
+    }
+    const refs = P.referenciasSp(objeto);
+    if (!refs.length) {
+      revisar();
+      return;
+    }
+    let resultado;
+    try {
+      resultado = await seguir((await cliente.sharepoint("preparar", { archivos: refs })).descarga, mio);
+    } catch (err) {
+      if (mio === turno) ui.mensaje("No se pudieron revisar los archivos de SharePoint del plano: " + err.message, "aviso");
+      revisar();
+      return;
+    }
+    if (!resultado) return;
+    ultimos = resultado.archivos || [];
+    const res = P.resumenPreparar(resultado);
+    let cambio = false;
+    for (const m of res.movidos) {
+      if (P.cambiarReferencia(objeto, m, { archivo: m.actual.archivo, quickxor: m.actual.quickxor,
+        modificado: m.actual.modificado, bytes: m.actual.bytes }) > 0) {
+        cambio = true;
+        res.lineas.push("«" + m.archivo.replace(/^sp:/, "") + "» se movió en SharePoint: el plano ahora lo nombra «" +
+          m.actual.archivo.replace(/^sp:/, "") + "».");
+      }
+    }
+    for (const a of res.reemplazados) { // decisión C: siempre se pregunta
+      const usar = await D().preguntar({
+        id: "dialogo-reemplazado",
+        titulo: "Archivo reemplazado en SharePoint",
+        texto: a.mensaje,
+        nota: "El archivo que nombra el plano ya no existe; en su lugar hay otro con el mismo nombre (se borró y se " +
+          "subió de nuevo). Si no lo usa, el plano sigue nombrando el de antes.",
+        botones: [{ texto: "Usar el nuevo", valor: true, id: "btn-usar-reemplazo" },
+          { texto: "No usarlo", valor: false, principal: true, id: "btn-no-usar-reemplazo" }],
+      });
+      if (mio !== turno) return;
+      if (!usar) continue;
+      try {
+        const nuevo = { tipo: a.tipo, archivo: a.actual.archivo, drive: a.drive, item: a.actual.item };
+        for (const k of ["quickxor", "modificado", "bytes"]) if (a.actual[k] !== undefined) nuevo[k] = a.actual[k];
+        const fin = await seguir((await cliente.sharepoint("preparar", { archivos: [nuevo] })).descarga, mio);
+        if (!fin) return;
+        const b = fin.archivos[0];
+        if (!b || !b.en_cache) throw new Error((b && b.mensaje) || "no se pudo bajar");
+        const actual = Object.assign({}, a.actual);
+        if (a.tipo === "bloque") actual.sha256 = await shaActual(a.drive, a.actual.item);
+        if (P.cambiarReferencia(objeto, a, actual) > 0) cambio = true;
+        ultimos = ultimos.filter((u) => !(u.drive === a.drive && u.item === a.item)).concat(fin.archivos);
+        res.lineas.push("«" + a.archivo.replace(/^sp:/, "") + "»: se usa el archivo nuevo de SharePoint.");
+      } catch (err) {
+        res.lineas.push("«" + a.archivo.replace(/^sp:/, "") + "»: no se pudo usar el archivo nuevo: " + err.message);
+      }
+    }
+    if (mio !== turno) return;
+    if (cambio || res.bajados) reabrir(objeto, cambio);
+    if (res.lineas.length) UI().mensaje(res.lineas.join("\n"), "aviso");
+    else if (res.bajados) UI().mensaje("SharePoint: " + res.bajados + " archivo(s) del plano bajados a este equipo.", "ok");
+    revisar();
+  }
+
+  /** Decisión B. {seguir: false} si el usuario cancela; si no, {seguir: true, avisos: [para el registro]}. */
+  async function confirmarVersionActual() {
+    const ui = UI();
+    if (!ui) return { seguir: true, avisos: [] };
+    const objeto = plano();
+    const lista = P.soloVersionActual(P.dxfPendientes(objeto), ultimos);
+    if (!lista.length) return { seguir: true, avisos: [] };
+    const usar = await D().preguntar({
+      id: "dialogo-version-actual",
+      titulo: "DXF que cambiaron en SharePoint",
+      texto: "Estos DXF tienen bloques sin exportar y cambiaron en SharePoint. En este equipo solo está la versión " +
+        "actual, no la que tenía el plano:",
+      lista: lista.map((l) => l.nombre),
+      botones: [{ texto: "Usar la versión actual (el PDF saldrá con el DXF nuevo)", valor: true, id: "btn-usar-version-actual" },
+        { texto: "Cancelar", valor: false, principal: true, id: "btn-cancelar-version-actual" }],
+    });
+    if (!usar) return { seguir: false, avisos: [] };
+    const avisos = [];
+    for (const l of lista) {
+      const sha = await shaActual(l.ref.drive, l.ref.item);
+      P.cambiarReferencia(objeto, l.ref, Object.assign({}, l.actual, { sha256: sha }));
+      ultimos = ultimos.map((u) => (u.drive === l.ref.drive && u.item === l.ref.item
+        ? Object.assign({}, u, { estado: "igual", version_en_cache: "plano" }) : u));
+      avisos.push(P.avisoVersionActual(l.nombre));
+    }
+    avisosB = avisosB.concat(avisos.filter((a) => !avisosB.includes(a)));
+    reabrir(objeto, true);
+    UI().mensaje(avisos.join("\n"), "aviso");
+    return { seguir: true, avisos };
+  }
+
+  window.EditorPanelPreparar = { alAbrir, resultados: () => ultimos.slice(), confirmarVersionActual,
+    avisos: () => avisosB.slice() };
+})();
