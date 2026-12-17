@@ -23,7 +23,7 @@ def _proyecto(datos):
     zona = {"dxf": "d1", "nombre": "Zona_01", "zona": RECT, "capas": None, "excluir": None,
             "escala": "1:20", "centro_mm": [342.55, 297.0], "tamano_m": [0.67, 0.65]}
     return {"version": 8, "formato": datos["formato"],
-            "dxf": [{"id": "d1", "archivo": "GUAMO_prueba.dxf", "sha256": SHA, "margen_mm": 5}],
+            "dxf": [{"id": "d1", "archivo": "VIA_SINTETICA_prueba.dxf", "sha256": SHA, "margen_mm": 5}],
             "hojas": [
                 {"nombre": "Planta", "detalles": [{"id": "a", "manifiesto": d["manifiesto"], "posicion_mm": [30, 40]}],
                  "rotulo": {"titulo": "PLANTA", "no_plano": "ERCO-PL-106"}},
@@ -47,7 +47,7 @@ def test_leer_y_escribir_igual(entorno_editor):  # noqa: F811
     assert r["cuantas"] == [1, 1, 0] and r["zona"] == RECT  # la zona borrador es de la hoja 2
     salida = json.loads(r["texto"])
     assert salida["version"] == 8 and [h["nombre"] for h in salida["hojas"]] == ["Planta", "Perfil", "Vacía"]
-    assert salida["dxf"] == [{"id": "d1", "archivo": "GUAMO_prueba.dxf", "sha256": SHA, "margen_mm": 5}]
+    assert salida["dxf"] == [{"id": "d1", "archivo": "VIA_SINTETICA_prueba.dxf", "sha256": SHA, "margen_mm": 5}]
     assert salida["hojas"][1]["zonas"][0]["dxf"] == "d1" and "zonas" not in salida["hojas"][0]
     assert salida["hojas"][2]["copiado_de"] == {"hoja": "Planta", "revisar": ["notas"]}
     assert salida["hojas"][0]["rotulo"] == {"titulo": "PLANTA", "no_plano": "ERCO-PL-106"}
@@ -97,12 +97,12 @@ def test_cola_de_todas_las_hojas():
     zonas_js = str(__import__("pathlib").Path(componedor.__path__[0]) / "editor" / "editor_zonas.js")
     r = js("""
       const E = require(entrada.zonas);
-      const dxf = {sha256: entrada.sha, nombre: "GUAMO_prueba.dxf", margen_mm: 5};
+      const dxf = {sha256: entrada.sha, nombre: "VIA_SINTETICA_prueba.dxf", margen_mm: 5};
       const otro = {sha256: "f".repeat(64), nombre: "otro.dxf", margen_mm: 5};
       const bloque = (id, d) => ({id, escala: 50, centro: [342.55, 297], bloque: {handle: "1A1", tamano_m: [10, 4], dxf: d}});
       const zona = (id, escala) => ({id, escala, centro: [342.55, 297], bloque: {nombre: id, dxf, tamano_m: [0.67, 0.65],
         zona: {rect: entrada.rect, capas: null, excluir: null}}});
-      const cat = {dxf: {sha256: entrada.sha, nombre: "GUAMO_prueba.dxf"}, sesion_activa: true, bloques: [{handle: "1A1"}]};
+      const cat = {dxf: {sha256: entrada.sha, nombre: "VIA_SINTETICA_prueba.dxf"}, sesion_activa: true, bloques: [{handle: "1A1"}]};
       const hojas = [{indice: 0, nombre: "Planta", colocaciones: [zona("Zona_01", 20), bloque("Viga", dxf)]},
                      {indice: 1, nombre: "Perfil", colocaciones: [bloque("Ajeno", otro), zona("Zona_02", 1)]}];
       const area = [22.7, 22.7, 662.4, 571.3];

@@ -2,7 +2,7 @@
 
 La versión 3 es la versión 2 más (solo cuando el plano usa un DXF):
 
-  "dxf": [{"id": "d1", "archivo": "../data/input/dxf/GUAMO_prueba.dxf",
+  "dxf": [{"id": "d1", "archivo": "../data/input/dxf/VIA_SINTETICA_prueba.dxf",
            "sha256": "4b1d…", "bytes": 6781020, "unidades": "m", "margen_mm": 5}]
 
 y, en "detalles", entradas PENDIENTES (sin "manifiesto"), en el mismo orden de apilado:

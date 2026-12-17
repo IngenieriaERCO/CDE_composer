@@ -32,7 +32,7 @@ FECHA = "2026-12-10"
 RAIZ = Path(__file__).resolve().parents[1]
 VIA_PLANTA = RAIZ / "data" / "input" / "bloques" / "VIA_PLANTA.dxf"
 FILA_PANELES = (4705931.0, 2201165.6, 4705966.5, 2201173.4)  # una fila de paneles (*U251)
-SE_TUNEZ = (4706079.0, 2201271.5, 4706094.0, 2201280.5)  # bloque «SE Tunez», con texto
+SE_SINTETICA = (4706079.0, 2201271.5, 4706094.0, 2201280.5)  # bloque «SE Sintetica», con texto
 
 
 def _dxf(ruta: Path, entidades=None, **spec) -> Path:
@@ -290,8 +290,8 @@ def test_region_de_via_planta_con_el_exportador_real(tmp_path):
     datos = json.loads((tmp_path / "simbolos" / "indice.json").read_text(encoding="utf-8"))
     assert datos["simbolos"][0]["origen"]["ctb"] == "CTB_ERCO_V2.ctb"
     assert informe.texto is None  # la fila de paneles no trae texto
-    # SE Tunez: su texto (capa 0-Detalles, que también dibuja) ahora entra tal cual, con aviso.
-    se = recortar_simbolo(VIA_PLANTA, SE_TUNEZ, "se_tunez", "SUBESTACIÓN",
+    # SE Sintetica: su texto (capa 0-Detalles, que también dibuja) ahora entra tal cual, con aviso.
+    se = recortar_simbolo(VIA_PLANTA, SE_SINTETICA, "se_sintetica", "SUBESTACIÓN",
                           tmp_path / "simbolos" / "indice.json", ("cde-exporter",), casilla,
                           estilo=estilo, imprimir_transparencia=False, fecha=FECHA)
     assert se.texto is not None and "0-Detalles" in se.texto.capas

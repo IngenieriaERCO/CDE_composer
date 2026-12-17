@@ -42,7 +42,7 @@ def _hoja(carpeta, nombre, rotulo=None, detalles=(), version=7, **extra):
 # --- índice y números ---------------------------------------------------------------------
 
 @pytest.mark.parametrize("numero, siguiente", [
-    ("PRGD-25-1365-CIV-PL-106", "PRGD-25-1365-CIV-PL-107"), ("A-009", "A-010"),
+    ("PRSI-25-0001-CIV-PL-106", "PRSI-25-0001-CIV-PL-107"), ("A-009", "A-010"),
     ("PL-099", "PL-100"), ("7", "8"), ("SIN NÚMERO", None)])
 def test_siguiente_numero(numero, siguiente):
     assert siguiente_numero(numero) == siguiente

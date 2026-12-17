@@ -74,7 +74,7 @@ def test_marca_y_opciones_del_pedido(tmp_path):
 
 
 def test_nombre_del_paquete_con_marca():
-    assert nombre_paquete("I1.M1.PV1_12900", 75, "_p7a663f_t") == "I1.M1.PV1_12900_1-75_p7a663f_t"
+    assert nombre_paquete("B1.M1.X1_10000", 75, "_p7a663f_t") == "B1.M1.X1_10000_1-75_p7a663f_t"
     largo = "Bloque_de_nombre_muy_largo_que_casi_llena_los_sesenta_caracteres"
     n = nombre_paquete(largo, 500, "_p7a663f_t")
     assert len(n) <= MAX_PAQUETE and n.endswith("_1-500_p7a663f_t")
@@ -95,16 +95,16 @@ def test_estilo_del_manifiesto():
 
 def test_un_paquete_con_otro_estilo_no_es_el_pedido():
     sha = "7a663fad" * 8
-    base = {"source": {"dxf_sha256": "d" * 64, "reference": {"handle": "12900"}},
+    base = {"source": {"dxf_sha256": "d" * 64, "reference": {"handle": "10000"}},
             "scale": {"denominator": 75}, "pdf": {"margin_mm": 5.0, "page_size_mm": [100, 100]}}
-    pedido = Pedido("d" * 64, "12900", 75.0, 5.0, (100.0, 100.0), True, sha, False)
+    pedido = Pedido("d" * 64, "10000", 75.0, 5.0, (100.0, 100.0), True, sha, False)
     con = {**base, "options": {"plot_style": {"name": "a.ctb", "sha256": sha},
                                "print_transparency": False}}
     assert motivos_de_otro_pedido(con, pedido) == []
     motivos = motivos_de_otro_pedido(base, pedido)  # el paquete viejo, sin opciones
     assert any("otro estilo de impresión (sin CTB" in m for m in motivos)
     assert any("imprime la transparencia" in m for m in motivos)
-    sin = Pedido("d" * 64, "12900", 75.0, 5.0, (100.0, 100.0))
+    sin = Pedido("d" * 64, "10000", 75.0, 5.0, (100.0, 100.0))
     assert motivos_de_otro_pedido(base, sin) == []
     assert "se pidió sin CTB" in motivos_de_otro_pedido(con, sin)[0]
 

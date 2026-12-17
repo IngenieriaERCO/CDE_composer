@@ -13,8 +13,8 @@ from componedor.importador import importar_paquete
 def carpeta(tmp_path):
     escribir_formato(tmp_path / "formato.json")
     crear_paquete_real(tmp_path / "input", "suelto", sin_fondo=True)
-    crear_paquete_real(tmp_path / "input" / "dxf" / "GUAMO", "BLOQUE1_1-5000", sin_fondo=True)
-    crear_paquete_real(tmp_path / "input" / "dxf" / "GUAMO" / ".cde-tmp-77", "a_medias")
+    crear_paquete_real(tmp_path / "input" / "dxf" / "VIA_SINTETICA", "BLOQUE1_1-5000", sin_fondo=True)
+    crear_paquete_real(tmp_path / "input" / "dxf" / "VIA_SINTETICA" / ".cde-tmp-77", "a_medias")
     (tmp_path / "editor").mkdir()
     return tmp_path
 
@@ -23,7 +23,7 @@ def test_el_editor_ve_los_paquetes_exportados_y_no_los_temporales(carpeta):
     datos, _ = construir_datos_editor(carpeta / "input", carpeta / "formato.json",
                                       carpeta / "editor")
     assert [d["manifiesto"] for d in datos["detalles"]] == [
-        "../input/suelto.manifest.json", "../input/dxf/GUAMO/BLOQUE1_1-5000.manifest.json"]
+        "../input/suelto.manifest.json", "../input/dxf/VIA_SINTETICA/BLOQUE1_1-5000.manifest.json"]
     assert datos["rechazados"] == []
 
 
@@ -31,7 +31,7 @@ def test_misma_forma_que_el_catalogo(carpeta):
     datos, _ = construir_datos_editor(carpeta / "input", carpeta / "formato.json",
                                       carpeta / "editor")
     del_catalogo = datos["detalles"][1]
-    manifiesto = carpeta / "input" / "dxf" / "GUAMO" / "BLOQUE1_1-5000.manifest.json"
+    manifiesto = carpeta / "input" / "dxf" / "VIA_SINTETICA" / "BLOQUE1_1-5000.manifest.json"
     nuevo = detalle_para_editor(importar_paquete(manifiesto), "BLOQUE1_1-5000",
                                 carpeta / "editor", ZONA_A1, max_px=200)
     assert set(nuevo) == set(del_catalogo)
@@ -53,7 +53,7 @@ def test_ventana_del_recuadro_en_el_catalogo(carpeta):
     import json
 
     from conftest import X0_CAD, Y0_CAD
-    manifiesto = carpeta / "input" / "dxf" / "GUAMO" / "BLOQUE1_1-5000.manifest.json"
+    manifiesto = carpeta / "input" / "dxf" / "VIA_SINTETICA" / "BLOQUE1_1-5000.manifest.json"
     datos = json.loads(manifiesto.read_text(encoding="utf-8"))
     # En la página (Y abajo): (10, 8, 250, 112) mm; la página mide 260 × 120.
     datos["selection"] = {"window": [X0_CAD + (10 - 17.3) / 20, Y0_CAD + 6 + (18.7 - 112) / 20,

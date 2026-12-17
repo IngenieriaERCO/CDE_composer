@@ -14,7 +14,7 @@ SHA = "4b1d" + "0" * 60
 
 
 def dxf(**cambios):
-    d = {"id": "d1", "archivo": "../dxf/GUAMO_prueba.dxf", "sha256": SHA, "bytes": 6781020,
+    d = {"id": "d1", "archivo": "../dxf/VIA_SINTETICA_prueba.dxf", "sha256": SHA, "bytes": 6781020,
          "unidades": "m", "margen_mm": 5}
     d.update(cambios)
     return d
@@ -61,7 +61,7 @@ def test_leer_un_plano_v3(tmp_path):
                                                 "ocurrencia": 2, "escala": "1:50"},
                                etiqueta_escala=False)])))
     assert plano.version == 3
-    assert plano.dxf == (DxfPlano("d1", tmp_path / "planos" / "../dxf/GUAMO_prueba.dxf", SHA,
+    assert plano.dxf == (DxfPlano("d1", tmp_path / "planos" / "../dxf/VIA_SINTETICA_prueba.dxf", SHA,
                                   5.0, 6781020, "m"),)
     assert [d.id for d in plano.detalles] == ["listo"]  # los ya exportados, como siempre
     assert plano.pendientes == (
@@ -129,7 +129,7 @@ def test_componer_explica_que_bloques_faltan(tmp_path, capsys):
     (tmp_path / "planos").mkdir()
     escribir_formato(tmp_path / "planos" / "formato.json")
     (tmp_path / "dxf").mkdir()
-    (tmp_path / "dxf" / "GUAMO_prueba.dxf").write_text("0\nEOF\n", encoding="utf-8")
+    (tmp_path / "dxf" / "VIA_SINTETICA_prueba.dxf").write_text("0\nEOF\n", encoding="utf-8")
     ruta = escribir(tmp_path, plano_v3(dxf=[dxf(), dxf(id="d2", archivo="../dxf/otro.dxf")],
                                        detalles=[
         pendiente(),
@@ -141,9 +141,9 @@ def test_componer_explica_que_bloques_faltan(tmp_path, capsys):
     texto = str(e.value)
     assert texto.startswith("No se compone el plano: tiene 3 bloque(s) de DXF sin exportar "
                             "todavía (plano versión 3).")
-    assert "- 'BLOQUE1': bloque «BLOQUE1» (handle 50CA) a 1:5000, de GUAMO_prueba.dxf\n" in texto
+    assert "- 'BLOQUE1': bloque «BLOQUE1» (handle 50CA) a 1:5000, de VIA_SINTETICA_prueba.dxf\n" in texto
     assert ("- 'Carro': bloque «Carro frontal 1» (ocurrencia 2, handle 1A3) a 1:50, de "
-            "GUAMO_prueba.dxf — NO CABE en 'area_dibujo' a 1:50 (página 650.0 × 90.0 mm; "
+            "VIA_SINTETICA_prueba.dxf — NO CABE en 'area_dibujo' a 1:50 (página 650.0 × 90.0 mm; "
             "sobran 10.3 × 0.0 mm): cambie la escala en el editor") in texto
     assert "- 'Otro': bloque «BLOQUE1» (handle 50CA) a 1:10000, de otro.dxf (el DXF ya no está" \
         in texto

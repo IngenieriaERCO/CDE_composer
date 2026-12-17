@@ -145,8 +145,8 @@ def test_la_vista_previa_cae_sobre_la_caja(tmp_path):
 
 # --- plano.json versión 3 -------------------------------------------------------------------------
 
-CATALOGO = {"dxf": {"nombre": "GUAMO_prueba.dxf", "ruta": "C:\\obras\\GUAMO_prueba.dxf",
-                    "archivo_plano": "../dxf/GUAMO_prueba.dxf", "sha256": SHA, "bytes": 6781020},
+CATALOGO = {"dxf": {"nombre": "VIA_SINTETICA_prueba.dxf", "ruta": "C:\\obras\\VIA_SINTETICA_prueba.dxf",
+                    "archivo_plano": "../dxf/VIA_SINTETICA_prueba.dxf", "sha256": SHA, "bytes": 6781020},
             "unidades": {"nombre": "m"}, "margen_mm": 5.0}
 
 
@@ -169,7 +169,7 @@ def test_el_editor_escribe_la_version_3_y_python_la_lee(entorno_editor):
     plano = json.loads(texto)
     assert list(plano) == ["version", "formato", "plantilla", "dxf", "detalles"]
     assert plano["version"] == 3
-    assert plano["dxf"] == [{"id": "d1", "archivo": "../dxf/GUAMO_prueba.dxf", "sha256": SHA,
+    assert plano["dxf"] == [{"id": "d1", "archivo": "../dxf/VIA_SINTETICA_prueba.dxf", "sha256": SHA,
                              "bytes": 6781020, "unidades": "m", "margen_mm": 5.0}]
     assert plano["detalles"][0] == {
         "id": "BLOQUE1", "origen": {"dxf": "d1", "bloque": "BLOQUE1", "handle": "50CA",
@@ -181,13 +181,13 @@ def test_el_editor_escribe_la_version_3_y_python_la_lee(entorno_editor):
     leido = leer_plano(ruta)
     assert [b.id for b in leido.pendientes] == ["BLOQUE1", "Carro"]
     assert leido.pendientes[1].ocurrencia == 2 and leido.pendientes[1].escala == 50.0
-    assert leido.dxf[0].archivo == carpeta / "editor" / "../dxf/GUAMO_prueba.dxf"
+    assert leido.dxf[0].archivo == carpeta / "editor" / "../dxf/VIA_SINTETICA_prueba.dxf"
 
 
 def test_abrir_y_guardar_un_plano_v3_sin_tocar_nada_es_identico(entorno_editor):
     _, datos = entorno_editor
     original = {"version": 3, "formato": "../formato.json", "plantilla": None,
-                "dxf": [{"id": "dA", "archivo": "C:/x/GUAMO_prueba.dxf", "sha256": SHA,
+                "dxf": [{"id": "dA", "archivo": "C:/x/VIA_SINTETICA_prueba.dxf", "sha256": SHA,
                          "margen_mm": 5}],
                 "detalles": [
                     {"id": "listo", "manifiesto": "../input/a.manifest.json", "posicion_mm": [30, 40]},
@@ -277,11 +277,11 @@ def entorno_editor(tmp_path):
 # --- Exportar (etapa 3) --------------------------------------------------------------------------
 
 def test_que_bloques_se_piden_al_exportar():
-    catalogo = {"dxf": {"nombre": "GUAMO_prueba.dxf", "sha256": SHA}, "sesion_activa": True,
+    catalogo = {"dxf": {"nombre": "VIA_SINTETICA_prueba.dxf", "sha256": SHA}, "sesion_activa": True,
                 "bloques": [{"handle": "50CA"}, {"handle": "1A3"}]}
-    dxf = {"nombre": "GUAMO_prueba.dxf", "sha256": SHA, "margen_mm": 5.0}
+    dxf = {"nombre": "VIA_SINTETICA_prueba.dxf", "sha256": SHA, "margen_mm": 5.0}
     otro = {"nombre": "otro.dxf", "sha256": "f" * 64, "margen_mm": 5.0}
-    cambiado = {"nombre": "GUAMO_prueba.dxf", "sha256": "e" * 64, "margen_mm": 5.0}
+    cambiado = {"nombre": "VIA_SINTETICA_prueba.dxf", "sha256": "e" * 64, "margen_mm": 5.0}
 
     def c(id_, handle, escala, centro, d=dxf, tamano=(957.18, 1350.019)):
         return {"id": id_, "escala": escala, "centro": list(centro),
@@ -304,14 +304,14 @@ def test_que_bloques_se_piden_al_exportar():
     assert {o["id"]: o["motivo"] for o in r["omitidos"]} == {
         "grande": "no cabe a 1:2000: cambie la escala",
         "afuera": "se sale del área de dibujo: muévalo",
-        "ajeno": "es de «otro.dxf» y el cargado es «GUAMO_prueba.dxf»",
+        "ajeno": "es de «otro.dxf» y el cargado es «VIA_SINTETICA_prueba.dxf»",
         "viejo": "el DXF cambió desde que se colocó: «Volver a cargar» primero",
         "borrado": "el bloque ya no está en el DXF"}
     sin = js("return [B.pedidosExportar(entrada.cs, null, entrada.zona).omitidos[0].motivo, "
              "B.pedidosExportar(entrada.cs, Object.assign({}, entrada.cat, {sesion_activa: false}),"
              " entrada.zona).omitidos[0].motivo, B.posicionExportada([342.55, 297], [100.718, 140.0019])];",
              {"cs": colocaciones[1:2], "cat": catalogo, "zona": ZONA_A1})
-    assert sin[:2] == ["cargue «GUAMO_prueba.dxf» con «Cargar DXF»",
+    assert sin[:2] == ["cargue «VIA_SINTETICA_prueba.dxf» con «Cargar DXF»",
                        "vuelva a cargar el DXF («Volver a cargar»)"]
     assert sin[2] == pytest.approx([241.832, 156.9981])
 

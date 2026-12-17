@@ -297,10 +297,10 @@
   // ---------------------------------------------------------------------------------------
   // Cuadrícula de coordenadas (cuadricula.py en Python: la misma regla; las pruebas lo comparan).
   // Líneas en la región (la página del detalle o, extendida, el área de dibujo); etiquetas en
-  // una franja de 10 mm FUERA de ella, como en el plano de AutoCAD de PRGD.
+  // una franja de 10 mm FUERA de ella, como en el plano de AutoCAD de PRSI.
   // ---------------------------------------------------------------------------------------
 
-  // Como en PRGD: Arial de 10 pt (em de 3,528 mm), líneas negras de 0,085 mm, franja de 10 mm.
+  // Como en PRSI: Arial de 10 pt (em de 3,528 mm), líneas negras de 0,085 mm, franja de 10 mm.
   const CUADRICULA = { color: "#000000", grosor_mm: 0.085, tamano_pt: 10, em_mm: 10 * 25.4 / 72, banda_mm: 10,
     max_lineas: 400, espacio_min_mm: 15 };
   /** Altura de las cifras a 10 pt (con la fuente del rótulo o Helvetica, 0,718 em). */

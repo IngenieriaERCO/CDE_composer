@@ -1,12 +1,12 @@
 """El sistema de coordenadas que declara el DXF (`dxf.crs` de `load`, sacado del GEODATA).
 
 El Exportador lo copia SIN interpretar (protocolo del trabajador, `dxf.crs`): `epsg` puede no
-coincidir con el nombre. Ejemplo real: PRGD dice «MAGNA_Colombia CTM12» (que es EPSG:9377,
+coincidir con el nombre. Ejemplo real: PRSI dice «MAGNA_Colombia CTM12» (que es EPSG:9377,
 Origen-Nacional), pero su autoridad trae 3115 (Colombia West zone). Aquí se decide qué hacer:
 
 - el código (`epsg`) se usa para prellenar «Sistema del dibujo» del editor, siempre editable,
   SOLO si salió de un `Alias` del GEODATA (`epsg_from: "alias"`). Si salió del texto de la
-  autoridad (`epsg_from: "authority"`, como en PRGD), el selector queda sin preseleccionar
+  autoridad (`epsg_from: "authority"`, como en PRSI), el selector queda sin preseleccionar
   (`prellenar: false`): el aviso y la sugerencia se muestran igual;
 - se compara la ZONA que dice el nombre del DXF con la del nombre oficial de ese código (GDAL).
   Si no coinciden, `aviso` lo dice (amarillo en el editor) y, si se reconoce la zona del

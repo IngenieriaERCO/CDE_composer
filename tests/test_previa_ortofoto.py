@@ -4,7 +4,7 @@ transparencia y los distintos tipos de GeoTIFF (con GeoTIFF sintéticos y, si es
 import numpy as np
 import pymupdf
 import pytest
-from ortofoto_sintetica import FOTO_TUNEZ, ORIGEN, crear_geotiff
+from ortofoto_sintetica import FOTO_REAL, HAY_FOTO_REAL, ORIGEN, SIN_FOTO_REAL, crear_geotiff
 from rasterio.warp import transform, transform_bounds
 
 from componedor.ortofoto import OrtofotoInvalida, leer_sistema
@@ -156,11 +156,11 @@ def test_bigtiff_en_mosaicos_jpeg_con_piramides(tmp_path):
     assert p.px == (256, 256) and p.cobertura == 1.0
 
 
-@pytest.mark.skipif(not FOTO_TUNEZ.is_file(), reason="falta data/input/ortofotos/Foto_tunez.tif")
+@pytest.mark.skipif(not HAY_FOTO_REAL, reason=SIN_FOTO_REAL)
 def test_la_ortofoto_real_cae_en_su_lugar():
     # Dentro de la foto: todo cubierto; la esquina sureste de la foto, a medias.
-    p = hacer_previa(FOTO_TUNEZ, (4705600, 2200900, 4706400, 2201400), M9377, lado_px=400)
+    p = hacer_previa(FOTO_REAL, (4705600, 2200900, 4706400, 2201400), M9377, lado_px=400)
     assert p.cobertura == 1.0 and p.px == (400, 250)
-    p = hacer_previa(FOTO_TUNEZ, (4706290.0755, 2200481.8987, 4707290.0755, 2200981.8987), M9377,
+    p = hacer_previa(FOTO_REAL, (4706290.0755, 2200481.8987, 4707290.0755, 2200981.8987), M9377,
                      lado_px=400)
     assert p.cobertura == pytest.approx(0.25, abs=0.01)  # 500 × 250 m de 1000 × 500 m

@@ -196,14 +196,14 @@ def test_limpiar_nombre_como_python():
 
 def _zona(id_, escala, centro, nombre=None, sha="ab", rect=(100.0, 200.0, 102.0, 201.0), **zona):
     return {"id": id_, "escala": escala, "centro": list(centro),
-            "bloque": {"dxf": {"sha256": sha, "nombre": "PRGD.dxf", "margen_mm": 5},
+            "bloque": {"dxf": {"sha256": sha, "nombre": "PRSI.dxf", "margen_mm": 5},
                        "nombre": nombre or id_, "handle": None, "tamano_m": [rect[2] - rect[0], rect[3] - rect[1]],
                        "zona": {"rect": list(rect), "capas": zona.get("capas"), "excluir": zona.get("excluir"),
                                 "modo": "excluir", "desmarcadas": []}}}
 
 
 def test_pedidos_de_las_zonas_borrador():
-    catalogo = {"dxf": {"sha256": "ab", "nombre": "PRGD.dxf"}, "sesion_activa": True}
+    catalogo = {"dxf": {"sha256": "ab", "nombre": "PRSI.dxf"}, "sesion_activa": True}
     colocaciones = [
         _zona("Zona_01", 50, (300, 300), excluir=["COTAS"]),
         _zona("Zona_02", 2, (300, 300)),  # 2 m a 1:2 = 1000 mm: no cabe
@@ -225,11 +225,11 @@ def test_pedidos_de_las_zonas_borrador():
         "Zona_02": "no cabe a 1:2: cambie la escala", "Zona_03": "se sale del área de dibujo: muévala"}
     # Sin el DXF, con otro o con la sesión vencida: no se exporta ninguna.
     otro = js("const [c, a] = entrada; return [E.pedidosZonas(c, null, a), "
-              "E.pedidosZonas(c, {dxf: {sha256: 'cd', nombre: 'PRGD.dxf'}, sesion_activa: true}, a), "
-              "E.pedidosZonas(c, {dxf: {sha256: 'ab', nombre: 'PRGD.dxf'}, sesion_activa: false}, a)];",
+              "E.pedidosZonas(c, {dxf: {sha256: 'cd', nombre: 'PRSI.dxf'}, sesion_activa: true}, a), "
+              "E.pedidosZonas(c, {dxf: {sha256: 'ab', nombre: 'PRSI.dxf'}, sesion_activa: false}, a)];",
               [colocaciones[:1], AREA])
     assert [x["pedidos"] for x in otro] == [[], [], []]
-    assert "cargue «PRGD.dxf»" in otro[0]["omitidos"][0]["motivo"]
+    assert "cargue «PRSI.dxf»" in otro[0]["omitidos"][0]["motivo"]
     assert "el DXF cambió" in otro[1]["omitidos"][0]["motivo"]
     assert "vuelva a cargar" in otro[2]["omitidos"][0]["motivo"]
 
@@ -246,7 +246,7 @@ def test_volver_a_exportar_no_omite_al_que_se_sale_por_su_zona():
     11,8 mm vacíos a la izquierda y 6,41 arriba. Antes se omitía («se sale del área»); ahora se
     exporta (al volver se deja donde estaba). Uno que no cabe a esa escala se sigue omitiendo, y un
     borrador que se sale también, como siempre."""
-    catalogo = {"dxf": {"sha256": "ab", "nombre": "PRGD.dxf"}, "sesion_activa": True}
+    catalogo = {"dxf": {"sha256": "ab", "nombre": "PRSI.dxf"}, "sesion_activa": True}
     zona_03 = (4695981.59, 2229977.58, 4695994.341, 2229987.066)  # 12,751 × 9,486 m
     colocaciones = [
         _exportada("Zona_03", 20, (6.9, 97.41), (647.55, 484.3), zona_03),

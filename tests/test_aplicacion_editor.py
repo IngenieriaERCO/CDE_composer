@@ -51,7 +51,7 @@ def test_sin_seccion_exportador(armar):
 
 ANONIMOS = [
     {"name": "Viga", "size_cad": [10.0, 4.0], "handle": "1A1", "visible_entities": 12},
-    {"name": "*U76", "anonimo": True, "layer": "I1.M1.PV1", "handle": "12900",
+    {"name": "*U76", "anonimo": True, "layer": "B1.M1.X1", "handle": "10000",
      "size_cad": [10.0, 4.0], "visible_entities": 250},
     {"name": "*U80", "anonimo": True, "layer": "TABLAS", "handle": "13A0",
      "size_cad": [6.0, 3.0], "visible_entities": 60},
@@ -61,15 +61,15 @@ ANONIMOS = [
 
 
 @pytest.mark.parametrize("umbral, ofrecidos, pequenos, mayor", [
-    (100, ["Viga", "I1.M1.PV1_12900"], 2, 60),
-    (50, ["Viga", "I1.M1.PV1_12900", "TABLAS_13A0"], 1, 3),
+    (100, ["Viga", "B1.M1.X1_10000"], 2, 60),
+    (50, ["Viga", "B1.M1.X1_10000", "TABLAS_13A0"], 1, 3),
     (300, ["Viga"], 3, 250),
 ])
 def test_el_umbral_de_anonimos_sale_de_la_configuracion(armar, tmp_path, umbral, ofrecidos,
                                                         pequenos, mayor):
     """El Componedor manda anonymous_min_entities (componedor.json); el trabajador ofrece los
     *U que llegan al umbral y deja los demás en omitted, que la carpeta solo cuenta."""
-    ruta = dxf_falso(tmp_path / "PRGD.dxf", blocks=ANONIMOS,
+    ruta = dxf_falso(tmp_path / "PRSI.dxf", blocks=ANONIMOS,
                      omitted=[{"name": "XR", "occurrence": 1, "total_occurrences": 1,
                                "handle": "F", "reason": "XREF"}])
     app = armar(elegido=ruta, anonimos=umbral)
@@ -90,14 +90,14 @@ def test_comando_que_no_existe(armar):
 
 
 def test_cargar_un_dxf_hasta_la_carpeta(armar, tmp_path):
-    ruta = dxf_falso(tmp_path / "obras" / "GUAMO.dxf",
+    ruta = dxf_falso(tmp_path / "obras" / "VIA_SINTETICA.dxf",
                      blocks=[{"name": "BLOQUE1", "size_cad": [957.18, 1350.019], "handle": "50CA"},
                              {"name": "Detalle", "size_cad": [10.0, 4.0], "handle": "51"}])
     vistos = []
     app = armar(elegido=lambda inicial: vistos.append(inicial) or ruta)
     assert app.estado()["exportador"]["disponible"] is True
     r = app.elegir_y_cargar()
-    assert r["elegido"] == "GUAMO.dxf" and r["tarea"]["tipo"] == "cargar_dxf"
+    assert r["elegido"] == "VIA_SINTETICA.dxf" and r["tarea"]["tipo"] == "cargar_dxf"
     # Lo que se pide a load: la ruta validada, el margen de la sesión, sin tabla de capas y el
     # umbral de los anónimos (100 por defecto).
     assert app.canal.tarea(r["tarea"]["id"]).datos == {
@@ -108,7 +108,7 @@ def test_cargar_un_dxf_hasta_la_carpeta(armar, tmp_path):
     foto = esperar_tarea(app, r["tarea"]["id"])
     assert foto["estado"] == "terminada", foto["error"]
     carpeta = foto["resultado"]
-    assert carpeta["dxf"]["nombre"] == "GUAMO.dxf"
+    assert carpeta["dxf"]["nombre"] == "VIA_SINTETICA.dxf"
     # La sugerida mide el dibujo y 1 mm de margen en la hoja (Fase 11), no la página con 5 mm.
     assert [(b["nombre"], b["escala_sugerida"]) for b in carpeta["bloques"]] == [
         ("BLOQUE1", 2500), ("Detalle", 20)]

@@ -116,7 +116,7 @@ def test_nombre_libre_de_hasta_32_letras():
 def test_es_de_la_carpeta_de_bloques(tmp_path):
     r = js("return e.map((x) => A.esDeCarpeta(x, '../data/input/bloques'));",
            ["../data/input/bloques/A.dxf", "..\\data\\input\\bloques\\sub\\A.dxf",
-            "../data/input/bloques2/A.dxf", "../../Downloads/PRGD.dxf", None])
+            "../data/input/bloques2/A.dxf", "../../Downloads/PRSI.dxf", None])
     assert r == [True, True, False, False, False]
     assert js("return A.esDeCarpeta('../x/A.dxf', null);") is False
     assert ruta_relativa(tmp_path / "data" / "b", tmp_path / "editor") == "../data/b"

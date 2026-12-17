@@ -1,7 +1,7 @@
 """La verificación final de componer cuenta los trazos por peso: relleno y borde por separado
 (un «fs» vale 2). Así no falla cuando get_drawings() junta, al insertar la página en la hoja, un
 relleno y un borde del mismo camino que en la página suelta salían separados (pasó con una zona
-de PRGD-25 en PLANO-PILOTO-FINAL, hoja 2). Un trazo realmente perdido sigue fallando."""
+de PRSI-25 en PLANO-PILOTO-FINAL, hoja 2). Un trazo realmente perdido sigue fallando."""
 
 import json
 

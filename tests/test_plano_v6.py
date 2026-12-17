@@ -23,7 +23,7 @@ def zona(nombre="Zona_01", **cambios):
 
 def plano_v6(zonas=None, detalles=None, **cambios):
     datos = {"version": 6, "formato": "../formato.json",
-             "dxf": [{"id": "d1", "archivo": "../dxf/PRGD.dxf", "sha256": SHA, "unidades": "m",
+             "dxf": [{"id": "d1", "archivo": "../dxf/PRSI.dxf", "sha256": SHA, "unidades": "m",
                       "margen_mm": 5, "zonas": zonas if zonas is not None else [zona()]}],
              "detalles": detalles if detalles is not None else [
                  {"id": "Zona_01", "manifiesto": "../paquetes/Zona_01.manifest.json",

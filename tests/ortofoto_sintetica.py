@@ -3,10 +3,11 @@
 Cada píxel dice dónde está: rojo = columna % 256, verde = fila % 256, azul = 200. Así una
 prueba puede comprobar QUÉ parte de la ortofoto cayó en cada lugar de la vista previa.
 
-La ortofoto real de prueba (data/input/ortofotos/Foto_tunez.tif, fuera de git) la usan las
-pruebas que la necesitan, saltándose si no está.
+La ortofoto real de prueba (fuera de git; su ruta en la variable COMPONEDOR_ORTOFOTO_REAL) la usan
+las pruebas que la necesitan, saltándose si no está.
 """
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +16,10 @@ from affine import Affine
 from rasterio.enums import ColorInterp, Resampling
 
 RAIZ = Path(__file__).resolve().parent.parent
-FOTO_TUNEZ = RAIZ / "data" / "input" / "ortofotos" / "Foto_tunez.tif"
+_REAL = os.environ.get("COMPONEDOR_ORTOFOTO_REAL")
+FOTO_REAL = Path(_REAL) if _REAL else None
+HAY_FOTO_REAL = FOTO_REAL is not None and FOTO_REAL.is_file()
+SIN_FOTO_REAL = "defina COMPONEDOR_ORTOFOTO_REAL con la ruta de la ortofoto real (fuera de git)"
 # Origen-Nacional (EPSG:9377): una esquina superior izquierda plausible en Colombia.
 ORIGEN = (4705000.0, 2201000.0)
 

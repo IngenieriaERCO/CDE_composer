@@ -336,7 +336,7 @@ No se compone el plano. El rótulo tiene 1 problema:
 
 - Cada convención es un **símbolo** de la biblioteca (`simbolos/indice.json`) y, opcional,
   una **descripción** propia; sin ella va la descripción por defecto del índice.
-- **Símbolos disponibles** (biblioteca extraída del plano PRGE-25-0044-CIV-PL-101_A):
+- **Símbolos disponibles** (biblioteca extraída del plano PRSE-25-0003-CIV-PL-101_A):
   `limite_predio`, `curvas_nivel`, `cuerpos_agua`, `linea_electrica`, `via_existente`,
   `via_carreteable`, `limite_predio_proyectado`, `gps`, `panel_3vx8`, `panel_3vx24`, `corte`,
   `relleno`.
@@ -390,7 +390,7 @@ No se compone el plano. El rótulo tiene 1 problema:
 **La biblioteca** (`extraer-simbolos`, una sola vez por plano de origen):
 
 ```powershell
-python -m componedor.cli extraer-simbolos "C:\...\PRGE-25-0044-CIV-PL-101_A_Plano_Movimiento_de_Tierras.pdf"
+python -m componedor.cli extraer-simbolos "C:\...\PRSE-25-0003-CIV-PL-101_A_Plano_Movimiento_de_Tierras.pdf"
 ```
 
 Lee la leyenda de la página 1 del plano (misma rejilla que el rótulo v2), la normaliza
@@ -408,7 +408,7 @@ de ERCO y **no se versionan**; el índice sí.
  "simbolos": [
    {"id": "corte", "descripcion": "CORTE", "tipo": "vector",
     "tamano_mm": [17.695, 7.578], "margen_mm": 0.5, "trazos": 5,
-    "origen": {"clase": "plano_pdf", "plano": "PRGE-25-0044-CIV-PL-101_A_Plano_Movimiento_de_Tierras.pdf",
+    "origen": {"clase": "plano_pdf", "plano": "PRSE-25-0003-CIV-PL-101_A_Plano_Movimiento_de_Tierras.pdf",
                "pagina": 1, "casilla": 11, "rect_mm": [674.314, 148.124, 692.009, 155.702]},
     "fecha": "2026-11-21"}
  ]}
@@ -541,7 +541,7 @@ su detalle al exportarla):
 - **Escala**: la segunda línea sale con «Mostrar escala» (`etiqueta_escala`) y es la del manifiesto
   (no se guarda). El cuadro **reemplaza** la etiqueta «ESC: 1:N» suelta: nunca salen dos escalas. Con
   `"etiqueta_escala": false`, el cuadro lleva solo el nombre.
-- **Estilo** (medido en el plano original de PRGD, hoja 3): letra del formato (Arial), mayúsculas de
+- **Estilo** (medido en el plano original de PRSI, hoja 3): letra del formato (Arial), mayúsculas de
   **2,0 mm** en las dos líneas, centradas, 3,33 mm de base a base (interlineado 1,0 de AutoCAD); marco
   negro de **0,254 mm** con **fondo blanco** (tapa la ortofoto), a 3,0 mm del texto a los lados, 1,4 mm
   sobre las mayúsculas y 1,7 mm bajo la última línea.
@@ -575,7 +575,7 @@ exporten, el plano.json los guarda así:
   "formato": "../formatos/A1_ERCO.json",
   "plantilla": null,
   "dxf": [
-    {"id": "d1", "archivo": "../data/input/dxf/GUAMO_prueba.dxf",
+    {"id": "d1", "archivo": "../data/input/dxf/VIA_SINTETICA_prueba.dxf",
      "sha256": "4b1d…(64 caracteres)", "bytes": 6781020, "unidades": "m", "margen_mm": 5}
   ],
   "detalles": [
@@ -617,8 +617,8 @@ escala, de qué DXF y si alguno no cabe, por ejemplo:
 
 ```
 Error: No se compone el plano: tiene 2 bloque(s) de DXF sin exportar todavía (plano versión 3). Componer necesita el paquete (PDF + manifiesto) de cada uno:
-- 'BLOQUE1': bloque «BLOQUE1» (handle 50CA) a 1:5000, de GUAMO_prueba.dxf
-- 'Carro': bloque «Carro frontal 1» (ocurrencia 2, handle 1A3) a 1:50, de GUAMO_prueba.dxf — NO CABE en 'area_dibujo' a 1:50 (página 650.0 × 90.0 mm; sobran 10.3 × 0.0 mm): cambie la escala en el editor
+- 'BLOQUE1': bloque «BLOQUE1» (handle 50CA) a 1:5000, de VIA_SINTETICA_prueba.dxf
+- 'Carro': bloque «Carro frontal 1» (ocurrencia 2, handle 1A3) a 1:50, de VIA_SINTETICA_prueba.dxf — NO CABE en 'area_dibujo' a 1:50 (página 650.0 × 90.0 mm; sobran 10.3 × 0.0 mm): cambie la escala en el editor
 Expórtelos primero (desde el editor, cuando esté la exportación —etapa 3—, o con cde-exporter) y vuelva a componer.
 ```
 
@@ -633,7 +633,7 @@ cada uno; fuera de los detalles, nada. La elige «Cargar ortofoto» del editor
   "version": 4,
   "formato": "../formatos/A1_ERCO.json",
   "detalles": [ … ],
-  "ortofoto": {"archivo": "../data/input/ortofotos/Foto_tunez.tif", "bytes": 3445480,
+  "ortofoto": {"archivo": "../data/input/ortofotos/Foto_sintetica.tif", "bytes": 3445480,
                "modificado": "2026-11-18T21:26:25Z", "crs": null,
                "crs_dibujo": "EPSG:9377", "opacidad": 0.6}
 }
@@ -659,7 +659,7 @@ ortofoto» del editor). Un perfil u otro bloque que no la necesita queda sin ell
 
 ```json
 "detalles": [
-  {"id": "via_tunez", "manifiesto": "…", "posicion_mm": [40, 90], "ortofoto": true},
+  {"id": "via_sintetica", "manifiesto": "…", "posicion_mm": [40, 90], "ortofoto": true},
   {"id": "perfil", "manifiesto": "…", "posicion_mm": [300, 40]},
   {"id": "mesa", "origen": {…}, "centro_mm": [560, 60], "ortofoto": true}
 ]
@@ -690,7 +690,7 @@ ortofoto» del editor). Un perfil u otro bloque que no la necesita queda sin ell
   `componedor.json` → `ortofoto.cuadricula_intervalo_m`, 50). Va en la página de cada detalle con
   ortofoto, o en toda el área de dibujo si se extiende, también donde la foto no cubre. Las
   coordenadas son las del sistema del dibujo.
-- Estilo copiado del plano de AutoCAD de PRGD (`data/input/PRGD-26-1377-GEN-PL-101_1_V0.pdf`):
+- Estilo copiado del plano de AutoCAD de PRSI (`data/input/PRSI-26-0002-GEN-PL-101_1_V0.pdf`):
   - líneas negras de 0,085 mm que cruzan toda la foto;
   - una etiqueta en cada línea y en los dos extremos, en ArialMT de 10 pt (cifras de 2,53 mm),
     negra, con el formato «4705900.000» (3 decimales, sin letras);
@@ -747,7 +747,7 @@ Una **zona** es un rectángulo del Model Space de un DXF que se exporta como det
 plano guarda todas las zonas, exportadas o no, en la entrada de su DXF:
 
 ```json
-"dxf": [{"id": "d1", "archivo": "../data/input/PRGD.dxf", "sha256": "97dc…", "unidades": "m",
+"dxf": [{"id": "d1", "archivo": "../data/input/PRSI.dxf", "sha256": "97dc…", "unidades": "m",
          "margen_mm": 5,
          "zonas": [
            {"nombre": "Zona_01", "zona": [4736058.98, 2234185.8, 4736059.65, 2234186.45],
@@ -757,7 +757,7 @@ plano guarda todas las zonas, exportadas o no, en la entrada de su DXF:
             "capas": ["0", "_001_*"], "excluir": null, "escala": "1:10",
             "centro_mm": [520.0, 180.0], "tamano_m": [0.67, 0.65]}]}],
 "detalles": [
-  {"id": "Zona_01", "manifiesto": "../data/input/dxf/PRGD/Zona_01_1-20_p7a663f_t.manifest.json",
+  {"id": "Zona_01", "manifiesto": "../data/input/dxf/PRSI/Zona_01_1-20_p7a663f_t.manifest.json",
    "posicion_mm": [320.8, 275.75], "origen": {"zona": "Zona_01"}}]
 ```
 

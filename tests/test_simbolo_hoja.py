@@ -235,7 +235,7 @@ def test_plano_de_texto(hoja):
 
 def test_se_guarda_en_la_biblioteca_como_cualquier_simbolo(hoja):
     c = _capturar(hoja, TODO)
-    informe = guardar_simbolo(c.preparado, "tunez", "SE TUNEZ", hoja / "simbolos" / "indice.json")
+    informe = guardar_simbolo(c.preparado, "sintetica", "SE SINTETICA", hoja / "simbolos" / "indice.json")
     entrada, = json.loads((hoja / "simbolos" / "indice.json").read_text(encoding="utf-8"))["simbolos"]
     assert entrada["origen"]["clase"] == "hoja_region" and entrada["trazos"] == 3
     assert informe.ruta_pdf.is_file()

@@ -225,7 +225,7 @@ Exportador Vectorial.»
   las casillas del editor, y `entidades` (`en_vista`, `dibujadas`, `sin_caja`).
 - La vista previa **no recorta**: lo que cruza el borde se ve entero hasta el borde de la imagen
   (la exportación sí recorta).
-- Tiempos con PRGD (97 MB, exportador 402ad72, CTB de `componedor.json`): `load` 142 s; todo el
+- Tiempos con PRSI (97 MB, exportador 402ad72, CTB de `componedor.json`): `load` 142 s; todo el
   Model Space 107 s (incluye calcular las cajas de todo el Model Space, una vez por sesión); un
   grupo de 16 824 entidades 77 s; una zona pequeña 0,5–0,7 s; otra escala, 0,2 s (caché).
 
@@ -271,7 +271,7 @@ Exportador Vectorial.»
 ### Vista previa preparada en segundo plano (exportador 1.2, §4.2 de su protocolo)
 
 Tras `load`, un exportador 1.2 dibuja una vez todo el Model Space en segundo plano; desde que
-termina, cada vista del Model Space sale en menos de medio segundo (con PRGD, antes 40–50
+termina, cada vista del Model Space sale en menos de medio segundo (con PRSI, antes 40–50
 s las lejanas).
 
 - **Desde la carga**: «Cargar DXF» y «Volver a cargar» mandan el estilo elegido en el editor
@@ -446,7 +446,7 @@ Etapa 2, además:
 - la paridad del JS con Python (página, escala sugerida, regla de «cabe», lista de escalas);
 - el plano versión 3 de ida y vuelta, y `componer` con bloques pendientes.
 
-Dos pruebas usan el `cde-exporter` real si está instalado; una carga GUAMO_prueba.dxf (fuera de
-git; otra ruta con la variable `COMPONEDOR_DXF_REAL`) y pide la vista previa de un bloque. La
+Dos pruebas usan el `cde-exporter` real si está instalado; una carga un DXF real (fuera de
+git; su ruta va en la variable `COMPONEDOR_DXF_REAL`; sin ella, se omite) y pide la vista previa de un bloque. La
 verificación en Edge (`data/verificacion/verificar_servidor_dxf.mjs` y
 `verificar_bloques_dxf.mjs`, fuera de git) repite los recorridos en el navegador.

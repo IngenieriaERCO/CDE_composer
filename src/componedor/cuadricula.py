@@ -5,7 +5,7 @@ DIBUJO, dentro de una región de la hoja: la página de cada detalle con ortofot
 extendido, toda el área de dibujo. Como la matriz `cad_to_page` no tiene giro (si lo tiene, no
 hay cuadrícula), las líneas quedan paralelas a la hoja.
 
-Estilo copiado del plano de AutoCAD de PRGD (data/input/PRGD-26-1377-GEN-PL-101_1_V0.pdf, leído
+Estilo copiado del plano de AutoCAD de PRSI (data/input/PRSI-26-0002-GEN-PL-101_1_V0.pdf, leído
 con PyMuPDF):
 
 - líneas negras de 0,085 mm, continuas, que cruzan toda la foto (la región entera);
@@ -32,9 +32,9 @@ from componedor.ortofoto_pdf import caja_cad
 from componedor.transformaciones import punto_papel_a_pdf, rect_papel_a_pdf
 from componedor.unidades import mm_a_pt
 
-COLOR = (0.0, 0.0, 0.0)  # como en PRGD
-GROSOR_MM = 0.085  # como en PRGD
-TAMANO_PT = 10.0  # ArialMT de 10 pt en PRGD
+COLOR = (0.0, 0.0, 0.0)  # como en PRSI
+GROSOR_MM = 0.085  # como en PRSI
+TAMANO_PT = 10.0  # ArialMT de 10 pt en PRSI
 EM_MM = TAMANO_PT * 25.4 / 72  # el em de 10 pt, en mm
 BANDA_MM = 10.0  # franja de las etiquetas, fuera de la región (marco ↔ área de dibujo)
 # Sin la fuente del rótulo (formato sin rótulo): Helvetica, que mide como Arial.

@@ -1,6 +1,6 @@
 """Cuadro de título de un detalle: su nombre y «ESC: 1:N» en una cajita con marco.
 
-Como en las presentaciones del DWG original (medido en el PDF de PRGD, hoja 3, «PLANTA DE
+Como en las presentaciones del DWG original (medido en el PDF de PRSI, hoja 3, «PLANTA DE
 CIMENTACIÓN / ESC: 1:35»): un texto de dos líneas centradas, MAYÚSCULAS de 2,0 mm las dos,
 interlineado de AutoCAD 1,0 (5/3 de la altura entre bases), dentro de un marco de 0,254 mm con
 relleno blanco, a 3,0 mm de los lados, 1,4 mm sobre las mayúsculas y 1,7 mm bajo la base.

@@ -127,7 +127,7 @@ def test_leer_titulo_invalido(valor, mensaje):
 
 @requiere_arial
 def test_medidas_como_el_original(fuente):
-    # PRGD, hoja 3: «PLANTA DE CIMENTACIÓN / ESC: 1:35», marco de 8,42 mm de alto.
+    # PRSI, hoja 3: «PLANTA DE CIMENTACIÓN / ESC: 1:35», marco de 8,42 mm de alto.
     ancho, alto = tamano_cuadro(["PLANTA DE CIMENTACIÓN", "ESC: 1:35"], fuente)
     assert alto == pytest.approx(1.4 + 2.0 + 10 / 3 + 1.7) and abs(alto - 8.42) < 0.05
     assert ancho == pytest.approx(fuente.ancho_mm("PLANTA DE CIMENTACIÓN", 2.0) + 6.0)

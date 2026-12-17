@@ -1,5 +1,5 @@
 """Cuadrícula de coordenadas (cuadricula.py): valores, líneas en la región, etiquetas en la franja
-de afuera (como el plano de AutoCAD de PRGD), choques, avisos, dibujo y verificación."""
+de afuera (como el plano de AutoCAD de PRSI), choques, avisos, dibujo y verificación."""
 
 import pymupdf
 import pytest
@@ -33,7 +33,7 @@ def test_valores_y_formato():
     assert valores(4705893.2, 4706019.7, 50) == [4705900.0, 4705950.0, 4706000.0]
     assert valores(100.0, 200.0, 50) == [150.0]  # los bordes exactos no cuentan
     assert valores(0.0, 10.0, 50) == []
-    assert texto_coordenada(4705900) == "4705900.000"  # como PRGD: 3 decimales, sin letras
+    assert texto_coordenada(4705900) == "4705900.000"  # como PRSI: 3 decimales, sin letras
     assert texto_coordenada(2201249.99951) == "2201250.000"
 
 
@@ -50,7 +50,7 @@ def test_lineas_cubren_la_region_y_caen_donde_dice_el_cad():
     assert c.avisos == []  # 2 m a 1:50 = 40 mm: no está apretada
 
 
-def test_etiquetas_en_la_franja_de_afuera_como_prgd():
+def test_etiquetas_en_la_franja_de_afuera_como_prsi():
     """Este abajo y arriba (horizontal), Norte a los lados (girado), centradas en la franja de
     10 mm y en su línea, fuera de la región."""
     c = armar("a", OCUPADO, OCUPADO, MATRIZ, 1000.0, 2.0, limite=MARCO)
@@ -67,8 +67,8 @@ def test_etiquetas_en_la_franja_de_afuera_como_prgd():
     assert len(c.etiquetas) == 2 * 7 + 2 * 3 and c.omitidas == 0  # una en cada extremo de cada línea
 
 
-def test_misma_ubicacion_que_el_plano_de_prgd():
-    """Medido en data/input/PRGD-26-1377-GEN-PL-101_1_V0.pdf (área de dibujo de 22,7 a 662,4 ×
+def test_misma_ubicacion_que_el_plano_de_prsi():
+    """Medido en data/input/PRSI-26-0002-GEN-PL-101_1_V0.pdf (área de dibujo de 22,7 a 662,4 ×
     22,7 a 571,3; línea de Este 4705900 en X 117,73): etiqueta abajo de X 107,43 a 128,02 y de
     Y 15,55 a 19,08; Norte 2201100 (línea en Y 33,74) a la izquierda de Y 23,45 a 44,05 con su
     base en X 18,91. Con Arial de 10 pt, ±0,2 mm."""
@@ -83,7 +83,7 @@ def test_misma_ubicacion_que_el_plano_de_prgd():
     a = 2.0
     m = MatrizCad(a, 0.0, 0.0, -a, -a * 4705900.0 + (117.73 - area[0]),
                   a * 2201100.0 + (area[3] - area[1]) - (33.74 - area[1]))
-    c = armar("prgd", area, area, m, 1000.0, 50.0, limite=MARCO, fuente=fuente)
+    c = armar("prsi", area, area, m, 1000.0, 50.0, limite=MARCO, fuente=fuente)
     (abajo,) = [e for e in c.etiquetas if e.texto == "4705900.000" and e.rect_mm[1] < 22.7]
     assert abajo.rect_mm[0] == pytest.approx(107.43, abs=0.2)
     assert abajo.rect_mm[2] == pytest.approx(128.02, abs=0.2)
@@ -127,7 +127,7 @@ def test_dibujar_y_verificar(tmp_path):
         assert verificar(p, [c], ALTO) == []
         palabras = {w[4] for w in p.get_text("words")}
         assert {"4900000.000", "5100004.000"} <= palabras
-        # El Norte se lee de abajo hacia arriba (como en PRGD).
+        # El Norte se lee de abajo hacia arriba (como en PRSI).
         tramo = next(s for b in p.get_text("rawdict")["blocks"] for linea in b.get("lines", [])
                      for s in linea["spans"] if "".join(ch["c"] for ch in s["chars"]) == "5100004.000")
         assert tramo["chars"][0]["origin"][1] > tramo["chars"][-1]["origin"][1]  # Y del PDF baja

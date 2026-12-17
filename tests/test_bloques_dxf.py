@@ -49,7 +49,7 @@ def test_pagina_con_la_formula_del_contrato():
     ((10.0, 4.0), 20),            # 510 x 210 mm a 1:20 (a 1:10 serían 1010 mm)
     ((31.0, 4.0), 50),            # 630 mm de ancho: cabe justo en 639,7
     ((32.0, 4.0), 75),            # a 1:50 serían 650 mm: no cabe; a 1:75, 436,7
-    ((957.18, 1350.019), 3000),   # BLOQUE1 de GUAMO: a 1:2500 el alto sería 550 > 548,6;
+    ((957.18, 1350.019), 3000),   # BLOQUE1 de VIA_SINTETICA: a 1:2500 el alto sería 550 > 548,6;
     #                               a 1:3000, 329 x 460 mm (antes la lista saltaba a 1:5000)
     ((0.398, 0.768), 5),          # un pilar: a 1:5, 89,6 x 163,6 mm
     ((200000.0, 1.0), None),      # ni a 1:10000
@@ -125,11 +125,11 @@ def test_ocurrencias_omitidos_y_avisos():
     assert c["anonimos_min_entidades"] is None
 
 
-def anonimo(handle="12900", visibles=250, **cambios):
+def anonimo(handle="10000", visibles=250, **cambios):
     """Un *U ofrecido, como lo describe el contrato (§3.1): label = capa + handle."""
-    b = bloque("*U76", ref="*U76#1", handle=handle, layer="I1.M1.PV1", anonymous=True,
-               label=f"I1.M1.PV1_{handle}", visible_entities=visibles,
-               file_stem=f"I1.M1.PV1_{handle}")
+    b = bloque("*U76", ref="*U76#1", handle=handle, layer="B1.M1.X1", anonymous=True,
+               label=f"B1.M1.X1_{handle}", visible_entities=visibles,
+               file_stem=f"B1.M1.X1_{handle}")
     b.update(cambios)
     return b
 
@@ -142,7 +142,7 @@ def test_bloques_anonimos_con_etiqueta_y_entidades_visibles():
         False, "B1", 12)
     assert (anon["anonimo"], anon["nombre"], anon["etiqueta"], anon["entidades_visibles"],
             anon["archivo"], anon["handle"]) == (
-        True, "*U76", "I1.M1.PV1_12900", 250, "I1.M1.PV1_12900", "12900")
+        True, "*U76", "B1.M1.X1_10000", 250, "B1.M1.X1_10000", "10000")
     # Se agregan y escalan como cualquier bloque: misma escala sugerida y página.
     assert anon["escala_sugerida"] == nombrado["escala_sugerida"] == 20
     assert c["anonimos_min_entidades"] == 100
@@ -155,10 +155,10 @@ def test_bloques_anonimos_con_etiqueta_y_entidades_visibles():
 @pytest.mark.parametrize("cambios, etiqueta, visibles", [
     ({"label": ""}, "*U76", 250),            # sin etiqueta: el nombre
     ({"label": None}, "*U76", 250),
-    ({"anonymous": "si"}, "I1.M1.PV1_12900", 250),  # solo true cuenta como anónimo
-    ({"visible_entities": -1}, "I1.M1.PV1_12900", None),
-    ({"visible_entities": 2.5}, "I1.M1.PV1_12900", None),
-    ({"visible_entities": True}, "I1.M1.PV1_12900", None),
+    ({"anonymous": "si"}, "B1.M1.X1_10000", 250),  # solo true cuenta como anónimo
+    ({"visible_entities": -1}, "B1.M1.X1_10000", None),
+    ({"visible_entities": 2.5}, "B1.M1.X1_10000", None),
+    ({"visible_entities": True}, "B1.M1.X1_10000", None),
 ])
 def test_anonimo_con_campos_raros_no_tumba_la_carpeta(cambios, etiqueta, visibles):
     (b,) = catalogo_dxf(respuesta(anonimo(**cambios)), ZONA_A1)["bloques"]

@@ -62,11 +62,18 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## Limpieza de nombres reales en git (2026-12-17, probada a mano y aprobada; commit en dev, sin push)
+
+- Los nombres de proyectos reales que quedaban en documentos, código y pruebas se cambiaron por nombres inventados
+  (`VIA_SINTETICA`, `PRSI`). El comportamiento no cambia: son textos de ejemplo, comentarios y datos de prueba.
+- Las dos pruebas con el Exportador real ya no buscan un DXF por su nombre: la ruta va en la variable
+  `COMPONEDOR_DXF_REAL` (sin ella, se omiten).
+
 ## F5 con SharePoint por Graph — R1b, entrega 1: «Abrir» bloques y tablas a la caché (2026-12-17, probada a mano y aprobada; commit en dev, sin push)
 
 R1b se entrega en dos commits: (1) R1b-1 + R1b-2 (este), (2) R1b-3 a R1b-5 (abrir un plano v12 bajando lo que
 falte, «DXF cambió» con el quickXor de Graph, «Componer» con `sp:`, aviso al guardar si hay referencias locales).
-Ajuste del 2026-12-17 (Luis): sin «proyecto» en la interfaz.
+Ajuste del 2026-12-17 (el equipo): sin «proyecto» en la interfaz.
 
 - **Dónde abre el explorador** (`carpetas_sharepoint.py`): «Abrir ▸ Bloque/Tabla ▸ SharePoint» abre en la carpeta
   del último bloque (o tabla) que se abrió; la primera vez, en el último sitio visitado o en «Sitios». Sin carpetas
@@ -188,7 +195,7 @@ entregables) y R4 (ortofoto por la caché y su limpieza). Nombres por defecto de
 
 ## F2 — «Componer PDF» exporta lo que falte y avisa los DXF cambiados (etapas 1 y 2, 2026-12-15, probada a mano y aprobada; commit 3070e3c, push hecho)
 
-Decisiones de Alan: el usuario no debe tener que exportar (lo hace «Componer PDF»); un DXF que cambió se
+Decisiones del jefe de proyecto: el usuario no debe tener que exportar (lo hace «Componer PDF»); un DXF que cambió se
 AVISA al abrir el plano y no se vuelve a exportar a escondidas (etapa 2).
 
 - **Etapa 1 (hecha)**: con bloques o zonas sin exportar, «Componer PDF» los exporta con la cola de
@@ -246,7 +253,7 @@ AVISA al abrir el plano y no se vuelve a exportar a escondidas (etapa 2).
 
 ## F1 — «Componer PDF» desde el editor (2026-12-15, commit 25afeab, push hecho)
 
-Primera fase de la etapa «una sola app» (pedido de Alan: componer sin abrir nada aparte). Opción A2: el
+Primera fase de la etapa «una sola app» (pedido del jefe de proyecto: componer sin abrir nada aparte). Opción A2: el
 plano **en memoria** (guardado o no), como «Sacar convención de la hoja». El motor (`componer_plano`,
 `componer_archivo_proyecto`) **no se tocó**.
 
@@ -309,7 +316,7 @@ Primera subfase para leer SharePoint desde la app local, con la cuenta corporati
   (`3.2 En Curso_Interventoría`), la cuenta probada recibe 404 en todos los niveles, aunque la
   búsqueda de Graph sí le muestra algunos archivos de la de CHENCHE. Parece un tema de permisos en
   SharePoint (falta confirmarlo abriendo la carpeta en el navegador).
-- Esta subfase se hizo sobre `main` por indicación de Alan (la regla de `CLAUDE.md` es `dev`).
+- Esta subfase se hizo sobre `main` por indicación del jefe de proyecto (la regla de `CLAUDE.md` es `dev`).
 
 ## Microsoft Graph / SharePoint — subfase 2: «Abrir» y «Guardar» en el editor (2026-12-14, sin commit)
 
@@ -364,17 +371,17 @@ cambiar el plano, `componer`, el editor ni el Exportador.
   AVISA, sin bloquear, la altura de la letra más pequeña en mm de papel a la escala final, y «texto
   probablemente ilegible» por debajo de 0,8 mm. La altura sale de la capa invisible (Helvetica con tamaño =
   altura de mayúscula / 0,718, convención del Exportador): en VIA_PLANTA coincide con la altura del DXF
-  (SE Tunez 0,0147 m: 0,029 mm a 1:500 y 0,059 mm a 1:250; «C1» de 2 m: 3,86 mm a 1:500, la mayúscula de su
+  (SE Sintetica 0,0147 m: 0,029 mm a 1:500 y 0,059 mm a 1:250; «C1» de 2 m: 3,86 mm a 1:500, la mayúscula de su
   fuente). Sin esa capa, el aviso dice que no se pudo medir. `--excluir-capas` queda opcional. Sigue
   rechazando imágenes, máscara, entidades sin recortar, escala no garantizada y región vacía.
 - Recto, sin giro. Un id que ya existe es error; con `--reemplazar`, el PDF viejo y una copia del índice se
   MUEVEN a `_para_borrar/simbolos_<fecha-hora>/`. Origen `dxf_zona` (DXF, sha256, ventana, escala, capas, CTB).
 - VIA_PLANTA: capas de texto `C-ROAD-SECT-TITL` (2 textos, solo texto) y `0-Detalles` (17 textos en el
-  bloque «SE Tunez», capa que también dibuja). Con el recorte literal las dos regiones se guardan: «C1» con
-  letra de unos 2,0 mm; SE Tunez con 0,014 mm (aviso de ilegible).
+  bloque «SE Sintetica», capa que también dibuja). Con el recorte literal las dos regiones se guardan: «C1» con
+  letra de unos 2,0 mm; SE Sintetica con 0,014 mm (aviso de ilegible).
 - Pruebas: **2131 pasan** y 1 se salta (`test_simbolo_dxf.py` con un Exportador simulado,
   `tests/exportador_cli_falso.py`, y una con el `cde-exporter` real sobre VIA_PLANTA —fila de paneles y SE
-  Tunez— que se salta sin ellos; `test_aplicacion_simbolo.py` para la biblioteca en el servidor;
+  Sintetica— que se salta sin ellos; `test_aplicacion_simbolo.py` para la biblioteca en el servidor;
   `test_simbolo_hoja.py`, `test_editor_simbolo_hoja_js.py`). Un plano que no usa el símbolo queda idéntico.
 - **«Sacar convención de la hoja» (editor, sin commit; reemplaza a «Recortar símbolo…» del editor)**: botón en el
   panel Convenciones. El cursor pasa a una cruz (como Impr Pant); se arrastra un rectángulo sobre la hoja
@@ -435,7 +442,7 @@ cambiar el plano, `componer`, el editor ni el Exportador.
 
 ## Ventanas con pan y giro — R1 (a3ae1fc), R2 (b9d6fe1), R3 (afdd157), R4 (ed4e6e2) y R5 (2026-12-09)
 
-Meta: armar el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original. Plan aprobado: R1
+Meta: armar el plano de la vía (PRSI-26-0002_CIV-PL-107-A-VIA) como el original. Plan aprobado: R1
 modelo y `componer`; R2 editor; R3 rosa de 8 puntas (geometría que dará el usuario) por detalle y
 suelta; R4 ortofoto y cuadrícula giradas; R5 armar la vía y comparar (allí se confirma el sentido del
 giro, `SIGNO_GIRO`). Opción C: el paquete cubre cualquier ángulo (un bloque ya trae el DXF entero), así
@@ -444,7 +451,7 @@ que girar nunca obliga a volver a exportar.
 - R1 hecha: `ventana_detalle.py` (modelo, pan y giro), `ventana_pdf.py` (giro y recorte en el PDF,
   verificación por puntos), proyecto versión 10 (docs/formato_plano.md). `colocar.insertar_pagina` ya no
   copia el paquete en cada detalle: el mismo paquete en varios detalles va una sola vez en el PDF.
-- Peso medido con el paquete real `via_tunez_1-500` (1,31 MB) en la hoja A1 real: un detalle, una
+- Peso medido con el paquete real `via_sintetica_1-500` (1,31 MB) en la hoja A1 real: un detalle, una
   ventana, 4 franjas o 3 ventanas (una girada 59,4°): **2,43 MB las cuatro**. Las 4 franjas como antes
   de R1 (paquete repetido): 6,29 MB. Tiempo de `componer`: ~8 s con uno, ~16 s con 3 o 4 ventanas (lo
   que más tarda es la verificación final, que lee todos los trazos de la hoja).
@@ -457,7 +464,7 @@ que girar nunca obliga a volver a exportar.
   muestra nada del dibujo» (componer no lo acepta), «pide dibujo que no está en el paquete» (sale en blanco) y
   girada con ortofoto (hasta R4). Título y «ESC» horizontales, pegados al recuadro (como `componer`).
 - Pruebas R2: **1904 pasan** y 1 se salta (antes 1891). En Edge (`data/verificacion/verificar_ventanas.mjs`, con el paquete
-  `via_tunez_1-500_p7a663f_t`): 32 comprobaciones, todo bien; el PDF gira igual que el editor.
+  `via_sintetica_1-500_p7a663f_t`): 32 comprobaciones, todo bien; el PDF gira igual que el editor.
 - R3 hecha (commit afdd157): rosas de 8 puntas («rosas» de la hoja, versión 10). El DXF del usuario
   (`data/input/ROSA_VIENTOS.dxf`, no va a git) se convirtió una vez con `convertir-rosa` a
   `formatos/rosa_8_puntas.json` (sí va): enderezada a 0° (venía a −0,3623°), centrada, radio 1, letras N/S/E/W
@@ -497,7 +504,7 @@ que girar nunca obliga a volver a exportar.
     giro»). En Edge (`data/verificacion/verificar_r4.mjs`): 22 comprobaciones, todo bien.
 - Pruebas R4: **2010 pasan** y 1 se salta (antes 1979): `test_componer_ortofoto_girada.py` (14),
   `test_cuadricula_girada.py` (9) y `test_editor_ortofoto_girada_js.py` (8).
-- R5 hecha (commit en dev, 2026-12-09): el plano de la vía armado en `editor/VIA_PRGD_107.json` (4 hojas, fuera de git);
+- R5 hecha (commit en dev, 2026-12-09): el plano de la vía armado en `editor/VIA_PRSI_107.json` (4 hojas, fuera de git);
   `SIGNO_GIRO` = +1 confirmado contra el original. Dos agregados pedidos por el usuario:
   - **Cuadrícula sin ortofoto**: `"cuadricula": true` en un detalle con ventana (v10) lleva la cuadrícula de la
     hoja sin foto (sin imágenes en el PDF). En el editor, casilla «Cuadrícula (aunque no use la ortofoto)». El
@@ -564,7 +571,7 @@ que girar nunca obliga a volver a exportar.
 - Si falta la tabla: `revisar-instalacion` la marca **FALTA** (el `.bat` se detiene) y el servidor no
   arranca, con un mensaje que dice qué archivo falta y en qué carpeta debe estar. Sin Exportador
   instalado no se revisa (ya hay un aviso del Exportador).
-- Se quitó la CTB derivada de PRGD de la configuración, el código, las pruebas y las guías.
+- Se quitó la CTB derivada de PRSI de la configuración, el código, las pruebas y las guías.
 - **Paso para el usuario: volver a exportar los paquetes hechos con la CTB derivada.** Llevan
   **`_pb4a909`** en el nombre (por ejemplo `001_01_PLANTA_GENERAL_1-500_pb4a909_t`). El editor los
   deja como están y avisa que se exportaron con otro estilo; para pasarlos a la V2: abrir el plano en
@@ -582,7 +589,7 @@ El nombre del detalle y «ESC: 1:N» en una cajita con marco, como en las presen
    versión); el cuadro reemplaza la etiqueta ESC suelta; debajo, si no encima, si no aviso; movido a mano
    con `desplazamiento_mm`; marco de 0,254 mm con fondo blanco, verificado en el PDF guardado; nombre por
    defecto con las correcciones de tildes de `componedor.json` (`titulos.correcciones`). Medidas tomadas
-   del PDF original de PRGD (hoja 3). Los planos sin `titulo` componen idénticos.
+   del PDF original de PRSI (hoja 3). Los planos sin `titulo` componen idénticos.
 2. **Editor** (hecha y probada por el usuario): casilleros «Mostrar título» y «Marco», nombre editable, arrastre, «Volver a su
    sitio», valor inicial (activado, salvo que el dibujo ya traiga su nombre y escala) y aviso si el cuadro
    es más ancho que el detalle. Módulo nuevo `editor_titulo.js` (copia de `titulo_detalle.py`); la vista
@@ -745,7 +752,7 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
   movimiento de tierras, escala de colores de cortes y rellenos) queda como referencia hasta la
   nueva definición. La imagen de localización en su recuadro ya está hecha (ver arriba).
 
-## Preguntas abiertas para Alan
+## Preguntas abiertas para el jefe de proyecto
 
 1. **¿Qué pasa después de la emisión 0?** La tabla de revisiones del rótulo tiene filas A, B, C
    y 0, y REV. muestra «0» cuando existe (emisión para construcción). Si hay cambios después de
@@ -753,7 +760,7 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
    eso.
 2. **Firma montada sobre la fila de abajo.** Con `alto_max_mm` = 5,0 la firma de DIBUJÓ (fila de
    4,5 mm, Y 39,0–43,5) baja **1,1 mm** sobre la fila DISEÑÓ (medido en
-   `plano_prueba_firma_luis.pdf`, ya borrado con `data/output`; no hay aviso porque esa fila no
+   `plano_prueba_firma_persona.pdf`, ya borrado con `data/output`; no hay aviso porque esa fila no
    tiene firma). Cuando las dos filas tienen firma sí hay aviso: `planos/plano_firma.json`
    (se regenera con `Componer.bat`) da «firmas de 'dibujo' y 'diseno' montadas, 15,0 × 1,4 mm».
    ¿Es aceptable,
@@ -787,7 +794,7 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
 - **Anotaciones SHX perdidas**: las 83 anotaciones con el texto SHX del rótulo no pasan al
   PDF final (`show_pdf_page` no copia anotaciones); el aspecto no cambia, pero ese texto no
   se puede buscar.
-- **Versionado de plantillas**: decidir con Alan si `plantillas/*.pdf` entra al repositorio
-  (ahora en «Preguntas abiertas para Alan», punto 5, junto con biblioteca, notas y firmas).
+- **Versionado de plantillas**: decidir con el jefe de proyecto si `plantillas/*.pdf` entra al repositorio
+  (ahora en «Preguntas abiertas para el jefe de proyecto», punto 5, junto con biblioteca, notas y firmas).
 - **Detalles que no caben en A1** (plano_completo, via_ma): el inventario sugiere una escala
   aproximada; reexportarlos a esa escala es una decisión de diseño, fuera del componedor.

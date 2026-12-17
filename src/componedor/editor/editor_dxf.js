@@ -160,7 +160,7 @@
     };
   }
 
-  /** "GUAMO.dxf · 65 bloques" (el nombre va aparte, en negrita); "· 3 anónimos" si hay. */
+  /** "VIA_SINTETICA.dxf · 65 bloques" (el nombre va aparte, en negrita); "· 3 anónimos" si hay. */
   function resumenDxf(catalogo) {
     const { nombrados, anonimos } = separarBloques(catalogo);
     const n = nombrados.length;

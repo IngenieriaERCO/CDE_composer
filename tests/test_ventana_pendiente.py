@@ -116,13 +116,13 @@ def test_pedido_de_un_pendiente_con_ventana():
     """Su página (la envolvente a 1:50) sería mayor que el área, pero cabe su recuadro: se pide con
     la ventana y sin zona (el servidor calcula la envolvente). Uno con el recuadro más grande que el
     área no se pide; un exportado con ventana se vuelve a exportar con SU zona."""
-    catalogo = {"dxf": {"sha256": "ab", "nombre": "PRGD.dxf"}, "sesion_activa": True}
+    catalogo = {"dxf": {"sha256": "ab", "nombre": "PRSI.dxf"}, "sesion_activa": True}
     grande = _zona("Via", 50, (342.0, 297.0), rect=(80.0, 180.0, 122.0, 222.0))  # 840 × 840 mm a 1:50
     _con_ventana(grande, (342.0, 297.0), (606.15, 173.4), 59.4)
     sin_lugar = _con_ventana(_zona("Ancha", 50, (342.0, 297.0)), (342.0, 297.0), (700.0, 100.0), 10.0)
     exportada = {"id": "Hecha", "pos": [0, 0], "detalle": {"escala": 50, "tamano_pagina_mm": [900.0, 900.0]},
                  "zona": dict(_zona("Hecha", 50, (0, 0))["bloque"]["zona"], nombre="Hecha", tamano_m=[2, 1],
-                              dxf={"sha256": "ab", "nombre": "PRGD.dxf"})}
+                              dxf={"sha256": "ab", "nombre": "PRSI.dxf"})}
     _con_ventana(exportada, (300.0, 300.0), (200.0, 100.0), 45.0)
     r = js_zonas("const [c, cat, a] = entrada; return E.pedidosZonas(c, cat, a, null, true);",
                  [[grande, sin_lugar, exportada], catalogo, AREA])
@@ -147,7 +147,7 @@ def _proyecto(datos, version, ventana=None):
     if ventana is not None:
         zona["ventana"] = ventana
     return {"version": version, "formato": datos["formato"],
-            "dxf": [{"id": "d1", "archivo": "GUAMO_prueba.dxf", "sha256": SHA, "margen_mm": 5}],
+            "dxf": [{"id": "d1", "archivo": "VIA_SINTETICA_prueba.dxf", "sha256": SHA, "margen_mm": 5}],
             "hojas": [{"nombre": "Planta", "detalles": [], "zonas": [zona]}]}
 
 

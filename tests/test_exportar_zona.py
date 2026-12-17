@@ -34,7 +34,7 @@ def armar(tmp_path):
     def armar(comando=None, **spec):
         spec.setdefault("blocks", BLOQUES)
         spec.setdefault("modelo", MODELO)
-        ruta = dxf_falso(tmp_path / "obras" / "PRGD prueba.dxf", **spec)
+        ruta = dxf_falso(tmp_path / "obras" / "PRSI prueba.dxf", **spec)
         cfg = ConfigExportador(comando or comando_falso(), tmp_path / "trabajo", 5.0, None,
                                tmp_path / "data" / "input" / "dxf", tmp_path / "_para_borrar")
         app = AplicacionEditor(tmp_path / "editor" / "editor.html", ZONA_A1, cfg,
@@ -114,7 +114,7 @@ def test_exportar_una_zona_con_nombre(armar, tmp_path):
     app = armar()
     r = app.exportar_zona(ZONA, excluir=["COTAS"], escala=50, nombre="Sección VF",
                           centro_mm=[300.0, 300.0])
-    salida = tmp_path / "data" / "input" / "dxf" / "PRGD_prueba"
+    salida = tmp_path / "data" / "input" / "dxf" / "PRSI_prueba"
     assert app.canal.tarea(r["tarea"]["id"]).datos["jobs"] == [
         {"job": "z1", "zone": ZONA, "layers": None, "exclude_layers": ["COTAS"],
          "scale": "1:50", "package": "Seccion_VF_1-50"}]
@@ -122,7 +122,7 @@ def test_exportar_una_zona_con_nombre(armar, tmp_path):
     assert res["tipo"] == "zona" and res["nombre"] == "Seccion_VF"
     assert res["nombre_generado"] is False and res["handle"] is None
     assert res["zona"] == ZONA and res["excluir"] == ["COTAS"] and res["capas"] == []
-    assert res["manifiesto"] == "../data/input/dxf/PRGD_prueba/Seccion_VF_1-50.manifest.json"
+    assert res["manifiesto"] == "../data/input/dxf/PRSI_prueba/Seccion_VF_1-50.manifest.json"
     assert (salida / "Seccion_VF_1-50.pdf").is_file()
     # El centro de la zona queda en centro_mm (página 50 × 30, centrada).
     assert res["posicion_mm"] == pytest.approx([275.0, 285.0])
@@ -166,7 +166,7 @@ def test_paquete_de_otra_ventana_no_pasa_la_verificacion(armar, tmp_path):
     assert foto["estado"] == "fallida"
     assert foto["error"]["codigo"] == "PAQUETE_NO_VALIDO"
     assert "es de otra zona" in foto["error"]["mensaje"]
-    assert not (tmp_path / "data" / "input" / "dxf" / "PRGD_prueba" / "Z_1-50.pdf").exists()
+    assert not (tmp_path / "data" / "input" / "dxf" / "PRSI_prueba" / "Z_1-50.pdf").exists()
 
 
 def test_pedidos_de_zona_que_no_se_atienden(armar):

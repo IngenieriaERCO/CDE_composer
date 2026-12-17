@@ -35,7 +35,7 @@ def armar(tmp_path):
 
     def armar(**spec):
         spec.setdefault("blocks", BLOQUES)
-        ruta = dxf_falso(tmp_path / "obras" / "GUAMO prueba.dxf", **spec)
+        ruta = dxf_falso(tmp_path / "obras" / "VIA_SINTETICA prueba.dxf", **spec)
         cfg = ConfigExportador(comando_falso(), tmp_path / "trabajo", 5.0, None,
                                tmp_path / "data" / "input" / "dxf", tmp_path / "_para_borrar")
         app = AplicacionEditor(tmp_path / "editor" / "editor.html", ZONA_A1, cfg,
@@ -60,7 +60,7 @@ def test_exportar_un_bloque(armar, tmp_path):
     (foto,) = app.exportar([pedido(carpeta)])["tareas"]
     assert foto["tipo"] == "exportar"
     datos = app.canal.tarea(foto["id"]).datos
-    salida = tmp_path / "data" / "input" / "dxf" / "GUAMO_prueba"
+    salida = tmp_path / "data" / "input" / "dxf" / "VIA_SINTETICA_prueba"
     # El trabajador publica en una carpeta de preparación (el viejo no se toca hasta el final).
     assert datos == {"session": "s-1", "output_dir": str((salida / ".componedor-nuevo-1").resolve()),
                      "jobs": [{"job": "j1", "handle": "50CA", "scale": "1:5000",
@@ -71,7 +71,7 @@ def test_exportar_un_bloque(armar, tmp_path):
     assert foto["estado"] == "terminada", foto["error"]
     r = foto["resultado"]
     assert r["paquete"] == "BLOQUE1_1-5000" and r["en_cache"] is False and r["movidos"] == []
-    assert r["manifiesto"] == "../data/input/dxf/GUAMO_prueba/BLOQUE1_1-5000.manifest.json"
+    assert r["manifiesto"] == "../data/input/dxf/VIA_SINTETICA_prueba/BLOQUE1_1-5000.manifest.json"
     # Por el centro CAD: caja exacta → la página centrada en centro_mm.
     assert r["posicion_mm"] == pytest.approx([342.55 - 201.436 / 2, 297.0 - 280.0038 / 2])
     assert r["desde_centro_mm"] == pytest.approx([201.436 / 2, 280.0038 / 2])
@@ -89,26 +89,26 @@ def test_exportar_un_bloque(armar, tmp_path):
 def test_exportar_un_bloque_anonimo(armar, tmp_path):
     """Un *U ofrecido se exporta como cualquier bloque: por su ref y con su etiqueta (capa +
     handle) como nombre de paquete; el detalle queda por el centro CAD."""
-    anonimo = {"name": "*U76", "anonimo": True, "layer": "I1.M1.PV1", "handle": "12900",
+    anonimo = {"name": "*U76", "anonimo": True, "layer": "B1.M1.X1", "handle": "10000",
                "size_cad": [10.0, 4.0], "min": [300.0, 400.0], "visible_entities": 250}
     app, _, carpeta = armar(blocks=[*BLOQUES, anonimo])
     b = carpeta["bloques"][-1]
     assert (b["anonimo"], b["etiqueta"], b["archivo"], b["ref"]) == (
-        True, "I1.M1.PV1_12900", "I1.M1.PV1_12900", "*U76#1")
-    (foto,) = app.exportar([pedido(carpeta, "I1.M1.PV1_12900", "12900", 50, (300.0, 300.0))])[
+        True, "B1.M1.X1_10000", "B1.M1.X1_10000", "*U76#1")
+    (foto,) = app.exportar([pedido(carpeta, "B1.M1.X1_10000", "10000", 50, (300.0, 300.0))])[
         "tareas"]
     assert app.canal.tarea(foto["id"]).datos["jobs"] == [
-        {"job": "j1", "handle": "12900", "scale": "1:50", "package": "I1.M1.PV1_12900_1-50"}]
+        {"job": "j1", "handle": "10000", "scale": "1:50", "package": "B1.M1.X1_10000_1-50"}]
     foto = esperar(app, foto["id"])
     assert foto["estado"] == "terminada", foto["error"]
     r = foto["resultado"]
-    assert r["paquete"] == "I1.M1.PV1_12900_1-50" and r["en_cache"] is False
+    assert r["paquete"] == "B1.M1.X1_10000_1-50" and r["en_cache"] is False
     # Página a 1:50: 10 m → 200 + 10 mm, 4 m → 80 + 10 mm, centrada en (300, 300).
     assert r["posicion_mm"] == pytest.approx([300 - 105, 300 - 45])
-    assert (tmp_path / "data" / "input" / "dxf" / "GUAMO_prueba"
-            / "I1.M1.PV1_12900_1-50.manifest.json").is_file()
+    assert (tmp_path / "data" / "input" / "dxf" / "VIA_SINTETICA_prueba"
+            / "B1.M1.X1_10000_1-50.manifest.json").is_file()
     # La segunda vez, de la caché (identificado por handle, no por el *U que AutoCAD renumera).
-    (otra,) = app.exportar([pedido(carpeta, "I1.M1.PV1_12900", "12900", 50)])["tareas"]
+    (otra,) = app.exportar([pedido(carpeta, "B1.M1.X1_10000", "10000", 50)])["tareas"]
     assert otra["estado"] == "terminada" and otra["resultado"]["en_cache"] is True
 
 
@@ -116,7 +116,7 @@ def test_un_anonimo_renumerado_por_autocad_se_sigue_pidiendo_por_su_handle(armar
     """AutoCAD guarda y el *U76 pasa a ser *U80 (mismo INSERT, mismo handle): tras volver a
     cargar, la vista previa y la exportación del bloque puesto antes salen por el handle, y el
     paquete se llama igual (capa + handle)."""
-    anonimo = {"name": "*U76", "anonimo": True, "layer": "I1.M1.PV1", "handle": "12900",
+    anonimo = {"name": "*U76", "anonimo": True, "layer": "B1.M1.X1", "handle": "10000",
                "size_cad": [10.0, 4.0], "min": [300.0, 400.0], "visible_entities": 250}
     app, ruta, carpeta = armar(blocks=[anonimo])
     assert carpeta["bloques"][0]["ref"] == "*U76#1"
@@ -125,17 +125,17 @@ def test_un_anonimo_renumerado_por_autocad_se_sigue_pidiendo_por_su_handle(armar
     ruta.write_text(json.dumps(spec), encoding="utf-8")
     nueva = esperar(app, app.recargar()["tarea"]["id"])["resultado"]
     (b,) = nueva["bloques"]
-    assert (b["ref"], b["handle"], b["etiqueta"]) == ("*U80#1", "12900", "I1.M1.PV1_12900")
+    assert (b["ref"], b["handle"], b["etiqueta"]) == ("*U80#1", "10000", "B1.M1.X1_10000")
     previa = app.pedir_previa(b["ref"])["tarea"]
-    assert app.canal.tarea(previa["id"]).datos["handle"] == "12900"
+    assert app.canal.tarea(previa["id"]).datos["handle"] == "10000"
     assert "ref" not in app.canal.tarea(previa["id"]).datos
     assert esperar(app, previa["id"])["estado"] == "terminada"
-    (foto,) = app.exportar([pedido(nueva, "I1.M1.PV1_12900", "12900", 50)])["tareas"]
+    (foto,) = app.exportar([pedido(nueva, "B1.M1.X1_10000", "10000", 50)])["tareas"]
     assert app.canal.tarea(foto["id"]).datos["jobs"] == [
-        {"job": "j1", "handle": "12900", "scale": "1:50", "package": "I1.M1.PV1_12900_1-50"}]
+        {"job": "j1", "handle": "10000", "scale": "1:50", "package": "B1.M1.X1_10000_1-50"}]
     foto = esperar(app, foto["id"])
     assert foto["estado"] == "terminada", foto["error"]
-    assert foto["resultado"]["paquete"] == "I1.M1.PV1_12900_1-50"
+    assert foto["resultado"]["paquete"] == "B1.M1.X1_10000_1-50"
 
 
 def test_avance_de_la_exportacion(armar):
@@ -162,7 +162,7 @@ def test_la_segunda_vez_sale_de_la_cache_sin_trabajador(armar):
 def test_paquete_viejo_de_otra_version_va_a_para_borrar(armar, tmp_path):
     app, ruta, carpeta = armar()
     esperar(app, app.exportar([pedido(carpeta)])["tareas"][0]["id"])
-    viejo = (tmp_path / "data" / "input" / "dxf" / "GUAMO_prueba" / "BLOQUE1_1-5000.pdf").read_bytes()
+    viejo = (tmp_path / "data" / "input" / "dxf" / "VIA_SINTETICA_prueba" / "BLOQUE1_1-5000.pdf").read_bytes()
     # AutoCAD guarda el DXF: otra versión (otro SHA-256). Se vuelve a cargar y a exportar.
     ruta.write_text(ruta.read_text(encoding="utf-8") + " ", encoding="utf-8")
     nueva = esperar(app, app.recargar()["tarea"]["id"])["resultado"]
@@ -171,7 +171,7 @@ def test_paquete_viejo_de_otra_version_va_a_para_borrar(armar, tmp_path):
     assert foto["estado"] == "terminada", foto["error"]
     movidos = foto["resultado"]["movidos"]
     assert len(movidos) == 3 and all(m.startswith("../_para_borrar/paquetes_") for m in movidos)
-    assert any(m.endswith("/GUAMO_prueba/BLOQUE1_1-5000.pdf") for m in movidos)
+    assert any(m.endswith("/VIA_SINTETICA_prueba/BLOQUE1_1-5000.pdf") for m in movidos)
     (pdf_movido,) = (tmp_path / "_para_borrar").rglob("BLOQUE1_1-5000.pdf")
     assert pdf_movido.read_bytes() == viejo  # se movió, no se borró
     assert foto["resultado"]["en_cache"] is False
@@ -251,7 +251,7 @@ def test_cancelar_una_exportacion(armar, tmp_path):
     app.cancelar(a["id"])  # en curso: cancel al trabajador
     assert esperar(app, b["id"])["estado"] == "cancelada"
     assert esperar(app, a["id"])["estado"] == "cancelada"
-    salida = tmp_path / "data" / "input" / "dxf" / "GUAMO_prueba"
+    salida = tmp_path / "data" / "input" / "dxf" / "VIA_SINTETICA_prueba"
     assert [p.name for p in salida.iterdir() if not p.name.startswith(".cde-tmp-")] == []
 
 
@@ -285,8 +285,8 @@ def test_detener_sin_trabajador(tmp_path):
 
 @pytest.mark.skipif(not __import__("os").environ.get("COMPONEDOR_PRUEBA_LARGA"),
                     reason="tarda minutos: COMPONEDOR_PRUEBA_LARGA=1 para correrla")
-def test_exportar_con_el_exportador_real_y_guamo(tmp_path):
-    """Con el cde-exporter real y GUAMO_prueba.dxf (fuera de git; otra ruta con
+def test_exportar_con_el_exportador_real_y_via_sintetica(tmp_path):
+    """Con el cde-exporter real y un DXF real (fuera de git; su ruta en la variable
     COMPONEDOR_DXF_REAL): exporta BLOQUE1 a la escala sugerida, verifica el paquete, lo coloca
     por el centro CAD y la segunda vez sale de la caché."""
     import os
@@ -295,10 +295,11 @@ def test_exportar_con_el_exportador_real_y_guamo(tmp_path):
 
     if shutil.which("cde-exporter") is None:
         pytest.skip("cde-exporter no instalado")
-    dxf = Path(os.environ.get("COMPONEDOR_DXF_REAL", Path(__file__).parents[2]
-                              / "Exportador Vectorial" / "data" / "input" / "GUAMO_prueba.dxf"))
+    if not os.environ.get("COMPONEDOR_DXF_REAL"):
+        pytest.skip("defina COMPONEDOR_DXF_REAL con la ruta de un DXF real (fuera de git)")
+    dxf = Path(os.environ["COMPONEDOR_DXF_REAL"])
     if not dxf.is_file():
-        pytest.skip(f"no está {dxf}")
+        pytest.skip("COMPONEDOR_DXF_REAL no lleva a un archivo")
     cfg = ConfigExportador(("cde-exporter",), tmp_path / "trabajo", 5.0, None,
                            tmp_path / "paquetes", tmp_path / "_para_borrar")
     app = AplicacionEditor(tmp_path / "editor" / "editor.html", ZONA_A1, cfg,
@@ -397,7 +398,7 @@ def viejo_de_otra_version(armar, tmp_path, **spec):
     queda «viejo». Devuelve (app, carpeta nueva, carpeta de salida, bytes del PDF viejo)."""
     app, ruta, carpeta = armar(**spec)
     esperar(app, app.exportar([pedido(carpeta)])["tareas"][0]["id"])
-    salida = tmp_path / "data" / "input" / "dxf" / "GUAMO_prueba"
+    salida = tmp_path / "data" / "input" / "dxf" / "VIA_SINTETICA_prueba"
     viejo = (salida / "BLOQUE1_1-5000.pdf").read_bytes()
     ruta.write_text(ruta.read_text(encoding="utf-8") + " ", encoding="utf-8")
     nueva = esperar(app, app.recargar()["tarea"]["id"])["resultado"]

@@ -3,7 +3,7 @@
 import warnings
 
 import pytest
-from ortofoto_sintetica import FOTO_TUNEZ, ORIGEN, crear_geotiff
+from ortofoto_sintetica import FOTO_REAL, HAY_FOTO_REAL, ORIGEN, SIN_FOTO_REAL, crear_geotiff
 from rasterio.errors import NotGeoreferencedWarning
 
 from componedor.ortofoto import (
@@ -120,9 +120,9 @@ def test_los_sistemas_comunes_son_proyectados_y_conocidos():
         assert leer_sistema(codigo).is_projected
 
 
-@pytest.mark.skipif(not FOTO_TUNEZ.is_file(), reason="falta data/input/ortofotos/Foto_tunez.tif")
+@pytest.mark.skipif(not HAY_FOTO_REAL, reason=SIN_FOTO_REAL)
 def test_la_ortofoto_real_de_prueba():
-    f = leer_cabecera(FOTO_TUNEZ)
+    f = leer_cabecera(FOTO_REAL)
     assert f["px"] == [1421, 807] and f["color"] == "RGB" and f["tipo"] == "uint8"
     assert f["sistema"]["codigo"] == "EPSG:9377"
     assert f["resolucion"][0] == pytest.approx(1.0815, abs=1e-4)

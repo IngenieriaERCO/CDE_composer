@@ -560,13 +560,13 @@ bloques anónimos `*U` del Model Space que dibujan muchas entidades (por defecto
 `exportador.anonimos_min_entidades` en `componedor.json`), como las mesas de paneles de PVcase o
 las tablas de Civil 3D.
 
-- Se nombran por **capa + handle** (`I1.M1.PV1_12900`), porque AutoCAD renumera los `*U` al
+- Se nombran por **capa + handle** (`B1.M1.X1_10000`), porque AutoCAD renumera los `*U` al
   guardar y el handle no cambia; la tarjeta dice el `*U` y cuántas entidades visibles dibuja.
 - **Filtro**: muestra los que tienen todas las palabras escritas en su capa, handle o `*U`, sin
-  distinguir mayúsculas ni tildes («pv1 m2»). Se muestran 200 a la vez; el filtro encuentra el
+  distinguir mayúsculas ni tildes («x1 m2»). Se muestran 200 a la vez; el filtro encuentra el
   resto.
 - Se agregan, escalan y exportan como cualquier bloque; el paquete se llama como la etiqueta
-  (`I1.M1.PV1_12900_1-50`).
+  (`B1.M1.X1_10000_1-50`).
 - Los anónimos más pequeños (cotas, etiquetas, piezas de Civil 3D, a veces miles) no se ofrecen
   ni se listan: solo se dice cuántos son.
 
@@ -599,7 +599,7 @@ los sólidos 3D). Es una imagen solo para ubicar; el PDF final es vector.
     normalizada se permite, con el aviso «escala no normalizada»; se guarda tal cual en el
     plano.json y la usan el nombre del paquete (`…_1-3500`), la caché y el rótulo;
   - **Ajustar a la hoja**: la escala exacta más grande con la que la página cabe, aunque no
-    sea normalizada (BLOQUE1 de GUAMO: 1:2507). Si la caja quedaría afuera, se acomoda dentro;
+    sea normalizada (BLOQUE1 de VIA_SINTETICA: 1:2507). Si la caja quedaría afuera, se acomoda dentro;
   - las teclas **+** (dibujo más grande: de 1:100 a 1:75) y **−** (más chico), también las del
     teclado numérico; desde una escala escrita pasan a la anterior o siguiente de la lista. No
     actúan si el foco está en un cuadro de texto o en una lista;
@@ -660,8 +660,8 @@ Entre la carpeta del DXF y «Exportar», el recuadro **Estilo de impresión**:
   una ruta, la rechaza).
 
 El nombre del paquete lleva la marca del estilo: `_p` y 6 cifras del SHA-256 de la tabla, y `_t`
-si no imprime transparencia. Por ejemplo `I1.M1.PV1_12900_1-75_p7a663f_t`. Así **no choca** con el
-paquete viejo sin CTB del mismo bloque y escala (`I1.M1.PV1_12900_1-75`, que se queda donde está), y
+si no imprime transparencia. Por ejemplo `B1.M1.X1_10000_1-75_p7a663f_t`. Así **no choca** con el
+paquete viejo sin CTB del mismo bloque y escala (`B1.M1.X1_10000_1-75`, que se queda donde está), y
 si la tabla cambia en el disco sale otro paquete. Un paquete ya publicado se reutiliza solo si su
 manifiesto trae el mismo estilo; si el exportador publicara uno con otro estilo, no se usa.
 
@@ -700,7 +700,7 @@ la imagen entera (sirve igual para archivos de varios GB):
   (`epsg_from: "authority"`), o si el DXF no trae sistema, el selector queda **vacío** y un aviso
   amarillo pide elegirlo (no se dibuja la ortofoto hasta entonces).
 - **El código del DXF puede estar mal**: el Componedor compara la zona que dice el nombre del
-  GEODATA con la del código. En PRGD el nombre dice «Colombia CTM12» (EPSG:9377) pero el código
+  GEODATA con la del código. En PRSI el nombre dice «Colombia CTM12» (EPSG:9377) pero el código
   es 3115 (Colombia West zone, sacado de la autoridad): el selector queda vacío, sale un **aviso
   amarillo** y el botón **Usar EPSG:9377 para el dibujo**. Con 3115 la ortofoto caería a cientos
   de km: «no cubre» ningún detalle.
@@ -742,7 +742,7 @@ desaparece y el panel explica que cada foto va recortada a su página.
 **Cuadrícula de coordenadas**: casilla e intervalo en m (por defecto el de `componedor.json`, 50).
 Líneas negras finas sobre la foto y, en la franja entre el marco y el área (o alrededor de la
 página del detalle), sus coordenadas: Este arriba y abajo, Norte girado a los lados, como el
-plano de AutoCAD de PRGD. El panel dice cuántas líneas y etiquetas salen (y cuántas se omiten
+plano de AutoCAD de PRSI. El panel dice cuántas líneas y etiquetas salen (y cuántas se omiten
 por chocar). Se guarda en el plano.
 
 En el PDF la pone `componer` (o `Componer.bat`), detrás de los detalles y recortada igual que

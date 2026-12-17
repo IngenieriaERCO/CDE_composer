@@ -31,8 +31,8 @@ BLOQUE = {"name": "BLOQUE1", "size_cad": [957.18, 1350.019], "min": [899699.777,
 @pytest.fixture
 def exportado(tmp_path):
     """Exporta BLOQUE1 a 1:5000 con el trabajador falso. (manifiesto, Pedido, carpeta)."""
-    ruta = dxf_falso(tmp_path / "GUAMO.dxf", blocks=[BLOQUE])
-    salida = tmp_path / "paquetes" / "GUAMO"
+    ruta = dxf_falso(tmp_path / "VIA_SINTETICA.dxf", blocks=[BLOQUE])
+    salida = tmp_path / "paquetes" / "VIA_SINTETICA"
     salida.mkdir(parents=True)
     t = Trabajador(comando_falso(), tmp_path / "trabajo")
     t.iniciar()
@@ -49,8 +49,8 @@ def exportado(tmp_path):
 
 
 def test_carpeta_y_nombre():
-    assert carpeta_del_dxf("data/input/dxf", "GUAMO prueba Ñ.dxf").as_posix() == \
-        "data/input/dxf/GUAMO_prueba_N"
+    assert carpeta_del_dxf("data/input/dxf", "VIA_SINTETICA prueba Ñ.dxf").as_posix() == \
+        "data/input/dxf/VIA_SINTETICA_prueba_N"
     assert nombre_del_paquete("BLOQUE1", 5000.0) == "BLOQUE1_1-5000"
     assert nombre_del_paquete("Viga", 12.5) == "Viga_1-12.5"
 
@@ -109,9 +109,9 @@ def test_mover_a_para_borrar_sin_pisar_ni_borrar(exportado, tmp_path):
     nuevas = mover_a_para_borrar(archivos, tmp_path / "paquetes", tmp_path / "_para_borrar",
                                  momento="20261117-1200")
     assert [n.relative_to(tmp_path).as_posix() for n in nuevas] == [
-        "_para_borrar/paquetes_20261117-1200/GUAMO/BLOQUE1_1-5000.manifest.json",
-        "_para_borrar/paquetes_20261117-1200/GUAMO/BLOQUE1_1-5000.pdf",
-        "_para_borrar/paquetes_20261117-1200/GUAMO/BLOQUE1_1-5000.txt"]
+        "_para_borrar/paquetes_20261117-1200/VIA_SINTETICA/BLOQUE1_1-5000.manifest.json",
+        "_para_borrar/paquetes_20261117-1200/VIA_SINTETICA/BLOQUE1_1-5000.pdf",
+        "_para_borrar/paquetes_20261117-1200/VIA_SINTETICA/BLOQUE1_1-5000.txt"]
     assert nuevas[1].read_bytes() == contenido and archivos_del_paquete(carpeta, "BLOQUE1_1-5000") == []
     # Otra vez en el mismo momento: no pisa, agrega _2.
     (carpeta / "BLOQUE1_1-5000.pdf").write_bytes(b"otro")
@@ -131,10 +131,10 @@ def test_posicion_por_el_centro_cad(exportado):
 
 
 def test_localizar_ignora_los_temporales_del_exportador(tmp_path):
-    crear_paquete_real(tmp_path / "GUAMO", "bueno")
-    crear_paquete_real(tmp_path / "GUAMO" / ".cde-tmp-4242", "a_medias")
-    crear_paquete_real(tmp_path / "GUAMO", ".cde-tmp-suelto")
-    assert [p.prefijo for p in localizar_paquetes(tmp_path / "GUAMO")] == ["bueno"]
+    crear_paquete_real(tmp_path / "VIA_SINTETICA", "bueno")
+    crear_paquete_real(tmp_path / "VIA_SINTETICA" / ".cde-tmp-4242", "a_medias")
+    crear_paquete_real(tmp_path / "VIA_SINTETICA", ".cde-tmp-suelto")
+    assert [p.prefijo for p in localizar_paquetes(tmp_path / "VIA_SINTETICA")] == ["bueno"]
     assert [p.prefijo for p in localizar_paquetes(tmp_path, recursivo=True)] == ["bueno"]
 
 
@@ -143,7 +143,7 @@ def test_localizar_ignora_los_temporales_del_exportador(tmp_path):
 def test_export_comprueba_antes_de_empezar(tmp_path):
     from componedor.trabajador import ErrorTrabajador
 
-    ruta = dxf_falso(tmp_path / "GUAMO.dxf", blocks=[BLOQUE], dejar_temporal=True)
+    ruta = dxf_falso(tmp_path / "VIA_SINTETICA.dxf", blocks=[BLOQUE], dejar_temporal=True)
     salida = tmp_path / "paquetes"
     salida.mkdir()
     t = Trabajador(comando_falso(), tmp_path / "trabajo")
@@ -176,7 +176,7 @@ def test_export_comprueba_antes_de_empezar(tmp_path):
 def test_limpiar_la_preparacion(tmp_path):
     from componedor.exportar_dxf import carpeta_de_preparacion, limpiar_preparacion
 
-    carpeta = tmp_path / "paquetes" / "GUAMO"
+    carpeta = tmp_path / "paquetes" / "VIA_SINTETICA"
     prep = carpeta_de_preparacion(carpeta, "7")
     assert prep.name == ".componedor-nuevo-7"
     crear_paquete_real(prep, "a_medias")  # publicado pero no usado

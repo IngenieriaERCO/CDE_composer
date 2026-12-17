@@ -10,7 +10,7 @@ indice.json (versión 2):
      "simbolos": [{"id": "corte", "descripcion": "CORTE", "tipo": "vector",
                    "tamano_mm": [17.695, 7.578], "margen_mm": 0.5, "trazos": 5,
                    "opacidad": 0.5,                                  (opcional, por defecto 1)
-                   "origen": {"clase": "plano_pdf", "plano": "PRGE-...pdf", "pagina": 1,
+                   "origen": {"clase": "plano_pdf", "plano": "PRSE-...pdf", "pagina": 1,
                               "casilla": 11, "rect_mm": [x0, y0, x1, y1]},
                    "fecha": "2026-11-21"}, ...]}
 

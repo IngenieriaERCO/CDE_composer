@@ -31,7 +31,7 @@ def armar(tmp_path):
 
     def armar(estilo_impresion=NOMBRE, imprimir_transparencia=False, carpeta="ctb", **spec):
         spec.setdefault("blocks", BLOQUES)
-        ruta = dxf_falso(tmp_path / "obras" / "GUAMO prueba.dxf", **spec)
+        ruta = dxf_falso(tmp_path / "obras" / "VIA_SINTETICA prueba.dxf", **spec)
         cfg = ConfigExportador(comando_falso(), tmp_path / "trabajo", 5.0, None,
                                tmp_path / "data" / "input" / "dxf", tmp_path / "_para_borrar",
                                100, tmp_path / "Exportador" / carpeta, estilo_impresion,
@@ -97,7 +97,7 @@ def test_convive_con_el_paquete_viejo_sin_ctb(armar, tmp_path):
     nuevo = esperar(app, app.exportar([pedido(carpeta)], {"ctb": NOMBRE, "transparencia": False})[
         "tareas"][0]["id"])["resultado"]
     assert nuevo["paquete"] != viejo["paquete"] and nuevo["movidos"] == []  # no lo reemplaza
-    salida = tmp_path / "data" / "input" / "dxf" / "GUAMO_prueba"
+    salida = tmp_path / "data" / "input" / "dxf" / "VIA_SINTETICA_prueba"
     assert sorted(p.name for p in salida.glob("*.manifest.json")) == [
         "BLOQUE1_1-5000.manifest.json", f"BLOQUE1_1-5000_p{armar.sha[:6]}_t.manifest.json"]
     assert not (tmp_path / "_para_borrar").exists()

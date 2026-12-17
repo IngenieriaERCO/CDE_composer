@@ -8,7 +8,7 @@ import pytest
 from componedor.plano import PlanoInvalido, leer_plano
 from componedor.plano_ortofoto import OrtofotoPlano
 
-ORTOFOTO = {"archivo": "../data/ortofotos/Foto_tunez.tif", "bytes": 3445480,
+ORTOFOTO = {"archivo": "../data/ortofotos/Foto_sintetica.tif", "bytes": 3445480,
             "modificado": "2026-11-18T21:26:25Z", "crs": None, "crs_dibujo": "EPSG:9377",
             "opacidad": 0.6}
 
@@ -36,7 +36,7 @@ def test_leer_la_ortofoto(tmp_path):
     p = leer_plano(escribir(tmp_path, plano(ortofoto=ORTOFOTO)))
     assert p.version == 4
     assert p.ortofoto == OrtofotoPlano(
-        (tmp_path / "data" / "ortofotos" / "Foto_tunez.tif").resolve(), 3445480, None,
+        (tmp_path / "data" / "ortofotos" / "Foto_sintetica.tif").resolve(), 3445480, None,
         "EPSG:9377", 0.6, "2026-11-18T21:26:25Z")
     # Lo mínimo: el archivo (opacidad 1, sin sistemas todavía).
     p = leer_plano(escribir(tmp_path, plano(ortofoto={"archivo": "x.TIFF"})))
@@ -79,7 +79,7 @@ PENDIENTE = {"id": "via", "origen": {"dxf": "d1", "bloque": "via", "handle": "1B
                                      "ocurrencia": 1, "escala": "1:500",
                                      "tamano_m": [218.4, 223.7]},
              "centro_mm": [300, 300]}
-DXF = [{"id": "d1", "archivo": "prgd.dxf", "sha256": "4b1d" + "0" * 60, "margen_mm": 5}]
+DXF = [{"id": "d1", "archivo": "prsi.dxf", "sha256": "4b1d" + "0" * 60, "margen_mm": 5}]
 
 
 def test_version_5_por_detalle(tmp_path):

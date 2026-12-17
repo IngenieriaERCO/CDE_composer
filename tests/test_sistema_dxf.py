@@ -1,21 +1,21 @@
 """El sistema de coordenadas del DXF (dxf.crs del Exportador): código para prellenar el selector
-y aviso si el código no coincide con el nombre (caso real de PRGD)."""
+y aviso si el código no coincide con el nombre (caso real de PRSI)."""
 
 import pytest
 
 from componedor.sistema_dxf import sistema_del_dxf, zona
 
-# Como lo manda el Exportador (protocolo, dxf.crs), con los datos reales de PRGD y GUAMO.
-PRGD = {"source": "GEODATA", "format": "xml", "id": None, "name": "MAGNA_Colombia CTM12",
+# Como lo manda el Exportador (protocolo, dxf.crs), con los datos reales de PRSI y VIA_SINTETICA.
+PRSI = {"source": "GEODATA", "format": "xml", "id": None, "name": "MAGNA_Colombia CTM12",
         "description": None, "authority": "EPSG:3115", "epsg": 3115, "epsg_from": "authority"}
-GUAMO = {"source": "GEODATA", "format": "xml", "id": "MAGNA.Columbia-Bogota",
+VIA_SINTETICA = {"source": "GEODATA", "format": "xml", "id": "MAGNA.Columbia-Bogota",
          "name": "MAGNA.Columbia-Bogota", "description": "MAGNA-SIRGAS / Colombia Bogota zone",
          "authority": "EPSG, V6.11.2, 3116 [Instituto Geografico Agustin Caduzzi (I]",
          "epsg": 3116, "epsg_from": "alias"}
 
 
-def test_prgd_codigo_y_nombre_no_coinciden():
-    s = sistema_del_dxf(PRGD)
+def test_prsi_codigo_y_nombre_no_coinciden():
+    s = sistema_del_dxf(PRSI)
     assert s["codigo"] == "EPSG:3115"
     # Salió del texto de la autoridad (epsg_from "authority"): el selector NO se preselecciona.
     assert s["prellenar"] is False
@@ -27,8 +27,8 @@ def test_prgd_codigo_y_nombre_no_coinciden():
                           "del dibujo.")
 
 
-def test_guamo_coincide():
-    s = sistema_del_dxf(GUAMO)
+def test_via_sintetica_coincide():
+    s = sistema_del_dxf(VIA_SINTETICA)
     assert (s["codigo"], s["aviso"], s["sugerido"]) == ("EPSG:3116", None, None)
     assert s["prellenar"] is True  # de un Alias del GEODATA: se preselecciona (editable)
     assert s["nombre"] == "MAGNA.Columbia-Bogota"
@@ -45,7 +45,7 @@ def test_formas_aceptadas(valor, codigo):
 
 
 def test_de_la_autoridad_nunca_se_preselecciona_aunque_coincida():
-    s = sistema_del_dxf({**GUAMO, "epsg_from": "authority"})
+    s = sistema_del_dxf({**VIA_SINTETICA, "epsg_from": "authority"})
     assert (s["codigo"], s["aviso"], s["prellenar"]) == ("EPSG:3116", None, False)
     assert sistema_del_dxf({"name": "x", "epsg": 9377})["prellenar"] is True  # sin epsg_from
     assert sistema_del_dxf("EPSG:9377")["prellenar"] is True

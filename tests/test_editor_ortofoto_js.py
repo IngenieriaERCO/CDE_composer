@@ -155,7 +155,7 @@ def test_aviso_del_sistema_que_dio_el_dxf(tmp_path):
       O.avisos(entrada.ficha, {crs: null, crs_dibujo: "EPSG:3116"}, false, dxf),
       O.avisos(entrada.ficha, {crs: null, crs_dibujo: "EPSG:9377"}, false, null)];""",
            {"ficha": ficha})
-    # De la autoridad (PRGD): sin preseleccionar, se pide elegir y se mantiene el aviso amarillo.
+    # De la autoridad (PRSI): sin preseleccionar, se pide elegir y se mantiene el aviso amarillo.
     assert [a["nivel"] for a in r[0]] == ["elegir", "aviso"] and r[0][1]["texto"] == "no coinciden"
     # Elegido 9377 a mano: solo el aviso del DXF (no «el DXF dice 3115 pero el plano usa…»).
     assert r[1] == [{"nivel": "aviso", "texto": "no coinciden"}]
@@ -246,7 +246,7 @@ def test_el_catalogo_trae_la_matriz_para_la_ortofoto(entorno_editor):
 def test_el_editor_escribe_la_version_5_y_python_la_lee(entorno_editor):
     """Solo los detalles con «Usar ortofoto» llevan "ortofoto": true (versión 5)."""
     carpeta, datos = entorno_editor
-    orto = {"archivo": "../data/ortofotos/Foto_tunez.tif", "bytes": 3445480,
+    orto = {"archivo": "../data/ortofotos/Foto_sintetica.tif", "bytes": 3445480,
             "modificado": "2026-11-18T21:26:25Z", "crs": None, "crs_dibujo": "EPSG:9377",
             "opacidad": 0.654}
     r = js("""
@@ -267,14 +267,14 @@ def test_el_editor_escribe_la_version_5_y_python_la_lee(entorno_editor):
     ruta.write_text(r["con"], encoding="utf-8")
     leido = leer_plano(ruta)
     assert leido.version == 5 and [d.ortofoto for d in leido.detalles] == [True, False]
-    assert leido.ortofoto.archivo == (carpeta / "data" / "ortofotos" / "Foto_tunez.tif").resolve()
+    assert leido.ortofoto.archivo == (carpeta / "data" / "ortofotos" / "Foto_sintetica.tif").resolve()
     assert (leido.ortofoto.crs_dibujo, leido.ortofoto.opacidad) == ("EPSG:9377", 0.65)
 
 
 def test_un_bloque_sin_exportar_tambien_la_marca(entorno_editor):
     _, datos = entorno_editor
     sha = "4b1d" + "0" * 60
-    catalogo = {"dxf": {"nombre": "PRGD.dxf", "archivo_plano": "../dxf/PRGD.dxf", "sha256": sha,
+    catalogo = {"dxf": {"nombre": "PRSI.dxf", "archivo_plano": "../dxf/PRSI.dxf", "sha256": sha,
                         "bytes": 1}, "unidades": {"nombre": "m"}, "margen_mm": 5.0}
     r = js("""
       const dxf = B.entradaDxf(entrada.catalogo);
@@ -442,7 +442,7 @@ def test_extender_y_cuadricula_de_ida_y_vuelta(entorno_editor):
 
 
 def test_aviso_de_cobertura_dice_donde_esta_la_foto():
-    """El caso real: Zaino123 (zona de PRGD en CTM12) y foto_google_sat.tif, a 30,9 km."""
+    """El caso real: Zona123 (zona de PRSI en CTM12) y foto_google_sat.tif, a 30,9 km."""
     detalle = [4695233.975, 2230008.437, 4695491.117, 2230265.081]
     foto = [4705494.13, 2200600.12, 4706596.69, 2201702.68]
     r = js("""const [d, f] = entrada; return [

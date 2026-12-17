@@ -128,9 +128,9 @@ def test_planos_mal_escritos_y_viejos(entorno_editor):  # noqa: F811
 
 def test_volver_a_exportar_incluye_las_zonas_exportadas(entorno_editor):  # noqa: F811
     _, datos = entorno_editor
-    catalogo = {"dxf": {"sha256": SHA, "nombre": "GUAMO_prueba.dxf"}, "sesion_activa": True}
+    catalogo = {"dxf": {"sha256": SHA, "nombre": "VIA_SINTETICA_prueba.dxf"}, "sesion_activa": True}
     r = js("""
-      const dxf = {sha256: entrada.sha, nombre: "GUAMO_prueba.dxf", margen_mm: 5};
+      const dxf = {sha256: entrada.sha, nombre: "VIA_SINTETICA_prueba.dxf", margen_mm: 5};
       const detalle = entrada.datos.detalles[0];
       const cs = [
         {id: "Zona_01", detalle, pos: [100, 120], zona: {nombre: "Zona_01", rect: entrada.rect, capas: null,

@@ -166,7 +166,7 @@ plantilla 841,02 x 594,08 mm (+0,02 x +0,08), marco leído 12,70/12,70/828,25/58
 Hoja 841 x 594 mm, /Rotate 0, 1 imagen (logo), texto del K0010 buscable.
 
 **Pendientes / a decidir**
-- Con Alan: si `plantillas/*.pdf` se versiona.
+- Con el jefe de proyecto: si `plantillas/*.pdf` se versiona.
 - Qué hacer con la rosa de los vientos y el recuadro de capas dentro del área de dibujo
   (hoy limitan el espacio útil abajo a la derecha; `colocar` no los tiene en cuenta).
 
@@ -700,7 +700,7 @@ PDF).
 **Pendiente**
 - **«Dirigido a»**: la plantilla v2 trae en el margen izquierdo la anotación «ESTE DOCUMENTO
   ES PROPIEDAD DE ERCO ENERGY DIRIGDO A XXXX» sin trazos (solo anotación, que no pasa al
-  PDF). No se agrega por ahora; **consultar con Alan** si debe ser un campo del rótulo.
+  PDF). No se agrega por ahora; **consultar con el jefe de proyecto** si debe ser un campo del rótulo.
 - Subfase 4.2: notas y símbolos de convenciones (4.2a hecha, ver abajo; 4.2b pendiente).
 - El editor no muestra ni edita los textos del rótulo ni las etiquetas «ESC: 1:N».
 - La fuente va embebida completa (~0,5 MB por plano): no se usa `subset_fonts` porque
@@ -772,7 +772,7 @@ líneas a 1,8 mm, sin advertencias.
   el margen de redacción es adaptativo (0,5 / 1 / 2 / 3 mm) y solo se acepta el que deja
   exactamente los trazos medidos (si un margen grande metiera trazos vecinos, no cuadra).
 - **Biblioteca real**: `simbolos/convenciones_erco.pdf` (51,2 KB, 12 páginas, se generó en
-  ~80 s desde PRGE-25-0044-CIV-PL-101_A, página 1, /Rotate 270, ~262.000 trazos) y
+  ~80 s desde PRSE-25-0003-CIV-PL-101_A, página 1, /Rotate 270, ~262.000 trazos) y
   `simbolos/indice.json` con los ids y descripciones acordados. `simbolos/*.pdf` está en
   `.gitignore`; el índice sí se versiona.
 - **plano.json v2**: `"rotulo": {"convenciones": [{"simbolo": "corte"}, {"simbolo": ...,
@@ -810,7 +810,7 @@ tipo).
 reducido, sin advertencias; la hoja sigue con 1 sola imagen (el logo).
 
 **Pendiente**
-- ~~Pregunta para Alan: ¿«límite de predio proyectado» debe verse distinto de «límite de
+- ~~Pregunta para el jefe de proyecto: ¿«límite de predio proyectado» debe verse distinto de «límite de
   predio»?~~ En el plano de origen los dos son idénticos (mismo naranja, 13,25 × 0,51 mm).
   Decisión (2026-11-09): mismo naranja con transparencia 0,5 (subfase 4.2c).
 - La biblioteca tiene 12 símbolos de un solo plano; sumar otros cuando aparezcan (otra
@@ -893,7 +893,7 @@ otra imagen en su lugar, sin máscara y una imagen de más.
 con máscara; la hoja tiene 3 imágenes (logo + 2 firmas).
 
 **Pendiente**: el editor (pegar, recortar y limpiar el fondo: 4.3b); `proyecto.json` con el
-registro de personas; con Alan: en qué emisiones va la firma y la autorización de cada persona.
+registro de personas; con el jefe de proyecto: en qué emisiones va la firma y la autorización de cada persona.
 
 ### Subfase 4.2e — Firma con imagen más grande (caja ampliada) ✅ (2026-11-09, commit 7a73381)
 
@@ -930,7 +930,7 @@ resumen.
 5,00 mm, X 759,20–774,20, Y 37,90–42,90; DISEÑÓ: 15,00 × 5,00 mm, Y 34,25–39,25 (se montan
 1,35 mm → advertencia); REVISÓ: 17,00 × 5,67 mm, X 758,20–775,20, Y 27,12–32,78 (sin montaje).
 
-**Pendiente**: decidir con Alan si el cruce de 1,35 mm entre DIBUJÓ y DISEÑÓ es aceptable.
+**Pendiente**: decidir con el jefe de proyecto si el cruce de 1,35 mm entre DIBUJÓ y DISEÑÓ es aceptable.
 
 ### Subfase 4.2f — Firmas por persona ✅ (2026-11-09, commit 3d325b3)
 
@@ -1516,7 +1516,7 @@ lo demás se borró (se regenera con los comandos). Los scripts `.mjs` conservan
 **Qué se hizo**
 - Se averiguó cómo estaba hecha la franja: los títulos «DISEÑADOR | REVISOR» y la línea vertical
   venían **dentro de la plantilla v2** (trazos SHX + 2 anotaciones invisibles, en una fila de
-  Y 99,4–106,2 mm, encima del logo); los nombres («Beto Inventado», «Ana Inventada» en GUAMO) eran los
+  Y 99,4–106,2 mm, encima del logo); los nombres («Beto Inventado», «Ana Inventada» en VIA_SINTETICA) eran los
   campos `disenador` y `revisor` del rótulo, escritos por código a los lados del logo.
 - **Plantilla v3** (`plantilla_v3.py`, comando `crear-plantilla-v3`, documentado en el README):
   desde la v2, **sin modificarla** (MD5 `d905e79296e4216cd003e4ee1e7487e6` antes y después),
@@ -1538,7 +1538,7 @@ lo demás se borró (se regenera con los comandos). Los scripts `.mjs` conservan
   dejan de dibujar esos campos a la vez; el fondo del editor (SVG de la v3) tiene el logo
   centrado igual que el PDF (centro visible 750,39 mm en los dos).
 
-**Verificación**: `resultados/planoguamo_prueba.pdf` desde `editor/planoguamo_prueba.json` con
+**Verificación**: `resultados/planovia_sintetica_prueba.pdf` desde `editor/planovia_sintetica_prueba.json` con
 `Componer.bat`: sin errores, 1 aviso (campos retirados), sin «Ana Inventada» ni «Beto Inventado» en la
 franja (sigue «Beto Inventado» en la fila DIBUJÓ, como debe) y logo centrado (750,39 mm).
 El PDF anterior quedó en `_para_borrar/resultados_antes_v3/`.
@@ -1693,7 +1693,7 @@ Decisiones (visto bueno del 2026-11-17):
 - La espera de `ready` pasó de 30 s a **60 s**: el exportador real, la primera vez después de
   actualizarlo, tardó más de 30 s en arrancar (compila sus archivos); después, unos 10 s.
 
-**Con el exportador real** (su etapa 2 ya tiene `preview`), GUAMO_prueba.dxf:
+**Con el exportador real** (su etapa 2 ya tiene `preview`), VIA_SINTETICA_prueba.dxf:
 - `load` en 3,4 s, 1 bloque (BLOQUE1), escala sugerida 1:5000;
 - vista previa en 6–7 s, 1070 × 1500 px, transparente;
 - lo dibujado, llevado a CAD con su matriz, cae dentro de la caja de `load`;
@@ -1712,7 +1712,7 @@ Cubren:
 - `preview`, caché, `NO_SESSION` y `DXF_CHANGED`;
 - PNG fuera de la carpeta;
 - la versión 3 de ida y vuelta y `componer` con pendientes;
-- el exportador real con GUAMO.
+- el exportador real con VIA_SINTETICA.
 
 ruff: los mismos 173 hallazgos de `HEAD`.
 
@@ -1728,7 +1728,7 @@ ruff: los mismos 173 hallazgos de `HEAD`.
 - Versión 3 idéntica al abrir y guardar.
 - DXF cambiado → «Volver a cargar».
 - Sin servidor, las cajas sin vista previa.
-- GUAMO real.
+- VIA_SINTETICA real.
 - Sin errores de JavaScript.
 
 **Pendiente**
@@ -1770,7 +1770,7 @@ ruff: los mismos 173 hallazgos de `HEAD`.
   - `GET /api/exportados` para el editor que se recarga.
 - `componedor.json`: `exportador.paquetes` y `exportador.para_borrar`, opcionales.
 
-**Con el exportador real** (su etapa 3 ya tiene `export`), GUAMO_prueba.dxf, BLOQUE1 a 1:5000:
+**Con el exportador real** (su etapa 3 ya tiene `export`), VIA_SINTETICA_prueba.dxf, BLOQUE1 a 1:5000:
 - exportado, verificado por el Componedor y colocado por el centro CAD;
 - la segunda vez, de la caché;
 - el `export` tardó unos 9,5 min en pytest y unos 6 min en Edge (el contrato estimaba ~94 s):
@@ -1791,7 +1791,7 @@ ruff: los mismos 173 hallazgos de `HEAD`.
 - Caché y recargar la página.
 - Cancelar y detener a la fuerza (0,4 s), con «Volver a cargar».
 - DXF cambiado: no exporta ni usa la caché; el paquete viejo va a `_para_borrar`.
-- Exportador real con GUAMO.
+- Exportador real con VIA_SINTETICA.
 - Sin errores de JavaScript.
 
 Las de las etapas 1 y 2 siguen todo OK.
@@ -1802,11 +1802,11 @@ Las de las etapas 1 y 2 siguen todo OK.
 
 ### Ajustes tras la etapa 3 (2026-11-18, commit a884a33)
 
-Repositorios reorganizados por Alan: `CDE_Composer` (este) y `CDE_Extractor` (el exportador);
+Repositorios reorganizados por el jefe de proyecto: `CDE_Composer` (este) y `CDE_Extractor` (el exportador);
 se trabaja en `dev` (commit 8e03b55: reglas de Git en CLAUDE.md).
 
 1. **Escalas** (`inventario.ESCALAS_ESTANDAR` = `editor_bloques.ESCALAS`, con prueba de paridad):
-   - Causa: la lista saltaba de 1:2500 a 1:5000. BLOQUE1 de GUAMO no cabe a 1:2500 (sobran
+   - Causa: la lista saltaba de 1:2500 a 1:5000. BLOQUE1 de VIA_SINTETICA no cabe a 1:2500 (sobran
      1,4 mm de alto), así que la sugerida salía 1:5000.
    - La lista nueva tiene 20 escalas: 1:5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 750, 1000,
      1500, 2000, 2500, 3000, 4000, 5000, 7500 y 10000. La sugerida es la primera que cabe: para
@@ -1840,7 +1840,7 @@ se trabaja en `dev` (commit 8e03b55: reglas de Git en CLAUDE.md).
    - `load`: 13,1 s (lectura 3,7 s); arranque del trabajador: 5,7 s.
    - Los 9,5 min del día anterior: un ensayo propio colgado desde el 17-11 gastaba CPU
      (detenido) y corrían pruebas a la vez.
-6. **Documento para Alan**: [instalacion_y_uso.md](instalacion_y_uso.md).
+6. **Documento para el jefe de proyecto**: [instalacion_y_uso.md](instalacion_y_uso.md).
 
 **Pruebas**: **1101** pasan y 1 se salta (la larga con el real). ruff: los mismos 173 hallazgos.
 Verificación en Edge todo OK:
@@ -1881,11 +1881,11 @@ Decisiones del usuario (2026-11-18):
   - **Ver vista previa** en cada tarjeta (también las de bloques con nombre): la misma vista
     previa que después usa la caja en la hoja (misma caché por sha256 + handle), en pequeño;
     «Ocultar vista previa» la quita.
-  - `editor_ui.js`: Propiedades y mensajes muestran la etiqueta («bloque «I1.M1.PV1_12900»» y
-    «anónimo *U76 · handle 12900»). El plano.json no la guarda (guarda el `*U` y el handle, como
+  - `editor_ui.js`: Propiedades y mensajes muestran la etiqueta («bloque «B1.M1.X1_10000»» y
+    «anónimo *U76 · handle 10000»). El plano.json no la guarda (guarda el `*U` y el handle, como
     antes): al abrir un plano se toma de la carpeta cargada por el handle.
   - Agregar, escalar y exportar: sin cambios, como cualquier bloque; el paquete se llama como la
-    etiqueta (`I1.M1.PV1_12900_1-50`) y el manifiesto guarda el `*U`.
+    etiqueta (`B1.M1.X1_10000_1-50`) y el manifiesto guarda el `*U`.
 - **Trabajador falso**: bloques con `"anonimo": true` y `visible_entities`; aplica
   `anonymous_min_entities` (BAD_REQUEST si no es entero ≥ 1); todos los bloques traen
   `anonymous`, `label` y `visible_entities`.
@@ -1902,16 +1902,16 @@ Decisiones del usuario (2026-11-18):
   (sin distinguir mayúsculas; NOT_EXPORTABLE, REFERENCE_NOT_FOUND, BAD_REQUEST si está repetido) y
   devuelve el umbral usado. Prueba nueva: un `*U76` que pasa a `*U80` al guardar se sigue
   previsualizando y exportando por su handle, y el paquete se llama igual.
-- **Ensayo con el real**, PRGD-26-1377-GEN-PL-101_1_V0.dxf (158 MB), por `AplicacionEditor`:
+- **Ensayo con el real**, PRSI-26-0002-GEN-PL-101_1_V0.dxf (158 MB), por `AplicacionEditor`:
   - umbral 100: `load` en 16 s y la respuesta trae `anonymous_min_entities: 100`; **3 de 3**
-    anónimos (las mesas `I1.M1.PV1_12900`, `I1.M1.PV2_12962` e `I1.M2.PV4_129C4`, `*U76/78/80`,
+    anónimos (las mesas `B1.M1.X1_10000`, `B1.M1.X2_12962` e `B1.M2.X4_129C4`, `*U76/78/80`,
     312 entidades visibles cada una, 34,88 × 7,23 m, sugerida 1:75);
   - umbral 300: lo devuelve y siguen las 3 (312 ≥ 300). Con 313: 0 ofrecidos y 3 pequeños
     contados (máximo 312), lo que muestra que el umbral sí filtra;
-  - vista previa de `I1.M1.PV1_12900` pedida con `{"handle": "12900"}`: 1500 × 327 px en 0,5 s;
-  - exportación a 1:75 con `{"handle": "12900"}`: paquete `I1.M1.PV1_12900_1-75` en 1,5 s,
+  - vista previa de `B1.M1.X1_10000` pedida con `{"handle": "10000"}`: 1500 × 327 px en 0,5 s;
+  - exportación a 1:75 con `{"handle": "10000"}`: paquete `B1.M1.X1_10000_1-75` en 1,5 s,
     verificado por el Componedor (página 475,04 × 106,38 mm, cabe) y puesto por el centro CAD;
-    el manifiesto guarda `*U76`, el handle 12900 y la escala física garantizada.
+    el manifiesto guarda `*U76`, el handle 10000 y la escala física garantizada.
   - Hallazgo: en una carpeta de salida muy profunda, la exportación falla con «No such file or
     directory». La ruta del temporal del Exportador (`.componedor-nuevo-1\.cde-tmp-…\
     .<paquete>.<32 hex>.tmp.dxf`) pasa de 260 caracteres (límite de rutas de Windows). Con
@@ -1928,12 +1928,12 @@ filtro. ruff: los mismos 173 hallazgos.
 falso): todo OK.
 - Subsección cerrada con sus tarjetas ocultas; «Otros 3 anónimos más pequeños…»; «No
   exportables» sin los `*U` pequeños.
-- Filtro: «pv1», «pv1 m2», «CALCULO», «12a00», sin coincidencias; conserva el foco.
+- Filtro: «pv1», «x1 m2», «CALCULO», «12a00», sin coincidencias; conserva el foco.
 - «Ver vista previa»: «Pidiendo vista previa…», la imagen como `blob:` (alto ≤ 180 px),
   ocultar y volver a ver.
 - Agregar a 1:20, escalar a 1:50 con el centro fijo, guardar y reabrir la versión 3 (igual y
   nombrado por la etiqueta).
-- Exportar dos anónimos: `I1.M1.PV1_12900_1-50` y `C-TABLAS_2F10_1-20`, puestos por el centro
+- Exportar dos anónimos: `B1.M1.X1_10000_1-50` y `C-TABLAS_2F10_1-20`, puestos por el centro
   CAD y en «Detalles disponibles».
 - Sin errores de JavaScript.
 
@@ -1960,7 +1960,7 @@ Agregada a `pyproject.toml`; `pip check` sin problemas.
 **Hallazgo**: el Exportador no informaba el sistema del DXF (`load` y el manifiesto no lo
 traían). Por eso el sistema del dibujo lo elegía el usuario siempre. (Ya lo informa desde su
 58fc279: ver la etapa 2.) **Para el Exportador**: que `load`
-devuelva el sistema del DXF (de `GEODATA`). Ojo: el `GEODATA` de PRGD dice «CTM12», pero trae
+devuelva el sistema del DXF (de `GEODATA`). Ojo: el `GEODATA` de PRSI dice «CTM12», pero trae
 la autoridad 3115, así que el selector debe dejar corregirlo igual.
 
 **Qué se hizo**
@@ -2010,7 +2010,7 @@ la autoridad 3115, así que el selector debe dejar corregirlo igual.
   - Mosaicos LZW y JPEG, pirámides, BigTIFF.
   - Sin sistema, sin georreferencia, girada.
   - Gris, 16 bits, RGBA, «nodata», paleta, 5 bandas.
-  - Grande sin pirámides; sistemas; `Foto_tunez.tif`.
+  - Grande sin pirámides; sistemas; `Foto_sintetica.tif`.
 - `test_previa_ortofoto` (12):
   - cada píxel cae donde va;
   - reducida con pirámides y ampliada;
@@ -2019,7 +2019,7 @@ la autoridad 3115, así que el selector debe dejar corregirlo igual.
   - sistema elegido o propio, dibujo en mm;
   - transparencias, paleta, 16 bits con el mismo brillo en dos cajas;
   - girada 90°, BigTIFF con JPEG y pirámides;
-  - `Foto_tunez.tif` (cubierta toda y 25 % en la esquina).
+  - `Foto_sintetica.tif` (cubierta toda y 25 % en la esquina).
 - `test_ortofoto_editor` (17), `test_plano_v4` (13), `test_editor_ortofoto_js` (11, Node contra
   Python).
 - Además: servidor (2), cuadro (2), configuración (9), el detalle exportado trae la matriz, y
@@ -2031,11 +2031,11 @@ la autoridad 3115, así que el selector debe dejar corregirlo igual.
   - con EPSG:3116 en los dos, la imagen cubre exactamente la página de BLOQUE1 (cubierta
     97,9 %);
   - plano versión 4 con `crs` y `crs_dibujo`.
-- **B. Exportador real + PRGD + `Foto_tunez.tif`**:
+- **B. Exportador real + PRSI + `Foto_sintetica.tif`**:
   - la ficha dice EPSG:9377 y solo pide el sistema del dibujo;
-  - con 9377, la ortofoto cae en «via tunez»: caja CAD con el mismo centro que el bloque, que
+  - con 9377, la ortofoto cae en «via sintetica»: caja CAD con el mismo centro que el bloque, que
     contiene la del bloque más 2,5 m por lado (5 mm a 1:500), cubierta 100 %;
-  - la mesa `I1.M1.PV1_12900`, al este de la foto, «no cubre este detalle» y no dibuja nada;
+  - la mesa `B1.M1.X1_10000`, al este de la foto, «no cubre este detalle» y no dibuja nada;
   - la capa va debajo de los detalles; opacidad al 60 %; a 1:1000 la caja crece 2,5 m por lado;
   - el plano.json lo lee Python y la ruta lleva al archivo;
   - al recargar la página, «Usar en este plano»; al abrir el plano vuelven el sistema, la
@@ -2101,7 +2101,7 @@ Decisiones del usuario (2026-11-18), al aprobar la etapa 1:
     vacío si no viene o no sirve). Además se compara la zona del nombre del GEODATA con la del
     código.
 
-**Hallazgo con el Exportador real (58fc279)**: ya manda `dxf.crs`. Para PRGD trae
+**Hallazgo con el Exportador real (58fc279)**: ya manda `dxf.crs`. Para PRSI trae
 `name: "Colombia CTM12"`, `epsg: 3115` (de `authority`). 3115 es Colombia West zone; CTM12 es
 EPSG:9377. Con 3115 la ortofoto cae a cientos de km y no cubre nada. Por eso, cuando nombre y
 código no coinciden:
@@ -2110,7 +2110,7 @@ código no coinciden:
 
 Ajuste del usuario al aprobar la etapa 2: el selector se preselecciona solo si el código salió
 de un `Alias` del GEODATA (`epsg_from: "alias"`); si salió de la autoridad (`"authority"`, como
-en PRGD), queda vacío. El aviso amarillo y el botón se mantienen. Edge: 70 comprobaciones, todo
+en PRSI), queda vacío. El aviso amarillo y el botón se mantienen. Edge: 70 comprobaciones, todo
 OK.
 
 **Pruebas**: 1264 pasan y 1 se salta (antes 1208). ruff igual que antes (173).
@@ -2127,14 +2127,14 @@ OK.
   - la copia (y «al día»), y sin el original o con el original cambiado, la copia con aviso;
   - sin nada que sirva, copia de otro sistema, sin `crs_dibujo`, ortofoto sin sistema;
   - opacidad con paquete con fondo; las diferencias; el resumen del CLI.
-- `test_ortofoto_copia` (2), `test_sistema_dxf` (23, con los `dxf.crs` reales de PRGD y GUAMO),
+- `test_ortofoto_copia` (2), `test_sistema_dxf` (23, con los `dxf.crs` reales de PRSI y VIA_SINTETICA),
   y más casos en `test_bloques_dxf`, `test_ortofoto_editor`, `test_editor_ortofoto_js` y
   `test_plano_v4`.
 
-**Verificación con PRGD** (`data/verificacion/verificar_ortofoto_pdf.py`; «via tunez» a 1:500 y
-la mesa I1.M1.PV1_12900 a 1:75; cada caso en un proceso aparte para medir su pico de memoria):
+**Verificación con PRSI** (`data/verificacion/verificar_ortofoto_pdf.py`; «via sintetica» a 1:500 y
+la mesa B1.M1.X1_10000 a 1:75; cada caso en un proceso aparte para medir su pico de memoria):
 
-| | sin ortofoto | `Foto_tunez.tif` (3,3 MB) | BigTIFF sintético de 3,0 GB (32 768² px, 4 cm, sin pirámides ni compresión) |
+| | sin ortofoto | `Foto_sintetica.tif` (3,3 MB) | BigTIFF sintético de 3,0 GB (32 768² px, 4 cm, sin pirámides ni compresión) |
 |---|---|---|---|
 | tiempo de componer | 8,2 s | 11,7 s | 15,8 s (21,7 s escribiendo la copia) |
 | pico de memoria | 226 MB | 322 MB | 332 MB |
@@ -2145,10 +2145,10 @@ la mesa I1.M1.PV1_12900 a 1:75; cada caso en un proceso aparte para medir su pic
 | imágenes | 1 (logo) | 1 + 36 JPEG | 1 + 36 JPEG |
 | error de posición (0–255) | — | 0,41 (corrida 1 m: 3,59) | 1,50 (corrida 1 m: 61,5) |
 
-- «via tunez»: 5278 × 5401 px, cubierto al 100 %. La mesa queda fuera de la foto: no lleva
+- «via sintetica»: 5278 × 5401 px, cubierto al 100 %. La mesa queda fuera de la foto: no lleva
   mosaicos y avisa.
 - Con 3 GB la memoria es la misma que con 3 MB: se lee por ventanas.
-- `Foto_tunez.tif` tiene píxeles de 1,08 m, que a 1:500 son 2,2 mm de papel (unos 12 ppp). A
+- `Foto_sintetica.tif` tiene píxeles de 1,08 m, que a 1:500 son 2,2 mm de papel (unos 12 ppp). A
   300 ppp se agranda 25 veces: se ve suave, no pixelada, y pesa poco, porque el JPEG de una
   imagen suave es chico. La copia queda a la resolución de la foto.
 
@@ -2167,7 +2167,7 @@ Plan aprobado por el usuario (2026-11-19): la ortofoto se elige **por detalle**;
 «Extender a todo el layout» (con un solo bloque con ortofoto, al área de dibujo, mismo mapeo
 CAD→papel; los bloques sin ortofoto con fondo blanco de su página) y la cuadrícula de
 coordenadas (vectorial, debajo de los vectores, en la página del bloque, estilo leído del DXF de
-PRGD, también sin cobertura). Etapa A, ya hecha:
+PRSI, también sin cobertura). Etapa A, ya hecha:
 
 - **plano.json versión 5**: `"ortofoto": true` en cada detalle (exportado o pendiente) que la
   lleva detrás; sin la clave, `false`. Con la marca y sin la sección `ortofoto`: error. Una
@@ -2190,22 +2190,22 @@ PRGD, también sin cobertura). Etapa A, ya hecha:
 
 **Verificación en Edge** (`verificar_ortofoto.mjs`, 88 comprobaciones, todo OK):
 - **A y B**: sin marcar, nada; marcada la casilla, la ortofoto detrás de ese detalle solo. La
-  mesa de PRGD sin marcar no la lleva y su casilla sigue sin marcar. El plano guarda las
+  mesa de PRSI sin marcar no la lleva y su casilla sigue sin marcar. El plano guarda las
   marcas y Python las lee.
-- **D**: `foto_google_sat.tif` (EPSG:32618) con PRGD: se reproyecta y queda solo detrás de «via
-  tunez», exactamente sobre su página. Abrir esa misma composición como versión 4 avisa la
+- **D**: `foto_google_sat.tif` (EPSG:32618) con PRSI: se reproyecta y queda solo detrás de «via
+  sintetica», exactamente sobre su página. Abrir esa misma composición como versión 4 avisa la
   migración y deja los dos marcados; al guardar, versión 5.
-- **PDF con PRGD y Google, versión 5** («via tunez» marcada, la mesa no): 36 mosaicos, todos de
-  «via tunez»; 16,8 s, 332 MB de pico, PDF de 4,6 MB, los mismos 9369 trazos.
+- **PDF con PRSI y Google, versión 5** («via sintetica» marcada, la mesa no): 36 mosaicos, todos de
+  «via sintetica»; 16,8 s, 332 MB de pico, PDF de 4,6 MB, los mismos 9369 trazos.
 
 ### Ortofoto: extender a todo el layout y cuadrícula — Etapa B (2026-11-19, commit d11ac7c)
 
 La etapa A tiene commit en dev: 78fa64313d80cc29bb8fdd1455b4aa8954aefea5 («Fase 5b: ortofoto por
 detalle (plano.json v5)»).
 
-**Estilo de la cuadrícula**: el DXF de PRGD no trae ninguna (no hay textos de coordenadas; las
+**Estilo de la cuadrícula**: el DXF de PRSI no trae ninguna (no hay textos de coordenadas; las
 capas «GRID» son de perfiles de Civil 3D, vacías). Se copió del PDF del plano de AutoCAD
-(`data/input/PRGD-26-1377-GEN-PL-101_1_V0.pdf`, leído con PyMuPDF; página girada 270°):
+(`data/input/PRSI-26-0002-GEN-PL-101_1_V0.pdf`, leído con PyMuPDF; página girada 270°):
 - 12 líneas negras de 0,085 mm, continuas, que cruzan toda el área de dibujo, cada 50 m;
 - 24 etiquetas en ArialMT de 10 pt (cifras de 2,53 mm), negras, formato «4705900.000» (3
   decimales, sin letras). Hay una en cada extremo de cada línea, centradas en la franja de 10 mm
@@ -2236,13 +2236,13 @@ capas «GRID» son de perfiles de Civil 3D, vacías). Se copió del PDF del plan
   - la misma geometría que Python (`editor_ortofoto.cuadricula`, comparada en las pruebas).
 
 **Pruebas**: 1299 pasan y 1 se salta (antes 1274). ruff igual que antes (173).
-- `test_cuadricula` (7, con las posiciones de PRGD);
+- `test_cuadricula` (7, con las posiciones de PRSI);
 - más casos en `test_componer_ortofoto` (extendida con el mismo mapeo y fondo blanco; con dos no
   vale; cuadrícula en el PDF; sin cobertura), `test_plano_v4`, `test_configuracion` y
   `test_editor_ortofoto_js` (la cuadrícula del editor igual a la de Python en 4 casos).
 
 **Verificación en Edge** (`verificar_ortofoto.mjs`, 106 comprobaciones, todo OK), fase E con
-PRGD y `foto_google_sat.tif`:
+PRSI y `foto_google_sat.tif`:
 - «Extender» solo con un detalle marcado; la foto cubre el área con el mismo mapeo (0,5 m de CAD
   por mm, igual que en su página); la página no se mueve; la mesa con fondo blanco;
 - cuadrícula cada 50 m (7 + 6 líneas): etiquetas fuera del área, dentro del marco, formato
@@ -2252,9 +2252,9 @@ PRGD y `foto_google_sat.tif`:
 El script ahora cierra los procesos de Edge que quedaban sueltos y bloqueaban la carpeta de
 capturas.
 
-**PDF extendido con PRGD y Google** (`data/verificacion/ortofoto_pdf/extendido.pdf`):
+**PDF extendido con PRSI y Google** (`data/verificacion/ortofoto_pdf/extendido.pdf`):
 - 56 mosaicos (4,1 MB) sobre toda el área de dibujo; los 20 que quedan fuera de la página de «via
-  tunez» caen donde predice su CAD (error medio 0,74 / 255);
+  sintetica» caen donde predice su CAD (error medio 0,74 / 255);
 - cuadrícula cada 50 m: 7 + 6 líneas y 26 etiquetas, todas legibles en el PDF;
 - 19,8 s, 390 MB de pico, PDF de 6,5 MB, copia reducida de 1,4 MB.
 
@@ -2307,7 +2307,7 @@ Los `.pgw` / `.jgw` se ignoran por ahora.
   `contener` y `enElPdf` iguales en JS y Python.
 
 **Verificación en Edge** (`data/verificacion/verificar_localizacion.mjs`, 19 comprobaciones,
-todo OK). Con PRGD (Exportador real) y `loc_google.jpg` (1600 × 1200, recortada de la foto de
+todo OK). Con PRSI (Exportador real) y `loc_google.jpg` (1600 × 1200, recortada de la foto de
 Google; en `data\` no había una imagen real de QGIS):
 - la ficha dice «JPEG · 1600 × 1200 px, 152,5 × 114,4 mm, 266 ppp, va tal cual»;
 - la imagen queda en el rectángulo de `contener`, 4:3 en mm;
@@ -2318,7 +2318,7 @@ Google; en `data\` no había una imagen real de QGIS):
 - «Quitar» funciona;
 - sin errores de JavaScript.
 
-**PDF con PRGD** (`data/verificacion/v14/plano_loc_jpg.pdf` y `plano_loc_png.pdf`, con la
+**PDF con PRSI** (`data/verificacion/v14/plano_loc_jpg.pdf` y `plano_loc_png.pdf`, con la
 ortofoto, la cuadrícula y los dos detalles):
 - JPG 1600 × 1200 tal cual (DCT) a 266 ppp, en X 674,1 a 826,6 mm, con «ESC: 1:10000»;
 - PNG sintético 3000 × 2000 reducido a 1818 × 1212 (300 ppp), con aviso de «DEFINIR»;
@@ -2327,7 +2327,7 @@ ortofoto, la cuadrícula y los dos detalles):
 ### Estilo de impresión al exportar: CTB y transparencia — Fase 7 ✅ (2026-11-21)
 
 Usa las opciones del Exportador `plot_style` y `print_transparency` (manifiesto 1.4, commit
-7154704; CTB derivada de PRGD en e8422a4).
+7154704; CTB derivada de PRSI en e8422a4).
 
 **Decisiones del usuario**
 1. La CTB se lee de la carpeta del Exportador (`carpeta_ctb`).
@@ -2379,13 +2379,13 @@ Usa las opciones del Exportador `plot_style` y `print_transparency` (manifiesto 
 - `test_editor_estilo_js` (3): cliente, textos y comparación;
 - `test_configuracion` actualizado: `componedor.json` trae las tres claves.
 
-**Verificación con PRGD y el Exportador real** (`data/verificacion/verificar_estilo.mjs`, 28 comprobaciones, todo OK):
-- el selector trae «Sin CTB», `CTB_ERCO_derivada_PRGD.ctb` (por defecto) y `CTB_ERCO_V2.ctb`, con
+**Verificación con PRSI y el Exportador real** (`data/verificacion/verificar_estilo.mjs`, 28 comprobaciones, todo OK):
+- el selector trae «Sin CTB», `CTB_ERCO_derivada_PRSI.ctb` (por defecto) y `CTB_ERCO_V2.ctb`, con
   la transparencia sin marcar; una ruta enviada a mano da 400;
 - las tres mesas a 1:75: las vistas previas se dibujaron con la CTB (caché `_pb4a909_t`);
-- se exportaron `I1.M1.PV1_12900_1-75_pb4a909_t`, `I1.M1.PV2_12962_1-75_pb4a909_t` e
-  `I1.M2.PV4_129C4_1-75_pb4a909_t`;
-- el paquete viejo `I1.M1.PV1_12900_1-75` (1.3, sin CTB) quedó con los mismos bytes y no se movió
+- se exportaron `B1.M1.X1_10000_1-75_pb4a909_t`, `B1.M1.X2_12962_1-75_pb4a909_t` e
+  `B1.M2.X4_129C4_1-75_pb4a909_t`;
+- el paquete viejo `B1.M1.X1_10000_1-75` (1.3, sin CTB) quedó con los mismos bytes y no se movió
   nada a `_para_borrar`;
 - en Selección sale «Estilo: …»; al elegir «Sin CTB», el aviso aparece en los tres detalles, y al
   volver a la CTB, se va; el plano.json no guarda el estilo;
@@ -2393,11 +2393,11 @@ Usa las opciones del Exportador `plot_style` y `print_transparency` (manifiesto 
 
 | Mesa | Color de los trazos |
 |---|---|
-| PV1_12900 | (184, 138, 92) |
-| PV2_12962 | (110, 138, 221) |
-| PV4_129C4 | (115, 184, 92) |
+| X1_10000 | (184, 138, 92) |
+| X2_12962 | (110, 138, 221) |
+| X4_129C4 | (115, 184, 92) |
 
-  El paquete viejo de PV1 tenía (127, 95, 63) y 78 rellenos transparentes. El TXT dice
+  El paquete viejo de X1 tenía (127, 95, 63) y 78 rellenos transparentes. El TXT dice
   `PLOT_STYLE_APPLIED` y `HATCH_TRANSPARENT_OMITTED`. Un plano con las tres mesas se compone y
   pasa la verificación.
 
@@ -2461,7 +2461,7 @@ todo OK), con `editor/editor.html` recién generado:
 - al abrir un plano, el Rótulo se vuelve a pintar en el mismo orden, con sus valores y con los
   paneles en su lugar.
 
-`verificar_localizacion.mjs` (Imagen de localización con PRGD) se volvió a correr: 19 comprobaciones, todo OK (el panel funciona igual en su nuevo lugar). En la Fase 6 se anotaron 22 por error: siempre fueron 19.
+`verificar_localizacion.mjs` (Imagen de localización con PRSI) se volvió a correr: 19 comprobaciones, todo OK (el panel funciona igual en su nuevo lugar). En la Fase 6 se anotaron 22 por error: siempre fueron 19.
 
 ### Convenciones: líneas y rellenos — Fase 9a ✅ (2026-11-21)
 
@@ -2563,7 +2563,7 @@ un PDF por símbolo en `simbolos/biblioteca/<id>.pdf` (fuera de git); carpeta co
 - CLI `migrar-simbolos` (`--config` o `--indice`, `--para-borrar`).
 - `.gitignore`: `/simbolos/biblioteca/`.
 - **Biblioteca real migrada**:
-  - `simbolos/indice.json` es versión 2 con los 12 símbolos (origen PRGE-25-0044…, casilla y
+  - `simbolos/indice.json` es versión 2 con los 12 símbolos (origen PRSE-25-0003…, casilla y
     caja de origen; fecha 2026-11-21);
   - los 12 PDF están en `simbolos/biblioteca/`;
   - `convenciones_erco.pdf` y una copia del índice versión 1 esperan en
@@ -2571,7 +2571,7 @@ un PDF por símbolo en `simbolos/biblioteca/<id>.pdf` (fuera de git); carpeta co
 
 **Mismo resultado**:
 - Antes de cambiar el código se compusieron 6 planos reales con convenciones: `PruebaultimaSup`,
-  `planoalan`, `planoguamo_prueba`, `planoprueba`, `PRUEBAFROTULO` y `plano_firma` (12 símbolos).
+  `planoprueba2`, `planovia_sintetica_prueba`, `planoprueba`, `PRUEBAFROTULO` y `plano_firma` (12 símbolos).
 - Después de migrar se compusieron otra vez, con `--config`. Salieron **iguales**:
   - los mismos trazos (de 801 a 112 953 por plano), textos e imágenes;
   - cada símbolo en la misma casilla, a la misma escala y en la misma posición (±1e-9 mm);
@@ -2598,7 +2598,7 @@ todo OK):
   descripciones y las mismas miniaturas, byte a byte (con la opacidad 0,5);
 - un plano con 4 símbolos se arma, se ve en la vista previa y se compone como «Componer.bat»: en
   el PDF, cada casilla tiene los trazos del índice (554, 1, 507 y 5), con la opacidad 0,5;
-- `editor/planoalan.json` (guardado antes) se abre con las mismas convenciones y sin problemas.
+- `editor/planoprueba2.json` (guardado antes) se abre con las mismas convenciones y sin problemas.
 
 ### Zonas del Model Space — Fases 10a y 10b (2026-11-24, commit 247c0af)
 
@@ -2649,7 +2649,7 @@ Decisiones del usuario:
 - Pruebas con el falso: `tests/trabajador_falso.py` habla la 1.1 por defecto (con `--protocolo 1.0`
   hace de exportador viejo) y responde `preview` de zona: grupos, filtro de capas, papel, caché
   `ms-…` y `BAD_REQUEST` con una capa que no existe.
-- Con el **Exportador real y PRGD-25-1365-CIV-PL-106_1_VA.dxf**
+- Con el **Exportador real y PRSI-25-0001-CIV-PL-106_1_VA.dxf**
   (`data/verificacion/zonas_10b.py`; PNG y respuestas en `data/verificacion/zonas_10b/`), todo OK:
   - `load` en 142 s; el trabajador dice protocolo 1.1 y manifiesto 1.5;
   - todo el Model Space en 107 s: 6 grupos y 25 830 entidades;
@@ -2708,7 +2708,7 @@ zona trasladada a la posición del detalle, al colocar zonas (10c). → Hecho en
   máscara y una línea que sale de la zona y de la página; con `zona_otra_ventana`, un
   manifiesto de otra ventana.
 
-**Con el Exportador real y PRGD**, con `data/verificacion/zonas_10c.py` (resultados en `data/verificacion/zonas_10c/`), todo OK:
+**Con el Exportador real y PRSI**, con `data/verificacion/zonas_10c.py` (resultados en `data/verificacion/zonas_10c/`), todo OK:
 - `load` en 126 s.
 - Zona de Zona_01 sin las 4 capas de cotas, a 1:20, nombre «Prueba10c seccion»: 21 s.
   `Prueba10c_seccion_1-20_pb4a909_t`, página 43,5 × 42,5 mm, con máscara; la h da 0,064 mm.
@@ -2721,7 +2721,7 @@ zona trasladada a la posición del detalle, al colocar zonas (10c). → Hecho en
 - Compuestos en un A1 real (`plano_zonas.pdf`), donde dijo el servidor: la verificación final
   pasa con las máscaras. A la vista, los textos que cruzan el borde quedan cortados en la zona,
   todo sigue siendo vector y la única imagen es la del rótulo.
-- Los paquetes quedaron en `data/input/dxf/PRGD-25-1365-CIV-PL-106_1_VA/`.
+- Los paquetes quedaron en `data/input/dxf/PRSI-25-0001-CIV-PL-106_1_VA/`.
 
 **Pruebas**: **1446 pasan**, 1 se salta y 1 falla de forma intermitente (antes 1433).
 - La intermitente no es de la 10c: en dos corridas fue una distinta de `test_servidor`
@@ -2792,7 +2792,7 @@ ruff: los mismos 173 hallazgos de antes.
   - «Ver la zona de cerca» sin COTAS;
   - al exportar con el nombre vacío sale `Zona_01_1-200`, el campo queda en `Zona_01` y aparece
     en «Detalles disponibles».
-- Con el **Exportador real y PRGD** (paquetes en `data/verificacion/zonas_real/paquetes/`):
+- Con el **Exportador real y PRSI** (paquetes en `data/verificacion/zonas_real/paquetes/`):
   - la carga muestra «Leyendo el DXF con ezdxf — … · lleva 19 s» y la página responde (10 ms);
   - el DXF queda cargado en 80 s;
   - la primera vista muestra «Dibujando el Model Space: 1950 de 25830 — 34 % · lleva 15 s» y
@@ -2804,7 +2804,7 @@ ruff: los mismos 173 hallazgos de antes.
   - «Exportar zona» da `Prueba10d_seccion_1-20_pb4a909_t`, que aparece en «Detalles
     disponibles».
   - Esta vez fue más rápido que en la 10b, porque el equipo tenía menos carga.
-- Ajuste después de mirar las capturas: en PRGD los grupos están a cientos de km y cada uno es un
+- Ajuste después de mirar las capturas: en PRSI los grupos están a cientos de km y cada uno es un
   punto en la imagen. Por eso un clic **cerca** de un grupo o en su etiqueta «G1» también lo abre
   (`grupoEnPunto` con tolerancia).
 
@@ -2862,7 +2862,7 @@ doble clic con la rueda y clic izquierdo (tabla en `docs/servidor_editor.md`).
 
 **Verificación en Edge** (`data/verificacion/verificar_zonas.mjs`, ratón real por CDP: rueda,
 botón de la rueda, doble clic con la rueda, clic y arrastre izquierdo). **48 comprobaciones, todo
-OK** con el falso (3 de 3 corridas) y con PRGD real.
+OK** con el falso (3 de 3 corridas) y con PRSI real.
 - Con el falso:
   - cada clic de rueda da ×0,800, ×0,512 o ×1,250, y el punto bajo el cursor se queda (0,02 a
     0,09 px) con la imagen escalada al instante;
@@ -2873,7 +2873,7 @@ OK** con el falso (3 de 3 corridas) y con PRGD real.
   - soltar fuera del visor deja la zona en el borde;
   - el doble clic con la rueda ve todo, de la caché, sin pedidos nuevos;
   - siguen pasando los grupos, «no cabe», capas, el filtro y exportar `Zona_01`.
-- Con PRGD:
+- Con PRSI:
   - carga en 49 s y todo el Model Space en 31 s;
   - de cientos de km a la sección en 4 tandas de rueda (5 vistas pedidas), con la barra chica
     mientras llega la nítida;
@@ -2933,7 +2933,7 @@ del Model Space en segundo plano tras `load`: mandar la CTB y la transparencia a
 - Falso con falla: «No se pudo preparar la vista previa: MemoryError…», y «Zonas del modelo»
   funciona igual.
 - Falso 1.1: sin línea, y todo funciona.
-- **PRGD con el exportador real** (estilo de `componedor.json`: CTB derivada, sin
+- **PRSI con el exportador real** (estilo de `componedor.json`: CTB derivada, sin
   transparencia):
   - la carga tarda 83 s y la preparación empieza con ella;
   - «Vista previa lista» llega 132 s después de la carga (el equipo estaba ocupado; el
@@ -3004,9 +3004,9 @@ Decisiones:
 4. «Exportar bloques y zonas del plano (N)».
 
 **Verificación en Edge** (`data/verificacion/verificar_zonas_hoja.mjs`, ratón y teclado reales;
-capturas en `data/verificacion/zonas_hoja_salida/`). **Todo OK** con el falso y con PRGD real,
+capturas en `data/verificacion/zonas_hoja_salida/`). **Todo OK** con el falso y con PRSI real,
 sin errores de JavaScript.
-- PRGD:
+- PRSI:
   - carga en 115 s y vista previa preparada a los 172 s;
   - de todo el Model Space a la sección, 4 tandas de rueda en 6 s;
   - la zona dibujada con el ratón (±2 mm);
@@ -3019,7 +3019,7 @@ sin errores de JavaScript.
   - «Editar zona…» guarda a 1:40 en el mismo centro;
   - «Exportar bloques y zonas del plano (2)» deja los dos detalles reales centrados donde
     estaban sus borradores (diferencia de 0,0000005 mm) y en «Detalles disponibles».
-- La primera corrida completa (falso y PRGD seguidos) se cortó a los 24 min. Se quedó al pasar
+- La primera corrida completa (falso y PRSI seguidos) se cortó a los 24 min. Se quedó al pasar
   a la página del servidor real: el aviso «¿Salir de la página?» (el editor con cambios sin
   guardar) no se aceptaba. El script ahora lo acepta y tiene `--solo-real`.
 - Una vez el script agarró la zona de abajo cuando otra la tapaba entera; ahora arrastra la de
@@ -3036,18 +3036,18 @@ sin errores de JavaScript.
 ### Ortofoto que no cubre un detalle: diagnóstico y aviso visible (2026-11-25, commit 14c3a9a)
 
 **Reporte**: `foto_google_sat.tif` (EPSG:32618, 8993 × 8993 px, 1098 × 1098 m, sin pirámides) con
-«Usar ortofoto» en el detalle Zaino123 (zona de PRGD, 1:500, sistema del dibujo EPSG:9377 a
+«Usar ortofoto» en el detalle Zona123 (zona de PRSI, 1:500, sistema del dibujo EPSG:9377 a
 mano): el editor decía que reproyectaba y no se veía nada.
 
 **Diagnóstico**:
 1. **La foto no cubre el detalle.**
-   - Zaino123 en CTM12: X 4 695 234–4 695 491, Y 2 230 008–2 230 265 (257 × 257 m); en 32618,
+   - Zona123 en CTM12: X 4 695 234–4 695 491, Y 2 230 008–2 230 265 (257 × 257 m); en 32618,
      X 416 533–416 791, Y 671 510–671 768.
    - La foto en 32618: X 426 894–427 992, Y 642 162–643 260; en CTM12, X 4 705 494–4 706 597,
      Y 2 200 600–2 201 703.
    - Solape 0 %: la foto queda a **30,9 km al sur** (y 11 km al este). Cae sobre el grupo 5 de
-     PRGD (las 91 entidades de X ≈ 4 705 875–4 706 117), no sobre Zaino123.
-2. **No es lentitud.** La vista previa de la caja de Zaino123 sale en 0,1 s (cobertura 0 %). La
+     PRSI (las 91 entidades de X ≈ 4 705 875–4 706 117), no sobre Zona123.
+2. **No es lentitud.** La vista previa de la caja de Zona123 sale en 0,1 s (cobertura 0 %). La
    de una caja dentro de la foto, en 1,1 s (cobertura 100 %), aun sin pirámides.
 3. **No hay error al reproyectar.** La imagen sale transparente porque no hay foto en esa caja.
    El editor ya sabía la cobertura, pero solo la decía en una lista al final del panel de la
@@ -3127,7 +3127,7 @@ en `data/verificacion/zonas_plano_salida/`). **Todo OK**, sin errores de JavaScr
   - «Volver a exportar zonas (2)» da paquetes nuevos, mueve los viejos a `_para_borrar`, deja
     Zona_01 en su lugar y Zona_02 en el lugar donde se movió, y el plano guarda el centro nuevo
     y el SHA-256 nuevo.
-- PRGD (mismo DXF; no se toca el archivo del usuario): el mismo ciclo con la sección a 1:20 y
+- PRSI (mismo DXF; no se toca el archivo del usuario): el mismo ciclo con la sección a 1:20 y
   1:10 da todo OK. «Volver a exportar» sale de la caché («ya estaba publicado») con cada zona en
   su lugar de hoy.
 
@@ -3199,7 +3199,7 @@ ejes H/V siempre se elige.
 - Trabajador falso: `texts` (1.3; UNKNOWN_COMMAND con `--protocolo 1.2`).
 
 **Cómo probarlo**:
-1. `Abrir editor.bat` → «Cargar DXF» (PRGD) → «Zonas del modelo…».
+1. `Abrir editor.bat` → «Cargar DXF» (PRSI) → «Zonas del modelo…».
 2. Dibujar la sección del pedestal: dice «Escala del dibujo: 1:10, de «SECCIÓN-PEDESTAL… ·
    ESC-1:10»» y pone 1:10. «Ver en el dibujo» lleva la vista al texto.
 3. Escribir 20 en Escala: aviso ámbar «…a la mitad de su tamaño». Redibujar la zona: sigue en 20.
@@ -3212,7 +3212,7 @@ ejes H/V siempre se elige.
 `data/verificacion/escala_dibujo_salida/`). **Todo OK**, sin errores de JavaScript.
 - Falso con protocolo 1.2: la nota «Este Exportador no lee la escala…» y la escala sugerida de
   siempre.
-- PRGD con el exportador real (carga 53 s; textos en 0,4 s): los pasos 2 a 6 de arriba.
+- PRSI con el exportador real (carga 53 s; textos en 0,4 s): los pasos 2 a 6 de arriba.
 
 **Pruebas**: **1525 pasan** y 1 se salta (antes 1504). ruff: los mismos 173 hallazgos.
 - `test_textos_zona` (nuevo): pedido, una/varias/ninguna/ejes, respuestas que no valen,
@@ -3226,7 +3226,7 @@ con 1.3 o más.
 ### Recorte de los detalles: el dibujo y un margen, no la página entera (2026-11-26, commit 76906f6)
 
 Problema: cada paquete trae 5 mm de borde blanco (el margen de la exportación) que ocupaba el
-A1 y hacía salir en rojo («no cabe») detalles cuyo dibujo sí cabía (via_tunez con ortofoto).
+A1 y hacía salir en rojo («no cabe») detalles cuyo dibujo sí cabía (via_sintetica con ortofoto).
 Decisiones aprobadas: A) recortar al componer, sin reexportar; B) 1 mm por defecto; C) global en
 `componedor.json` (`margen_detalle_mm`) y por detalle en Selección (`margen_mm` en el plano.json,
 versión 2; los planos viejos abren igual); D) la ortofoto se corta al mismo margen.
@@ -3250,16 +3250,16 @@ versión 2; los planos viejos abren igual); D) la ortofoto se corta al mismo mar
 - CLI `componer`: dice qué se ve de cada detalle.
 
 **Cómo probarlo**:
-1. `Abrir editor.bat`, «Abrir plano.json» → `editor/Pruebadecambio.json`: via_tunez se ve 4 mm
+1. `Abrir editor.bat`, «Abrir plano.json» → `editor/Pruebadecambio.json`: via_sintetica se ve 4 mm
    más adentro (X 54, Y 94), sin rojo.
-2. Arrastrar via_tunez hacia la esquina superior izquierda: llega hasta el borde del área con su
+2. Arrastrar via_sintetica hacia la esquina superior izquierda: llega hasta el borde del área con su
    dibujo (la página sobresale 4 mm y no importa).
 3. Selección → «Margen (mm)» = 0: se ve exactamente el dibujo; vacío: vuelve a 1 mm.
 4. Guardar y `Componer.bat`: el PDF sale, la foto y el dibujo terminan juntos a 1 mm.
 
 **Verificación en Edge** (`data/verificacion/verificar_margen.mjs`, editor real con
 `componedor.json`; capturas y PDF en `data/verificacion/margen_salida/`). **Todo OK**, sin errores
-de JavaScript: los 4 via_tunez caben; Pruebadecambio abre sin rojo con via_tunez en X 54,00 a
+de JavaScript: los 4 via_sintetica caben; Pruebadecambio abre sin rojo con via_sintetica en X 54,00 a
 492,90; pegado a la esquina la página empieza en x = 18,70 y lo visible justo en 22,70 y 571,30;
 margen 0 en Selección = el dibujo exacto, y el plano guarda `margen_mm: 0`; componer acepta ese
 plano (37 s, con ortofoto) y `Pruebadecambio.json` tal cual (27 s; ortofoto «cubre el 100 % de lo
@@ -3289,14 +3289,14 @@ B) las zonas agregadas antes siguen con la escala visible; C) solo casillero por
 - Valor inicial al agregar una zona (`EditorLogica.etiquetaInicial`): desmarcado solo si
   `escala_dibujo` = escala de exportación. No cambia «no cabe».
 
-**Cómo probarlo**: abrir `Pruebadecambio.json`, seleccionar via_tunez, desmarcar «Mostrar escala»,
+**Cómo probarlo**: abrir `Pruebadecambio.json`, seleccionar via_sintetica, desmarcar «Mostrar escala»,
 guardar, abrir de nuevo (sigue desmarcado) y `Componer.bat`: el PDF no trae «ESC: 1:500» y sí las
-otras dos. Con PRGD: una zona de la sección a 1:10 empieza desmarcada; a 1:20, marcada.
+otras dos. Con PRSI: una zona de la sección a 1:10 empieza desmarcada; a 1:20, marcada.
 
 **Verificación en Edge** (`data/verificacion/verificar_mostrar_escala.mjs`; capturas y PDF en
 `data/verificacion/mostrar_escala_salida/`). **Todo OK**, sin errores de JavaScript:
 Pruebadecambio (desmarcar, guardar, abrir, componer sin «ESC: 1:500»; marcar otra vez y vuelve) y
-PRGD con el exportador real (Zona_01 a 1:10 desmarcada, Zona_02 a 1:20 marcada; guardar, abrir,
+PRSI con el exportador real (Zona_01 a 1:10 desmarcada, Zona_02 a 1:20 marcada; guardar, abrir,
 exportar y componer: en el PDF solo «ESC: 1:20»).
 
 **Pruebas**: **1541 pasan** y 1 se salta (antes 1538). ruff: los mismos 173 hallazgos.
@@ -3351,7 +3351,7 @@ Problema: con el Exportador dando cada vista en 0,1 s, la vista tardaba en actua
 fin del arrastre (`ESPERA_NITIDA_MS`, antes 450; si se sigue girando, se cancela la anterior como
 antes). El resto sigue igual.
 
-**Medición en Edge con PRGD y el exportador real** (`data/verificacion/medir_vistas_zonas.mjs`:
+**Medición en Edge con PRSI y el exportador real** (`data/verificacion/medir_vistas_zonas.mjs`:
 tiempos de red por CDP y una traza de Rendimiento, como el panel Rendimiento de Edge; 8 vistas
 nuevas por serie, acercando con la rueda):
 
@@ -3363,7 +3363,7 @@ nuevas por serie, acercando con la rueda):
 | Imagen puesta → pintada (repintado del editor) | 14 ms | 15 ms | 19 ms |
 | **Rueda → vista pintada** | **1071 ms** | **701 ms** | **397 ms** |
 
-(La última columna: 16 vistas en dos sitios de PRGD, 397 y 396 ms de media.)
+(La última columna: 16 vistas en dos sitios de PRSI, 397 y 396 ms de media.)
 
 El repintado del editor es corto (unos 20 ms por vista; en la traza: raster 660 ms, pintar 222 ms
 y layout 97 ms en total para las 8 vistas).
@@ -3490,7 +3490,7 @@ errores de JavaScript.
   con problemas: el bloque roto con su motivo y la zona que no cabe, cada uno con su hoja; quedan
   como borradores); cambiar de pestaña mientras exporta; «Volver a exportar zonas de todas las
   hojas» (3 de la caché, la que no cabe en la lista); guardar y componer: PDF de 3 páginas.
-- PRGD con el exportador real: 2 hojas con una zona cada una (1:10 y 1:20), exportadas y
+- PRSI con el exportador real: 2 hojas con una zona cada una (1:10 y 1:20), exportadas y
   compuestas en un PDF de 2 páginas.
 
 **Pruebas**: **1576 pasan** y 1 se salta (antes 1575): `test_editor_proyecto_js` (la cola de todas
@@ -3523,7 +3523,7 @@ proyecto.json» y la copia se borró → recargar: no ofrece nada.
 ### Verificación final: trazos contados por peso (2026-11-27)
 
 Problema: PLANO-PILOTO-FINAL (10 hojas) no componía la hoja 2: «la hoja tiene 118862 trazos y se
-esperaban 118863». Causa: en la zona VISTA_FRONTAL_CIMENTACION (PRGD-25, 1:35) hay un relleno y un
+esperaban 118863». Causa: en la zona VISTA_FRONTAL_CIMENTACION (PRSI-25, 1:35) hay un relleno y un
 borde de la misma figura cuyos caminos difieren en 0,00002 pt; en la página suelta `get_drawings()`
 los da separados («f» y «s») y, insertada en la hoja (otra precisión), los junta en un «fs». El
 dibujo no cambiaba; solo el conteo. No era el recorte ni la máscara (pasaba con cualquier margen).
@@ -3543,7 +3543,7 @@ en 204 s.
 
 ### Un DXF por bloque: «Agregar bloque» y Model Space apagado (2026-11-30)
 
-Cambio de rumbo (con Alan): la app no carga el Model Space completo. Se quita hacia adelante, sin
+Cambio de rumbo (con el jefe de proyecto): la app no carga el Model Space completo. Se quita hacia adelante, sin
 volver en git; respaldo: tag `respaldo-antes-carpetas-2026-11-30` en 1cd1117.
 
 **Qué se hizo**
@@ -3678,7 +3678,7 @@ planoprueba2, planopruebatablas, TABLAS, TABLAS2, PGRD): idénticos a antes del 
 
 ### Ventanas con pan y giro — R1: modelo v10 y `componer` (2026-12-07, commit a3ae1fc)
 
-Pedido: armar en el Componedor el plano de la vía (PRGD-26-1377_CIV-PL-107-A-VIA) como el original: ventanas
+Pedido: armar en el Componedor el plano de la vía (PRSI-26-0002_CIV-PL-107-A-VIA) como el original: ventanas
 anchas y bajas (635 × 132 mm), varias del mismo DXF, escalas distintas y giro libre (59,4° en la hoja 02). Plan
 R1–R5 aprobado; opción C (el paquete cubre cualquier ángulo: girar nunca obliga a volver a exportar).
 
@@ -3691,7 +3691,7 @@ R1–R5 aprobado; opción C (el paquete cubre cualquier ángulo: girar nunca obl
 - Sin giro, la ventana es «posición + recorte» y la ortofoto y la cuadrícula siguen igual (hoja 01). Con giro y
   ortofoto: error claro hasta R4.
 - `colocar.insertar_pagina` ya no copia el paquete a un documento temporal si la página no tiene /Rotate: PyMuPDF
-  guarda el dibujo una vez por documento. Medido con `via_tunez_1-500` (1,31 MB): 1 detalle, 1 ventana, 4 franjas
+  guarda el dibujo una vez por documento. Medido con `via_sintetica_1-500` (1,31 MB): 1 detalle, 1 ventana, 4 franjas
   o 3 ventanas (una girada) dan 2,43 MB; 4 franjas como antes, 6,29 MB.
 - `plano.py` / `plano_proyecto.py`: versión 10 (la 9 más «ventana»); con ventana no van `posicion_mm`, `centrar`
   ni `margen_mm`. Dos pruebas viejas usaban «versión 10» como inexistente: ahora la 11.
@@ -3722,7 +3722,7 @@ mismo bloque, y título y «ESC» horizontales pegados a la ventana.
 - Ortofoto: una ventana sin giro la usa como siempre; girada, sin foto en el editor y aviso rojo (R4).
 
 **Pruebas**: **1904 pasan** y 1 se salta (antes 1891) (`test_editor_ventana_js.py`, 13). En Edge, `data/verificacion/verificar_ventanas.mjs`:
-32 comprobaciones con el paquete `via_tunez_1-500_p7a663f_t` (giro escrito y con manija, Shift, pan con Ctrl,
+32 comprobaciones con el paquete `via_sintetica_1-500_p7a663f_t` (giro escrito y con manija, Shift, pan con Ctrl,
 recuadro con números, avisos, otra ventana, títulos, guardar 10, abrir igual y componer): todo bien; el PDF gira
 igual que el editor.
 
@@ -3822,7 +3822,7 @@ usuario: en los lados, las etiquetas horizontales van por fuera a 1 mm del recua
 
 ### R5 (en curso): cuadrícula sin ortofoto y ESCALA escrita a mano (2026-12-09, sin commit)
 
-Al armar el plano de la vía (PRGD-26-1377_CIV-PL-107-A, `editor/VIA_PRGD_107.json`, 4 hojas) salieron dos
+Al armar el plano de la vía (PRSI-26-0002_CIV-PL-107-A, `editor/VIA_PRSI_107.json`, 4 hojas) salieron dos
 faltantes. Decisiones del usuario:
 
 - **Cuadrícula sin ortofoto**: las plantas de la vía llevan cuadrícula de coordenadas pero no foto. Hasta hoy la
@@ -4002,7 +4002,7 @@ HTML, CSS y JS (autorizado). Ningún id existente cambió. Dos etapas, cada una 
 
 ## F1 — «Componer PDF» desde el editor (2026-12-15)
 
-Primera fase de la etapa «una sola app» (pedido de Alan: (1) componer desde el editor; después, exportar
+Primera fase de la etapa «una sola app» (pedido del jefe de proyecto: (1) componer desde el editor; después, exportar
 sola, el extractor dentro, cero rutas absolutas y un ZIP distribuible). Opción A2: compone el plano en
 memoria, como «Sacar convención de la hoja». El motor no se tocó; solo se agregó.
 
@@ -4056,7 +4056,7 @@ memoria, como «Sacar convención de la hoja». El motor no se tocó; solo se ag
 
 ## F2 — «Componer PDF» exporta lo que falte, etapa 1 (2026-12-15)
 
-- Decisiones de Alan: (1) el usuario no debe tener que exportar: «Componer PDF» exporta lo que falte; (2) si
+- Decisiones del jefe de proyecto: (1) el usuario no debe tener que exportar: «Componer PDF» exporta lo que falte; (2) si
   un DXF cambió desde que se exportó, el editor lo avisa al abrir el plano y el usuario lo cambia; nada se
   vuelve a exportar a escondidas (etapa 2).
 - Hoy un DXF cambiado solo se nota tarde: el plano guarda `archivo`, `bytes` y `sha256` de cada DXF (sin la
@@ -4192,9 +4192,9 @@ escribe nada en SharePoint.
 
 ## F5 con SharePoint por Graph — R1b, entrega 1 (2026-12-17)
 
-Cambios de Alan: carpetas no fijas; el plano debe poder vivir en SharePoint y abrirlo otro usuario: referencias
+Cambios del jefe de proyecto: carpetas no fijas; el plano debe poder vivir en SharePoint y abrirlo otro usuario: referencias
 `sp:` iguales para todos. Decisiones: nunca exportar en silencio de la versión actual; un archivo reemplazado (otro
-id, misma ruta) siempre se pregunta; dos commits. Ajuste de Luis antes de la prueba a mano: sin «proyecto» en la
+id, misma ruta) siempre se pregunta; dos commits. Ajuste del equipo antes de la prueba a mano: sin «proyecto» en la
 interfaz (se quitaron el panel «Proyecto de SharePoint», «Usar carpeta local», la sugerencia `sharepoint.carpetas`
 y el aviso al abrir de «Este equipo»; el aviso irá al guardar, R1b-5). Lo quitado está en
 `_para_borrar/r1b_proyecto_2026-12-17/`.
@@ -4213,3 +4213,9 @@ y el aviso al abrir de «Este equipo»; el aviso irá al guardar, R1b-5). Lo qui
   `item`, `quickxor`, `modificado`.
 - Pruebas: `test_carpetas_sharepoint.py` y ajustes; Graph falso con `/me`, sitio, bibliotecas, `root:/…`,
   `parentReference` y accesos directos.
+
+## Limpieza de nombres reales en git (2026-12-17)
+
+Pedido antes del commit 2 de R1b: sin nombres de proyectos reales en git. Reemplazo de texto en documentos,
+comentarios, datos de prueba y nombres de pruebas (`VIA_SINTETICA`, `PRSI`); `test_trabajador.py` y
+`test_exportar_editor.py` leen el DXF real solo de `COMPONEDOR_DXF_REAL`. Sin cambios de comportamiento.

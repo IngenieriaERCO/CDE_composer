@@ -276,9 +276,9 @@ def test_opciones_despues_de_work_dir(tmp_path):
 
 
 @pytest.mark.skipif(not exportador_instalado.instalado(), reason="el Exportador no está en este Python")
-def test_cde_exporter_real_con_guamo(tmp_path):
-    """Con el exportador real y GUAMO_prueba.dxf (fuera de git): load y, si ya existe, preview.
-    La ruta se puede cambiar con la variable COMPONEDOR_DXF_REAL."""
+def test_cde_exporter_real_con_via_sintetica(tmp_path):
+    """Con el exportador real y un DXF real (fuera de git): load y, si ya existe, preview.
+    Su ruta va en la variable COMPONEDOR_DXF_REAL; sin ella, se omite."""
     import os
 
     from conftest import ZONA_A1
@@ -286,10 +286,11 @@ def test_cde_exporter_real_con_guamo(tmp_path):
     from componedor.bloques_dxf import catalogo_dxf
     from componedor.previa_dxf import leer_previa, pedido_previa
 
-    dxf = Path(os.environ.get("COMPONEDOR_DXF_REAL", Path(__file__).parents[2]
-                              / "Exportador Vectorial" / "data" / "input" / "GUAMO_prueba.dxf"))
+    if not os.environ.get("COMPONEDOR_DXF_REAL"):
+        pytest.skip("defina COMPONEDOR_DXF_REAL con la ruta de un DXF real (fuera de git)")
+    dxf = Path(os.environ["COMPONEDOR_DXF_REAL"])
     if not dxf.is_file():
-        pytest.skip(f"no está {dxf}")
+        pytest.skip("COMPONEDOR_DXF_REAL no lleva a un archivo")
     t = Trabajador(exportador_instalado.comando_interno(), tmp_path / "trabajo", espera_ready_s=90)
     try:
         try:

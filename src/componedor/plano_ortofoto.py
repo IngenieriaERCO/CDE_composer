@@ -2,7 +2,7 @@
 
 La versión 4 es la versión 3 más, opcional:
 
-  "ortofoto": {"archivo": "../data/input/ortofotos/Foto_tunez.tif",
+  "ortofoto": {"archivo": "../data/input/ortofotos/Foto_sintetica.tif",
                "bytes": 3445480,
                "modificado": "2026-11-18T21:26:25Z",
                "crs": null,
