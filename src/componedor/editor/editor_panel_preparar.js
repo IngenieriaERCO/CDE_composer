@@ -69,9 +69,14 @@
   }
 
   /** Vuelve a abrir el plano con sus referencias nuevas (o solo para que tablas y bloques se pidan otra vez). */
-  function reabrir(objeto, cambio) {
+  async function reabrir(objeto, cambio) {
     UI().reabrirSp(JSON.stringify(objeto), cambio);
-    if (PB() && UI().hojasParaExportar) PB().abrirTodos([].concat(...UI().hojasParaExportar().map((h) => h.colocaciones)));
+    if (!PB() || !UI().hojasParaExportar) return;
+    const todas = () => [].concat(...UI().hojasParaExportar().map((h) => h.colocaciones));
+    await PB().abrirTodos(todas());
+    // Un DXF que se pidió ANTES de bajarlo (su pedido seguía en curso) quedó con «no está en este equipo»: otra vez.
+    await PB().abrirTodos(todas());
+    UI().refrescar();
   }
 
   async function alAbrir() {
@@ -146,12 +151,27 @@
     revisar();
   }
 
+  /** Los detalles sin su paquete que se van a exportar con el estilo del editor (el plano no guardaba el suyo): sus
+   *  avisos, para el registro de la composición (una vez cada uno). */
+  function anotarEstilos() {
+    const sin = UI().zonasSinPaquete ? UI().zonasSinPaquete().filter((z) => !z.estilo) : [];
+    if (!sin.length) return;
+    const DX = window.EditorPanelDxf;
+    const elegido = DX && DX.estiloPedido ? DX.estiloPedido() : null;
+    for (const z of sin) {
+      const a = P.avisoEstiloEditor(z.id, elegido);
+      if (!avisosB.some((x) => x.startsWith("«" + z.id + "»: se exportó con el estilo"))) avisosB.push(a);
+    }
+  }
+
   /** Decisión B. {seguir: false} si el usuario cancela; si no, {seguir: true, avisos: [para el registro]}. */
   async function confirmarVersionActual() {
     const ui = UI();
     if (!ui) return { seguir: true, avisos: [] };
+    anotarEstilos();
     const objeto = plano();
-    const lista = P.soloVersionActual(P.dxfPendientes(objeto), ultimos);
+    const sinPaquete = ui.zonasSinPaquete ? ui.zonasSinPaquete().map((z) => z.nombre) : [];
+    const lista = P.soloVersionActual(P.dxfPendientes(objeto, sinPaquete), ultimos);
     if (!lista.length) return { seguir: true, avisos: [] };
     const usar = await D().preguntar({
       id: "dialogo-version-actual",

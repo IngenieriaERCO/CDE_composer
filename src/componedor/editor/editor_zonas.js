@@ -400,7 +400,10 @@
         centro_mm: [Math.round(b.centro[0] * 100) / 100, Math.round(b.centro[1] * 100) / 100] };
       if (z.capas) cuerpo.capas = z.capas.slice();
       if (z.excluir) cuerpo.excluir = z.excluir.slice();
-      if (estilo) cuerpo.estilo = estilo;
+      // Un borrador que recuerda el estilo con que se exportó (proyecto v12, otro equipo): ese; si no, el elegido.
+      const suyo = esZona(c) && c.bloque.zona.estilo ? c.bloque.zona.estilo : null;
+      if (suyo) cuerpo.estilo = { ctb: suyo.ctb, transparencia: suyo.transparencia };
+      else if (estilo) cuerpo.estilo = estilo;
       if (propio) cuerpo.sha256 = b.dxf.sha256;
       if (v) { // el servidor mide «cabe» con el recuadro; un pendiente: exporta la envolvente de su recuadro
         cuerpo.ventana = { centro_mm: v.centro.slice(), tamano_mm: v.tamano.slice(), centro_cad: v.centro_cad.slice(),

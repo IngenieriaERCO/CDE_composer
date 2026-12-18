@@ -1008,7 +1008,17 @@ el equipo de cualquier compañero con permiso. (Datos de ejemplo, sintéticos.)
   `modificado` (y el `sha256` de un DXF).
 - El editor guarda una copia del plano original (versión 11 o anterior) la primera vez que lo guarda en la 12:
   `%LOCALAPPDATA%\Componedor\copias\<plano>.antes_v12.<AAAAMMDD-HHMMSS>.bak`, las últimas 5 por plano.
-- `sharepoint`, `drive`, `item`, `quickxor`, `modificado` y `sp:` solo existen en la versión 12. El editor escribe
+- **Estilo de cada zona** (opcional, en `hojas[i].zonas[j]`): `"estilo": {"ctb": "CTB_ERCO_V2.ctb" | null,
+  "transparencia": true | false}`, el estilo de impresión con que se exportó: **solo el nombre** del .ctb (nunca una
+  ruta) o null (sin CTB). El editor lo escribe solo en zonas de un DXF `sp:` (lo toma del manifiesto del paquete).
+  Sirve para volver a exportar el detalle en otro equipo con el mismo estilo; `componer` solo lo valida.
+- **Un detalle exportado sin su paquete en este equipo** (otro equipo): si tiene `"origen": {"zona": …}` y su DXF es
+  `sp:`, el editor lo muestra como borrador de su zona y lo vuelve a exportar desde la caché (con el `estilo` de la
+  zona; sin él, con el elegido en el editor y un aviso). Sin tocarlo, se guarda tal como vino. `componer` dice
+  «N detalle(s) no están exportados en este equipo… use «Componer PDF»». Sin `origen`, el editor lo conserva tal
+  cual (no se ve ni se compone en ese equipo).
+- `sharepoint`, `drive`, `item`, `quickxor`, `modificado`, `estilo` (en una zona) y `sp:` solo existen en la
+  versión 12. El editor escribe
   la 12 solo si el plano tiene algún archivo `sp:`; si no, la de siempre.
 - Un plano con ids de SharePoint es un dato del proyecto: **nunca va a git** (las pruebas usan datos inventados).
 - Un Componedor anterior rechaza la versión 12 sin tocar el archivo. Desde esta versión, un plano de una versión

@@ -62,7 +62,30 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F5 con SharePoint por Graph — R1b, entrega 2: abrir un plano v12 en cualquier equipo (2026-12-17, sin commit)
+## F5 — Origen del detalle exportado: volver a exportar en otro equipo (2026-12-17, probada a mano y aprobada; con commit)
+
+Un proyecto v12 abierto en otro equipo, sin los paquetes de `data\input` del que lo exportó. Solo lectura contra
+SharePoint. Decisión: el campo nuevo va en la versión 12 (opcional).
+
+- **O1 — `estilo` por zona** (`estilo_zona.py`, `editor_bloques.js`): `{"ctb": "<nombre>.ctb" | null, "transparencia"}`,
+  sin rutas; solo en la v12 (antes, error «solo existe en la versión 12»). El editor lo guarda en las zonas de un DXF
+  `sp:` con el estilo del manifiesto del paquete. Lo demás del origen (DXF, rectángulo, capas, escala) ya estaba en la
+  zona (`"origen": {"zona"}`).
+- **O2 — Abrir** (`editor_logica.js`): un detalle exportado sin su paquete y con zona de un DXF `sp:` vuelve como
+  borrador de su zona (con su ventana, título, «ESC», ortofoto, cuadrícula y margen), con aviso y advertencia. Sin
+  tocarlo, se guarda tal como vino (detalle + zona). Sin `origen`: queda tal cual en el plano («ausente»), sin verse.
+  Solo en proyectos v12; en los demás, el error de siempre.
+- **O3 — Volver a exportar** (`editor_zonas.js`): el borrador usa el `estilo` de su zona; la decisión B también vale
+  para estos detalles (`dxfPendientes`). Tras bajar los archivos, los DXF se vuelven a abrir (antes quedaba el error
+  «no está en este equipo» en la vista previa).
+- **O4 — `componer` / `Componer.bat`** (`paquetes_faltantes.py`): «N detalle(s) no están exportados en este equipo…
+  use «Componer PDF»» (sin rutas). Sin un DXF de SharePoint: el error de siempre.
+- **O5 — Planos v12 sin `estilo`**: abren igual; se exportan con el estilo del editor y el aviso «se exportó con el
+  estilo X (el elegido en el editor): el plano no guardaba el suyo» (también en el registro de la composición).
+- **Pruebas**: `test_origen_exportado.py` (19), `test_editor_origen_js.py` (10). Verificación en Edge con dos
+  «equipos» (fuera de git): el paquete nuevo sale con el estilo de la zona.
+
+## F5 con SharePoint por Graph — R1b, entrega 2: abrir un plano v12 en cualquier equipo (2026-12-17, commit b66659e, push hecho)
 
 Todo es de solo lectura contra SharePoint (escribir es R2).
 
@@ -88,10 +111,10 @@ Todo es de solo lectura contra SharePoint (escribir es R2).
 - **Pruebas**: `test_preparar_sharepoint.py` (24), `test_copias_plano.py` (13), `test_editor_preparar_js.py` (12) y
   casos nuevos en `test_revisar_dxf.py`, `test_bloque_archivo.py`, `test_plano_sharepoint.py`,
   `test_componer_editor.py`. Verificación en Edge con un Graph falso y dos «equipos» (fuera de git).
-- **Límite conocido (por decidir)**: un detalle exportado guarda solo `manifiesto` (su paquete en `data\input` de este
-  equipo), no su `origen`; en otro equipo ese paquete no existe y no se puede volver a exportar.
+- **Límite conocido**: un detalle exportado guarda solo `manifiesto`; resuelto en la entrega «origen del detalle
+  exportado» (arriba).
 
-## Limpieza de nombres reales en git (2026-12-17, probada a mano y aprobada; commit 14115f9, sin push)
+## Limpieza de nombres reales en git (2026-12-17, probada a mano y aprobada; commit 14115f9, push hecho)
 
 - Los nombres de proyectos reales que quedaban en documentos, código y pruebas se cambiaron por nombres inventados
   (`VIA_SINTETICA`, `PRSI`). El comportamiento no cambia: son textos de ejemplo, comentarios y datos de prueba.

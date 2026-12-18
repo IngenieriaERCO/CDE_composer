@@ -128,8 +128,12 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
   - **Reemplazado** (se borró y se subió otro con el mismo nombre): pregunta «Usar el nuevo» / «No usarlo»; nunca lo
     usa solo. **Movido** o renombrado (mismo archivo): el plano pasa a nombrarlo por su ruta nueva.
   - «Componer PDF» y `Componer.bat` leen los `sp:` de la caché (también sin conexión).
-- **Límite conocido**: un detalle ya exportado guarda solo su paquete de este equipo (`data\input`), no de qué DXF
-  salió; en otro equipo no se puede volver a exportar.
+- **Otro equipo sin los paquetes**: un detalle exportado de un DXF de SharePoint guarda de dónde salió (su zona: DXF,
+  rectángulo, capas, escala y el estilo de impresión). Si su paquete (`data\input`) no está en este equipo, el plano
+  abre igual: el detalle vuelve como «sin exportar» y «Componer PDF» (o «Exportar») lo vuelve a exportar desde la
+  caché, con su mismo estilo, ventana, título y «ESC». Si no se toca, el plano se guarda tal como vino.
+  `Componer.bat` no exporta: dice que se abra en el editor. Un detalle sin ese origen (flujo viejo) queda en el
+  plano tal cual, pero ahí no se ve ni se compone.
 - «Guardar» en SharePoint pide confirmación antes de reemplazar un archivo.
 
 ## Carpetas de trabajo

@@ -418,7 +418,7 @@
     const pendientes = colocaciones.filter((c) => c.bloque && !c.bloque.zona);
     const dxfsZonas = conZona.map((c) => (c.bloque ? c.bloque.dxf : c.zona.dxf));
     B.asignarIdsDxf(pendientes.map((c) => c.bloque.dxf).concat(dxfsZonas));
-    colocaciones = colocaciones.filter((c) => !(c.bloque && c.bloque.zona));
+    colocaciones = colocaciones.filter((c) => !(c.bloque && c.bloque.zona) || faltanteSinTocar(c, zona));
     const conOrtofoto = !!extra.ortofoto;
     // "ortofoto" del detalle tal como se escribirá (solo con la sección "ortofoto").
     const usaOrtofoto = (c) => conOrtofoto && c.ortofoto === true;
@@ -427,6 +427,7 @@
     const detalles = colocaciones.map((c) => {
       const etiqueta = c.etiqueta_escala === false ? false : undefined;
       const etiquetaOriginal = c.original && c.original.etiqueta_escala === false ? false : undefined;
+      if (faltanteSinTocar(c, zona)) return JSON.parse(JSON.stringify(c.faltaPaquete.detalle)); // tal como vino
       if (c.bloque) { // sin exportar: centro y escala (no se movió ni cambió: tal como vino)
         if (c.original && mismaPos(c.centro, c.centroOriginal) && c.escala === c.escalaOriginal &&
             etiqueta === etiquetaOriginal && igualOrtofoto(c) && igualTitulo(c)) {
@@ -474,6 +475,10 @@
       }
       return d;
     });
+    // Los detalles sin su paquete que no se pueden volver a exportar: tal cual, en su lugar (F5).
+    for (const a of (Array.isArray(extra.ausentes) ? extra.ausentes : []).slice().sort((x, y) => x.indice - y.indice)) {
+      detalles.splice(Math.min(a.indice, detalles.length), 0, JSON.parse(JSON.stringify(a.item)));
+    }
     const nuevo = {
       version: 1,
       formato: original && original.formato !== undefined &&
@@ -655,7 +660,14 @@
     }
     const dxfs = v3 && plano.dxf !== undefined ? B.leerListaDxf(plano.dxf, errores, { v6, sp: !!(opciones && opciones.sp) })
       : new Map();
-    const zonas = v6 ? B.leerZonas(plano.dxf, dxfs, errores, { ventana: !!(opciones && opciones.ventanaEnZonas) }) : [];
+    const conSp = !!(opciones && opciones.sp); // proyecto versión 12
+    const zonas = v6 ? B.leerZonas(plano.dxf, dxfs, errores, { ventana: !!(opciones && opciones.ventanaEnZonas), sp: conSp })
+      : [];
+    // Proyecto v12 en otro equipo (F5): detalles exportados cuyo paquete no está aquí. Los que salieron de una zona de un
+    // DXF de SharePoint vuelven a la hoja como borrador (se vuelven a exportar desde la caché): zona → {item}. Los
+    // demás («ausentes») no se pueden volver a exportar: se guardan tal cual, sin verse ni componerse aquí.
+    const faltan = new Map();
+    const ausentes = [];
     for (const clave of ["rotulo", "rosa_vientos"]) {
       if (!v2 && plano[clave] !== undefined) {
         errores.push(clave + ": solo existe en la versión 2 del plano (use \"version\": 2).");
@@ -719,6 +731,20 @@
       }
       const ruta = normalizarRuta(item.manifiesto || "");
       const detalle = catalogo.get(ruta);
+      if (!detalle && !rechazados.get(ruta) && conSp) {
+        const nz = esObjeto(item.origen) && typeof item.origen.zona === "string" ? item.origen.zona : null;
+        const zf = v6 && nz ? zonas.find((x) => x.nombre === nz) : null;
+        if (zf && typeof zf.dxf.archivo === "string" && zf.dxf.archivo.startsWith("sp:") && !faltan.has(nz)) {
+          faltan.set(nz, { item });
+          colocaciones.push({ id: item.id, porPaquete: nz }); // su lugar en el apilado (luego, el borrador)
+          return;
+        }
+        ausentes.push({ indice: i, item: JSON.parse(JSON.stringify(item)) });
+        colocaciones.push({ id: item.id, ausente: true }); // para que los índices sigan a "detalles" (ortofoto)
+        avisos.push("'" + item.id + "': su paquete no está en este equipo y no se puede volver a exportar (el plano no " +
+          "guarda de qué DXF salió): queda en el plano tal cual, pero aquí no se ve ni se compone.");
+        return;
+      }
       if (!detalle) {
         const rechazado = rechazados.get(ruta);
         errores.push(donde + " ('" + item.id + "'): " + (rechazado
@@ -824,40 +850,79 @@
       }
     }
     if (errores.length) return vacio(errores);
-    // Versión 6: las zonas que ningún detalle nombra son borradores (vuelven a la hoja).
+    for (let k = colocaciones.length - 1; k >= 0; k--) if (colocaciones[k].ausente) colocaciones.splice(k, 1);
+    // Versión 6: las zonas que ningún detalle nombra son borradores (vuelven a la hoja). Un detalle sin su paquete
+    // en este equipo (faltan) vuelve como el borrador de su zona, con lo suyo (ventana, título, «ESC», ortofoto).
     const exportadas = new Set(colocaciones.filter((c) => c.zona).map((c) => c.zona.nombre));
     for (const z of zonas) {
       if (exportadas.has(z.nombre)) continue;
-      if (colocaciones.some((c) => c.id === z.nombre)) {
+      const f = faltan.get(z.nombre) || null;
+      const it = f ? f.item : null;
+      if (!f && colocaciones.some((c) => c.id === z.nombre && !c.porPaquete)) {
         errores.push("zonas: '" + z.nombre + "' tiene el mismo nombre que un detalle del plano.");
         continue;
       }
       const pagina = B.paginaMm(z.tamano_m, z.escala, margenDe(null, datos));
       // Con ventana (versión 11) lo que debe caber es el recuadro: su página puede ser mayor que el área.
-      const ventana = z.ventana ? ventanaDeBorrador(z, zona, errores, avisos) : null;
-      if (z.ventana && !ventana) continue;
+      const conVentana = f ? (it.ventana !== undefined ? { nombre: it.id, ventana: it.ventana } : null)
+        : (z.ventana ? z : null);
+      const ventana = conVentana ? ventanaDeBorrador(conVentana, zona, errores, avisos) : null;
+      if (conVentana && !ventana) continue;
       const centro = ventana ? z.centro.slice() : B.centroLimitado(z.centro, pagina, zona);
-      const borrador = { id: z.nombre, escala: z.escala, centro, bloque: Object.assign(zonaDeColocacion(z).bloque,
+      const borrador = { id: f ? it.id : z.nombre, escala: z.escala, centro, bloque: Object.assign(zonaDeColocacion(z).bloque,
         { sugerida: B.escalaSugerida(z.tamano_m, margenDe(null, datos), zona) }) };
       if (ventana) borrador.ventana = ventana; // pan y giro antes de exportar
-      if (z.etiqueta_escala === false) borrador.etiqueta_escala = false; // «Mostrar escala» desmarcado
-      if (z.titulo) borrador.titulo = z.titulo; // su cuadro de título
-      if (z.ortofoto === true) { // «Usar ortofoto» marcado
+      if (f ? it.etiqueta_escala === false : z.etiqueta_escala === false) borrador.etiqueta_escala = false; // «Mostrar escala»
+      const titulo = f ? (it.titulo !== undefined ? TT.leer(it.titulo, "detalle '" + it.id + "'", errores) : null) : z.titulo;
+      if (titulo) borrador.titulo = titulo; // su cuadro de título
+      if (f ? it.ortofoto === true : z.ortofoto === true) { // «Usar ortofoto» marcado
         if (!ortofoto) {
           errores.push("zonas: '" + z.nombre + "' lleva \"ortofoto\": true, pero el plano no tiene la sección \"ortofoto\".");
           continue;
         }
         borrador.ortofoto = true;
       }
-      colocaciones.push(borrador);
+      if (!f) {
+        colocaciones.push(borrador);
+        continue;
+      }
+      if (it.cuadricula === true && ventana) borrador.cuadricula = true;
+      if (typeof it.margen_mm === "number") borrador.margen = it.margen_mm;
+      // Si no se toca, se guarda tal como vino (detalle exportado + su zona): el otro equipo sigue con su paquete.
+      borrador.faltaPaquete = { detalle: JSON.parse(JSON.stringify(it)), zona: JSON.parse(JSON.stringify(zonaCruda(plano, z.nombre))) };
+      borrador.faltaPaquete.firma = firmaFaltante(borrador, zona);
+      avisos.push("'" + it.id + "': su paquete no está en este equipo: se volverá a exportar desde la caché de SharePoint " +
+        "(«Exportar» o «Componer PDF»)" + (z.estilo ? "." : ", con el estilo de impresión elegido en el editor (el plano no guarda el suyo)."));
+      colocaciones[colocaciones.findIndex((c) => c.porPaquete === z.nombre)] = borrador;
+    }
+    for (const c of colocaciones) {
+      if (c.porPaquete) errores.push("detalles: '" + c.id + "' no tiene su paquete en este equipo y su zona «" + c.porPaquete + "» no se pudo usar.");
     }
     if (errores.length) return vacio(errores);
     if (ortofoto && plano.version === 4) {
       avisos.push("Plano versión 4: la ortofoto iba detrás de todos los detalles. Ahora se elige por " +
         "detalle («Usar ortofoto»): quedan todos marcados. Se guardará en versión 5.");
     }
-    return { colocaciones, errores, avisos, rosa, rotulo, ortofoto, original: plano, copiado };
+    return { colocaciones, errores, avisos, rosa, rotulo, ortofoto, original: plano, copiado, ausentes };
   }
+
+  /** La zona tal como está escrita en el plano (en la lista "zonas" de su DXF), para guardarla sin cambios. */
+  function zonaCruda(plano, nombre) {
+    for (const d of Array.isArray(plano.dxf) ? plano.dxf : []) {
+      for (const z of esObjeto(d) && Array.isArray(d.zonas) ? d.zonas : []) if (esObjeto(z) && z.nombre === nombre) return z;
+    }
+    return null;
+  }
+
+  /** Lo que, si cambia, hace que un detalle sin su paquete (faltaPaquete) se guarde como borrador y no tal como vino. */
+  function firmaFaltante(c, area) {
+    return JSON.stringify([c.centro, c.escala, c.etiqueta_escala === false, c.ortofoto === true,
+      c.titulo ? TT.paraGuardar(c.titulo) : null, c.ventana ? V.paraGuardar(c.ventana, area) : null, c.cuadricula === true,
+      typeof c.margen === "number" ? c.margen : null]);
+  }
+
+  /** ¿Es un detalle sin su paquete en este equipo que no se tocó? (se guarda tal como vino) */
+  const faltanteSinTocar = (c, area) => !!(c && c.faltaPaquete && firmaFaltante(c, area) === c.faltaPaquete.firma);
 
   /**
    * Un detalle con "ventana" (versión 10) → su colocación {id, detalle, ventana, ventanaLeida, pos,
@@ -924,6 +989,7 @@
   function zonaDeColocacion(z) {
     const datosZona = { rect: z.rect.slice(), capas: z.capas, excluir: z.excluir,
       modo: z.capas ? "solo" : "excluir", desmarcadas: (z.excluir || []).slice(), escala_dibujo: z.escala_dibujo || null };
+    if (z.estilo) datosZona.estilo = z.estilo; // versión 12: el estilo con que se exportó (solo si el plano lo trae)
     return Object.assign({ nombre: z.nombre, tamano_m: z.tamano_m.slice(), dxf: z.dxf }, datosZona, {
       bloque: { dxf: z.dxf, nombre: z.nombre, etiqueta: z.nombre, handle: null, ocurrencia: 1, total_ocurrencias: 1,
         tamano_m: z.tamano_m.slice(), caja_exacta: true, sugerida: null, escalas: B.ESCALAS, zona: datosZona } });
@@ -936,14 +1002,18 @@
     const porDxf = new Map();
     for (const c of colocaciones) {
       let z;
-      if (c.bloque && c.bloque.zona) { // borrador: su escala, su centro y «Usar ortofoto»
+      if (faltanteSinTocar(c, area)) { // sin su paquete en este equipo y sin tocar: la zona tal como vino
+        z = { dxf: c.bloque.dxf, guardar: JSON.parse(JSON.stringify(c.faltaPaquete.zona)) };
+      } else if (c.bloque && c.bloque.zona) { // borrador: su escala, su centro y «Usar ortofoto»
         z = { dxf: c.bloque.dxf, guardar: B.zonaParaGuardar(Object.assign({ nombre: c.bloque.nombre,
           tamano_m: c.bloque.tamano_m }, c.bloque.zona), c.escala, c.centro, c.etiqueta_escala,
-          !!conOrtofoto && c.ortofoto === true, c.titulo, c.ventana ? V.paraGuardar(c.ventana, area) : null) };
-      } else if (c.zona && c.detalle) { // exportada: la escala y el centro del detalle de hoy
+          !!conOrtofoto && c.ortofoto === true, c.titulo, c.ventana ? V.paraGuardar(c.ventana, area) : null,
+          B.estiloParaZona(c.bloque.zona.estilo, c.bloque.dxf)) };
+      } else if (c.zona && c.detalle) { // exportada: la escala y el centro del detalle de hoy, y su estilo (v12)
         const t = c.detalle.tamano_pagina_mm;
         z = { dxf: c.zona.dxf, guardar: B.zonaParaGuardar(c.zona, c.detalle.escala,
-          [c.pos[0] + t[0] / 2, c.pos[1] + t[1] / 2]) };
+          [c.pos[0] + t[0] / 2, c.pos[1] + t[1] / 2], undefined, undefined, null, null,
+          B.estiloParaZona(c.detalle.estilo || c.zona.estilo, c.zona.dxf)) };
       } else {
         continue;
       }

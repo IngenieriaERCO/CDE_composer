@@ -191,8 +191,10 @@
     return n;
   }
 
-  /** Las entradas "dxf" del plano que usan los bloques y zonas SIN exportar (de todas las hojas). */
-  function dxfPendientes(plano) {
+  /** Las entradas "dxf" del plano que usan los bloques y zonas SIN exportar (de todas las hojas). `sinPaquete`: los
+   *  nombres de las zonas exportadas cuyo paquete no está en este equipo (se vuelven a exportar: cuentan igual). */
+  function dxfPendientes(plano, sinPaquete) {
+    const faltan = new Set(Array.isArray(sinPaquete) ? sinPaquete : []);
     const ids = new Set();
     const hojas = plano && Array.isArray(plano.hojas) ? plano.hojas : (plano ? [plano] : []);
     for (const h of hojas) {
@@ -203,7 +205,9 @@
         if (typeof d.manifiesto === "string") exportados.add(d.id);
         else if (d.origen && esTexto(d.origen.dxf)) ids.add(d.origen.dxf);
       }
-      for (const z of h.zonas || []) if (z && esTexto(z.dxf) && !exportados.has(z.nombre)) ids.add(z.dxf);
+      for (const z of h.zonas || []) {
+        if (z && esTexto(z.dxf) && (!exportados.has(z.nombre) || faltan.has(z.nombre))) ids.add(z.dxf);
+      }
     }
     return ((plano && plano.dxf) || []).filter((d) => d && ids.has(d.id)).map((d) => {
       const drive = esTexto(d.drive) ? d.drive : plano.sharepoint && plano.sharepoint.drive;
@@ -226,11 +230,20 @@
     return salida;
   }
 
+  /** El aviso de un detalle que se vuelve a exportar en este equipo con el estilo elegido en el editor, porque el
+   *  plano no guardaba el suyo (F5, origen del detalle exportado). `estilo`: {ctb, transparencia} o null. */
+  function avisoEstiloEditor(nombre, estilo) {
+    const texto = estilo && estilo.ctb ? "«" + estilo.ctb + "»" : "sin CTB";
+    const transparencia = estilo && estilo.transparencia === false ? ", sin transparencia" : "";
+    return "«" + nombre + "»: se exportó con el estilo " + texto + transparencia + " (el elegido en el editor): el plano " +
+      "no guardaba el suyo.";
+  }
+
   /** El aviso que queda en el registro de la composición (decisión B). */
   const avisoVersionActual = (nombre) => "«" + nombre + "»: se usó la versión actual de SharePoint (el PDF salió " +
     "con el DXF nuevo, no con el que tenía el plano).";
 
   return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje, nivelLimpio, caminoDe, pilaDesde,
     referenciasSp, referenciasLocales, AVISO_LOCALES, textoLocal, necesitaCopiaV12, textoCopiaV12, resumenPreparar,
-    cambiarReferencia, dxfPendientes, soloVersionActual, avisoVersionActual };
+    cambiarReferencia, dxfPendientes, soloVersionActual, avisoVersionActual, avisoEstiloEditor };
 });

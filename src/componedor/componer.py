@@ -127,6 +127,7 @@ from componedor.ortofoto_pdf import (
     verificar_ortofoto,
 )
 from componedor.ortofoto_render import abrir_fuente
+from componedor.paquetes_faltantes import por_volver_a_exportar, texto_sin_paquete
 from componedor.plano import Plano
 from componedor.plano_dxf import texto_pendientes
 from componedor.plano_zonas import texto_zonas_sin_exportar
@@ -312,6 +313,9 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
                                                  formato.zonas[ZONA], ZONA))
     if plano.borradores:  # plano versión 6 con zonas del Model Space sin exportar
         raise PlanoNoComponible(texto_zonas_sin_exportar(plano.borradores))
+    faltan = por_volver_a_exportar(plano)  # proyecto v12 en otro equipo (F5): se vuelven a exportar en el editor
+    if faltan:
+        raise PlanoNoComponible(texto_sin_paquete(faltan))
     eleccion = None
     # Versión 5: solo los detalles marcados; versión 4: todos (plano.py ya lo migró así).
     usan_ortofoto = [d for d in plano.detalles if d.ortofoto]

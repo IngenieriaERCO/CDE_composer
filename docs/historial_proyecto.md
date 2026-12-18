@@ -4244,3 +4244,19 @@ Objetivo: un plano v12 se abre en cualquier equipo. Solo lectura contra SharePoi
 - Descartados `raices.py` y `buscar_archivo.py` (a `_para_borrar/f5_pasos_1_2_2026-12-17/`).
 - Ajuste tras la prueba a mano: un solo texto para un `sp:` que falta, `cache_sharepoint.no_esta` (también
   `tablas_editor`, `abrir_bloque` y `noEstaSp` del editor).
+
+## F5 — Origen del detalle exportado (2026-12-17)
+
+Pedido: volver a exportar en otro equipo, desde la caché, un detalle cuyo paquete no está. Hallazgo: con «Agregar
+bloque» el detalle exportado ya lleva `"origen": {"zona"}` y su zona guarda DXF (`sp:`), rectángulo, capas y escala;
+faltaba el estilo de impresión, y el editor no abría el plano si un manifiesto no estaba en su catálogo.
+
+- `estilo_zona.py` (`leer_estilo_zona`); `plano_sharepoint.preparar` lo valida y lo quita; `sin_claves_v12` lo rechaza
+  antes de la 12.
+- `paquetes_faltantes.py` (`por_volver_a_exportar`, `texto_sin_paquete`), llamado desde `componer_plano`.
+- Editor: `editor_bloques.js` (`leerEstiloZona`, `estiloParaZona`, `estilo` en `leerZonas`/`zonaParaGuardar`);
+  `editor_logica.js` (`faltaPaquete`, `ausentes`, `zonaCruda`, `firmaFaltante`, `faltanteSinTocar`); `editor_zonas.js`
+  (estilo del borrador); `editor_sharepoint.js` (`dxfPendientes(plano, sinPaquete)`, `avisoEstiloEditor`);
+  `editor_panel_preparar.js` (avisos del estilo, segunda apertura de los DXF tras bajarlos); `editor_ui.js`
+  (`zonasSinPaquete`, `ausentes` por hoja, advertencia).
+

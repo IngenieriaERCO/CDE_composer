@@ -448,6 +448,11 @@
           "' se sale del área de dibujo: muévalo (cabe a " + B.textoEscala(c.escala) + ")." });
       }
     }
+    for (const c of bloques.filter((x) => x.faltaPaquete)) { // proyecto v12 en otro equipo (F5)
+      lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': su paquete no está en este equipo: «Componer PDF» " +
+        "(o «Exportar») lo vuelve a exportar desde la caché de SharePoint" + (c.bloque.zona.estilo ? "."
+          : ", con el estilo de impresión elegido en el editor (el plano no guarda el suyo).") });
+    }
     for (const c of bloques) {
       if (!B.esNormalizada(c.escala, escalasDe(c))) {
         lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': escala no normalizada (" +
@@ -3353,7 +3358,8 @@
     guardarActiva();
     return P8.serializarProyecto(estado.hojas.map((h) => ({ nombre: h.nombre, colocaciones: h.colocaciones,
       cuadricula: h.cuadricula, tablas: (h.tablas || []).map(T.paraGuardar), rosas: (h.rosas || []).map(RS.paraGuardar),
-      extra: { rosa: h.rosa, rotulo: R.paraGuardar(h.rotulo), original: h.original, copiado: h.copiado } })),
+      extra: { rosa: h.rosa, rotulo: R.paraGuardar(h.rotulo), original: h.original, copiado: h.copiado,
+        ausentes: h.ausentes || [] } })),
     DATOS, { ortofoto: estado.ortofoto, sharepoint: estado.sharepoint });
   }
 
@@ -3475,7 +3481,8 @@
         // guardar se sigue escribiendo sin la clave (L.rosaParaGuardar), así que no cambia.
         rosa: ROSA ? resultado.rosa || { visible: true, pos: ROSA_ORIGEN.slice() } : null,
         rotulo, original: resultado.original, copiado,
-        cuadricula: cuadricula || O.cuadriculaDe(resultado.ortofoto), tablas: tablas || [], rosas: rosas || [] };
+        cuadricula: cuadricula || O.cuadriculaDe(resultado.ortofoto), tablas: tablas || [], rosas: rosas || [],
+        ausentes: resultado.ausentes || [] }; // detalles sin su paquete que no se pueden volver a exportar (F5)
     });
     // La ficha de cada tabla (tamaño, vista previa, si su Excel cambió) la da el servidor.
     for (const h of nuevas) {
@@ -3919,7 +3926,14 @@
     }, catalogoCambiado, refrescar: () => actualizar(),
     // Varias hojas (editor_panel_hojas.js): el plano como texto y objeto, abrir otro con su
     // nombre, si hay cambios, el rótulo y los valores automáticos (hoja, de, número de plano).
-    textoPlano, abrirTexto: abrir, reabrirSp, antesDeGuardar, archivo: () => estado.archivo, hayCambios: () => !!estado.cambios,
+    textoPlano, abrirTexto: abrir, reabrirSp, antesDeGuardar,
+    // Detalles exportados cuyo paquete no está en este equipo (F5): [{id, nombre (de su zona), estilo}].
+    zonasSinPaquete: () => {
+      guardarActiva();
+      return [].concat(...estado.hojas.map((h) => h.colocaciones.filter((c) => c.faltaPaquete && c.bloque)
+        .map((c) => ({ id: c.id, nombre: c.bloque.nombre, estilo: c.bloque.zona.estilo || null }))));
+    },
+    archivo: () => estado.archivo, hayCambios: () => !!estado.cambios,
     hojasParaExportar,
     // Guardar en SharePoint (editor_panel_abrir.js): el nombre propuesto y marcar lo subido.
     nombreParaGuardar: () => P8.nombreParaGuardar(estado.archivo, estado.viejo),

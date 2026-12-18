@@ -268,8 +268,27 @@
   // Versión 12 (plano_sharepoint.py): un DXF de SharePoint («sp:…») lleva además su biblioteca, su id, su
   // quickXorHash y su fecha.
   const CLAVES_DXF_SP = ["drive", "item", "modificado", "quickxor"];
-  const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "etiqueta_escala", "excluir", "nombre", "ortofoto",
-    "tamano_m", "titulo", "ventana", "zona"];
+  const CLAVES_ZONA = ["capas", "centro_mm", "escala", "escala_dibujo", "estilo", "etiqueta_escala", "excluir", "nombre",
+    "ortofoto", "tamano_m", "titulo", "ventana", "zona"];
+
+  /** El estilo de impresión con que se exportó una zona (proyecto v12; estilo_zona.py): {ctb, transparencia}, o
+   *  null si no vale. `ctb`: solo el nombre del .ctb (nunca una ruta) o null. */
+  function leerEstiloZona(v) {
+    if (!esObjeto(v) || Object.keys(v).sort().join() !== "ctb,transparencia") return null;
+    const ctb = v.ctb;
+    const nombreValido = typeof ctb === "string" && ctb.length <= 120 && ctb.trim() === ctb &&
+      /^[^\\/:*?"<>|]+\.ctb$/i.test(ctb) && !ctb.includes("..");
+    if (ctb !== null && !nombreValido) return null;
+    if (typeof v.transparencia !== "boolean") return null;
+    return { ctb, transparencia: v.transparencia };
+  }
+
+  /** El estilo para guardar en la zona (solo si su DXF es de SharePoint): {ctb, transparencia} o null. `e`: el del
+   *  paquete exportado ({ctb, sha256, transparencia}) o el de la zona. */
+  function estiloParaZona(e, dxf) {
+    if (!e || !dxf || typeof dxf.archivo !== "string" || !dxf.archivo.startsWith("sp:")) return null;
+    return leerEstiloZona({ ctb: e.ctb === undefined ? null : e.ctb, transparencia: e.transparencia !== false });
+  }
   const CLAVES_PENDIENTE = ["centro_mm", "etiqueta_escala", "id", "origen", "ortofoto", "titulo"];
   const CLAVES_ORIGEN = ["bloque", "caja_exacta", "dxf", "escala", "handle", "ocurrencia", "tamano_m"];
 
@@ -398,6 +417,7 @@
    */
   function leerZonas(lista, dxfs, errores, opciones) {
     const conVentana = !!(opciones && opciones.ventana); // proyecto versión 11: borrador con pan y giro
+    const conEstilo = !!(opciones && opciones.sp); // proyecto versión 12: el estilo con que se exportó
     const zonas = [];
     if (!Array.isArray(lista)) return zonas;
     lista.forEach((d, i) => {
@@ -441,10 +461,16 @@
         const titulo = z.titulo === undefined ? null : TT.leer(z.titulo, donde, errores);
         if (z.titulo !== undefined && !titulo) return;
         if (z.ventana !== undefined && !conVentana) return errores.push(donde + ".ventana: solo existe en la versión 11 del proyecto.");
+        if (z.estilo !== undefined && !conEstilo) return errores.push(donde + ".estilo: solo existe en la versión 12 del proyecto.");
+        const estilo = z.estilo === undefined ? null : leerEstiloZona(z.estilo);
+        if (z.estilo !== undefined && !estilo) {
+          return errores.push(donde + ".estilo: se esperaba {\"ctb\": \"<nombre>.ctb\" | null, \"transparencia\": true | false} " +
+            "(solo el nombre del .ctb, sin ruta).");
+        }
         // La ventana (recuadro, pan y giro) se valida al ponerla en la hoja (EditorLogica, con EditorVentana).
         zonas.push({ nombre: z.nombre, rect: r.slice(), capas: solo, excluir, escala: n, centro: c.slice(),
           tamano_m: t.slice(), dxf: dxfs.get(d.id), escala_dibujo: dibujo, etiqueta_escala: z.etiqueta_escala !== false,
-          ortofoto: z.ortofoto === true, titulo, ventana: z.ventana === undefined ? null : z.ventana });
+          ortofoto: z.ortofoto === true, titulo, ventana: z.ventana === undefined ? null : z.ventana, estilo });
       });
     });
     return zonas;
@@ -454,8 +480,9 @@
    *  tamano_m}; escala: N; centro: [x, y] mm (centro de la página en la hoja). etiqueta:
    *  false = un borrador sin la etiqueta «ESC: 1:N» (en una exportada la guarda su detalle).
    *  ortofoto: true = un borrador con «Usar ortofoto» (en una exportada la guarda su detalle).
-   *  ventana: la de un borrador con pan y giro, ya como va en el plano (versión 11). */
-  function zonaParaGuardar(z, escala, centro, etiqueta, ortofoto, titulo, ventana) {
+   *  ventana: la de un borrador con pan y giro, ya como va en el plano (versión 11). estilo: el estilo de
+   *  impresión con que se exportó ({ctb, transparencia}, versión 12) o null. */
+  function zonaParaGuardar(z, escala, centro, etiqueta, ortofoto, titulo, ventana, estilo) {
     const g = { nombre: z.nombre, zona: z.rect.slice(), capas: z.capas ? z.capas.slice() : null,
       excluir: z.excluir ? z.excluir.slice() : null, escala: textoEscala(escala),
       centro_mm: [r2(centro[0]), r2(centro[1])], tamano_m: z.tamano_m.slice() };
@@ -464,6 +491,7 @@
     if (ortofoto === true) g.ortofoto = true; // «Usar ortofoto» marcado
     if (titulo) g.titulo = TT.paraGuardar(titulo); // cuadro de título del borrador
     if (ventana) g.ventana = ventana; // borrador con pan y giro (versión 11)
+    if (estilo) g.estilo = { ctb: estilo.ctb, transparencia: estilo.transparencia }; // versión 12
     return g;
   }
 
@@ -576,5 +604,6 @@
     fijarMargenHoja, EPS_MM, ESCALAS, ESCALA_MAXIMA, esNormalizada, leerEscalaEscrita, escalaAjustada, pedidosExportar, posicionExportada, paginaMm, excesoDeTamano, cabePorTamano, escalaSugerida, escalaVecina, textoEscala,
     leerEscala, rectCentrado, rectDibujo, centroLimitado, centroAdentro, textoMovido, REDONDEO_MM, centroZona, estadoCaja, escalaPorTirador,
     mmPorUnidadCad, centroCaja, cadAPapel, pxACad, imagenEnPapel, entradaDxf, nombreArchivo,
-    leerListaDxf, leerPendiente, asignarIdsDxf, listaDxf, pendienteParaGuardar, leerZonas, zonaParaGuardar };
+    leerListaDxf, leerPendiente, asignarIdsDxf, listaDxf, pendienteParaGuardar, leerZonas, zonaParaGuardar,
+    leerEstiloZona, estiloParaZona };
 });

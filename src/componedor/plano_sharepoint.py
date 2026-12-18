@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from componedor.cache_sharepoint import CacheSharePoint
+from componedor.estilo_zona import leer_estilo_zona
 
 VERSION = 12
 PREFIJO = "sp:"
@@ -108,7 +109,17 @@ def preparar(datos: dict, problemas: list[str], cache: CacheSharePoint | None = 
             for j, t in enumerate(h["tablas"]):
                 if isinstance(t, dict):
                     _referencia(t, f"hojas[{n}].tablas[{j}]", proyecto, cache, problemas, CLAVES_REFERENCIA_TABLA)
+        # El estilo con que se exportó cada zona (estilo_zona.py): se valida y se quita (componer no lo usa).
+        for donde, z in _zonas_de_hoja(h, n):
+            if "estilo" in z:
+                leer_estilo_zona(z.pop("estilo"), donde, problemas)
     return salida
+
+
+def _zonas_de_hoja(hoja, n: int) -> list[tuple[str, dict]]:
+    if not (isinstance(hoja, dict) and isinstance(hoja.get("zonas"), list)):
+        return []
+    return [(f"hojas[{n}].zonas[{j}]", z) for j, z in enumerate(hoja["zonas"]) if isinstance(z, dict)]
 
 
 def sin_claves_v12(datos: dict, problemas: list[str]) -> None:
@@ -118,6 +129,10 @@ def sin_claves_v12(datos: dict, problemas: list[str]) -> None:
     entradas = [(f"dxf[{i}]", d) for i, d in enumerate(datos.get("dxf") or []) if isinstance(d, dict)]
     entradas += [(f"hojas[{n}].tablas[{j}]", t) for n, h in enumerate(datos.get("hojas") or []) if isinstance(h, dict)
                  for j, t in enumerate(h.get("tablas") or []) if isinstance(t, dict)]
+    for n, h in enumerate(datos.get("hojas") or []):
+        for donde, z in _zonas_de_hoja(h, n):
+            if "estilo" in z:
+                problemas.append(f"{donde}.estilo: solo existe en la versión 12 del proyecto (use \"version\": 12)")
     for donde, e in entradas:
         claves = CLAVES_REFERENCIA_TABLA if ".tablas[" in donde else CLAVES_REFERENCIA
         for clave in claves:
