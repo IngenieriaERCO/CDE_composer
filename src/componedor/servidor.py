@@ -72,6 +72,7 @@ RUTA_PNG_ORTOFOTO = re.compile(r"^/api/ortofoto/previas/(o-\d+)$")
 RUTA_PNG_TABLA = re.compile(r"^/api/tablas/previa/(x-\d+)$")
 RUTA_DESCARGA = re.compile(r"^/api/sharepoint/descargas/(d-\d+)$")
 RUTA_CANCELAR_DESCARGA = re.compile(r"^/api/sharepoint/descargas/(d-\d+)/cancelar$")
+RUTA_SUBIDA = re.compile(r"^/api/sharepoint/subidas/(s-\d+)$")  # R2b: el avance de la subida del PDF
 # «Componer PDF» (componer_editor.py): la foto de la tarea y lo que se le puede pedir.
 RUTA_COMPOSICION = re.compile(r"^/api/componer/(c-\d+)$")
 RUTA_ACCION_COMPOSICION = re.compile(r"^/api/componer/(c-\d+)/(cancelar|abrir|nombre)$")
@@ -89,7 +90,7 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/
               *(f"/api/sharepoint/{a}" for a in ("entrar", "salir", "sitios", "bibliotecas",
                                                   "carpeta", "buscar", "enlace", "traer",
                                                   "guardar", "inicio", "preparar", "propuesta",
-                                                  "nombre_libre")))
+                                                  "nombre_libre", "revisar_destino", "subir_pdf")))
 
 
 def limite_cuerpo(ruta: str) -> int:
@@ -108,7 +109,8 @@ def ruta_conocida(metodo: str, ruta: str) -> bool:
     if metodo == "GET":
         return ruta in RUTAS_GET or bool(RUTA_TAREA.match(ruta) or RUTA_PNG.match(ruta)
                                          or RUTA_PNG_ORTOFOTO.match(ruta) or RUTA_PNG_TABLA.match(ruta)
-                                         or RUTA_DESCARGA.match(ruta) or RUTA_COMPOSICION.match(ruta))
+                                         or RUTA_DESCARGA.match(ruta) or RUTA_COMPOSICION.match(ruta)
+                                         or RUTA_SUBIDA.match(ruta))
     if metodo == "POST":
         return ruta in RUTAS_POST or bool(RUTA_CANCELAR.match(ruta)
                                           or RUTA_CANCELAR_DESCARGA.match(ruta)
@@ -428,6 +430,8 @@ def _manejador(servidor: ServidorEditor):
                 return sharepoint.descarga(m.group(1))
             if m := RUTA_CANCELAR_DESCARGA.match(ruta):
                 return sharepoint.cancelar(m.group(1))
+            if m := RUTA_SUBIDA.match(ruta):
+                return sharepoint.subida(m.group(1))
             accion = ruta.removeprefix("/api/sharepoint/")
             v = cuerpo.get
             if accion == "traer":
@@ -445,7 +449,11 @@ def _manejador(servidor: ServidorEditor):
                 "guardar": lambda: sharepoint.guardar(v("drive"), v("carpeta"), v("nombre"), v("texto"),
                                                       v("reemplazar"), v("item"), v("etag"), v("camino")),
                 "propuesta": lambda: sharepoint.propuesta(v("referencias")),
-                "nombre_libre": lambda: sharepoint.nombre_libre(v("drive"), v("carpeta"), v("nombre")),
+                "nombre_libre": lambda: sharepoint.nombre_libre(v("drive"), v("carpeta"), v("nombre"), v("con_pdf")),
+                # El PDF junto al plano (R2b): revisar antes y subirlo (el editor manda el id de la composición).
+                "revisar_destino": lambda: sharepoint.revisar_destino(v("drive"), v("carpeta"), v("archivos")),
+                "subir_pdf": lambda: app.subir_pdf_a_sharepoint(v("tarea"), v("drive"), v("carpeta"), v("nombre"),
+                                                                v("item"), v("etag"), v("reemplazar")),
                 # Dónde abre el explorador: la última carpeta de ese tipo (F5, R1b).
                 "inicio": lambda: sharepoint.inicio(v("tipo")),
                 # Abrir un plano versión 12: sus «sp:» a la caché (R1b-3).

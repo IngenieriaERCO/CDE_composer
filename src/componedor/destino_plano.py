@@ -5,7 +5,8 @@
   las que la tienen deben estar en la misma biblioteca y el mismo proyecto; si no, no se deduce nada. Las que
   no la tienen no cuentan. La carpeta de entregables (por defecto `02_Entregables`) es su hermana.
 - `siguiente_libre`: «Guardar como copia» propone `<nombre>_v2.json`, `_v3`… el primero que no está en la
-  carpeta (si el nombre ya termina en `_vN`, sigue desde N + 1). El usuario lo puede cambiar.
+  carpeta (si el nombre ya termina en `_vN`, sigue desde N + 1). El usuario lo puede cambiar. Con el PDF (R2b), el
+  primero en que no están ni el .json ni el .pdf: los dos se guardan con el mismo nombre nuevo.
 """
 
 import re
@@ -38,13 +39,18 @@ def ruta_entregables(prefijo: str, carpeta_entregables: str) -> str:
     return f"{prefijo}/{carpeta_entregables}" if prefijo else carpeta_entregables
 
 
-def siguiente_libre(nombre: str, existentes) -> str:
+def siguiente_libre(nombre: str, existentes, con_pdf: bool = False) -> str:
     """`<base>_vN.json` que no está en `existentes` (sin distinguir mayúsculas), con N desde 2 (o desde el N del
-    nombre + 1)."""
+    nombre + 1). `con_pdf`: tampoco debe estar `<base>_vN.pdf`."""
     tallo = nombre[:-5] if nombre.lower().endswith(".json") else nombre
     m = _VERSION.match(tallo)
     base, n = (m.group("base"), int(m.group("n")) + 1) if m else (tallo, 2)
     ocupados = {str(e).casefold() for e in existentes or []}
-    while f"{base}_v{n}.json".casefold() in ocupados:
+    while f"{base}_v{n}.json".casefold() in ocupados or (con_pdf and f"{base}_v{n}.pdf".casefold() in ocupados):
         n += 1
     return f"{base}_v{n}.json"
+
+
+def nombre_pdf(nombre_plano: str) -> str:
+    """El PDF que va junto al plano: el mismo nombre con .pdf (`plano.json` → `plano.pdf`)."""
+    return (nombre_plano[:-5] if nombre_plano.lower().endswith(".json") else nombre_plano) + ".pdf"

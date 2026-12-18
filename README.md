@@ -146,6 +146,13 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
     modos»** (SharePoint conserva la versión anterior en su historial) / **«Cancelar»**.
   - **Sin conexión**: el plano queda en la carpeta del editor (sin pisar otro archivo) y el editor lo avisa. No hay
     cola: use «Guardar ▸ SharePoint» cuando vuelva la conexión.
+  - **«Subir también el PDF»**: casilla junto al nombre, marcada si el último «Componer PDF» (todas las hojas) es de
+    este mismo plano. El PDF va con el nombre del plano (`.pdf`) en la misma carpeta, después del plano. Si el plano
+    cambió desde la última composición: **«Componer y guardar los dos»** / **«Guardar solo el plano»** /
+    **«Cancelar»**. Antes de subir se revisan los dos archivos: si alguno cambió o ya existe, un solo cuadro para los
+    dos («Guardar como copia» les pone el mismo nombre nuevo). La subida del PDF va por partes, con su avance. Si
+    falla, el plano ya quedó guardado y el aviso ofrece **«Reintentar subida»** (mientras el editor siga abierto).
+    Sin conexión, el PDF sigue en `resultados\`.
   - Los avisos de referencias locales y la copia del original (arriba) valen también aquí.
 
 ## Carpetas de trabajo

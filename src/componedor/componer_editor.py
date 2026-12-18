@@ -245,6 +245,19 @@ class ComposicionEditor:
                                        f"{maximo} caracteres.")
         return limpio
 
+    def pdf_de(self, id_tarea) -> Path:
+        """El PDF que hizo una composición de TODAS las hojas, para subirlo a SharePoint junto al plano (F5, R2b).
+        El editor solo manda el id de la composición: nunca una ruta."""
+        if not isinstance(id_tarea, str):
+            raise ErrorAplicacion(400, "Falta la composición del PDF.")
+        tarea = self._tarea(id_tarea)
+        pdf = self._pdf.get(id_tarea)
+        if pdf is None or tarea.datos.get("hoja") is not None:
+            raise ErrorAplicacion(409, "Esa composición no dejó el PDF de todas las hojas: vuelva a componer.")
+        if not pdf.is_file():
+            raise ErrorAplicacion(404, f"El PDF «{pdf.name}» ya no está en la carpeta de resultados: vuelva a componer.")
+        return pdf
+
     def abrir(self, id_tarea: str, que) -> dict:
         """«Abrir PDF» (`que` = "pdf") o «Abrir carpeta» ("carpeta"): solo el PDF de esta tarea."""
         if que not in ("pdf", "carpeta"):

@@ -15,6 +15,11 @@
  * entregables del proyecto (deducida de sus «sp:») o en la última donde se guardó. Encima del mismo archivo va con
  * su eTag (If-Match): si cambió (412) o ya existe (409), «Guardar como copia» / «Reemplazar de todos modos» /
  * «Cancelar». Sin conexión, el plano queda en la carpeta del editor y se avisa.
+ *
+ * F5, R2b: casilla «Subir también el PDF» (marcada si el último «Componer PDF» es de este mismo plano). Si el PDF no
+ * está al día: «Componer y guardar los dos» / «Guardar solo el plano» / «Cancelar». Antes de subir se revisan los dos
+ * (una sola pregunta; la copia lleva el mismo nombre nuevo para los dos). Primero el plano, después el PDF por partes
+ * en el servidor, con su avance; si el PDF falla, el plano queda guardado y se ofrece «Reintentar subida».
  */
 (function () {
   "use strict";
@@ -166,8 +171,9 @@
     }
     if (x !== este) return;
     if (e.sin_conexion && este.modo === "guardar") { // R2a: sin conexión, una copia en este equipo
-      return guardarSinConexion(UI().textoPlano(), P.nombreDeGuardado(UI().nombreParaGuardar()) || "plano.json",
-        este.dialogo);
+      const texto = UI().textoPlano();
+      return guardarSinConexion(texto, P.nombreDeGuardado(UI().nombreParaGuardar()) || "plano.json",
+        este.dialogo, P.pdfVigente(ultimoPdf(), texto));
     }
     if (!e.disponible) return este.cuerpo.replaceChildren(aviso(e.motivo, "error-sharepoint"));
     if (!e.cuenta) return pintarEntrada(e.motivo);
@@ -412,6 +418,7 @@
     if (tipo === "plano") {
       if (UI().abrirTexto(r.texto, r.nombre)) {
         UI().ponerOrigenSp(r.origen); // R2a: «Guardar» lo pondrá encima, con su eTag
+        UI().ponerOrigenPdf(r.origen_pdf); // R2b: su PDF hermano, para subirlo encima con If-Match
         if (UI().viejo() && window.EditorPanelHojas) window.EditorPanelHojas.ofrecerIndice();
       }
     } else if (tipo === "bloque") {
@@ -431,71 +438,148 @@
     const barra = nodo("div", { class: "barra-sharepoint guardar-sharepoint" });
     const nombre = nodo("input", { type: "text", "aria-label": "Nombre del archivo", autocomplete: "off" });
     nombre.value = UI().nombreParaGuardar();
+    // R2b: el PDF va junto al plano. Marcada si el último «Componer PDF» es de este mismo plano.
+    const casilla = nodo("input", { type: "checkbox", id: "subir-pdf-sharepoint" });
+    casilla.checked = P.pdfVigente(ultimoPdf(), UI().textoPlano());
     const guardar = boton("Guardar aquí", async () => {
       const archivo = P.nombreDeGuardado(nombre.value);
       if (!archivo) return UI().mensaje("Escriba el nombre del archivo.", "error");
-      const texto = UI().textoPlano();
-      // Referencias locales y copia del plano de antes: los mismos avisos que al guardar en este equipo.
-      const previo = await UI().antesDeGuardar(texto, archivo);
-      if (!previo.seguir) return;
-      const este = x;
       guardar.disabled = true;
-      let r;
       try {
-        r = await subir(nivel, archivo, texto);
-      } catch (err) {
+        await guardarEn(nivel, archivo, casilla.checked, P.caminoDe(pila), x);
+      } finally {
         guardar.disabled = false;
-        if (err.estadoHttp === 503) return guardarSinConexion(texto, archivo, este && este.dialogo);
-        return UI().mensaje("No se guardó en SharePoint: " + err.message, "error");
       }
-      guardar.disabled = false;
-      if (!r) return; // «Cancelar»: no se guardó nada
-      const carpeta = (r.origen && r.origen.carpeta_texto) || nivel.texto;
-      UI().ponerOrigenSp(Object.assign({}, r.origen, { carpeta_texto: carpeta }));
-      UI().guardadoFuera(r.nombre, texto);
-      if (este) este.dialogo.close();
-      UI().mensaje("Plano guardado en SharePoint: «" + r.nombre + "» en «" + carpeta + "»." +
-        (previo.linea ? "\n- " + previo.linea : ""), previo.linea ? "aviso" : "ok");
     }, { class: "principal" });
-    barra.append(nodo("label", {}, "Nombre"), nombre, guardar);
+    const etiqueta = nodo("label", { class: "casilla-pdf-sharepoint" });
+    etiqueta.append(casilla, document.createTextNode(" Subir también el PDF"));
+    barra.append(nodo("label", {}, "Nombre"), nombre, etiqueta, guardar);
     return barra;
   }
 
-  /** Sube el plano: encima del mismo archivo con su eTag (If-Match), o a la carpeta sin pisar. Si cambió en
-   *  SharePoint (412) o ya existe (409), pregunta. La respuesta del servidor, o null si se canceló. */
-  async function subir(nivel, archivo, texto) {
-    const origen = UI().origenSp();
-    const cuerpo = { drive: nivel.drive, carpeta: nivel.item || "root", nombre: archivo, texto, camino: P.caminoDe(pila) };
-    if (P.mismoArchivo(origen, nivel, archivo)) Object.assign(cuerpo, { item: origen.item, etag: origen.etag });
+  const ultimoPdf = () => (window.EditorPanelComponer && window.EditorPanelComponer.ultimoPdf
+    ? window.EditorPanelComponer.ultimoPdf() : null);
+
+  /** «Guardar aquí»: el plano y, si `conPdf`, su PDF con el mismo nombre (.pdf) en la misma carpeta. `este`: el
+   *  explorador abierto (se cierra al terminar). */
+  async function guardarEn(nivel, archivo, conPdf, camino, este) {
+    let texto = UI().textoPlano();
+    if (conPdf && !P.pdfVigente(ultimoPdf(), texto)) {
+      const eleccion = await window.EditorDialogo.preguntar(P.preguntaPdfViejo(!!(window.EditorPanelComponer &&
+        window.EditorPanelComponer.estado && window.EditorPanelComponer.estado())));
+      if (eleccion !== "componer" && eleccion !== "plano") return;
+      if (eleccion === "plano") {
+        conPdf = false;
+      } else {
+        if (este) este.dialogo.close(); // la composición se ve en su panel
+        este = null;
+        await window.EditorPanelComponer.componer();
+        texto = UI().textoPlano();
+        if (!P.pdfVigente(ultimoPdf(), texto)) {
+          return UI().mensaje("El PDF no quedó compuesto: no se guardó nada en SharePoint.", "error");
+        }
+      }
+    }
+    // Referencias locales y copia del plano de antes: los mismos avisos que al guardar en este equipo.
+    const previo = await UI().antesDeGuardar(texto, archivo);
+    if (!previo.seguir) return;
+    const tarea = conPdf ? ultimoPdf().tarea : null;
+    let r;
     try {
-      return await cliente.sharepoint("guardar", cuerpo);
+      r = conPdf ? await subirConPdf(nivel, archivo, texto, camino) : await subir(nivel, archivo, texto, camino, false);
+    } catch (err) {
+      if (err.estadoHttp === 503) return guardarSinConexion(texto, archivo, este && este.dialogo, conPdf);
+      return UI().mensaje("No se guardó en SharePoint: " + err.message, "error");
+    }
+    if (!r) return; // «Cancelar»: no se guardó nada
+    const carpeta = (r.origen && r.origen.carpeta_texto) || nivel.texto;
+    UI().ponerOrigenSp(Object.assign({}, r.origen, { carpeta_texto: carpeta }));
+    UI().guardadoFuera(r.nombre, texto);
+    if (este) este.dialogo.close();
+    const linea = previo.linea ? "\n- " + previo.linea : "";
+    if (!conPdf) {
+      return UI().mensaje("Plano guardado en SharePoint: «" + r.nombre + "» en «" + carpeta + "»." + linea,
+        previo.linea ? "aviso" : "ok");
+    }
+    // El PDF, después del plano: con el nombre que quedó (el de la copia, si fue copia).
+    const pdf = destinoPdf(nivel, r.nombre, r.reemplazarPdf === true);
+    await subirPdf(nivel, carpeta, r.nombre, Object.assign(pdf, { tarea }), linea, camino);
+  }
+
+  /** Dónde va el PDF del plano `plano`: encima del que conoce el editor (If-Match), o nuevo en la carpeta. */
+  function destinoPdf(nivel, plano, reemplazar) {
+    const nombre = P.nombrePdf(plano);
+    const conocido = UI().origenPdf();
+    const pdf = { drive: nivel.drive, carpeta: nivel.item || "root", nombre };
+    if (P.mismoArchivo(conocido, nivel, nombre)) Object.assign(pdf, { item: conocido.item, etag: conocido.etag });
+    if (reemplazar) {
+      pdf.reemplazar = true;
+      delete pdf.etag; // sin If-Match: el PDF de este equipo va encima
+    }
+    return pdf;
+  }
+
+  /** El plano cuando va con su PDF: primero revisa los dos en la carpeta; si alguno cambió o ya existe, una sola
+   *  pregunta para los dos. La respuesta del servidor (con `reemplazarPdf` si se eligió reemplazar), o null. */
+  async function subirConPdf(nivel, archivo, texto, camino) {
+    const carpeta = nivel.item || "root";
+    const revision = await cliente.sharepoint("revisar_destino", { drive: nivel.drive, carpeta,
+      archivos: P.archivosParaRevisar(nivel, archivo, UI().origenSp(), UI().origenPdf()) });
+    if (!revision.conflictos.length) return subir(nivel, archivo, texto, camino, true);
+    const eleccion = await window.EditorDialogo.preguntar(P.preguntaConflictoPar(revision.conflictos));
+    if (eleccion === "copia") return guardarCopia(nivel, archivo, texto, camino, true);
+    if (eleccion !== "reemplazar") return null;
+    const r = await subirReemplazando(nivel, archivo, texto, camino);
+    return Object.assign(r, { reemplazarPdf: true });
+  }
+
+  function cuerpoPlano(nivel, archivo, texto, camino) {
+    const origen = UI().origenSp();
+    const cuerpo = { drive: nivel.drive, carpeta: nivel.item || "root", nombre: archivo, texto, camino };
+    if (P.mismoArchivo(origen, nivel, archivo)) Object.assign(cuerpo, { item: origen.item, etag: origen.etag });
+    return cuerpo;
+  }
+
+  function subirReemplazando(nivel, archivo, texto, camino) {
+    const igual = Object.assign(cuerpoPlano(nivel, archivo, texto, camino), { reemplazar: true });
+    delete igual.etag; // sin If-Match: su versión va encima
+    return cliente.sharepoint("guardar", igual);
+  }
+
+  /** Sube el plano: encima del mismo archivo con su eTag (If-Match), o a la carpeta sin pisar. Si cambió en
+   *  SharePoint (412) o ya existe (409), pregunta (con el PDF, por los dos). La respuesta del servidor, o null. */
+  async function subir(nivel, archivo, texto, camino, conPdf) {
+    try {
+      return await cliente.sharepoint("guardar", cuerpoPlano(nivel, archivo, texto, camino));
     } catch (err) {
       if (err.estadoHttp !== 412 && err.estadoHttp !== 409) throw err;
-      const eleccion = await window.EditorDialogo.preguntar(P.preguntaConflicto(archivo, err.estadoHttp));
+      const pregunta = conPdf ? P.preguntaConflictoPar([archivo]) : P.preguntaConflicto(archivo, err.estadoHttp);
+      const eleccion = await window.EditorDialogo.preguntar(pregunta);
       if (eleccion === "reemplazar") {
-        const igual = Object.assign({}, cuerpo, { reemplazar: true });
-        delete igual.etag; // sin If-Match: su versión va encima
-        return cliente.sharepoint("guardar", igual);
+        const r = await subirReemplazando(nivel, archivo, texto, camino);
+        return conPdf ? Object.assign(r, { reemplazarPdf: true }) : r;
       }
-      if (eleccion === "copia") return guardarCopia(nivel, archivo, texto);
+      if (eleccion === "copia") return guardarCopia(nivel, archivo, texto, camino, conPdf);
       return null;
     }
   }
 
-  /** «Guardar como copia»: propone el siguiente nombre libre (_v2, _v3…) en una casilla editable; si el nombre ya
-   *  existe, lo dice y vuelve a preguntar. La respuesta del servidor, o null si se canceló. */
-  async function guardarCopia(nivel, archivo, texto) {
+  /** «Guardar como copia»: propone el siguiente nombre libre (_v2, _v3…; con el PDF, libre para los dos) en una
+   *  casilla editable; si el nombre ya existe, lo dice y vuelve a preguntar. La respuesta del servidor, o null. */
+  async function guardarCopia(nivel, archivo, texto, camino, conPdf) {
     const carpeta = nivel.item || "root";
     let propuesto = archivo;
     try {
-      propuesto = (await cliente.sharepoint("nombre_libre", { drive: nivel.drive, carpeta, nombre: archivo })).nombre;
+      propuesto = (await cliente.sharepoint("nombre_libre", { drive: nivel.drive, carpeta, nombre: archivo,
+        con_pdf: conPdf === true })).nombre;
     } catch (err) {
       if (err.estadoHttp === 503) throw err; // sin conexión: copia en este equipo
     }
     let error = "";
     for (;;) {
       const r = await window.EditorDialogo.preguntar({ id: "dialogo-copia-sharepoint", titulo: "Guardar como copia",
-        texto: "Se guarda una copia en «" + nivel.texto + "»; el otro archivo de SharePoint no se toca.",
+        texto: "Se guarda una copia en «" + nivel.texto + "»" + (conPdf ? ", el plano y su PDF con el mismo nombre" : "") +
+          "; el otro archivo de SharePoint no se toca.",
         campo: { etiqueta: "Nombre", valor: propuesto, id: "nombre-copia-sharepoint" }, error,
         botones: [{ texto: "Guardar la copia", valor: true, principal: true, id: "btn-guardar-copia-ok" },
           { texto: "Cancelar", valor: false, id: "btn-cancelar-copia-sharepoint" }] });
@@ -506,8 +590,16 @@
         error = "Escriba el nombre del archivo.";
         continue;
       }
+      if (conPdf) {
+        const revision = await cliente.sharepoint("revisar_destino", { drive: nivel.drive, carpeta,
+          archivos: [{ nombre: P.nombrePdf(nombre), etag: null }] });
+        if (revision.conflictos.length) {
+          error = "Ya existe «" + P.nombrePdf(nombre) + "» en esa carpeta: escriba otro nombre.";
+          continue;
+        }
+      }
       try {
-        return await cliente.sharepoint("guardar", { drive: nivel.drive, carpeta, nombre, texto, camino: P.caminoDe(pila) });
+        return await cliente.sharepoint("guardar", { drive: nivel.drive, carpeta, nombre, texto, camino });
       } catch (err) {
         if (err.estadoHttp !== 409) throw err;
         error = "Ya existe «" + nombre + "» en esa carpeta: escriba otro nombre.";
@@ -515,8 +607,77 @@
     }
   }
 
-  /** Sin conexión (R2a): el plano queda en la carpeta del editor (sin pisar otro archivo) y se avisa. No hay cola. */
-  async function guardarSinConexion(texto, archivo, dialogo) {
+  // ---------------------------------------------------------------------------------------
+  // El PDF (R2b): subida por partes en el servidor; aquí, el avance y el final.
+  // ---------------------------------------------------------------------------------------
+
+  const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
+
+  /** Sube el PDF compuesto (`pdf.tarea`) y sigue su avance. Si falla, el plano ya quedó guardado: se ofrece
+   *  «Reintentar subida» (solo mientras el editor esté abierto; no hay cola en disco). */
+  async function subirPdf(nivel, carpeta, plano, pdf, linea, camino) {
+    quitarReintento();
+    let fin;
+    try {
+      const { subida } = await cliente.sharepoint("subir_pdf", pdf);
+      UI().mensaje(P.textoSubida(pdf.nombre, 0, 0), "aviso");
+      for (;;) {
+        fin = await cliente.subidaSharePoint(subida);
+        if (fin.estado !== "en_curso") break;
+        UI().mensaje(P.textoSubida(pdf.nombre, fin.bytes, fin.total), "aviso");
+        await esperar(400);
+      }
+    } catch (err) {
+      fin = { estado: "fallida", error: err.message, codigo: err.estadoHttp };
+    }
+    if (fin.estado === "terminada") {
+      UI().ponerOrigenPdf(Object.assign({}, fin.resultado.origen, { carpeta_texto: carpeta }));
+      return UI().mensaje("Plano y PDF guardados en SharePoint: «" + plano + "» y «" + fin.resultado.nombre +
+        "» en «" + carpeta + "»." + linea, linea ? "aviso" : "ok");
+    }
+    if (fin.codigo === 412 || fin.codigo === 409) { // cambió entre la revisión y el final de la subida
+      const eleccion = await window.EditorDialogo.preguntar(P.preguntaConflictoPar([pdf.nombre]));
+      if (eleccion === "reemplazar") {
+        return subirPdf(nivel, carpeta, plano, Object.assign(destinoPdf(nivel, plano, true), { tarea: pdf.tarea }), linea, camino);
+      }
+      if (eleccion === "copia") { // el mismo nombre nuevo para los dos: el plano otra vez, con el nombre de la copia
+        let r;
+        try {
+          r = await guardarCopia(nivel, plano, UI().textoPlano(), camino, true);
+        } catch (err) {
+          return UI().mensaje("No se guardó la copia en SharePoint: " + err.message, "error");
+        }
+        if (!r) return UI().mensaje("El plano quedó guardado en SharePoint; el PDF no se subió.", "aviso");
+        UI().ponerOrigenSp(Object.assign({}, r.origen, { carpeta_texto: carpeta }));
+        UI().guardadoFuera(r.nombre, UI().textoPlano());
+        return subirPdf(nivel, carpeta, r.nombre, Object.assign(destinoPdf(nivel, r.nombre, false), { tarea: pdf.tarea }),
+          linea, camino);
+      }
+      return UI().mensaje("El plano quedó guardado en SharePoint; el PDF no se subió.", "aviso");
+    }
+    ofrecerReintento("El plano quedó guardado en SharePoint, pero el PDF no se subió: " + (fin.error || "error desconocido."),
+      () => subirPdf(nivel, carpeta, plano, pdf, linea, camino));
+  }
+
+  function quitarReintento() {
+    const viejo = document.getElementById("reintento-subida-pdf");
+    if (viejo) viejo.remove();
+  }
+
+  /** Aviso que no se va solo, con «Reintentar subida» y «Descartar». Solo en memoria. */
+  function ofrecerReintento(texto, reintentar) {
+    quitarReintento();
+    document.getElementById("mensaje").hidden = true;
+    const caja = nodo("div", { id: "reintento-subida-pdf", class: "reintento-subida", role: "alert" });
+    caja.append(nodo("p", {}, texto),
+      boton("Reintentar subida", () => { quitarReintento(); reintentar(); }, { class: "principal", id: "btn-reintentar-subida" }),
+      boton("Descartar", quitarReintento, { id: "btn-descartar-subida" }));
+    document.body.appendChild(caja);
+  }
+
+  /** Sin conexión (R2a): el plano queda en la carpeta del editor (sin pisar otro archivo) y se avisa. No hay cola.
+   *  Con el PDF (R2b): el PDF sigue en resultados\, donde lo dejó «Componer PDF». */
+  async function guardarSinConexion(texto, archivo, dialogo, conPdf) {
     let r;
     try {
       r = await cliente.copiaLocal(archivo, texto);
@@ -524,7 +685,8 @@
       return UI().mensaje("No hay conexión con SharePoint, y tampoco se pudo guardar en este equipo: " + err.message, "error");
     }
     if (dialogo) dialogo.close();
-    UI().mensaje(P.textoSinConexion(r.archivo), "aviso");
+    UI().mensaje(P.textoSinConexion(r.archivo) + (conPdf ? "\nEl PDF sigue en la carpeta resultados de este equipo." : ""),
+      "aviso");
   }
 
   document.getElementById("btn-menu-abrir").addEventListener("click", menuAbrir);

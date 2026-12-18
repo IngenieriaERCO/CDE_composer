@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-17)
+# Estado del proyecto (2026-12-18)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -62,7 +62,33 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F5 — R2a: guardar el plano v12 en SharePoint (2026-12-18, probada a mano y aprobada; con commit)
+## F5 — R2b: subir el PDF junto al plano (2026-12-18, probada a mano y aprobada; con commit)
+
+Plan aprobado. Decisiones: A) un solo cuadro de conflicto para el plano y el PDF, y la copia lleva el mismo nombre nuevo
+para los dos; B) al abrir un plano desde SharePoint se lee también la ficha de su PDF hermano; C) «Reintentar subida»
+solo mientras el editor esté abierto, sin cola en disco.
+
+- **Casilla «Subir también el PDF»** en «Guardar ▸ SharePoint», marcada si el último «Componer PDF» (todas las hojas)
+  es de este mismo texto del plano (`EditorPanelComponer.ultimoPdf`). Si no: «Componer y guardar los dos» / «Guardar
+  solo el plano» / «Cancelar». El PDF lleva el nombre del plano (`.pdf`) y va a la misma carpeta.
+- **Revisión antes de subir** (`revisar_destino`, `graph_sharepoint.ficha_en_carpeta`): si el plano o el PDF cambiaron
+  o ya existen, una sola pregunta. Después, primero el plano (R2a) y luego el PDF.
+- **Subida por partes** (`graph_subida.py`): sesión de subida de Graph (If-Match o `conflictBehavior`), partes de
+  10 MiB (múltiplo de 320 KiB) sin el token, reintentos ante la red, 5xx o 429 retomando desde `nextExpectedRanges`,
+  cancelación si falla del todo. La dirección temporal de la sesión no se muestra, registra ni guarda. En el servidor,
+  una tarea en otro hilo (`subir_pdf`, `subidas/<id>`) con el avance; el editor solo manda el id de la composición
+  (`ComposicionEditor.pdf_de`).
+- Si el PDF falla, el plano queda guardado y un aviso fijo ofrece «Reintentar subida». Si cambió entre la revisión y
+  el final (412/409), el mismo cuadro de tres botones. Sin conexión, el plano en la carpeta del editor y el PDF sigue
+  en `resultados\`.
+- Permisos: los de siempre. Nada cambia en Entra.
+- **Pruebas**: `test_subir_pdf_sharepoint.py` (contra el Graph falso, que ahora imita las sesiones de subida) y
+  `test_editor_subir_pdf_js.py`.
+- Pruebas a mano: 1 (componer y subir los dos), 2 (plano cambiado sin recomponer), 4 (PDF cambiado en SharePoint,
+  copia `_v2`) y 6 (sin conexión). No se hicieron a mano la de un PDF grande con avance ni la de la red cortada a
+  mitad de la subida: las cubren las pruebas automáticas y la verificación en Edge.
+
+## F5 — R2a: guardar el plano v12 en SharePoint (2026-12-18, probada a mano y aprobada; commit 917ad57, push hecho)
 
 Plan aprobado (R2 en dos commits: R2a el plano, R2b el PDF; R3 queda absorbida en R2b). Decisiones: A) «Guardar como
 copia» propone el siguiente nombre libre (`_v2`, `_v3`) en una casilla editable y avisa si ya existe; D)

@@ -7,6 +7,11 @@ Subidas (F5, R2a): `PUT …/items/<id>/content` con «If-Match» (412 si la vers
 `PUT …/items/<carpeta>:/<nombre>:/content?@microsoft.graph.conflictBehavior=fail|replace` (409 si ya existe y
 es «fail»). Quedan en `subidas` (método, ruta, If-Match).
 
+Sesiones de subida (R2b): `POST …/createUploadSession` (con If-Match o conflictBehavior) da una dirección propia de
+este servidor («/sesion/<clave>», sin token); ahí van las partes (PUT con Content-Range), la consulta (GET,
+`nextExpectedRanges`) y la cancelación (DELETE). `fallos_sesion` = [503, None, …]: lo que responde cada PUT de
+parte (None = normal; «corte» = cierra la conexión sin responder). `partes` guarda (inicio, fin, total, con_token).
+
 Fallos a pedido: `fallos[item] = [429, 503, ...]` (uno por pedido, con Retry-After: 0), `cortar[item] = n`
 (la descarga se corta tras n bytes), `cambiar(item, contenido)` (otra versión: cambian cTag y eTag), `quitar(item)`
 y `resubir(item, nuevo_id, contenido)` (otro id en la misma ruta).
@@ -53,6 +58,10 @@ class GraphFalso:
         self.cortar: dict[str, int] = {}
         self.subidas: list[tuple[str, str, str | None]] = []
         self._nuevos = 0
+        self.sesiones: dict[str, dict] = {}
+        self.fallos_sesion: list = []
+        self.partes: list[tuple[int, int, int, bool]] = []
+        self.canceladas = 0
         self.raiz = self.agregar_carpeta("raiz", "Proyecto Sintético", None)
         self._servidor = ThreadingHTTPServer(("127.0.0.1", 0), self._manejador())
         self._hilo = threading.Thread(target=self._servidor.serve_forever, daemon=True)
@@ -172,6 +181,14 @@ class GraphFalso:
             if actual is None:
                 return 400, {}, {"error": {"code": "invalidRequest", "message": "Ruta vacía."}}
             return 200, {}, self.json_item(self.items[actual])
+        if len(partes) == 5 and partes[0] == "drives" and partes[2] == "items" and partes[3].endswith(":"):
+            # «items/<carpeta>:/<nombre>»: un archivo por su nombre dentro de una carpeta
+            carpeta, nombre = partes[3].rstrip(":"), parse.unquote(partes[4])
+            hijo = next((h for h in (self.items[carpeta].hijos if carpeta in self.items else [])
+                         if self.items[h].nombre.lower() == nombre.lower()), None)
+            if hijo is None:
+                return 404, {}, {"error": {"code": "itemNotFound", "message": "No existe."}}
+            return 200, {}, self.json_item(self.items[hijo])
         if len(partes) >= 4 and partes[0] == "drives" and partes[2] == "items":
             if partes[1] != DRIVE or partes[3] not in self.items:
                 return 404, {}, {"error": {"code": "itemNotFound", "message": "No existe."}}
@@ -227,6 +244,65 @@ class GraphFalso:
         ident = self.agregar_archivo(f"subido{self._nuevos}", nombre, carpeta, contenido)
         return 201, self.json_item(self.items[ident])
 
+    def crear_sesion(self, ruta: str, cuerpo: dict | None, si_coincide: str | None):
+        """(estado, json) de un createUploadSession (R2b)."""
+        partes = [parse.unquote(p) for p in ruta.split("/") if p]
+        if partes[:1] == ["v1.0"]:
+            partes = partes[1:]
+        conflicto = ((cuerpo or {}).get("item") or {}).get("@microsoft.graph.conflictBehavior", "fail")
+        if len(partes) == 5:  # encima de un archivo por su id
+            it = self.items.get(partes[3])
+            if it is None:
+                return 404, {"error": {"code": "itemNotFound", "message": "No existe."}}
+            if si_coincide and si_coincide not in (self.json_item(it)["eTag"], "*"):
+                return 412, {"error": {"code": "resourceModified", "message": "La versión cambió."}}
+            destino = {"item": it.id}
+        else:
+            carpeta, nombre = partes[3].rstrip(":"), partes[4].rstrip(":")
+            if carpeta not in self.items:
+                return 404, {"error": {"code": "itemNotFound", "message": "No existe la carpeta."}}
+            existe = any(self.items[h].nombre.lower() == nombre.lower() for h in self.items[carpeta].hijos)
+            if existe and conflicto != "replace":
+                return 409, {"error": {"code": "nameAlreadyExists", "message": "Ya existe."}}
+            destino = {"carpeta": carpeta, "nombre": nombre, "conflicto": conflicto}
+        clave = f"ses{len(self.sesiones) + 1}"
+        self.sesiones[clave] = {"destino": destino, "datos": bytearray(), "total": None, "si_coincide": si_coincide}
+        return 200, {"uploadUrl": f"{self.base}/sesion/{clave}", "expirationDateTime": "2026-12-31T00:00:00Z"}
+
+    def parte(self, clave: str, rango: str, datos: bytes, con_token: bool):
+        """(estado, json) de una parte de la sesión."""
+        s = self.sesiones.get(clave)
+        if s is None:
+            return 404, {"error": {"code": "itemNotFound", "message": "La sesión no existe."}}
+        inicio, resto = rango.replace("bytes ", "").split("-")
+        fin, total = (int(x) for x in resto.split("/"))
+        inicio = int(inicio)
+        self.partes.append((inicio, fin, total, con_token))
+        if con_token:
+            return 401, {"error": {"code": "unauthenticated", "message": "La sesión no lleva token."}}
+        if inicio != len(s["datos"]):
+            return 416, {"error": {"code": "invalidRange", "message": "Rango fuera de orden."}}
+        s["datos"].extend(datos)
+        s["total"] = total
+        if len(s["datos"]) < total:
+            return 202, {"nextExpectedRanges": [f"{len(s['datos'])}-"]}
+        d = s["destino"]
+        contenido = bytes(s["datos"])
+        del self.sesiones[clave]
+        if "item" in d:
+            self.cambiar(d["item"], contenido)
+            return 200, self.json_item(self.items[d["item"]])
+        existente = next((h for h in self.items[d["carpeta"]].hijos
+                          if self.items[h].nombre.lower() == d["nombre"].lower()), None)
+        if existente:
+            if d["conflicto"] != "replace":
+                return 409, {"error": {"code": "nameAlreadyExists", "message": "Ya existe."}}
+            self.cambiar(existente, contenido)
+            return 200, self.json_item(self.items[existente])
+        self._nuevos += 1
+        ident = self.agregar_archivo(f"subido{self._nuevos}", d["nombre"], d["carpeta"], contenido)
+        return 201, self.json_item(self.items[ident])
+
     def _manejador(self):
         falso = self
 
@@ -254,6 +330,16 @@ class GraphFalso:
                 if metodo == "POST":
                     largo = int(self.headers.get("Content-Length") or 0)
                     cuerpo = json.loads(self.rfile.read(largo) or b"{}")
+                if metodo == "GET" and sub.path.startswith("/sesion/"):  # desde dónde sigue la sesión
+                    s = falso.sesiones.get(sub.path.rsplit("/", 1)[1])
+                    if s is None:
+                        return self._enviar(404, {}, b"{}")
+                    return self._enviar(200, {}, json.dumps({"nextExpectedRanges": [f"{len(s['datos'])}-"]}).encode())
+                if metodo == "POST" and sub.path.endswith("/createUploadSession"):
+                    if not con_token:
+                        return self._enviar(401, {}, b'{"error": {"message": "Falta el token."}}')
+                    estado, datos = falso.crear_sesion(sub.path, cuerpo, self.headers.get("If-Match"))
+                    return self._enviar(estado, {}, json.dumps(datos).encode("utf-8"))
                 estado, cab, datos = falso.responder(metodo, sub.path, parse.parse_qs(sub.query), cuerpo, con_token)
                 self._enviar(estado, cab, json.dumps(datos).encode("utf-8"))
 
@@ -281,8 +367,26 @@ class GraphFalso:
             def do_POST(self):
                 self._graph("POST")
 
+            def do_DELETE(self):
+                sub = parse.urlsplit(self.path)
+                if sub.path.startswith("/sesion/") and falso.sesiones.pop(sub.path.rsplit("/", 1)[1], None) is not None:
+                    falso.canceladas += 1
+                self._enviar(204, {}, b"")
+
             def do_PUT(self):
                 sub = parse.urlsplit(self.path)
+                if sub.path.startswith("/sesion/"):
+                    contenido = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                    falla = falso.fallos_sesion.pop(0) if falso.fallos_sesion else None
+                    if falla == "corte":
+                        self.close_connection = True
+                        self.connection.shutdown(2)
+                        return
+                    if falla:
+                        return self._enviar(falla, {}, b'{"error": {"message": "Ocupado."}}')
+                    estado, datos = falso.parte(sub.path.rsplit("/", 1)[1], self.headers.get("Content-Range") or "",
+                                                contenido, bool(self.headers.get("Authorization")))
+                    return self._enviar(estado, {}, json.dumps(datos).encode("utf-8"))
                 autorizacion = self.headers.get("Authorization") or ""
                 falso.pedidos.append(("PUT", self.path, autorizacion.startswith("Bearer ")))
                 contenido = self.rfile.read(int(self.headers.get("Content-Length") or 0))

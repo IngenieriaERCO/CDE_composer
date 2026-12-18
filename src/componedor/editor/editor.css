@@ -1031,3 +1031,13 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 }
 /* Con DXF cambiados a la vista, «Sin advertencias.» (la lista del editor) confunde: se oculta. */
 section:has(> #avisos-dxf-cambiados:not([hidden])) #advertencias > li.ninguna { display: none; }
+
+/* F5 R2b: el PDF no se subió; el aviso se queda con «Reintentar subida» hasta que se use o se descarte. */
+.reintento-subida {
+  position: fixed; top: 68px; left: 50%; transform: translateX(-50%); max-width: 720px; z-index: 11;
+  padding: 10px 14px; border-radius: 10px; background: var(--error-texto); color: var(--texto-sobre-oscuro);
+  box-shadow: 0 10px 28px var(--sombra); display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.reintento-subida p { margin: 0; flex: 1 1 100%; white-space: pre-line; }
+.casilla-pdf-sharepoint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.barra-sharepoint .casilla-pdf-sharepoint input { flex: none; min-width: 0; width: auto; padding: 0; margin: 0; }

@@ -290,6 +290,61 @@
   const textoSinConexion = (archivo) => "No hay conexión con SharePoint: el plano NO se guardó allí. Quedó una copia " +
     "en la carpeta del editor: «" + archivo + "». Use «Guardar ▸ SharePoint» cuando vuelva la conexión.";
 
+  // ---------------------------------------------------------------------------------------
+  // El PDF junto al plano (F5, R2b): el del último «Componer PDF» de ESTE mismo plano, con el mismo nombre (.pdf).
+  // ---------------------------------------------------------------------------------------
+
+  /** ¿El último PDF compuesto ({tarea, texto}) es de este mismo texto del plano? */
+  const pdfVigente = (ultimo, texto) => !!(ultimo && esTexto(ultimo.tarea) && typeof texto === "string" &&
+    ultimo.texto === texto);
+
+  /** El PDF que va junto al plano: «plano.json» → «plano.pdf». */
+  const nombrePdf = (nombre) => String(nombre).replace(/\.json$/i, "") + ".pdf";
+
+  /** Lo que se revisa antes de subir los dos: [{nombre, etag}] con la versión que conoce el editor de cada uno (null si
+   *  no conoce ninguna: si ya existe, es un conflicto). */
+  function archivosParaRevisar(nivel, archivo, origen, origenPdf) {
+    const pdf = nombrePdf(archivo);
+    return [{ nombre: archivo, etag: mismoArchivo(origen, nivel, archivo) ? origenLimpio(origen).etag : null },
+      { nombre: pdf, etag: mismoArchivo(origenPdf, nivel, pdf) ? origenLimpio(origenPdf).etag : null }];
+  }
+
+  /** El cuadro cuando el plano o su PDF cambiaron en SharePoint o ya existen (un solo cuadro para los dos). */
+  function preguntaConflictoPar(nombres) {
+    const lista = (nombres || []).map((n) => "«" + n + "»").join(" y ");
+    return {
+      id: "dialogo-conflicto-sharepoint",
+      titulo: "Ya hay otra versión en SharePoint",
+      texto: lista + (nombres && nombres.length > 1 ? " ya están" : " ya está") + " en esa carpeta con otra versión " +
+        "(otra persona u otro equipo los guardó, o no se abrieron desde aquí).",
+      nota: "«Guardar como copia» guarda el plano y el PDF con un nombre nuevo, el mismo para los dos. «Reemplazar de " +
+        "todos modos» pone los suyos encima; SharePoint conserva las versiones anteriores en su historial.",
+      botones: [{ texto: "Guardar como copia", valor: "copia", principal: true, id: "btn-guardar-copia" },
+        { texto: "Reemplazar de todos modos", valor: "reemplazar", id: "btn-reemplazar-igual" },
+        { texto: "Cancelar", valor: "cancelar", id: "btn-cancelar-conflicto" }],
+    };
+  }
+
+  /** La pregunta cuando se pide el PDF y el que hay no es de este plano (o no hay). */
+  function preguntaPdfViejo(hayUno) {
+    return {
+      id: "dialogo-pdf-viejo",
+      titulo: "El PDF no está al día",
+      texto: hayUno ? "El plano cambió después del último «Componer PDF»: ese PDF ya no es de este plano."
+        : "Este plano no tiene un PDF compuesto en este editor.",
+      botones: [{ texto: "Componer y guardar los dos", valor: "componer", principal: true, id: "btn-componer-y-guardar" },
+        { texto: "Guardar solo el plano", valor: "plano", id: "btn-solo-plano" },
+        { texto: "Cancelar", valor: "cancelar", id: "btn-cancelar-pdf-viejo" }],
+    };
+  }
+
+  /** «Subiendo «x.pdf»: 12 MB de 30 MB (40 %)…» */
+  function textoSubida(nombre, bytes, total) {
+    const p = porcentaje(bytes, total);
+    return "Subiendo «" + nombre + "» a SharePoint: " + tamanoTexto(bytes || 0) + " de " + tamanoTexto(total || 0) +
+      (p === null ? "" : " (" + p + " %)") + "…";
+  }
+
   /** El aviso que queda en el registro de la composición (decisión B). */
   const avisoVersionActual = (nombre) => "«" + nombre + "»: se usó la versión actual de SharePoint (el PDF salió " +
     "con el DXF nuevo, no con el que tenía el plano).";
@@ -297,5 +352,6 @@
   return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje, nivelLimpio, caminoDe, pilaDesde,
     referenciasSp, referenciasLocales, AVISO_LOCALES, textoLocal, necesitaCopiaV12, textoCopiaV12, resumenPreparar,
     cambiarReferencia, dxfPendientes, soloVersionActual, avisoVersionActual, avisoEstiloEditor,
-    origenLimpio, pilaOrigen, mismoArchivo, referenciasParaPropuesta, preguntaConflicto, textoSinConexion };
+    origenLimpio, pilaOrigen, mismoArchivo, referenciasParaPropuesta, preguntaConflicto, textoSinConexion,
+    pdfVigente, nombrePdf, archivosParaRevisar, preguntaConflictoPar, preguntaPdfViejo, textoSubida };
 });

@@ -130,6 +130,7 @@
       sharepoint: (accion, cuerpo) => (accion === "estado" ? pedir("GET", "/api/sharepoint/estado")
         : pedir("POST", "/api/sharepoint/" + accion, cuerpo)),
       descargaSharePoint: (id) => pedir("GET", "/api/sharepoint/descargas/" + encodeURIComponent(id)),
+      subidaSharePoint: (id) => pedir("GET", "/api/sharepoint/subidas/" + encodeURIComponent(id)), // R2b: el PDF
       cancelarDescarga: (id) => pedir("POST", "/api/sharepoint/descargas/" + encodeURIComponent(id) + "/cancelar"),
       // Símbolo de Convenciones sacado de la hoja: la biblioteca, capturar (sin guardar) y guardar.
       simbolos: () => pedir("GET", "/api/simbolos"),

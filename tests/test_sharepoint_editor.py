@@ -253,7 +253,8 @@ def test_traer_un_plano_no_lo_guarda_en_disco(monkeypatch):
     assert fin["resultado"] == {"nombre": "plano.json", "texto": "{\"a\": \"ñ\"}",
                                 "origen": {"drive": "drv1", "item": "i1", "nombre": "plano.json",
                                            "etag": '"{i1},1"', "carpeta": "padre", "en_raiz": False,
-                                           "carpeta_texto": "A"}}
+                                           "carpeta_texto": "A"},
+                                "origen_pdf": None}  # R2b: no hay «plano.pdf» al lado
 
 
 def test_traer_ortofoto_trae_sus_archivos_de_georreferencia(monkeypatch, tmp_path):

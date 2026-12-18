@@ -512,6 +512,13 @@ class AplicacionEditor:
 
         return self.sharepoint.traer(drive, item, tipo, al_terminar, camino)
 
+    def subir_pdf_a_sharepoint(self, tarea, drive, carpeta, nombre, item=None, etag=None, reemplazar=False) -> dict:
+        """El PDF de una composición de este editor («Componer PDF», por su id) a SharePoint, junto al plano (F5, R2b).
+        {"subida": id}. El navegador nunca manda la ruta del PDF."""
+        if self.componer is None:
+            raise ErrorAplicacion(409, "«Componer PDF» no está disponible: no hay PDF para subir.")
+        return self.sharepoint.subir_pdf(self.componer.pdf_de(tarea), drive, carpeta, nombre, item, etag, reemplazar)
+
     def revisar_dxf(self, texto) -> dict:
         """«DXF cambiado» (F2, etapa 2): el plano del editor (texto) → {"dxf": [{dxf, estado («cambiado» o
         «no_verificado»), motivo, detalles: [{hoja, nombre_hoja, id}]}]}. Solo lee: no descarga lo que

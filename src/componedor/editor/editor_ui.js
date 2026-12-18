@@ -61,6 +61,8 @@
     // De dónde vino el plano en SharePoint ({drive, item, etag, carpeta, en_raiz, carpeta_texto, nombre}; F5, R2a) o
     // null: para guardarlo ENCIMA con If-Match. Solo en memoria: no va al plano.json.
     origenSp: null,
+    // Su PDF hermano en SharePoint (la misma forma; R2b) o null: para subirlo encima con If-Match. Solo en memoria.
+    origenPdf: null,
     // Ortofoto del plano (versión 4): {archivo, bytes, crs, crs_dibujo, opacidad} o null. Se
     // conserva aunque el editor esté sin servidor (se guarda igual).
     ortofoto: null,
@@ -3399,6 +3401,7 @@
     if (listo) {
       estado.planoAbierto = { texto, version: l.version, copiado: false };
       estado.origenSp = null; // «Abrir ▸ SharePoint» lo pone después (ponerOrigenSp)
+      estado.origenPdf = null;
     }
     return listo;
   }
@@ -3945,6 +3948,8 @@
     // lo subido.
     origenSp: () => estado.origenSp,
     ponerOrigenSp: (o) => { estado.origenSp = window.EditorSharePoint ? window.EditorSharePoint.origenLimpio(o) : null; },
+    origenPdf: () => estado.origenPdf,
+    ponerOrigenPdf: (o) => { estado.origenPdf = window.EditorSharePoint ? window.EditorSharePoint.origenLimpio(o) : null; },
     nombreParaGuardar: () => P8.nombreParaGuardar(estado.archivo, estado.viejo),
     guardadoFuera: (nombre, texto) => {
       estado.archivo = nombre;

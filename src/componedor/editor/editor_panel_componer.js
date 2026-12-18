@@ -23,7 +23,8 @@
  * Los avisos de la composición van al panel Advertencias, debajo de los del editor, en su propia
  * lista («Al componer el PDF», #avisos-componer): el editor repinta la suya a cada cambio y no la toca.
  *
- * window.EditorPanelComponer = { componer, estado } (estado: la última foto, para las pruebas).
+ * window.EditorPanelComponer = { componer, estado, ultimoPdf } (estado: la última foto, para las pruebas;
+ * ultimoPdf: {tarea, texto} de la última composición terminada, para subir su PDF junto al plano, F5 R2b).
  */
 (function () {
   "use strict";
@@ -46,7 +47,7 @@
     boton.disabled = true;
     boton.title = "Para componer el PDF desde aquí, abra el editor con «Abrir editor.bat» (o arrastre el " +
       "plano guardado sobre Componer.bat).";
-    window.EditorPanelComponer = { componer: () => {}, estado: () => null };
+    window.EditorPanelComponer = { componer: () => {}, estado: () => null, ultimoPdf: () => null };
     return;
   }
   const cliente = S.crearCliente(conexion, window.fetch.bind(window));
@@ -463,13 +464,15 @@
       }
     }
     let r;
+    const texto = UI().textoPlano();
     try {
-      r = await cliente.componer(C.cuerpo(UI().textoPlano(), nombre, null, PP ? PP.avisos() : []));
+      r = await cliente.componer(C.cuerpo(texto, nombre, null, PP ? PP.avisos() : []));
     } catch (err) {
       mostrar("No se empezó a componer", [nodo("div", { class: "dato error" }, err.message),
         botones([["Cerrar", cerrar, { id: "btn-cerrar-componer" }]])], "fallida");
       return;
     }
+    x.enviado = { tarea: r.tarea.id, texto }; // R2b: de qué texto es el PDF de esta composición
     await seguir(r.tarea);
   }
 
@@ -480,5 +483,9 @@
     else cerrar();
   });
 
-  window.EditorPanelComponer = { componer, estado: () => x.foto };
+  /** {tarea, texto} de la última composición que terminó con su PDF (también después de «otro nombre»), o null. */
+  const ultimoPdf = () => (x.enviado && x.foto && x.foto.id === x.enviado.tarea && x.foto.estado === "terminada"
+    ? { tarea: x.enviado.tarea, texto: x.enviado.texto } : null);
+
+  window.EditorPanelComponer = { componer, estado: () => x.foto, ultimoPdf };
 })();

@@ -189,6 +189,22 @@ def subir_sobre(token: str, drive: str, item: str, datos: bytes, etag: str | Non
     return {**ficha_guardado(nuevo, drive), "url": nuevo.get("webUrl", "")}
 
 
+def ficha_en_carpeta(token: str, drive: str, carpeta: str | None, nombre: str) -> dict | None:
+    """La ficha corta (`ficha_guardado`) del archivo `nombre` en esa carpeta (None o "root": la raíz), o None si no
+    está. Solo lee (R2b: el PDF hermano del plano y la revisión antes de subir)."""
+    validar_id(drive, "biblioteca")
+    if not nombre or "/" in nombre or "\\" in nombre:
+        raise g.ErrorGraph("El nombre no puede llevar carpetas.", 400)
+    base = "root:" if carpeta in (None, "root") else f"items/{validar_id(carpeta, 'carpeta')}:"
+    try:
+        datos = g._get(token, f"{g.GRAPH}/drives/{drive}/{base}/{parse.quote(nombre, safe='')}")
+    except g.ErrorGraph as e:
+        if e.codigo == 404:
+            return None
+        raise
+    return None if "folder" in datos else ficha_guardado(datos, drive)
+
+
 def carpeta_por_ruta(token: str, drive: str, ruta: str) -> dict | None:
     """La carpeta que está en `ruta` (desde la raíz de la biblioteca): {id, nombre, padre, padre_texto,
     padre_en_raiz}, o None si no existe o no es una carpeta. Solo lee."""

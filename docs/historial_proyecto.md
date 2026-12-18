@@ -4288,3 +4288,21 @@ proponer carpeta y sin copia local. Ahora:
   conflictos, copia, sin conexión), `editor_dialogo.js` (casilla y error), `editor_ui.js` (`origenSp`),
   `editor_servidor.js` (`copiaLocal`).
 - `tests/graph_falso.py`: PUT de contenido con If-Match y `conflictBehavior`.
+
+## F5 — R2b: subir el PDF junto al plano (2026-12-18)
+
+R3 (subir el PDF a entregables) quedó dentro de R2b: el PDF va con el plano, en la misma carpeta y con su nombre.
+
+- `graph_subida.py` (nuevo): `crear_sesion` (If-Match o `conflictBehavior`), `subir_en_partes` (partes de 10 MiB sin el
+  token, reintentos retomando desde `nextExpectedRanges`, `SubidaFallida` con el código), `cancelar`. Ningún mensaje
+  repite la dirección temporal de la sesión.
+- `graph_sharepoint.ficha_en_carpeta`; `destino_plano.nombre_pdf` y `siguiente_libre(..., con_pdf)`.
+- `componer_editor.pdf_de`: el PDF de una composición de todas las hojas, por su id.
+- `sharepoint_editor`: `revisar_destino`, `subir_pdf` y `subida` (tarea en otro hilo), `_pdf_hermano` (`origen_pdf`
+  al traer un plano), `nombre_libre(..., con_pdf)`.
+- Servidor: `/api/sharepoint/revisar_destino`, `/api/sharepoint/subir_pdf`, `/api/sharepoint/subidas/<id>`.
+- Editor: `editor_sharepoint.js` (`pdfVigente`, `nombrePdf`, `archivosParaRevisar`, `preguntaConflictoPar`,
+  `preguntaPdfViejo`, `textoSubida`), `editor_panel_abrir.js` (casilla, flujo del PDF, «Reintentar subida»),
+  `editor_panel_componer.js` (`ultimoPdf`), `editor_ui.js` (`origenPdf`), `editor_servidor.js` (`subidaSharePoint`),
+  `editor.css` (el aviso con «Reintentar subida»).
+- `tests/graph_falso.py`: sesiones de subida (crear, partes con Content-Range, consulta, cancelación, fallos y cortes).

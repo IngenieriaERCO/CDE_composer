@@ -21,6 +21,11 @@ pregunta «Guardar como copia» / «Reemplazar de todos modos» / «Cancelar»),
 `propuesta`: dónde abre el explorador al guardar (la carpeta de entregables del proyecto, deducida de los «sp:»
 del plano, si existe; si no, la última carpeta donde se guardó). `nombre_libre`: el `_v2`, `_v3`… de la copia.
 Sin conexión (503): el editor deja una copia en su carpeta (copia_local_plano.py); no hay cola.
+
+El PDF junto al plano (R2b): `revisar_destino` lee antes las fichas del plano y del PDF de destino (si alguno cambió
+o ya existe sin que el editor lo sepa: un solo cuadro para los dos); `subir_pdf` lo sube en segundo plano con una
+sesión de subida (graph_subida.py), con su avance en `subida`. Al abrir un plano se lee también la ficha de su PDF
+hermano (`origen_pdf`), para subirlo encima con If-Match. La dirección temporal de la sesión nunca sale de aquí.
 """
 
 import filecmp
@@ -36,6 +41,7 @@ from componedor import destino_plano
 from componedor import graph_cliente as g
 from componedor import graph_lectura as gl
 from componedor import graph_sharepoint as sp
+from componedor import graph_subida as gs
 from componedor import preparar_sharepoint as ps
 from componedor.cache_sharepoint import CacheSharePoint, ErrorCache
 from componedor.carpetas_sharepoint import CarpetasRecientes
@@ -129,6 +135,7 @@ class SharePointEditor:
         self._token_fn = token_fn
         self._token: tuple[str, float] | None = None
         self._descargas: dict[str, dict] = {}
+        self._subidas: dict[str, dict] = {}
         self.fichas = ps.FichasRecientes()  # las de Graph de los últimos minutos (preparar y «DXF cambió»)
         self._numeros = itertools.count(1)
         self._candado = threading.Lock()
@@ -343,8 +350,11 @@ class SharePointEditor:
                 tarea["estado"] = "cancelada"
                 return
             texto = parcial.read_text(encoding="utf-8-sig")
-        # `origen` (R2a): para volver a guardarlo encima con If-Match (id, eTag y su carpeta).
-        tarea["resultado"] = {"nombre": tarea["nombre"], "texto": texto, "origen": ficha.get("guardado")}
+        # `origen` (R2a): para volver a guardarlo encima con If-Match (id, eTag y su carpeta); `origen_pdf` (R2b): la
+        # ficha de su PDF hermano (mismo nombre, .pdf), o None.
+        origen = ficha.get("guardado")
+        tarea["resultado"] = {"nombre": tarea["nombre"], "texto": texto, "origen": origen,
+                              "origen_pdf": self._pdf_hermano(origen)}
         self._recordar_sitio("plano", camino)
         tarea["estado"] = "terminada"
 
@@ -476,9 +486,90 @@ class SharePointEditor:
                         return {"camino": camino, "motivo": "entregables"}
         return {"camino": self.recientes.inicio("guardar"), "motivo": "reciente"}
 
-    def nombre_libre(self, drive, carpeta, nombre) -> dict:
-        """«Guardar como copia»: {nombre}, el primer `<nombre>_vN.json` que no está en esa carpeta."""
+    def nombre_libre(self, drive, carpeta, nombre, con_pdf=False) -> dict:
+        """«Guardar como copia»: {nombre}, el primer `<nombre>_vN.json` que no está en esa carpeta (con `con_pdf`,
+        tampoco su .pdf: los dos van con el mismo nombre nuevo)."""
         nombre = nombre_seguro(nombre, EXTENSIONES["plano"])
         item = None if carpeta in (None, "root") else carpeta
         entradas = self._con_token(lambda t: sp.hijos(t, drive, item))
-        return {"nombre": destino_plano.siguiente_libre(nombre, [e.nombre for e in entradas])}
+        return {"nombre": destino_plano.siguiente_libre(nombre, [e.nombre for e in entradas], con_pdf is True)}
+
+    # --- el PDF junto al plano (R2b) ---------------------------------------------------------------
+
+    def _pdf_hermano(self, origen: dict | None) -> dict | None:
+        """La ficha del PDF con el nombre del plano en su carpeta, o None (no está, o no se pudo leer)."""
+        if not origen or not origen.get("drive") or not origen.get("nombre"):
+            return None
+        try:
+            return self._con_token(lambda t: sp.ficha_en_carpeta(
+                t, origen["drive"], origen.get("carpeta") or "root", destino_plano.nombre_pdf(origen["nombre"])))
+        except (ErrorSharePoint, g.ErrorGraph):
+            return None
+
+    def revisar_destino(self, drive, carpeta, archivos) -> dict:
+        """Antes de subir el plano y su PDF: {conflictos: [nombres]}, los que ya están en la carpeta con otra versión
+        que la que conoce el editor (`etag`; None = no conoce ninguna). Solo lee."""
+        if not isinstance(archivos, list) or not 0 < len(archivos) <= 2:
+            raise ErrorSharePoint(400, "Se esperaban el plano y, si va, su PDF.")
+        conflictos = []
+        for a in archivos:
+            if not isinstance(a, dict):
+                raise ErrorSharePoint(400, "Se esperaban el plano y, si va, su PDF.")
+            nombre = nombre_seguro(a.get("nombre"), (".json", ".pdf"))
+            conocido = a.get("etag") if isinstance(a.get("etag"), str) else None
+            hoy = self._con_token(lambda t, n=nombre: sp.ficha_en_carpeta(t, drive, carpeta or "root", n))
+            if hoy is not None and hoy.get("etag") != conocido:
+                conflictos.append(nombre)
+        return {"conflictos": conflictos}
+
+    def subir_pdf(self, ruta: Path, drive, carpeta, nombre, item=None, etag=None, reemplazar=False) -> dict:
+        """Empieza a subir el PDF en segundo plano: {"subida": id}. Encima de `item` con su `etag` (If-Match), o en la
+        carpeta sin pisar (salvo `reemplazar`). El avance y el final, en `subida(id)`."""
+        nombre = nombre_seguro(nombre, (".pdf",))
+        try:
+            sp.validar_id(drive, "biblioteca")
+            if item is not None:
+                sp.validar_id(item, "archivo")
+            elif carpeta not in (None, "root"):
+                sp.validar_id(carpeta, "carpeta")
+        except g.ErrorGraph as e:
+            raise ErrorSharePoint(400, str(e)) from None
+        if item is not None and reemplazar is not True and not (isinstance(etag, str) and _ETAG.match(etag)):
+            raise ErrorSharePoint(400, "Falta la versión del PDF (eTag) para subirlo encima.")
+        ruta = Path(ruta)
+        with self._candado:
+            ident = f"s-{next(self._numeros)}"
+            tarea = {"estado": "en_curso", "nombre": nombre, "bytes": 0, "total": ruta.stat().st_size,
+                     "resultado": None, "error": None, "codigo": None}
+            self._subidas[ident] = tarea
+        version = None if reemplazar is True else etag
+        threading.Thread(target=self._subir_pdf, daemon=True,
+                         args=(tarea, ruta, drive, carpeta, nombre, item, version, reemplazar is True)).start()
+        return {"subida": ident}
+
+    def _subir_pdf(self, tarea, ruta, drive, carpeta, nombre, item, etag, reemplazar) -> None:
+        try:
+            token = self._pedir_token(False)
+            direccion = gs.crear_sesion(token, drive, carpeta, nombre, item, etag, reemplazar)
+            ficha = gs.subir_en_partes(direccion, ruta, drive, lambda b, total: tarea.update(bytes=b))
+            del direccion  # temporal: no se guarda en ningún lado
+            tarea["resultado"] = {"nombre": ficha.get("nombre") or nombre, "origen": ficha}
+            tarea["estado"] = "terminada"
+        except Exception as e:  # noqa: BLE001 - se informa al editor, no tumba el servidor
+            codigo = getattr(e, "codigo", None) if isinstance(e, g.ErrorGraph) else getattr(e, "estado_http", None)
+            sin_red = isinstance(e, g.SinConexion) or (isinstance(e, ErrorSharePoint) and e.estado_http == 503)
+            if sin_red:
+                codigo = 503
+            tarea["codigo"] = codigo
+            tarea["error"] = ("Se cortó la conexión con SharePoint: el PDF no se subió." if sin_red else {
+                412: f"El PDF «{nombre}» cambió en SharePoint: no se reemplazó.",
+                409: f"Ya existe «{nombre}» en esa carpeta.",
+            }.get(codigo)) or (getattr(e, "mensaje", None) or str(e))
+            tarea["estado"] = "fallida"
+
+    def subida(self, ident) -> dict:
+        """{estado, nombre, bytes, total, resultado, error, codigo} de una subida del PDF."""
+        tarea = self._subidas.get(ident) if isinstance(ident, str) else None
+        if tarea is None:
+            raise ErrorSharePoint(404, "No existe esa subida.")
+        return dict(tarea)
