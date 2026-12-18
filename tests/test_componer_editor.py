@@ -356,6 +356,29 @@ def test_pdf_bloqueado_se_guarda_con_otro_nombre_sin_volver_a_componer(obra, len
     assert e.value.estado_http == 409
 
 
+
+def test_un_acceso_denegado_momentaneo_ya_no_da_pdf_bloqueado(obra, lento, monkeypatch):
+    """WinError 32 en los primeros renombres (el antivirus revisando el PDF recién escrito): se
+    reintenta (renombrar.reemplazar) y el PDF queda en resultados sin pedir otro nombre."""
+    soltar, _ = lento
+    soltar.set()
+    real = ce.os.replace
+    fallas = []
+
+    def momentaneo(origen, destino):
+        if len(fallas) < 2:
+            fallas.append(Path(destino).name)
+            e = PermissionError(13, "El proceso no puede obtener acceso al archivo")
+            e.winerror = 32
+            raise e
+        return real(origen, destino)
+
+    monkeypatch.setattr(ce.os, "replace", momentaneo)
+    c = composicion(obra)
+    foto = esperar(c, c.componer(texto(), "Obra")["tarea"]["id"])
+    assert foto["estado"] == "terminada" and foto["resultado"]["archivo"] == "Obra.pdf"
+    assert len(fallas) == 2 and (obra / "resultados" / "Obra.pdf").is_file() and sin_restos(obra)
+
 # --- servidor -----------------------------------------------------------------------------------
 
 def test_rutas_y_limite_de_5_mb():

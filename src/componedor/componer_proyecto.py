@@ -13,7 +13,6 @@ archivo (plano versión 8, plano_proyecto.py). Las dos formas usan el mismo moto
    `salida`. Los PDF de cada hoja se borran.
 """
 
-import os
 import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -26,6 +25,7 @@ from componedor.hojas_proyecto import SUFIJO, IndiceInvalido, leer_indice
 from componedor.plano import PlanoInvalido, leer_plano
 from componedor.plano_proyecto import ProyectoInvalido, leer_proyecto
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
+from componedor.renombrar import reemplazar
 
 
 class ProyectoNoComponible(ValueError):
@@ -162,7 +162,7 @@ def _componer_hojas(origen: Path, nombre: str, entradas: list, salida: Path,
             if fallas:
                 raise ProyectoNoComponible("La verificación del PDF del proyecto falló; no se "
                                            "generó:\n" + "\n".join(f"- {f}" for f in fallas))
-            os.replace(temporal_salida, salida)
+            reemplazar(temporal_salida, salida)  # con reintentos ante un «Acceso denegado» momentáneo
         finally:
             if temporal_salida.exists():
                 temporal_salida.unlink()

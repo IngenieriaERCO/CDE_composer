@@ -49,7 +49,6 @@ coincide (y deja la copia `<plano>_localizacion.<ext>`), si no la copia (con avi
 recuadro sin deformar, ~300 ppp, debajo de los textos del rótulo y verificada en el PDF.
 """
 
-import os
 from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -140,6 +139,7 @@ from componedor.recorte_detalle import (
     visible_en_papel,
     zona_en_pagina,
 )
+from componedor.renombrar import reemplazar
 from componedor.rosa import NOMBRE as ROSA
 from componedor.rosa import (
     InformeRosa,
@@ -938,7 +938,7 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
             raise PlanoNoComponible(
                 "La verificación del PDF compuesto falló; no se generó el plano:\n"
                 + "\n".join(f"- {p}" for p in problemas))
-        os.replace(temporal, salida)
+        reemplazar(temporal, salida)  # con reintentos ante un «Acceso denegado» momentáneo
     finally:
         if temporal.exists():
             temporal.unlink()  # cualquier falla: no queda un PDF a medias

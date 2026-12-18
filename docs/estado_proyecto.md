@@ -62,7 +62,22 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F5 — Origen del detalle exportado: volver a exportar en otro equipo (2026-12-17, probada a mano y aprobada; con commit)
+## Reintento del renombre del PDF final (2026-12-18, probada a mano y aprobada; con commit)
+
+Un PDF recién escrito lo revisa el antivirus (o Netskope) y Windows puede negar su renombre un instante
+(WinError 5 «Acceso denegado» o 32 «lo usa otro proceso»). Antes fallaba al primer intento (en
+`Componer.bat` se perdía la composición; en el editor salía PDF_BLOQUEADO).
+
+- `renombrar.py` (`reemplazar(origen, destino)`): `os.replace` con 5 reintentos solo ante WinError 5/32
+  (esperas 0,1 – 0,25 – 0,5 – 1 – 2 s, unos 4 s); si sigue, el mismo error de Windows (los mensajes no
+  cambian). Otros errores (otro disco, sin espacio, sin permiso fijo) no se reintentan.
+- Se usa en los 4 renombres finales: el PDF de la hoja (`componer.py`, solo esa línea, con visto bueno
+  del usuario), el del proyecto (`componer_proyecto.py`) y los dos de `temporal_local.publicar`.
+- Un PDF abierto en Acrobat da el mismo PDF_BLOQUEADO, unos 4 s después.
+- **Pruebas**: `test_renombrar.py` (12) y una en `test_componer_editor.py` (falla momentánea → PDF en
+  resultados sin pedir otro nombre).
+
+## F5 — Origen del detalle exportado: volver a exportar en otro equipo (2026-12-17, probada a mano y aprobada; commit 9d5a348, push hecho)
 
 Un proyecto v12 abierto en otro equipo, sin los paquetes de `data\input` del que lo exportó. Solo lectura contra
 SharePoint. Decisión: el campo nuevo va en la versión 12 (opcional).

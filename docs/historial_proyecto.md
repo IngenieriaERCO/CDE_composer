@@ -4260,3 +4260,10 @@ faltaba el estilo de impresión, y el editor no abría el plano si un manifiesto
   `editor_panel_preparar.js` (avisos del estilo, segunda apertura de los DXF tras bajarlos); `editor_ui.js`
   (`zonasSinPaquete`, `ausentes` por hoja, advertencia).
 
+## Reintento del renombre del PDF final (2026-12-18)
+
+Hallazgo: ningún renombre final del PDF reintentaba (`componer.py`, `componer_proyecto.py` y los dos de
+`temporal_local.publicar`); la prueba intermitente `test_firma_realista_centrada_en_su_fila_y_montaje_con_advertencia`
+falló con WinError 5 justo en el de `componer.py`. Nuevo `renombrar.reemplazar`: 5 reintentos solo ante
+WinError 5/32 (0,1 – 0,25 – 0,5 – 1 – 2 s), el mismo error si sigue. Pruebas con `os.replace` falso en
+`test_renombrar.py`.

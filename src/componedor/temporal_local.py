@@ -5,7 +5,7 @@ a medio hacer. Por eso cada composición del editor trabaja en
 `%LOCALAPPDATA%/Componedor/temporal/componer-<id>-<aleatorio>/` y solo el PDF terminado pasa a
 resultados, con `publicar`:
 
-- En el mismo disco, `os.replace`: Windows renombra el archivo entero de una vez (el nombre final
+- En el mismo disco, `os.replace` (con `renombrar.reemplazar`: reintenta un «Acceso denegado» momentáneo): Windows renombra el archivo entero de una vez (el nombre final
   aparece con el PDF completo, o no aparece).
 - En otro disco (o una unidad de red), `os.replace` no puede: se copia a un nombre parcial en la
   misma carpeta de resultados (`.<nombre>.pdf.parcial`), se fuerza al disco (`fsync`), se comprueba
@@ -20,6 +20,8 @@ import os
 import shutil
 import time
 from pathlib import Path
+
+from componedor.renombrar import reemplazar
 
 PREFIJO = "componer-"
 VIEJO_S = 24 * 3600  # un resto más viejo que esto ya no es de ninguna composición en curso
@@ -42,7 +44,7 @@ def publicar(origen: Path, final: Path) -> None:
     """Mueve el PDF terminado `origen` a `final`, sin que `final` exista nunca a medias.
     Un error (p. ej. el PDF abierto en Acrobat) sale como OSError y `origen` se queda donde está."""
     try:
-        os.replace(origen, final)
+        reemplazar(origen, final)
         return
     except OSError as e:
         if not _otro_disco(e):
@@ -56,7 +58,7 @@ def publicar(origen: Path, final: Path) -> None:
         tam, esperado = parcial.stat().st_size, origen.stat().st_size
         if tam != esperado:
             raise OSError(errno.EIO, f"la copia quedó incompleta ({tam} de {esperado} bytes)")
-        os.replace(parcial, final)
+        reemplazar(parcial, final)
     except BaseException:
         parcial.unlink(missing_ok=True)
         raise
