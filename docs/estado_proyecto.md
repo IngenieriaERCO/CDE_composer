@@ -62,7 +62,28 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## Reintento del renombre del PDF final (2026-12-18, probada a mano y aprobada; con commit)
+## F5 — R2a: guardar el plano v12 en SharePoint (2026-12-18, probada a mano y aprobada; con commit)
+
+Plan aprobado (R2 en dos commits: R2a el plano, R2b el PDF; R3 queda absorbida en R2b). Decisiones: A) «Guardar como
+copia» propone el siguiente nombre libre (`_v2`, `_v3`) en una casilla editable y avisa si ya existe; D)
+`01_Project_Data` y `02_Entregables` por defecto, cambiables en `componedor.json`.
+
+- **Encima con If-Match** (`graph_sharepoint.subir_sobre`): el editor recuerda en memoria de dónde vino el plano
+  (biblioteca, id, eTag y carpeta; no va al plano.json). Si cambió en SharePoint (412) o ya existe un archivo con ese
+  nombre (409): «Guardar como copia» / «Reemplazar de todos modos» / «Cancelar». Después de guardar, el eTag nuevo.
+- **Carpeta propuesta** (`destino_plano.py`, `SharePointEditor.propuesta`): la del plano abierto → `02_Entregables`,
+  hermana de `01_Project_Data`, deducida de los `sp:` del plano (todos del mismo proyecto; solo se lee, no se crea)
+  → la última donde se guardó (`carpetas.json`, clave «guardar»; abrir un plano sigue dejando solo el sitio) → el
+  último sitio. Sin nombres de carpeta fijos en el código.
+- **Sin conexión** (`graph_cliente.SinConexion`, 503; también los errores de red de msal): el plano queda en la
+  carpeta del editor (`copia_local_plano.py`, sin pisar) y se avisa. Sin cola.
+- Avisos de referencias locales y copia del original (`.antes_v12.bak`): los mismos que al guardar en el equipo.
+- `editor_dialogo.js` admite una casilla editable (el nombre de la copia) y una línea de error.
+- Permisos: los de siempre (`Sites.ReadWrite.All`, `User.Read`, delegados). Nada cambia en Entra.
+- **Pruebas**: `test_guardar_sharepoint.py` (incluye una de punta a punta contra el Graph falso, que ahora acepta
+  PUT con If-Match y `conflictBehavior`) y `test_editor_guardar_sp_js.py`.
+
+## Reintento del renombre del PDF final (2026-12-18, probada a mano y aprobada; commit 937ac5d, push hecho)
 
 Un PDF recién escrito lo revisa el antivirus (o Netskope) y Windows puede negar su renombre un instante
 (WinError 5 «Acceso denegado» o 32 «lo usa otro proceso»). Antes fallaba al primer intento (en

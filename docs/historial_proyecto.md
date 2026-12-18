@@ -4267,3 +4267,24 @@ Hallazgo: ningún renombre final del PDF reintentaba (`componer.py`, `componer_p
 falló con WinError 5 justo en el de `componer.py`. Nuevo `renombrar.reemplazar`: 5 reintentos solo ante
 WinError 5/32 (0,1 – 0,25 – 0,5 – 1 – 2 s), el mismo error si sigue. Pruebas con `os.replace` falso en
 `test_renombrar.py`.
+
+## F5 — R2a: guardar el plano v12 en SharePoint (2026-12-18)
+
+Antes, «Guardar ▸ SharePoint» subía con `conflictBehavior=fail` y un `confirm()` para reemplazar: sin eTag, sin
+proponer carpeta y sin copia local. Ahora:
+
+- `graph_cliente`: `SinConexion` (URLError, tiempo de espera, conexión) y cabeceras extra en `_pedir`.
+- `graph_sharepoint`: `ficha_guardado`, `subir` devuelve la ficha, `subir_sobre` (If-Match), `carpeta_por_ruta`;
+  `ficha_descarga` trae `guardado`.
+- `destino_plano.py` (nuevo): `prefijo_proyecto`, `ruta_entregables`, `siguiente_libre`.
+- `copia_local_plano.py` (nuevo): el plano en la carpeta del editor sin conexión.
+- `graph_configuracion`: `carpeta_datos` y `carpeta_entregables`.
+- `carpetas_sharepoint`: tipo «guardar».
+- `sharepoint_editor`: `guardar` (item/etag/camino), `propuesta`, `nombre_libre`, 412 y 503 en `_error`,
+  `sin_conexion` en `estado`, `origen` al traer un plano.
+- Servidor: `/api/sharepoint/propuesta`, `/api/sharepoint/nombre_libre`, `/api/plano/copia_local`.
+- Editor: `editor_sharepoint.js` (`origenLimpio`, `pilaOrigen`, `mismoArchivo`, `referenciasParaPropuesta`,
+  `preguntaConflicto`, `textoSinConexion`), `editor_panel_abrir.js` (inicio del guardado, «Guardar aquí»,
+  conflictos, copia, sin conexión), `editor_dialogo.js` (casilla y error), `editor_ui.js` (`origenSp`),
+  `editor_servidor.js` (`copiaLocal`).
+- `tests/graph_falso.py`: PUT de contenido con If-Match y `conflictBehavior`.

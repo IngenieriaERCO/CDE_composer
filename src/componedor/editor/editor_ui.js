@@ -58,6 +58,9 @@
     // El plano tal como se abrió ({texto, version, copiado}; F5): si se guarda en la versión 12 un plano de una
     // versión anterior, el servidor deja antes una copia del original (copias_plano.py).
     planoAbierto: null,
+    // De dónde vino el plano en SharePoint ({drive, item, etag, carpeta, en_raiz, carpeta_texto, nombre}; F5, R2a) o
+    // null: para guardarlo ENCIMA con If-Match. Solo en memoria: no va al plano.json.
+    origenSp: null,
     // Ortofoto del plano (versión 4): {archivo, bytes, crs, crs_dibujo, opacidad} o null. Se
     // conserva aunque el editor esté sin servidor (se guarda igual).
     ortofoto: null,
@@ -3393,7 +3396,10 @@
     }
     const listo = abrirHojas(l.hojas, archivo, !P8.VERSIONES.includes(l.version), l.ortofoto || null,
       l.sharepoint || null);
-    if (listo) estado.planoAbierto = { texto, version: l.version, copiado: false };
+    if (listo) {
+      estado.planoAbierto = { texto, version: l.version, copiado: false };
+      estado.origenSp = null; // «Abrir ▸ SharePoint» lo pone después (ponerOrigenSp)
+    }
     return listo;
   }
 
@@ -3935,7 +3941,10 @@
     },
     archivo: () => estado.archivo, hayCambios: () => !!estado.cambios,
     hojasParaExportar,
-    // Guardar en SharePoint (editor_panel_abrir.js): el nombre propuesto y marcar lo subido.
+    // Guardar en SharePoint (editor_panel_abrir.js): de dónde vino el plano (R2a), el nombre propuesto y marcar
+    // lo subido.
+    origenSp: () => estado.origenSp,
+    ponerOrigenSp: (o) => { estado.origenSp = window.EditorSharePoint ? window.EditorSharePoint.origenLimpio(o) : null; },
     nombreParaGuardar: () => P8.nombreParaGuardar(estado.archivo, estado.viejo),
     guardadoFuera: (nombre, texto) => {
       estado.archivo = nombre;

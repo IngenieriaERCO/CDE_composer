@@ -1,6 +1,10 @@
 """Microsoft Graph para el explorador de SharePoint del editor: sitios, bibliotecas, carpetas,
 búsqueda, enlaces pegados, descarga y subida.
 
+Subir el plano (F5, R2a): `subir` a una carpeta (sin pisar: 409 si ya existe; o reemplazando) y `subir_sobre`
+un archivo por su id con «If-Match: <eTag>» (412 si alguien lo cambió después de abrirlo). Las dos devuelven
+la ficha corta del archivo subido (`ficha_guardado`): id, nombre, eTag y su carpeta.
+
 Todo se hace con el token delegado de la persona: solo ve y escribe lo que su cuenta puede.
 """
 
@@ -115,8 +119,21 @@ def resolver_enlace(token: str, url: str) -> Entrada:
     return _entrada(g._get(token, f"{g.GRAPH}/drives/{drive}/root?$select={_CAMPOS}"), drive)
 
 
+def ficha_guardado(item: dict, drive: str) -> dict:
+    """{drive, item, nombre, etag, carpeta, en_raiz, carpeta_texto}: de dónde vino (o adónde se subió) un plano,
+    para volver a guardarlo encima con If-Match. `en_raiz`: está en la raíz de la biblioteca."""
+    padre = item.get("parentReference") or {}
+    ruta = padre.get("path") or ""
+    en_raiz = ruta.endswith(("root:", "root:/"))
+    texto = parse.unquote(ruta.split("root:", 1)[1]).strip("/").rsplit("/", 1)[-1] if "root:" in ruta else ""
+    return {"drive": padre.get("driveId") or drive, "item": item.get("id", ""), "nombre": item.get("name", ""),
+            "etag": item.get("eTag") or None, "carpeta": padre.get("id") or None, "en_raiz": en_raiz,
+            "carpeta_texto": texto or padre.get("name") or ""}
+
+
 def ficha_descarga(token: str, drive: str, item: str) -> dict:
-    """{nombre, tamano, url, padre}: `url` es temporal y se baja sin el token."""
+    """{nombre, tamano, url, padre, guardado}: `url` es temporal y se baja sin el token; `guardado`, la ficha
+    corta para volver a guardar el plano encima (`ficha_guardado`)."""
     validar_id(drive, "biblioteca")
     validar_id(item, "archivo")
     datos = g._get(token, f"{g.GRAPH}/drives/{drive}/items/{item}")
@@ -124,7 +141,7 @@ def ficha_descarga(token: str, drive: str, item: str) -> dict:
     if not url:
         raise g.ErrorGraph("Eso no es un archivo que se pueda descargar.", 400)
     return {"nombre": datos.get("name", ""), "tamano": datos.get("size") or 0, "url": url,
-            "padre": (datos.get("parentReference") or {}).get("id")}
+            "padre": (datos.get("parentReference") or {}).get("id"), "guardado": ficha_guardado(datos, drive)}
 
 
 def descargar(url: str, destino: Path, avance: Callable[[int], None] = lambda n: None,
@@ -147,8 +164,9 @@ def descargar(url: str, destino: Path, avance: Callable[[int], None] = lambda n:
 
 
 def subir(token: str, drive: str, carpeta: str, nombre: str, datos: bytes,
-          reemplazar: bool = False) -> str:
-    """Sube un archivo a una carpeta; sin `reemplazar`, 409 si ya existe. Devuelve su webUrl."""
+          reemplazar: bool = False) -> dict:
+    """Sube un archivo a una carpeta; sin `reemplazar`, 409 si ya existe. Devuelve su ficha corta
+    (`ficha_guardado`) y su webUrl en `url`."""
     validar_id(drive, "biblioteca")
     validar_id(carpeta, "carpeta")
     if "/" in nombre or "\\" in nombre:
@@ -156,4 +174,37 @@ def subir(token: str, drive: str, carpeta: str, nombre: str, datos: bytes,
     conflicto = "replace" if reemplazar else "fail"
     url = (f"{g.GRAPH}/drives/{drive}/items/{carpeta}:/{parse.quote(nombre, safe='')}:/content"
            f"?@microsoft.graph.conflictBehavior={conflicto}")
-    return g._pedir(token, url, datos, "PUT").get("webUrl", "")
+    item = g._pedir(token, url, datos, "PUT")
+    return {**ficha_guardado(item, drive), "url": item.get("webUrl", "")}
+
+
+def subir_sobre(token: str, drive: str, item: str, datos: bytes, etag: str | None) -> dict:
+    """Sube el contenido nuevo de un archivo por su id. Con `etag`, «If-Match»: si el archivo cambió desde
+    entonces (otra persona u otro equipo lo guardó), Graph responde 412 y no se toca. Sin `etag`, lo reemplaza
+    («Reemplazar de todos modos»). Devuelve su ficha corta, como `subir`."""
+    validar_id(drive, "biblioteca")
+    validar_id(item, "archivo")
+    extra = {"If-Match": etag} if etag else None
+    nuevo = g._pedir(token, f"{g.GRAPH}/drives/{drive}/items/{item}/content", datos, "PUT", extra)
+    return {**ficha_guardado(nuevo, drive), "url": nuevo.get("webUrl", "")}
+
+
+def carpeta_por_ruta(token: str, drive: str, ruta: str) -> dict | None:
+    """La carpeta que está en `ruta` (desde la raíz de la biblioteca): {id, nombre, padre, padre_texto,
+    padre_en_raiz}, o None si no existe o no es una carpeta. Solo lee."""
+    validar_id(drive, "biblioteca")
+    partes = [p for p in str(ruta).split("/") if p]
+    if not partes or any(p in (".", "..") for p in partes):
+        raise g.ErrorGraph("Ruta de SharePoint no válida.", 400)
+    camino = "/".join(parse.quote(p, safe="") for p in partes)
+    try:
+        datos = g._get(token, f"{g.GRAPH}/drives/{drive}/root:/{camino}?$select={_CAMPOS}")
+    except g.ErrorGraph as e:
+        if e.codigo == 404:
+            return None
+        raise
+    if "folder" not in datos:
+        return None
+    padre = ficha_guardado(datos, drive)
+    return {"id": datos.get("id", ""), "nombre": datos.get("name", ""), "padre": padre["carpeta"],
+            "padre_texto": padre["carpeta_texto"], "padre_en_raiz": padre["en_raiz"]}

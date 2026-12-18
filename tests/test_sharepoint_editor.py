@@ -205,7 +205,7 @@ def test_sin_sesion_pide_iniciar_y_no_abre_el_navegador():
         raise SesionRequerida("Inicie sesión")
 
     e = SharePointEditor(CFG, token_fn=token)
-    assert e.estado() == {"disponible": True, "motivo": None, "cuenta": None}
+    assert e.estado() == {"disponible": True, "motivo": None, "cuenta": None, "sin_conexion": False}
     with pytest.raises(ErrorSharePoint) as info:
         e.sitios()
     assert info.value.estado_http == 401 and llamadas == [False, False]
@@ -249,7 +249,11 @@ def test_traer_no_usa_una_copia_sincronizada_aunque_sea_igual(monkeypatch, tmp_p
 def test_traer_un_plano_no_lo_guarda_en_disco(monkeypatch):
     Red(monkeypatch, {"i1": ("plano.json", "{\"a\": \"ñ\"}".encode("utf-8-sig"))})
     fin = _terminar(e := _editor(), e.traer("drv1", "i1", "plano")["descarga"])
-    assert fin["resultado"] == {"nombre": "plano.json", "texto": "{\"a\": \"ñ\"}"}
+    # R2a: de dónde vino (id, eTag y su carpeta), para volver a guardarlo encima con If-Match.
+    assert fin["resultado"] == {"nombre": "plano.json", "texto": "{\"a\": \"ñ\"}",
+                                "origen": {"drive": "drv1", "item": "i1", "nombre": "plano.json",
+                                           "etag": '"{i1},1"', "carpeta": "padre", "en_raiz": False,
+                                           "carpeta_texto": "A"}}
 
 
 def test_traer_ortofoto_trae_sus_archivos_de_georreferencia(monkeypatch, tmp_path):

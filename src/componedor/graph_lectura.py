@@ -121,7 +121,7 @@ def _pedir(token: str, url: str, cuerpo: dict | None = None) -> dict:
                 texto = e.reason
             raise g.ErrorGraph(_mensaje(e.code, texto), e.code) from None
         except (error.URLError, TimeoutError, ConnectionError) as e:
-            raise g.ErrorGraph(f"No se pudo conectar con Microsoft Graph: {getattr(e, 'reason', e)}") from None
+            raise g.SinConexion(f"No se pudo conectar con Microsoft Graph: {getattr(e, 'reason', e)}") from None
     raise g.ErrorGraph("Microsoft Graph no respondió después de varios intentos.", 503)  # pragma: no cover
 
 

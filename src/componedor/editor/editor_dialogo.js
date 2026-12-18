@@ -5,6 +5,8 @@
  *
  * window.EditorDialogo.preguntar({titulo, texto, lista, nota, botones: [{texto, valor, principal, id}]})
  *   → promesa del `valor` del botón elegido; Esc (o cerrar) da el del último botón (el que no hace nada).
+ * Con `campo: {etiqueta, valor, id}` (F5, R2a: el nombre de «Guardar como copia») hay una casilla editable y la
+ * promesa da {valor, texto}; `error` es una línea en rojo (p. ej. «Ya existe…»).
  * Todo el texto va con textContent: los nombres vienen del plano y de SharePoint.
  */
 (function () {
@@ -31,6 +33,15 @@
         o.lista.forEach((t) => ul.appendChild(nodo("li", {}, t)));
         dialogo.appendChild(ul);
       }
+      let casilla = null;
+      if (o.campo) {
+        const etiqueta = nodo("label", { class: "campo-pregunta" }, (o.campo.etiqueta || "Nombre") + " ");
+        casilla = nodo("input", { type: "text", autocomplete: "off", id: o.campo.id || "campo-pregunta" });
+        casilla.value = o.campo.valor || "";
+        etiqueta.appendChild(casilla);
+        dialogo.appendChild(etiqueta);
+      }
+      if (o.error) dialogo.appendChild(nodo("p", { class: "error-pregunta error-sharepoint" }, o.error));
       if (o.nota) dialogo.appendChild(nodo("p", { class: "nota-pregunta" }, o.nota));
       const fila = nodo("div", { class: "botones" });
       for (const b of botones) {
@@ -45,10 +56,11 @@
       dialogo.appendChild(fila);
       dialogo.addEventListener("close", () => {
         dialogo.remove();
-        listo(valor);
+        listo(casilla ? { valor, texto: casilla.value } : valor);
       });
       document.body.appendChild(dialogo);
       dialogo.showModal();
+      if (casilla) casilla.select();
     });
   }
 

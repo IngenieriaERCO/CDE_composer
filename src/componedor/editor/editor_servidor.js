@@ -147,6 +147,8 @@
       revisarDxf: (plano) => pedir("POST", "/api/dxf/revisar", { plano }),
       // La copia del plano original antes de pasarlo a la versión 12 (F5): {archivo} (solo el nombre).
       copiaV12: (nombre, texto) => pedir("POST", "/api/plano/copia_v12", { nombre, texto }),
+      // «Guardar ▸ SharePoint» sin conexión (F5, R2a): el plano queda en la carpeta del editor.
+      copiaLocal: (nombre, texto) => pedir("POST", "/api/plano/copia_local", { nombre, texto }),
     };
   }
 

@@ -134,7 +134,19 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
   caché, con su mismo estilo, ventana, título y «ESC». Si no se toca, el plano se guarda tal como vino.
   `Componer.bat` no exporta: dice que se abra en el editor. Un detalle sin ese origen (flujo viejo) queda en el
   plano tal cual, pero ahí no se ve ni se compone.
-- «Guardar» en SharePoint pide confirmación antes de reemplazar un archivo.
+- **«Guardar ▸ SharePoint»**:
+  - **Dónde abre**: en la carpeta del plano, si se abrió desde SharePoint. Si no, en la carpeta `02_Entregables`
+    del proyecto: la hermana de `01_Project_Data`, deducida de las carpetas de los bloques y tablas del plano (si no
+    existe, no se crea). Si tampoco, en la última carpeta donde se guardó un plano (se recuerda en `carpetas.json`).
+    Los dos nombres son los de por defecto y se cambian en `componedor.json` (`carpeta_datos`, `carpeta_entregables`).
+    El usuario puede ir a otra carpeta y poner el nombre que quiera.
+  - **Encima del mismo plano**: va con la versión con que se abrió (eTag, «If-Match»). Si otra persona u otro
+    equipo lo guardó entretanto, o si ya hay un archivo con ese nombre, pregunta **«Guardar como copia»** (propone
+    `_v2`, `_v3`… en una casilla que se puede cambiar; si el nombre ya existe, lo dice) / **«Reemplazar de todos
+    modos»** (SharePoint conserva la versión anterior en su historial) / **«Cancelar»**.
+  - **Sin conexión**: el plano queda en la carpeta del editor (sin pisar otro archivo) y el editor lo avisa. No hay
+    cola: use «Guardar ▸ SharePoint» cuando vuelva la conexión.
+  - Los avisos de referencias locales y la copia del original (arriba) valen también aquí.
 
 ## Carpetas de trabajo
 
@@ -234,8 +246,9 @@ coordenadas. Al componer con la ortofoto original, `componer` deja una **copia r
 original (ver [docs/formato_plano.md](docs/formato_plano.md#ortofoto-de-fondo-versión-4)).
 
 La sección `sharepoint` guarda la app registrada en Microsoft Entra: `cliente_id` y `tenant_id`
-(los GUID de la app y del inquilino) y `permisos` (opcional; por defecto `Sites.ReadWrite.All` y
-`User.Read`, delegados de Microsoft Graph). No lleva secretos: cada persona inicia sesión con su
+(los GUID de la app y del inquilino), `permisos` (opcional; por defecto `Sites.ReadWrite.All` y
+`User.Read`, delegados de Microsoft Graph) y, opcionales, `carpeta_datos` (`01_Project_Data`) y
+`carpeta_entregables` (`02_Entregables`), los nombres con que «Guardar ▸ SharePoint» propone la carpeta. No lleva secretos: cada persona inicia sesión con su
 cuenta y los tokens quedan en `%LOCALAPPDATA%\Componedor\graph_cache.json`, fuera del repositorio.
 Se prueba con `probar-graph` (ver «Comandos»).
 

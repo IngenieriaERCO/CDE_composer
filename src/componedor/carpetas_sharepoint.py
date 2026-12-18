@@ -5,7 +5,10 @@ para tablas, y el último sitio visitado. Archivo `carpetas.json`:
 
     {"version": 1,
      "sitio": {"clase": "sitio", "id": "<id del sitio>", "texto": "Sitio"},
-     "carpetas": {"bloque": [<nivel>, …], "tabla": [<nivel>, …]}}
+     "carpetas": {"bloque": [<nivel>, …], "tabla": [<nivel>, …], "guardar": [<nivel>, …]}}
+
+`guardar` (F5, R2a): la carpeta donde se guardó el último plano en SharePoint (se anota al guardar, no al
+abrir: abrir un plano sigue dejando solo el sitio).
 
 Cada lista es el camino del explorador (las «migas»), sin el primer nivel «Sitios»:
 
@@ -30,7 +33,7 @@ from pathlib import Path
 from componedor import sharepoint_local
 
 ARCHIVO = "carpetas.json"
-TIPOS = ("bloque", "tabla")
+TIPOS = ("bloque", "tabla", "guardar")
 MAXIMO_NIVELES = 20
 MAXIMO_TEXTO = 250
 _ID = re.compile(r"^[A-Za-z0-9!_.,\-]{1,250}$")  # como graph_sharepoint.validar_id

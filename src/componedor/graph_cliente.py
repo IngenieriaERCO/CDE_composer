@@ -20,6 +20,10 @@ class ErrorGraph(Exception):
         self.codigo = codigo
 
 
+class SinConexion(ErrorGraph):
+    """No se llegó a Microsoft Graph (sin red, sin respuesta, certificado): «Guardar» deja una copia local."""
+
+
 @dataclass(frozen=True)
 class Ubicacion:
     host: str          # p. ej. contoso.sharepoint.com
@@ -93,10 +97,13 @@ def _post(token: str, url: str, cuerpo: dict) -> dict:
     return _pedir(token, url, json.dumps(cuerpo).encode("utf-8"))
 
 
-def _pedir(token: str, url: str, datos: bytes | None = None, metodo: str | None = None) -> dict:
+def _pedir(token: str, url: str, datos: bytes | None = None, metodo: str | None = None,
+           extra: dict | None = None) -> dict:
+    """`extra`: cabeceras más (p. ej. If-Match al guardar sobre un archivo, F5 R2a)."""
     cabeceras = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
     if datos is not None:
         cabeceras["Content-Type"] = "application/json"
+    cabeceras.update(extra or {})
     peticion = request.Request(url, data=datos, headers=cabeceras, method=metodo)
     try:
         with request.urlopen(peticion, timeout=30) as respuesta:
@@ -107,8 +114,8 @@ def _pedir(token: str, url: str, datos: bytes | None = None, metodo: str | None 
         except (ValueError, KeyError, TypeError):
             mensaje = e.reason
         raise ErrorGraph(f"Graph respondió {e.code}: {mensaje}", e.code) from None
-    except error.URLError as e:
-        raise ErrorGraph(f"No se pudo conectar con Microsoft Graph: {e.reason}") from None
+    except (error.URLError, TimeoutError, ConnectionError) as e:
+        raise SinConexion(f"No se pudo conectar con Microsoft Graph: {getattr(e, 'reason', e)}") from None
 
 
 def _todas_las_paginas(token: str, url: str) -> list[dict]:

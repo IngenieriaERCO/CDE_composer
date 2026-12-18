@@ -239,11 +239,63 @@
       "no guardaba el suyo.";
   }
 
+  // ---------------------------------------------------------------------------------------
+  // Guardar el plano en SharePoint (F5, R2a): encima del mismo archivo con su eTag (If-Match), o en otra carpeta.
+  // ---------------------------------------------------------------------------------------
+
+  /** De dónde vino (o adónde se guardó) el plano, con solo sus claves: {drive, item, etag, carpeta, en_raiz,
+   *  carpeta_texto, nombre}, o null si no tiene esa forma. Vive solo en la memoria del editor (no va al plano). */
+  function origenLimpio(o) {
+    if (!o || !esTexto(o.drive) || !esTexto(o.item) || !esTexto(o.etag) || !esTexto(o.nombre)) return null;
+    if (!o.en_raiz && !esTexto(o.carpeta)) return null;
+    return { drive: o.drive, item: o.item, etag: o.etag, carpeta: esTexto(o.carpeta) ? o.carpeta : null,
+      en_raiz: !!o.en_raiz, carpeta_texto: esTexto(o.carpeta_texto) ? o.carpeta_texto : "", nombre: o.nombre };
+  }
+
+  /** Las migas (sin «Sitios») de la carpeta del plano abierto: [] si no se sabe. */
+  function pilaOrigen(origen) {
+    const o = origenLimpio(origen);
+    if (!o) return [];
+    const n = nivelLimpio({ clase: "carpeta", drive: o.drive, item: o.en_raiz ? null : o.carpeta,
+      texto: o.carpeta_texto || "Biblioteca" });
+    return n ? [n] : [];
+  }
+
+  /** ¿Guardar en esa carpeta y con ese nombre es guardar ENCIMA del plano abierto (con su eTag)? */
+  function mismoArchivo(origen, nivel, nombre) {
+    const o = origenLimpio(origen);
+    if (!o || !nivel || nivel.drive !== o.drive || String(nombre).toLowerCase() !== o.nombre.toLowerCase()) return false;
+    return nivel.item ? nivel.item === o.carpeta : o.en_raiz;
+  }
+
+  /** Lo que se manda a «propuesta» para deducir la carpeta de entregables: [{drive, archivo}] de los «sp:». */
+  const referenciasParaPropuesta = (plano) => referenciasSp(plano).map((r) => ({ drive: r.drive, archivo: r.archivo }));
+
+  /** El cuadro cuando el archivo cambió en SharePoint (412) o ya existe uno con ese nombre (409). */
+  function preguntaConflicto(nombre, estadoHttp) {
+    const cambio = estadoHttp === 412;
+    return {
+      id: "dialogo-conflicto-sharepoint",
+      titulo: cambio ? "El plano cambió en SharePoint" : "Ya existe ese archivo",
+      texto: cambio ? "«" + nombre + "» cambió en SharePoint después de que usted lo abrió (otra persona u otro " +
+        "equipo lo guardó)." : "Ya existe «" + nombre + "» en esa carpeta.",
+      nota: "«Reemplazar de todos modos» pone su versión encima; SharePoint conserva la anterior en su historial.",
+      botones: [{ texto: "Guardar como copia", valor: "copia", principal: true, id: "btn-guardar-copia" },
+        { texto: "Reemplazar de todos modos", valor: "reemplazar", id: "btn-reemplazar-igual" },
+        { texto: "Cancelar", valor: "cancelar", id: "btn-cancelar-conflicto" }],
+    };
+  }
+
+  /** El aviso cuando no hay conexión: el plano quedó en la carpeta del editor, NO en SharePoint. */
+  const textoSinConexion = (archivo) => "No hay conexión con SharePoint: el plano NO se guardó allí. Quedó una copia " +
+    "en la carpeta del editor: «" + archivo + "». Use «Guardar ▸ SharePoint» cuando vuelva la conexión.";
+
   /** El aviso que queda en el registro de la composición (decisión B). */
   const avisoVersionActual = (nombre) => "«" + nombre + "»: se usó la versión actual de SharePoint (el PDF salió " +
     "con el DXF nuevo, no con el que tenía el plano).";
 
   return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje, nivelLimpio, caminoDe, pilaDesde,
     referenciasSp, referenciasLocales, AVISO_LOCALES, textoLocal, necesitaCopiaV12, textoCopiaV12, resumenPreparar,
-    cambiarReferencia, dxfPendientes, soloVersionActual, avisoVersionActual, avisoEstiloEditor };
+    cambiarReferencia, dxfPendientes, soloVersionActual, avisoVersionActual, avisoEstiloEditor,
+    origenLimpio, pilaOrigen, mismoArchivo, referenciasParaPropuesta, preguntaConflicto, textoSinConexion };
 });

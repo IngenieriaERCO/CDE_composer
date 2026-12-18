@@ -15,6 +15,12 @@ con una consulta `$batch`, y dice cuáles cambiaron, se reemplazaron o faltan. S
 «DXF cambió» (`fichas_para_revisar`).
 
 El navegador solo manda ids de Graph o un enlace pegado; las carpetas de destino las decide el servidor.
+
+Guardar el plano en SharePoint (R2a): sobre el mismo archivo con «If-Match» (412 si alguien lo cambió: el editor
+pregunta «Guardar como copia» / «Reemplazar de todos modos» / «Cancelar»), o en una carpeta sin pisar (409).
+`propuesta`: dónde abre el explorador al guardar (la carpeta de entregables del proyecto, deducida de los «sp:»
+del plano, si existe; si no, la última carpeta donde se guardó). `nombre_libre`: el `_v2`, `_v3`… de la copia.
+Sin conexión (503): el editor deja una copia en su carpeta (copia_local_plano.py); no hay cola.
 """
 
 import filecmp
@@ -26,6 +32,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from componedor import destino_plano
 from componedor import graph_cliente as g
 from componedor import graph_lectura as gl
 from componedor import graph_sharepoint as sp
@@ -46,6 +53,13 @@ _RESERVADOS = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
 _NUMERADO = re.compile(r" \(\d+\)$")
 SIN_CONFIG = "componedor.json no tiene la sección «sharepoint»."
 A_CACHE = ("bloque", "tabla")  # se bajan a la caché y el plano los nombra con «sp:»
+SIN_CONEXION = "No hay conexión con SharePoint (sin red, o Microsoft no responde)."
+CAMBIO_EN_SHAREPOINT = ("El plano cambió en SharePoint después de abrirlo (otra persona u otro equipo lo "
+                        "guardó): no se reemplazó.")
+# Tipos de error de red (urllib, requests de msal): sin importar msal ni requests.
+_DE_RED = {"SinConexion", "URLError", "ConnectionError", "Timeout", "ConnectTimeout", "ReadTimeout",
+           "TimeoutError"}
+_ETAG = re.compile(r"^[\x20-\x7e]{1,300}$")  # va en una cabecera: nada de saltos de línea
 
 
 class ErrorSharePoint(Exception):
@@ -90,7 +104,11 @@ def _error(e: Exception) -> ErrorSharePoint:
     nombres = {c.__name__ for c in type(e).__mro__}  # sin importar msal si no está instalado
     if "SesionRequerida" in nombres:
         return ErrorSharePoint(401, str(e))
+    if nombres & _DE_RED:
+        return ErrorSharePoint(503, SIN_CONEXION)
     codigo = getattr(e, "codigo", None)
+    if codigo == 412:
+        return ErrorSharePoint(412, CAMBIO_EN_SHAREPOINT)
     if codigo == 404:
         return ErrorSharePoint(404, "No existe, o su cuenta no tiene permiso sobre esa carpeta.")
     if codigo == 403:
@@ -150,7 +168,8 @@ class SharePointEditor:
             cuenta = self._con_token(g.usuario_actual).get("userPrincipalName")
         except ErrorSharePoint as e:
             motivo = None if e.estado_http == 401 else e.mensaje
-            return {"disponible": e.estado_http != 409, "motivo": motivo, "cuenta": None}
+            return {"disponible": e.estado_http != 409, "motivo": motivo, "cuenta": None,
+                    "sin_conexion": e.estado_http == 503}
         return {"disponible": True, "motivo": None, "cuenta": cuenta}
 
     def entrar(self) -> dict:
@@ -324,7 +343,8 @@ class SharePointEditor:
                 tarea["estado"] = "cancelada"
                 return
             texto = parcial.read_text(encoding="utf-8-sig")
-        tarea["resultado"] = {"nombre": tarea["nombre"], "texto": texto}
+        # `origen` (R2a): para volver a guardarlo encima con If-Match (id, eTag y su carpeta).
+        tarea["resultado"] = {"nombre": tarea["nombre"], "texto": texto, "origen": ficha.get("guardado")}
         self._recordar_sitio("plano", camino)
         tarea["estado"] = "terminada"
 
@@ -394,11 +414,71 @@ class SharePointEditor:
 
     # --- guardar -------------------------------------------------------------------------------
 
-    def guardar(self, drive, carpeta, nombre, texto, reemplazar=False) -> dict:
-        """Sube un plano.json. 409 si ya existe y no se pidió reemplazar."""
+    def guardar(self, drive, carpeta, nombre, texto, reemplazar=False, item=None, etag=None, camino=None) -> dict:
+        """Sube un plano.json. {nombre, url, origen}: `origen`, para el próximo «Guardar» encima.
+        - Sobre el mismo archivo (`item`, el que se abrió o se guardó): con su `etag` («If-Match»); si cambió en
+          SharePoint, 412 y no se toca. Con `reemplazar` (y sin eTag): lo reemplaza igual.
+        - En la carpeta `carpeta`: sin pisar (409 si ya existe), salvo `reemplazar`.
+        `camino`: las migas del explorador; se recuerda la carpeta para el próximo plano."""
         nombre = nombre_seguro(nombre, EXTENSIONES["plano"])
         if not isinstance(texto, str) or not texto:
             raise ErrorSharePoint(400, "No hay plano para guardar.")
-        url = self._con_token(lambda t: sp.subir(t, drive, carpeta, nombre, texto.encode("utf-8"),
-                                                 reemplazar is True))
-        return {"nombre": nombre, "url": url}
+        datos = texto.encode("utf-8")
+        if item is not None:
+            if not isinstance(item, str):
+                raise ErrorSharePoint(400, "Archivo de SharePoint no válido.")
+            if reemplazar is not True and not (isinstance(etag, str) and _ETAG.match(etag)):
+                raise ErrorSharePoint(400, "Falta la versión del archivo (eTag) para guardar encima.")
+            version = None if reemplazar is True else etag
+            subido = self._con_token(lambda t: sp.subir_sobre(t, drive, item, datos, version))
+        else:
+            subido = self._con_token(lambda t: sp.subir(t, drive, carpeta, nombre, datos, reemplazar is True))
+        url = subido.pop("url", "")
+        self._recordar_guardado(subido, camino)
+        return {"nombre": subido.get("nombre") or nombre, "url": url, "origen": subido}
+
+    def _recordar_guardado(self, subido: dict, pedido) -> None:
+        """La carpeta donde quedó el plano, para proponerla la próxima vez (carpetas.json, «guardar»). Las migas
+        del explorador si terminan en esa carpeta; si no, solo la carpeta. Nunca impide guardar."""
+        drive, carpeta, en_raiz = subido.get("drive"), subido.get("carpeta"), subido.get("en_raiz")
+        limpio = camino_limpio(pedido)
+        if limpio and not (limpio[-1]["drive"] == drive
+                           and (limpio[-1]["item"] == carpeta or (en_raiz and limpio[-1]["item"] is None))):
+            limpio = None
+        if limpio is None and drive and carpeta:
+            limpio = [{"clase": "carpeta", "drive": drive, "item": None if en_raiz else carpeta,
+                       "texto": subido.get("carpeta_texto") or "Biblioteca"}]
+        try:
+            if limpio:
+                self.recientes.recordar("guardar", limpio)
+        except OSError:
+            pass
+
+    def propuesta(self, referencias) -> dict:
+        """Dónde abre el explorador al guardar un plano: {camino, motivo}.
+        1. La carpeta de entregables del proyecto (hermana de la de datos, deducida de los «sp:» del plano), si
+           existe (no se crea). 2. Si no, la última carpeta donde se guardó un plano. 3. Si no, el último sitio."""
+        if self.config is not None and isinstance(referencias, list) and len(referencias) <= 5000:
+            hallado = destino_plano.prefijo_proyecto(referencias, self.config.carpeta_datos)
+            if hallado:
+                drive, prefijo = hallado
+                ruta = destino_plano.ruta_entregables(prefijo, self.config.carpeta_entregables)
+                try:
+                    c = self._con_token(lambda t: sp.carpeta_por_ruta(t, drive, ruta))
+                except (ErrorSharePoint, g.ErrorGraph):
+                    c = None  # sin permiso o sin red: se propone la última carpeta
+                if c:
+                    padre = {"clase": "carpeta", "drive": drive, "item": None if c["padre_en_raiz"] else c["padre"],
+                             "texto": c["padre_texto"] or "Biblioteca"}
+                    entregables = {"clase": "carpeta", "drive": drive, "item": c["id"], "texto": c["nombre"]}
+                    camino = camino_limpio([padre, entregables])
+                    if camino:
+                        return {"camino": camino, "motivo": "entregables"}
+        return {"camino": self.recientes.inicio("guardar"), "motivo": "reciente"}
+
+    def nombre_libre(self, drive, carpeta, nombre) -> dict:
+        """«Guardar como copia»: {nombre}, el primer `<nombre>_vN.json` que no está en esa carpeta."""
+        nombre = nombre_seguro(nombre, EXTENSIONES["plano"])
+        item = None if carpeta in (None, "root") else carpeta
+        entradas = self._con_token(lambda t: sp.hijos(t, drive, item))
+        return {"nombre": destino_plano.siguiente_libre(nombre, [e.nombre for e in entradas])}

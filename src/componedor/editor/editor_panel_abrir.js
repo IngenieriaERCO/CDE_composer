@@ -10,6 +10,11 @@
  * F5, R1b: el explorador abre donde se quedó la última vez para ese tipo: la carpeta del último bloque (o
  * de la última tabla) que se abrió; la primera vez, el último sitio visitado. Lo recuerda el servidor
  * (carpetas.json de este equipo) con las migas que se mandan al traer el archivo.
+ *
+ * F5, R2a: «Guardar ▸ SharePoint» abre en la carpeta del plano (si vino de SharePoint); si no, en la carpeta de
+ * entregables del proyecto (deducida de sus «sp:») o en la última donde se guardó. Encima del mismo archivo va con
+ * su eTag (If-Match): si cambió (412) o ya existe (409), «Guardar como copia» / «Reemplazar de todos modos» /
+ * «Cancelar». Sin conexión, el plano queda en la carpeta del editor y se avisa.
  */
 (function () {
   "use strict";
@@ -116,6 +121,7 @@
   async function prepararInicio(este) {
     if (este.inicio) return;
     este.inicio = true;
+    if (este.modo === "guardar") return inicioDeGuardado(este);
     const propio = este.tipo === "bloque" || este.tipo === "tabla";
     if (!propio && pila.length > 1) return;
     let camino = [];
@@ -131,6 +137,22 @@
     if (camino.length || propio) pila = [INICIO].concat(camino);
   }
 
+  /** Guardar (R2a): la carpeta del plano abierto; si no vino de SharePoint, la que propone el servidor (entregables
+   *  del proyecto, la última donde se guardó o el último sitio). */
+  async function inicioDeGuardado(este) {
+    let camino = P.pilaOrigen(UI().origenSp());
+    if (!camino.length) {
+      try {
+        const plano = JSON.parse(UI().textoPlano());
+        const r = await cliente.sharepoint("propuesta", { referencias: P.referenciasParaPropuesta(plano) });
+        camino = P.pilaDesde(r.camino);
+      } catch (err) {
+        camino = []; // se queda donde estaba
+      }
+    }
+    if (x === este && camino.length) pila = [INICIO].concat(camino);
+  }
+
   const aviso = (texto, clase) => nodo("div", { class: clase || "dato" }, texto);
 
   async function revisarSesion() {
@@ -143,6 +165,10 @@
       e = { disponible: false, motivo: err.message };
     }
     if (x !== este) return;
+    if (e.sin_conexion && este.modo === "guardar") { // R2a: sin conexión, una copia en este equipo
+      return guardarSinConexion(UI().textoPlano(), P.nombreDeGuardado(UI().nombreParaGuardar()) || "plano.json",
+        este.dialogo);
+    }
     if (!e.disponible) return este.cuerpo.replaceChildren(aviso(e.motivo, "error-sharepoint"));
     if (!e.cuenta) return pintarEntrada(e.motivo);
     const salir = boton("Cerrar sesión", async () => {
@@ -384,7 +410,10 @@
     }
     dialogo.close();
     if (tipo === "plano") {
-      if (UI().abrirTexto(r.texto, r.nombre) && UI().viejo() && window.EditorPanelHojas) window.EditorPanelHojas.ofrecerIndice();
+      if (UI().abrirTexto(r.texto, r.nombre)) {
+        UI().ponerOrigenSp(r.origen); // R2a: «Guardar» lo pondrá encima, con su eTag
+        if (UI().viejo() && window.EditorPanelHojas) window.EditorPanelHojas.ofrecerIndice();
+      }
     } else if (tipo === "bloque") {
       window.EditorPanelBloques.seguir(r);
     } else if (tipo === "tabla") {
@@ -406,33 +435,96 @@
       const archivo = P.nombreDeGuardado(nombre.value);
       if (!archivo) return UI().mensaje("Escriba el nombre del archivo.", "error");
       const texto = UI().textoPlano();
-      // Referencias locales (F5): aviso «Guardar igual» / «Cancelar» (aquí no se deja copia del original).
-      const locales = (() => { try { return P.referenciasLocales(JSON.parse(texto)); } catch (e) { return []; } })();
-      if (locales.length && window.EditorDialogo && !(await window.EditorDialogo.preguntar({ id: "dialogo-locales",
-        titulo: "Referencias locales", texto: P.AVISO_LOCALES, lista: locales.map(P.textoLocal),
-        botones: [{ texto: "Guardar igual", valor: true, principal: true, id: "btn-guardar-igual" },
-          { texto: "Cancelar", valor: false, id: "btn-cancelar-locales" }] }))) return;
-      const cuerpo = { drive: nivel.drive, carpeta: nivel.item || "root", nombre: archivo, texto, reemplazar: false };
-      const dialogo = x.dialogo;
+      // Referencias locales y copia del plano de antes: los mismos avisos que al guardar en este equipo.
+      const previo = await UI().antesDeGuardar(texto, archivo);
+      if (!previo.seguir) return;
+      const este = x;
       guardar.disabled = true;
+      let r;
       try {
-        try {
-          await cliente.sharepoint("guardar", cuerpo);
-        } catch (err) {
-          if (err.estadoHttp !== 409 || !window.confirm("Ya existe «" + archivo + "» en esa carpeta. ¿Reemplazarlo? " +
-            "SharePoint conserva la versión anterior en su historial.")) throw err;
-          await cliente.sharepoint("guardar", Object.assign(cuerpo, { reemplazar: true }));
-        }
+        r = await subir(nivel, archivo, texto);
       } catch (err) {
         guardar.disabled = false;
+        if (err.estadoHttp === 503) return guardarSinConexion(texto, archivo, este && este.dialogo);
         return UI().mensaje("No se guardó en SharePoint: " + err.message, "error");
       }
-      UI().guardadoFuera(archivo, texto);
-      dialogo.close();
-      UI().mensaje("Plano guardado en SharePoint: «" + archivo + "» en «" + nivel.texto + "».", "ok");
+      guardar.disabled = false;
+      if (!r) return; // «Cancelar»: no se guardó nada
+      const carpeta = (r.origen && r.origen.carpeta_texto) || nivel.texto;
+      UI().ponerOrigenSp(Object.assign({}, r.origen, { carpeta_texto: carpeta }));
+      UI().guardadoFuera(r.nombre, texto);
+      if (este) este.dialogo.close();
+      UI().mensaje("Plano guardado en SharePoint: «" + r.nombre + "» en «" + carpeta + "»." +
+        (previo.linea ? "\n- " + previo.linea : ""), previo.linea ? "aviso" : "ok");
     }, { class: "principal" });
     barra.append(nodo("label", {}, "Nombre"), nombre, guardar);
     return barra;
+  }
+
+  /** Sube el plano: encima del mismo archivo con su eTag (If-Match), o a la carpeta sin pisar. Si cambió en
+   *  SharePoint (412) o ya existe (409), pregunta. La respuesta del servidor, o null si se canceló. */
+  async function subir(nivel, archivo, texto) {
+    const origen = UI().origenSp();
+    const cuerpo = { drive: nivel.drive, carpeta: nivel.item || "root", nombre: archivo, texto, camino: P.caminoDe(pila) };
+    if (P.mismoArchivo(origen, nivel, archivo)) Object.assign(cuerpo, { item: origen.item, etag: origen.etag });
+    try {
+      return await cliente.sharepoint("guardar", cuerpo);
+    } catch (err) {
+      if (err.estadoHttp !== 412 && err.estadoHttp !== 409) throw err;
+      const eleccion = await window.EditorDialogo.preguntar(P.preguntaConflicto(archivo, err.estadoHttp));
+      if (eleccion === "reemplazar") {
+        const igual = Object.assign({}, cuerpo, { reemplazar: true });
+        delete igual.etag; // sin If-Match: su versión va encima
+        return cliente.sharepoint("guardar", igual);
+      }
+      if (eleccion === "copia") return guardarCopia(nivel, archivo, texto);
+      return null;
+    }
+  }
+
+  /** «Guardar como copia»: propone el siguiente nombre libre (_v2, _v3…) en una casilla editable; si el nombre ya
+   *  existe, lo dice y vuelve a preguntar. La respuesta del servidor, o null si se canceló. */
+  async function guardarCopia(nivel, archivo, texto) {
+    const carpeta = nivel.item || "root";
+    let propuesto = archivo;
+    try {
+      propuesto = (await cliente.sharepoint("nombre_libre", { drive: nivel.drive, carpeta, nombre: archivo })).nombre;
+    } catch (err) {
+      if (err.estadoHttp === 503) throw err; // sin conexión: copia en este equipo
+    }
+    let error = "";
+    for (;;) {
+      const r = await window.EditorDialogo.preguntar({ id: "dialogo-copia-sharepoint", titulo: "Guardar como copia",
+        texto: "Se guarda una copia en «" + nivel.texto + "»; el otro archivo de SharePoint no se toca.",
+        campo: { etiqueta: "Nombre", valor: propuesto, id: "nombre-copia-sharepoint" }, error,
+        botones: [{ texto: "Guardar la copia", valor: true, principal: true, id: "btn-guardar-copia-ok" },
+          { texto: "Cancelar", valor: false, id: "btn-cancelar-copia-sharepoint" }] });
+      if (!r || !r.valor) return null;
+      const nombre = P.nombreDeGuardado(r.texto);
+      propuesto = r.texto;
+      if (!nombre) {
+        error = "Escriba el nombre del archivo.";
+        continue;
+      }
+      try {
+        return await cliente.sharepoint("guardar", { drive: nivel.drive, carpeta, nombre, texto, camino: P.caminoDe(pila) });
+      } catch (err) {
+        if (err.estadoHttp !== 409) throw err;
+        error = "Ya existe «" + nombre + "» en esa carpeta: escriba otro nombre.";
+      }
+    }
+  }
+
+  /** Sin conexión (R2a): el plano queda en la carpeta del editor (sin pisar otro archivo) y se avisa. No hay cola. */
+  async function guardarSinConexion(texto, archivo, dialogo) {
+    let r;
+    try {
+      r = await cliente.copiaLocal(archivo, texto);
+    } catch (err) {
+      return UI().mensaje("No hay conexión con SharePoint, y tampoco se pudo guardar en este equipo: " + err.message, "error");
+    }
+    if (dialogo) dialogo.close();
+    UI().mensaje(P.textoSinConexion(r.archivo), "aviso");
   }
 
   document.getElementById("btn-menu-abrir").addEventListener("click", menuAbrir);
