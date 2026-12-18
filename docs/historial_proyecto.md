@@ -4306,3 +4306,12 @@ R3 (subir el PDF a entregables) quedó dentro de R2b: el PDF va con el plano, en
   `editor_panel_componer.js` (`ultimoPdf`), `editor_ui.js` (`origenPdf`), `editor_servidor.js` (`subidaSharePoint`),
   `editor.css` (el aviso con «Reintentar subida»).
 - `tests/graph_falso.py`: sesiones de subida (crear, partes con Content-Range, consulta, cancelación, fallos y cortes).
+
+## F3 — Limpieza del panel izquierdo (2026-12-18)
+
+El panel «Detalles disponibles» tenía a la vista tres botones de exportar y una miniatura por detalle. Con «Componer
+PDF» (F2) exportando lo pendiente, «Exportar bloques del plano» y los «Volver a exportar…» pasan a «Avanzado»
+(`<details>` plegado; `vista.avanzado` lo recuerda al repintar; `EditorPanelDxf.abrirAvanzado()` lo abre cuando el
+aviso de «Ajustar recuadro» nombra «Exportar bloques del plano»). «Exportar todas las hojas» sigue a la vista. Las
+tarjetas de la lista (`editor_ui.tarjeta`) ya no llevan `<img>`: solo el nombre y sus datos; la miniatura sigue
+dibujando el detalle en la hoja. Pruebas: `test_editor_panel_avanzado.py`.

@@ -1533,7 +1533,9 @@
       const i = estado.colocaciones.findIndex((x) => x.id === a.id && esBloque(x));
       if (i >= 0) estado.colocaciones[i] = a.original;
     } else if (a.original) {
-      mensaje("«" + a.id + "» quedó por exportar con su recuadro nuevo: expórtelo («Exportar bloques del plano»).", "ok");
+      mensaje("«" + a.id + "» quedó por exportar con su recuadro nuevo: expórtelo («Exportar bloques del plano», en " +
+        "«Avanzado»).", "ok");
+      if (window.EditorPanelDxf && window.EditorPanelDxf.abrirAvanzado) window.EditorPanelDxf.abrirAvanzado();
     }
   }
 
@@ -1755,11 +1757,9 @@
   // Paneles: catálogo, propiedades, lista del plano, advertencias.
   // ---------------------------------------------------------------------------------------
 
+  /** Tarjeta de la lista (F3): solo el nombre y sus datos, sin miniatura (la miniatura es para la hoja). */
   function tarjeta(detalle, habilitada) {
-    const t = nodo("div", { class: "tarjeta" + (habilitada ? "" : " deshabilitada") });
-    const img = nodo("img", { alt: detalle.id });
-    img.src = detalle.miniatura.data_url;
-    t.appendChild(img);
+    const t = nodo("div", { class: "tarjeta sin-miniatura" + (habilitada ? "" : " deshabilitada") });
     const info = nodo("div");
     info.appendChild(nodo("div", { class: "nombre" }, detalle.id));
     info.appendChild(nodo("div", { class: "dato" },

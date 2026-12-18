@@ -30,6 +30,11 @@
  * rápida con la vista preparada del exportador 1.2) y «Exportar bloques y zonas» las exporta con
  * el centro del borrador (/api/exportar/zona): cada una pasa a ser el detalle real en su sitio.
  *
+ * F3, limpieza del panel: «Exportar bloques del plano» y los «Volver a exportar…» van en «Avanzado» (plegable,
+ * cerrado por defecto; se recuerda abierto o cerrado al repintar). «Volver a exportar» se queda: es la forma de
+ * aplicar otro estilo de impresión a lo ya exportado. «Exportar todas las hojas», «Cargar ese DXF…», el avance y
+ * los avisos siguen a la vista. abrirAvanzado() lo abre cuando un aviso nombra uno de esos botones.
+ *
  * Bloques anónimos (*U que ofrece el trabajador): subsección «Anónimos (opcionales) (N)»,
  * cerrada por defecto, con un filtro por texto y las mismas tarjetas (nombre = etiqueta, capa +
  * handle). Cada tarjeta tiene «Ver vista previa»: la misma vista previa del bloque (la que
@@ -51,6 +56,7 @@
   const vista = { estado: null, tarea: null, error: null, ocupado: false, recargar: null,
     exportacion: { trabajos: [], omitidos: [], movidos: [], pidiendo: false },
     anonimos: { abierto: false, filtro: "" }, // la subsección se recuerda entre repintados
+    avanzado: false, // «Avanzado» de Exportar (F3): abierto o cerrado, se recuerda entre repintados
     miniaturas: new Set(), // "sha256|handle" de las tarjetas con «Ver vista previa» abierta
     // Estilo de impresión: la lista del servidor (/api/estilos) y el elegido {ctb, transparencia}.
     // No se guarda en el plano: al abrir el editor, el de componedor.json.
@@ -555,7 +561,14 @@
     anfitrion.hidden = !seccion;
   }
 
-  window.EditorPanelDxf = { previa, soltar, reintentar, alCambiarPlano: () => pintarExportar(),
+  /** Abre «Avanzado» de Exportar (cuando un aviso pide uno de sus botones). */
+  function abrirAvanzado() {
+    vista.avanzado = true;
+    const d = document.getElementById("avanzado-exportar");
+    if (d) d.open = true;
+  }
+
+  window.EditorPanelDxf = { previa, soltar, reintentar, alCambiarPlano: () => pintarExportar(), abrirAvanzado,
     // «Componer PDF» con bloques sin exportar (F2) usa la misma cola de «Exportar todas las hojas»: la
     // promesa da su resumen ({total, hecho, exportados, fallas, omitidos, cancelado, …}) o null si ya
     // había una en marcha; estadoTodas() es la cola de ahora (para su barra) y cancelarTodas() la detiene.
@@ -630,6 +643,7 @@
     const cosas = MODELSPACE ? "zonas" : "bloques";
     if (!MODELSPACE && ui && (hojas.length ? hojas : [{ colocaciones: ui.colocaciones() }])
       .some((h) => h.colocaciones.some(deDxfViejo))) caja.appendChild(filaDxfViejo());
+    const avanzados = []; // F3: van dentro de «Avanzado», al final de los botones
     if (variasHojas) {
       const todas = nodo("button", { type: "button", id: "btn-exportar-todas" },
         "Exportar todas las hojas (" + borradoresProyecto + ")");
@@ -645,7 +659,7 @@
         re.title = "Exporta otra vez TODAS las zonas de TODAS las hojas (para cuando cambió el DXF), cada una en su " +
           "lugar de hoy. Primero «Volver a cargar» el DXF.";
         re.addEventListener("click", conVersion(() => exportarTodas(true)));
-        caja.appendChild(re);
+        avanzados.push(re);
       }
     }
     if (x.todas) caja.appendChild(cajaTodas());
@@ -655,7 +669,7 @@
     boton.title = "Un paquete (PDF + manifiesto) por bloque y por zona, a su escala, en la carpeta de paquetes " +
       "del DXF; cada uno queda como detalle en el lugar de su borrador";
     boton.addEventListener("click", conVersion(() => exportar(false)));
-    caja.appendChild(boton);
+    avanzados.unshift(boton);
     if (todasLasZonas) {
       const otra = nodo("button", { type: "button", id: "btn-reexportar-zonas" },
         "Volver a exportar " + cosas + " (" + todasLasZonas + ")");
@@ -663,8 +677,9 @@
       otra.title = "Exporta otra vez TODAS las zonas del plano (para cuando cambió el DXF), cada una con su " +
         "nombre, capas y escala, en el lugar donde está hoy en la hoja. Primero «Volver a cargar» el DXF.";
       otra.addEventListener("click", conVersion(() => exportar(true)));
-      caja.appendChild(otra);
+      avanzados.push(otra);
     }
+    caja.appendChild(seccionAvanzado(avanzados));
     if (vista.estilo) {
       caja.appendChild(nodo("div", { class: "dato estilo-exportar" }, "Con el estilo: " + D.textoEstilo(estiloElegido())));
     }
@@ -709,6 +724,20 @@
       caja.appendChild(botones);
     }
     return caja;
+  }
+
+  /** «Avanzado» (F3): plegable con «Exportar bloques del plano» y «Volver a exportar…». */
+  function seccionAvanzado(botones) {
+    const d = nodo("details", { class: "avanzado-exportar", id: "avanzado-exportar" });
+    d.open = vista.avanzado;
+    d.appendChild(nodo("summary", {}, "Avanzado"));
+    const caja = nodo("div", { class: "botones-avanzado" });
+    caja.append(...botones);
+    caja.appendChild(nodo("div", { class: "dato" }, "«Volver a exportar» aplica el estilo de impresión elegido " +
+      "arriba a lo ya exportado. Para lo normal basta «Componer PDF»."));
+    d.appendChild(caja);
+    d.addEventListener("toggle", () => { vista.avanzado = d.open; });
+    return d;
   }
 
   // ---------------------------------------------------------------------------------------

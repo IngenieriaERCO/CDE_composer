@@ -62,7 +62,21 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F5 — R2b: subir el PDF junto al plano (2026-12-18, probada a mano y aprobada; con commit)
+## F3 — Limpieza del panel izquierdo (2026-12-18, probada a mano y aprobada; con commit)
+
+- «Exportar bloques del plano», «Volver a exportar bloques» y «Volver a exportar bloques de todas las hojas» van en
+  **«Avanzado»**, un plegable cerrado al abrir el editor (se recuerda abierto o cerrado mientras se trabaja). «Volver
+  a exportar» se queda: aplica otro estilo de impresión a lo ya exportado. Fuera, como hoy: «Exportar todas las
+  hojas», «Cargar ese DXF…», el estilo, el avance, los avisos y «Cancelar todo».
+- El aviso de «Ajustar recuadro» que manda a «Exportar bloques del plano» abre «Avanzado»
+  (`EditorPanelDxf.abrirAvanzado`). Ningún otro aviso obliga a esos botones («Componer PDF» exporta lo pendiente).
+- La lista de «Detalles disponibles» y «No caben» va sin miniaturas: nombre, escala, página, si cabe, estilo y
+  «Agregar al plano». La miniatura sigue siendo la imagen del detalle en la hoja.
+- Sin ids ni textos de botones nuevos, sin JS nuevo; `editor.html` no cambia. `editor_panel_dxf.js`,
+  `editor_ui.js`, `editor.css`.
+- **Pruebas**: `test_editor_panel_avanzado.py`; Edge `data/verificacion/verificar_f3_panel.mjs` (fuera de git).
+
+## F5 — R2b: subir el PDF junto al plano (2026-12-18, probada a mano y aprobada; commit ce19eb0)
 
 Plan aprobado. Decisiones: A) un solo cuadro de conflicto para el plano y el PDF, y la copia lleva el mismo nombre nuevo
 para los dos; B) al abrir un plano desde SharePoint se lee también la ficha de su PDF hermano; C) «Reintentar subida»

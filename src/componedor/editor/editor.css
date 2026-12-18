@@ -1041,3 +1041,9 @@ section:has(> #avisos-dxf-cambiados:not([hidden])) #advertencias > li.ninguna { 
 .reintento-subida p { margin: 0; flex: 1 1 100%; white-space: pre-line; }
 .casilla-pdf-sharepoint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .barra-sharepoint .casilla-pdf-sharepoint input { flex: none; min-width: 0; width: auto; padding: 0; margin: 0; }
+
+/* F3: tarjetas de la lista sin miniatura (solo nombre y datos) y «Avanzado» de Exportar, plegado por defecto. */
+.tarjeta.sin-miniatura { grid-template-columns: 1fr; }
+.avanzado-exportar { border-top: 1px dashed var(--borde); padding-top: 4px; }
+.avanzado-exportar > summary { cursor: pointer; font-weight: 600; color: var(--suave); }
+.avanzado-exportar .botones-avanzado { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }

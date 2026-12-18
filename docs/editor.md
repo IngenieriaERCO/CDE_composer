@@ -104,7 +104,8 @@ Vuelva a generar el editor cuando cambien los paquetes de la carpeta de entrada.
 ## 2. Usarlo, paso a paso
 
 1. Abra `editor.html` (doble clic).
-2. En el panel izquierdo, **Detalles disponibles**: pulse **Agregar al plano**. El detalle
+2. En el panel izquierdo, **Detalles disponibles** (cada uno con su nombre y sus datos, sin miniatura desde F3):
+   pulse **Agregar al plano**. El detalle
    aparece centrado en el área de dibujo (con muchos detalles, escriba parte del nombre en
    **Buscar bloque…** para filtrar la lista). Puede agregar el mismo detalle varias veces: cada
    copia lleva un id único (`perfil_k0010`, `perfil_k0010_2`, …) y se corre 10 mm para que se
@@ -619,7 +620,8 @@ los sólidos 3D). Es una imagen solo para ubicar; el PDF final es vector.
 
 ### Exportar (etapa 3)
 
-Debajo de la carpeta del DXF, **Exportar bloques del plano (N)** exporta cada bloque sin exportar
+Debajo de la carpeta del DXF, **Exportar bloques del plano (N)** (desde F3, dentro de **Avanzado**, plegado por
+defecto, junto con los **Volver a exportar…**; **Exportar todas las hojas** queda a la vista) exporta cada bloque sin exportar
 a un paquete en `data/input/dxf/<DXF>/` (PDF vectorial + TXT + manifiesto), a la escala que tiene
 en la hoja.
 

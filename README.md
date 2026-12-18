@@ -545,7 +545,10 @@ falta por exportar.
 `data/input/dxf/<DXF>/`, uno a la vez, con barra de avance, Cancelar y «Detener a la fuerza».
 Cada paquete se verifica (`importar_paquete` y que sea el pedido) y el bloque pasa a ser un
 detalle normal, puesto por el centro CAD. Lo ya publicado se reutiliza; los paquetes viejos que
-se reemplazan se mueven a `_para_borrar/`.
+se reemplazan se mueven a `_para_borrar/`. Desde F3, «Exportar bloques del plano» y los «Volver a exportar…» van
+dentro de **«Avanzado»** (plegado al abrir el editor): lo normal es «Componer PDF», que exporta lo pendiente.
+«Volver a exportar» sirve para aplicar otro estilo de impresión a lo ya exportado. «Exportar todas las hojas» sigue
+a la vista. La lista de «Detalles disponibles» va sin miniaturas (nombre y datos).
 
 **Varias hojas en un proyecto** (plano versión 8, como layouts de un DWG): una pestaña por hoja
 bajo la barra del editor; se cambia de hoja al instante, sin guardar ni preguntar. «+» crea la
