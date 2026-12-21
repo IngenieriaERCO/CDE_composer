@@ -14,18 +14,23 @@ requires-python = ">=3.12"
 # msal: inicio de sesión de Microsoft Entra para leer SharePoint con Microsoft Graph (autorizado 2026-12-11).
 # truststore: que msal confíe en los certificados de Windows (filtro Netskope de ERCO; autorizado 2026-12-11).
 # cde-exportador-vectorial: el Exportador Vectorial (repo CDE_extractor, comando cde-exporter), versión EXACTA.
-#   Se instala desde vendor/ (no está en PyPI): vea vendor/README.md. El Componedor lo lanza con su mismo
-#   Python (python -P -m cde_exporter.cli; -P pide Python 3.11+). PROVISIONAL: 0.1.0, wheel local del commit
-#   4a36f0b; al publicar el Exportador su 0.2.0 (etiqueta v0.2.0) se cambia SOLO este número.
+#   No está en PyPI, por eso va en los extras y no aquí: «dev» (desarrollo) lo baja de GitHub en el commit fijado;
+#   «zip» (el ZIP de cada versión) usa el wheel de vendor/. La versión pedida es la «==X.Y.Z» de «zip»: es la que
+#   compara revisar-instalacion. Al subir de versión se cambian las dos líneas (vendor/README.md). El Componedor
+#   lo lanza con su mismo Python (python -P -m cde_exporter.cli; -P pide Python 3.11+).
 # ezdxf, Pillow, fonttools y pydantic-settings: las que usa el Exportador, fijadas a la versión menor con que
 #   se probó (2026-12-16) para que el dibujo exportado no cambie con una actualización.
 dependencies = ["pymupdf>=1.24,<2", "rasterio>=1.4,<2", "openpyxl>=3.1,<4", "msal>=1.30,<2",
                 "truststore>=0.9,<1",
-                "cde-exportador-vectorial==0.1.0",
                 "ezdxf~=1.4.5", "Pillow~=12.3.0", "fonttools~=4.67.0", "pydantic-settings~=2.15.0"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+# Desarrollo: pip install -e ".[dev]". El commit es el de la etiqueta v0.2.0 del Exportador (el hash completo no se
+# puede mover; una etiqueta sí).
+dev = ["pytest",
+       "cde-exportador-vectorial @ git+https://github.com/IngenieriaERCO/CDE_extractor@f9541c7b005190136524972b75d9dd8bab2cb481"]
+# ZIP, sin Git: primero el wheel de vendor/, después pip install -e ".[zip]" (vendor/README.md).
+zip = ["cde-exportador-vectorial==0.2.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

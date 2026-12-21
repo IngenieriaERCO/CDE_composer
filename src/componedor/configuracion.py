@@ -222,7 +222,7 @@ def leer_config_exportador(ruta: Path | str) -> ConfigExportador | None:
         problemas.append(f"exportador.{clave}: clave desconocida (se admiten "
                          f"{', '.join(CLAVES_EXPORTADOR)}).")
     comando = seccion.get("comando")
-    if comando is None:  # el Exportador del mismo Python (F4: dependencia fija, vendor/)
+    if comando is None:  # el Exportador del mismo Python (F4: dependencia fija, pyproject.toml)
         comando = comando_interno()
     elif isinstance(comando, str) and comando.strip():
         comando = (comando,)

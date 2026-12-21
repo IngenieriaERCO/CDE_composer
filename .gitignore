@@ -30,7 +30,7 @@ __pycache__/
 !/resultados/README.md
 /_para_borrar/*
 !/_para_borrar/README.md
-# El wheel del Exportador Vectorial (F4): no va a git (lleva la CTB de ERCO); se genera o se recibe
+# El wheel del Exportador Vectorial (F4): solo para el ZIP; no va a git, se genera o se recibe
 # aparte. En git va solo vendor/README.md, que dice cómo generarlo e instalarlo.
 /vendor/*
 !/vendor/README.md

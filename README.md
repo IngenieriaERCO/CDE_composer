@@ -14,13 +14,14 @@ ir marcando: [docs/instalar_paso_a_paso.md](docs/instalar_paso_a_paso.md)). En r
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install --no-index --no-deps .\vendor\cde_exportador_vectorial-0.1.0-py3-none-any.whl
 python -m pip install -e ".[dev]"
 ```
 
-**El Exportador Vectorial viaja con el Componedor** (F4): se instala en el mismo `.venv`, desde el wheel
-de `vendor\` (fuera de git; el ZIP de cada versión lo trae; cómo generarlo: [vendor/README.md](vendor/README.md)),
-en la versión exacta de `pyproject.toml` (hoy **0.1.0**, provisional). El Componedor lo lanza con su mismo
+**El Exportador Vectorial viaja con el Componedor** (F4): esa última orden lo baja de GitHub (hace
+falta Git) y lo instala en el mismo `.venv`, en la versión exacta de `pyproject.toml` (hoy **0.2.0**). En la
+carpeta del ZIP de cada versión, sin Git, se instala desde el wheel de `vendor\`:
+[vendor/README.md](vendor/README.md). Después de un `git pull` que cambie esa versión hay que correr otra vez
+`python -m pip install -e ".[dev]"`: `revisar-instalacion` lo avisa. El Componedor lo lanza con su mismo
 Python, `python -P -m cde_exporter.cli worker …` (`-P` pide Python 3.11 o más), sin buscarlo en el PATH, y
 toma la CTB de ERCO de dentro de ese paquete. Nombres: paquete `cde-exportador-vectorial`, comando
 `cde-exporter`, repositorio `CDE_extractor`. `revisar-instalacion` muestra las dos versiones; si falta el

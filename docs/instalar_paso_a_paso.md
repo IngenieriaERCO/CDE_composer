@@ -12,7 +12,7 @@ Si algo sale distinto de lo que dice aquí, busque el mensaje en la tabla **«Si
 
 ## 1. Antes de empezar
 
-- [ ] **Acceso a GitHub.** Los repositorios de ERCO son privados.
+- [ ] **Acceso a GitHub.** La visibilidad del repositorio la decide el administrador de GitHub.
   - Si usted es el administrador del GitHub de ERCO: compruebe que puede iniciar sesión en
     <https://github.com> con su cuenta de ERCO.
   - Si no: pídale al administrador del GitHub de ERCO acceso a `IngenieriaERCO/CDE_composer` y
@@ -74,13 +74,13 @@ Si algo sale distinto de lo que dice aquí, busque el mensaje en la tabla **«Si
   .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
   ```
 
+  La última línea también baja de GitHub el Exportador que usa el Componedor (tarda unos minutos).
+
 ## 6. Conectar el Componedor con el Exportador
 
-> **Desde F4 (2026-12-16)** el Exportador va dentro del Componedor: en el paso 5, antes de
-> `pip install -e ".[dev]"`, instale el wheel de `vendor\`
-> (`.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vendor\cde_exportador_vectorial-0.1.0-py3-none-any.whl`;
-> vea `vendor\README.md`). Entonces no hace falta el paso 4 ni este paso 6: `revisar-instalacion`
-> debe decir `Exportador Vectorial 0.1.0 en este Python`. Lo de abajo es solo para usar otro Exportador.
+> **Desde F4 (2026-12-16)** el Exportador va dentro del Componedor: lo instala el
+> paso 5. No hace falta el paso 4 ni este paso 6: `revisar-instalacion` debe decir
+> `Exportador Vectorial 0.2.0 en este Python`. Lo de abajo es solo para usar otro Exportador.
 
 - [ ] En `C:\ERCO\CDE_composer`, corra la revisión:
 
@@ -144,4 +144,5 @@ Cada carpeta ya existe en `C:\ERCO\CDE_composer` y trae un `README.md` que dice 
   se abre (queda en `resultados\`).
 
 Para traer cambios más adelante: en cada carpeta (`CDE_Extractor` y `CDE_composer`), `git pull`.
+Si después «Abrir editor.bat» dice **FALTA** en la línea del Exportador, corra otra vez la última línea del paso 5.
 Siempre en `dev`; nunca `git push` a `main`.

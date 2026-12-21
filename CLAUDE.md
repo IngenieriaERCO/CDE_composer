@@ -57,9 +57,9 @@ exportador sigue en el suyo, renombrado `CDE_Extractor`. En los dos `main` está
 - **openpyxl** para leer las tablas de Excel (.xlsx) que se ponen en el plano (autorizado 2026-12-02).
 - **msal** para el inicio de sesión de Microsoft Entra y leer SharePoint con Microsoft Graph (autorizado 2026-12-11).
 - **truststore** para que `msal` confíe en los certificados de Windows (el filtro Netskope de ERCO re-firma el HTTPS; autorizado 2026-12-11).
-- **cde-exportador-vectorial** (el Exportador, versión exacta, wheel de `vendor/` fuera de git) con sus
-  ezdxf, Pillow, fonttools y pydantic-settings fijados: se LANZA como proceso con el mismo Python
-  (`python -P -m cde_exporter.cli`), no se importa (F4, autorizado 2026-12-16).
+- **cde-exportador-vectorial** (el Exportador, versión exacta: extra `dev`, de GitHub por hash; extra `zip`, wheel de
+  `vendor/` fuera de git) con sus ezdxf, Pillow, fonttools y pydantic-settings fijados: se LANZA como proceso
+  con el mismo Python (`python -P -m cde_exporter.cli`), no se importa (F4, autorizado 2026-12-16).
 - **pytest** para pruebas.
 - No agregar otras dependencias sin justificarlo y preguntar.
 

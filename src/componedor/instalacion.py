@@ -119,8 +119,8 @@ def revisar(config: Path | str) -> list[Linea]:
             anotar(AVISO, f"{libreria} no está instalado: no hay «Abrir» ni «Guardar» en SharePoint. "
                           "Instálelo con: pip install -e .")
     if importlib.util.find_spec("rasterio") is None:
-        anotar(AVISO, "rasterio no está instalado: no hay ortofoto de fondo. Instálelo con "
-                      "pip install -e \".[dev]\".")
+        anotar(AVISO, "rasterio no está instalado: no hay ortofoto de fondo. Instálelo con: "
+                      "pip install -e .")
     try:
         exportador = leer_config_exportador(config)
     except ConfigInvalida as e:

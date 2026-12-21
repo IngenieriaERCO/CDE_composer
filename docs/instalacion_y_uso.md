@@ -97,7 +97,8 @@ py -3.12 -m venv .venv
 ```
 
 Sus dependencias son PyMuPDF, rasterio y openpyxl (y pytest para las pruebas); `pip` las instala
-todas con ese comando. openpyxl lee las tablas de Excel (.xlsx). rasterio lee las ortofotos
+todas con ese comando, y también el Exportador Vectorial, que baja de GitHub con Git en la versión fijada
+(sin Git, desde el ZIP: [vendor/README.md](../vendor/README.md)). openpyxl lee las tablas de Excel (.xlsx). rasterio lee las ortofotos
 GeoTIFF; trae GDAL y numpy ya compilados (unos 44 MB de descarga y 150 MB instalado), así que no
 hay que instalar GDAL aparte.
 
@@ -137,9 +138,9 @@ usan Node, el exportador real o los archivos de ERCO que falten).
 ## 5. Conectar el Componedor con el Exportador
 
 **Desde F4 (2026-12-16) no hace falta conectar nada**: el Exportador se instala dentro del `.venv` del
-Componedor desde `vendor\` (vea [vendor/README.md](../vendor/README.md)) y el Componedor lo lanza con su
-mismo Python (`python -P -m cde_exporter.cli`). `revisar-instalacion` muestra las dos versiones; si
-falta el Exportador o no es la versión fijada en `pyproject.toml`, lo marca FALTA (el editor abre igual).
+Componedor con el mismo comando del punto 4 y el Componedor lo lanza con su mismo Python (`python -P -m cde_exporter.cli`). `revisar-instalacion` muestra las dos versiones; si
+falta el Exportador o no es la versión fijada en `pyproject.toml`, lo marca FALTA (el editor abre igual) y
+da la orden que hay que correr. Pasa después de un `git pull` que cambie la versión: `git pull` no instala nada.
 Lo de abajo sirve solo para usar OTRO Exportador (por ejemplo una copia en desarrollo, punto 3) con
 `exportador.comando` en `componedor.local.json`.
 

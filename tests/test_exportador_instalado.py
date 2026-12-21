@@ -2,7 +2,9 @@
 (exportador_instalado.py). Sin el Exportador real salvo donde se dice; datos sintéticos."""
 
 import json
+import re
 import sys
+import tomllib
 from argparse import Namespace
 from types import SimpleNamespace
 
@@ -22,7 +24,7 @@ EI = exportador_instalado
 
 @pytest.fixture
 def sin_exportador(monkeypatch):
-    """Como en un equipo donde no se instaló el wheel de vendor/."""
+    """Como en un equipo donde no se instaló el Exportador."""
     monkeypatch.setattr(EI.importlib.util, "find_spec", lambda nombre: None)
     monkeypatch.setattr(EI, "version_instalada", lambda: None)
 
@@ -33,21 +35,42 @@ def test_se_lanza_con_el_mismo_python_sin_el_path():
     assert not EI.es_interno(("cde-exporter",)) and not EI.es_interno(None) and not EI.es_interno(())
 
 
-def test_la_version_fijada_sale_del_pyproject(tmp_path):
+def test_la_version_fijada_sale_del_pyproject(tmp_path, monkeypatch):
     ruta = tmp_path / "pyproject.toml"
     ruta.write_text('[project]\nname = "x"\nversion = "9.9.9"\ndependencies = ["pymupdf>=1.24,<2", '
                     '"cde-exportador-vectorial == 0.2.0", "ezdxf~=1.4.5"]\n', encoding="utf-8")
     assert EI.version_fijada(ruta) == "0.2.0"
     ruta.write_text('[project]\nname = "x"\ndependencies = ["cde-exportador-vectorial>=0.1"]\n', encoding="utf-8")
     assert EI.version_fijada(ruta) is None  # solo un pin exacto (==) cuenta
-    # La del repositorio: un pin exacto, y el Componedor con su versión.
-    assert EI.version_fijada() and EI.version_componedor()
+    # En los extras: la dirección de git (dev) no dice la versión; la dice el «==» de zip.
+    ruta.write_text('[project]\nname = "x"\ndependencies = ["ezdxf~=1.4.5"]\n[project.optional-dependencies]\n'
+                    'dev = ["pytest", "cde-exportador-vectorial @ git+https://example.com/x@abc"]\n'
+                    'zip = ["cde-exportador-vectorial==0.3.0"]\n', encoding="utf-8")
+    assert EI.version_fijada(ruta) == "0.3.0"
+    # Sin pyproject.toml: de los requisitos instalados, con la marca del extra.
+    monkeypatch.setattr(EI.importlib.metadata, "requires", lambda nombre: [
+        'cde-exportador-vectorial @ git+https://example.com/x@abc ; extra == "dev"',
+        'cde-exportador-vectorial==0.4.0; extra == "zip"'])
+    assert EI.version_fijada(tmp_path / "no_existe.toml") == "0.4.0"
+
+
+def test_el_pyproject_del_repositorio_fija_el_exportador():
+    """dev: un commit completo (no una rama ni una etiqueta, que se pueden mover); zip: el número exacto; y
+    nada en `dependencies`: pip lo buscaría en PyPI, donde no está, y «.[dev]» fallaría."""
+    proyecto = tomllib.loads((EI.PROYECTO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    extras = proyecto["optional-dependencies"]
+    assert not [r for r in proyecto["dependencies"] if r.startswith(EI.DISTRIBUCION)]
+    (de_git,) = [r for r in extras["dev"] if r.startswith(EI.DISTRIBUCION)]
+    assert re.fullmatch(r"cde-exportador-vectorial @ git\+https://github\.com/IngenieriaERCO/CDE_extractor"
+                        r"@[0-9a-f]{40}", de_git)
+    assert extras["zip"] == [f"cde-exportador-vectorial=={EI.version_fijada()}"]
+    assert EI.version_componedor()
 
 
 def test_falta_o_es_otra_version_y_lo_dice_claro(monkeypatch, sin_exportador):
     motivo = EI.motivo_no_disponible()
     assert motivo.startswith("Falta el Exportador Vectorial (cde-exportador-vectorial")
-    assert "pip install --no-index --no-deps" in motivo and "vendor\\README.md" in motivo
+    assert "pip install" in motivo and "vendor\\README.md" in motivo
     assert "<versión>" not in motivo  # la orden se puede copiar tal cual
     monkeypatch.setattr(EI.importlib.util, "find_spec", lambda nombre: object())
     monkeypatch.setattr(EI, "version_instalada", lambda: "0.0.9")
@@ -61,16 +84,19 @@ def test_la_orden_de_instalar_trae_el_nombre_del_wheel(monkeypatch, tmp_path):
     vendor = tmp_path / "vendor"
     vendor.mkdir()
     monkeypatch.setattr(EI, "PROYECTO", tmp_path)
-    # Sin wheel: el nombre que tendrá el de la versión fijada (sin marcadores si se sabe la versión).
+    # El de la versión fijada, esté o no; uno de otra versión no sirve.
     assert EI.wheel_de_vendor("0.2.0") == "cde_exportador_vectorial-0.2.0-py3-none-any.whl"
     (vendor / "cde_exportador_vectorial-0.1.0-py3-none-any.whl").write_bytes(b"x")
-    assert EI.wheel_de_vendor("0.2.0") == "cde_exportador_vectorial-0.1.0-py3-none-any.whl"  # el único
-    (vendor / "cde_exportador_vectorial-0.2.0-py3-none-any.whl").write_bytes(b"x")
-    assert EI.wheel_de_vendor("0.2.0") == "cde_exportador_vectorial-0.2.0-py3-none-any.whl"  # varios: el fijado
+    assert EI.wheel_de_vendor("0.2.0") == "cde_exportador_vectorial-0.2.0-py3-none-any.whl"
+    assert EI.wheel_de_vendor() == "cde_exportador_vectorial-0.1.0-py3-none-any.whl"  # sin saber cuál: el único
+    # En la carpeta del ZIP (sin Git): el wheel, sin buscarlo en internet, y después el resto.
     orden = EI.orden_instalar("0.2.0")
     assert orden.startswith(".\\.venv\\Scripts\\python.exe -m pip install --no-index --no-deps "
                             ".\\vendor\\cde_exportador_vectorial-0.2.0-py3-none-any.whl; ")
-    assert orden.endswith('pip install -e ".[dev]"')
+    assert orden.endswith('pip install -e ".[zip]"')
+    # En una copia de Git: una sola orden (lo baja de GitHub).
+    (tmp_path / ".git").mkdir()
+    assert EI.orden_instalar("0.2.0") == '.\\.venv\\Scripts\\python.exe -m pip install -e ".[dev]"'
 
 
 def test_resolver_comando_del_mismo_python(monkeypatch, sin_exportador):

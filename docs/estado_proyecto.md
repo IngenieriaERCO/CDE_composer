@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-18)
+# Estado del proyecto (2026-12-21)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -62,7 +62,20 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F3 — Limpieza del panel izquierdo (2026-12-18, probada a mano y aprobada; con commit)
+## F4 — El Exportador 0.2.0, de GitHub o del wheel (2026-12-21, probado a mano y aprobado; con commit)
+
+- **Qué cambia**: el Componedor pide el Exportador **0.2.0** (etiqueta `v0.2.0`, commit f9541c7). En una copia de Git,
+  `pip install -e ".[dev]"` lo baja de GitHub en ese commit: ya no hace falta el wheel. El ZIP (F6) lo instala desde
+  `vendor\` y después `pip install -e ".[zip]"`.
+- **Por qué va en los extras**: con `==0.2.0` en `dependencies`, pip lo busca en PyPI, no está y la instalación falla
+  (probado). La versión pedida se lee del `==` del extra `zip`.
+- **Lo ya exportado se reutiliza**: con el Exportador real, un paquete hecho con la 0.1.0 sale de la caché con la 0.2.0,
+  sin tocarlo. Exportado de cero, el contenido de la página es idéntico (solo cambian la versión y la hora del manifiesto).
+- **`revisar-instalacion`**: con la 0.1.0 instalada dice FALTA y da la orden: una en una copia de Git, dos en el ZIP.
+- **Al traer este cambio** hay que instalar otra vez: hasta entonces no se puede exportar (el editor abre igual).
+- **Pendiente**: `Instalar.bat` y el ZIP (F6).
+
+## F3 — Limpieza del panel izquierdo (2026-12-18, probada a mano y aprobada; commit e28497b, push hecho)
 
 - «Exportar bloques del plano», «Volver a exportar bloques» y «Volver a exportar bloques de todas las hojas» van en
   **«Avanzado»**, un plegable cerrado al abrir el editor (se recuerda abierto o cerrado mientras se trabaja). «Volver
@@ -76,7 +89,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
   `editor_ui.js`, `editor.css`.
 - **Pruebas**: `test_editor_panel_avanzado.py`; Edge `data/verificacion/verificar_f3_panel.mjs` (fuera de git).
 
-## F5 — R2b: subir el PDF junto al plano (2026-12-18, probada a mano y aprobada; commit ce19eb0)
+## F5 — R2b: subir el PDF junto al plano (2026-12-18, probada a mano y aprobada; commit ce19eb0, push hecho)
 
 Plan aprobado. Decisiones: A) un solo cuadro de conflicto para el plano y el PDF, y la copia lleva el mismo nombre nuevo
 para los dos; B) al abrir un plano desde SharePoint se lee también la ficha de su PDF hermano; C) «Reintentar subida»
@@ -266,8 +279,8 @@ entregables) y R4 (ortofoto por la caché y su limpieza). Nombres por defecto de
   generarlo e instalarlo). El Componedor lo lanza con su mismo Python, `[sys.executable, "-P", "-m",
   "cde_exporter.cli", "worker", …]` (`-P`: Python 3.11+; la carpeta de trabajo no entra al buscador de módulos),
   sin PATH. `exportador.comando` salió de `componedor.json`: queda como reemplazo opcional en `componedor.local.json`.
-- **Versión fijada** en `pyproject.toml`: `cde-exportador-vectorial==0.1.0` (PROVISIONAL: wheel local del commit
-  4a36f0b del Exportador; cuando ese repo publique la 0.2.0 con etiqueta `v0.2.0`, se cambia solo ese número).
+- **Versión fijada** en `pyproject.toml`: `cde-exportador-vectorial==0.1.0` (provisional; desde el
+  2026-12-21 es la 0.2.0: vea arriba).
   También `ezdxf~=1.4.5`, `Pillow~=12.3.0`, `fonttools~=4.67.0`, `pydantic-settings~=2.15.0` (las de hoy).
 - **CTB**: de dentro del paquete instalado (`importlib.util.find_spec`, sin importar el Exportador).
 - **`revisar-instalacion`**: línea «Versiones: Componedor X · Exportador Vectorial Y en este Python (fijada en
@@ -285,8 +298,7 @@ entregables) y R4 (ortofoto por la caché y su limpieza). Nombres por defecto de
   `instalacion.py`, `cli.py`, `simbolo_dxf.py`, `componedor.json`, `pyproject.toml`, `.gitignore`, `vendor/README.md`.
 - **Pruebas**: `test_exportador_instalado.py` (13, nuevas); ajustes en `test_trabajador.py`, `test_configuracion.py`,
   `test_instalacion.py`.
-- **Pendiente**: la 0.2.0 y la etiqueta `v0.2.0` en el repo del Exportador (sesión aparte); `Instalar.bat` (F6).
-  El Exportador del Python del sistema sigue instalado (editable): ya no se usa, no se desinstaló.
+- **Pendiente**: `Instalar.bat` (F6). El Exportador del Python del sistema sigue instalado (editable): ya no se usa, no se desinstaló.
 
 ## «Abrir ▸ SharePoint» sin copias en las carpetas sincronizadas (2026-12-16, probado a mano y aprobado; commit 14577fc, push hecho)
 

@@ -4315,3 +4315,18 @@ PDF» (F2) exportando lo pendiente, «Exportar bloques del plano» y los «Volve
 aviso de «Ajustar recuadro» nombra «Exportar bloques del plano»). «Exportar todas las hojas» sigue a la vista. Las
 tarjetas de la lista (`editor_ui.tarjeta`) ya no llevan `<img>`: solo el nombre y sus datos; la miniatura sigue
 dibujando el detalle en la hoja. Pruebas: `test_editor_panel_avanzado.py`.
+
+## F4 — El Exportador 0.2.0, de GitHub o del wheel (2026-12-21)
+
+Primero se probó en entornos temporales fuera del repositorio. `==0.2.0` en `dependencies` junto con la dirección de
+git en `dev` falla (pip lo busca en PyPI), así que el Exportador quedó solo en los extras: `dev` (git, commit completo
+de la etiqueta v0.2.0) y `zip` (`==0.2.0`, wheel de `vendor/`). Los archivos instalados por las dos vías son iguales
+salvo los finales de línea; la CTB es idéntica a la de la 0.1.0.
+
+- `exportador_instalado.py`: `version_fijada` lee también los extras; `orden_instalar` da una orden si hay `.git` y dos
+  en la carpeta del ZIP; `wheel_de_vendor` nombra siempre el de la versión fijada (antes, el único que hubiera, aunque
+  fuera de otra versión).
+- `instalacion.py`: el aviso de rasterio dice `pip install -e .` (sirve también sin Git).
+- La caché de paquetes no mira la versión del Exportador (`exportar_dxf.motivos_de_otro_pedido`): DXF, bloque, escala,
+  margen, página y estilo. Si una versión futura cambia el dibujo, lo ya exportado no se actualiza solo.
+- Pruebas: `test_exportador_instalado.py` (los extras, los metadatos, el pyproject del repositorio y las dos órdenes).
