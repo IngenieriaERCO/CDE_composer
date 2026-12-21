@@ -16,6 +16,10 @@
  * servidor (POST /api/componer/nombre: que la ruta completa no pase de 260 caracteres). Es solo el nombre
  * del PDF: el plano no se guarda ni cambia de nombre. Cancelar el cuadro no hace nada.
  *
+ * Dónde dejarlo: con editor_panel_destino_pdf.js, ese cuadro sale siempre (nombre y destino: este equipo o SharePoint).
+ * El PDF se compone igual; si va a SharePoint, después se sube una copia. «Componer y guardar los dos» (R2b) llama a
+ * componer({ sinDestino: true }): no pregunta dónde (va junto al plano) ni sube nada por su cuenta.
+ *
  * DXF que cambiaron (F2, etapa 2): antes de exportar, pregunta otra vez (EditorPanelRevisarDxf.revisar). Si
  * el DXF de algún detalle cambió desde que se exportó, no compone: los lista y ofrece «Componer de todos
  * modos» y «Cancelar». Los «no verificados» (solo en la nube, no encontrados) no detienen.
@@ -52,8 +56,8 @@
   }
   const cliente = S.crearCliente(conexion, window.fetch.bind(window));
   boton.disabled = false;
-  boton.title = "Componer el PDF de todas las hojas tal como están en pantalla (guardado o no). Queda en la " +
-    "carpeta de resultados; nunca reemplaza un PDF anterior.";
+  boton.title = "Componer el PDF de todas las hojas tal como están en pantalla (guardado o no). Pregunta dónde " +
+    "dejarlo (este equipo o SharePoint); en este equipo nunca reemplaza un PDF anterior.";
 
   const caja = nodo("div", { id: "caja-componer", class: "caja-componer", role: "dialog", "aria-label": "Componer PDF" });
   caja.hidden = true;
@@ -71,11 +75,12 @@
 
   // preguntando: la función que cierra el cuadro abierto (nombre del PDF o DXF cambiados), para Esc.
   const x = { foto: null, inicio: 0, reloj: null, exportando: null, revisando: false, preguntando: null,
-    ultimoNombre: "" };
+    ultimoNombre: "", elegido: null };
   const enMarcha = () => x.revisando || !!x.exportando || (!!x.foto && !S.FINALES.includes(x.foto.estado));
   const P = () => window.EditorPanelDxf;
   const RV = () => window.EditorPanelRevisarDxf;
   const R = () => window.EditorRevisarDxf;
+  const DP = () => window.EditorPanelDestinoPdf;
 
   function ponerAvisos(textos) {
     listaAvisos.replaceChildren(...textos.map((t) => nodo("li", { class: "aviso" }, t)));
@@ -134,8 +139,10 @@
     const r = f.resultado;
     const avisos = C.avisosPorHoja(r.avisos);
     ponerAvisos(avisos);
+    const subida = nodo("div", { class: "dato", id: "estado-subida-pdf" });
+    subida.hidden = true;
     const partes = [nodo("div", { class: "dato ok", id: "resultado-componer" }, C.textoResultado(r)),
-      nodo("div", { class: "dato ruta" }, r.carpeta),
+      nodo("div", { class: "dato ruta" }, r.carpeta), subida,
       botones([
         ["Abrir PDF", () => abrir(f.id, "pdf"), { id: "btn-abrir-pdf", class: "principal" }],
         ["Abrir carpeta", () => abrir(f.id, "carpeta"), { id: "btn-abrir-carpeta-pdf" }],
@@ -143,6 +150,15 @@
       ])];
     mostrar("PDF listo", partes, avisos.length ? "con-avisos" : "terminada");
     UI() && UI().mensaje(C.textoResultado(r), avisos.length ? "aviso" : "ok");
+    const env = x.enviado;
+    if (env && env.tarea === f.id && env.destino && env.destino.tipo === "sharepoint" && !env.subida) {
+      env.subida = true; // una sola vez por composición
+      DP().subir(env.destino, env.nombre, f.id, r, (texto, clase) => {
+        subida.textContent = texto;
+        subida.className = "dato " + (clase || "");
+        subida.hidden = false;
+      });
+    }
   }
 
   async function abrir(id, que) {
@@ -162,7 +178,7 @@
         "paquete vectorial)." + (puede ? " Pulse «Componer PDF» otra vez: los exporta y compone." : "")),
       nodo("ul", { class: "pendientes-componer" }),
       botones([
-        ["Exportar y componer", () => componer(), Object.assign({ id: "btn-componer-exportar", class: "principal" },
+        ["Exportar y componer", () => componer({ elegido: x.elegido }), Object.assign({ id: "btn-componer-exportar", class: "principal" },
           puede ? {} : { disabled: "" })],
         ["Cerrar", cerrar, { id: "btn-cerrar-componer" }],
       ])];
@@ -347,17 +363,19 @@
     const e = f.error || {};
     const campo = nodo("input", { type: "text", id: "nombre-pdf-componer", "aria-label": "Otro nombre para el PDF" });
     campo.value = e.nombre_propuesto || "";
+    const guardar = (enResultados) => async () => {
+      try {
+        x.foto = await cliente.renombrarComposicion(f.id, campo.value, enResultados);
+      } catch (err) {
+        x.foto = Object.assign({}, f, { error: Object.assign({}, e, { mensaje: err.message }) });
+      }
+      terminar();
+    };
     const partes = [nodo("div", { class: "dato error" }, C.textoError(f)),
       nodo("label", { class: "campo-nombre" }, "Otro nombre: "),
       botones([
-        ["Guardar con este nombre", async () => {
-          try {
-            x.foto = await cliente.renombrarComposicion(f.id, campo.value);
-          } catch (err) {
-            x.foto = Object.assign({}, f, { error: Object.assign({}, e, { mensaje: err.message }) });
-          }
-          terminar();
-        }, { id: "btn-guardar-nombre-pdf", class: "principal" }],
+        ["Guardar con este nombre", guardar(false), { id: "btn-guardar-nombre-pdf", class: "principal" }],
+        ...(e.otra_carpeta ? [["Guardar en resultados", guardar(true), { id: "btn-guardar-en-resultados" }]] : []),
         ["Descartar", async () => {
           try {
             await cliente.cancelarComposicion(f.id);
@@ -408,7 +426,24 @@
     terminar();
   }
 
-  async function componer() {
+  /** El cuadro de nombre y destino: {nombre, destino}, o null si se canceló. Para el mismo plano, el último nombre. */
+  async function pedirDestino(archivo) {
+    const delPlano = C.nombrePdf(archivo);
+    const fila = (nodos) => {
+      const f = nodo("div", { class: "botones" });
+      nodos.forEach((n) => f.appendChild(n));
+      return f;
+    };
+    const r = await DP().preguntar({ mostrar, botones, fila, ocultar: () => { caja.hidden = true; },
+      alPreguntar: (cancelar) => { x.preguntando = cancelar; } },
+    { nombre: x.elegido && x.elegido.archivo === archivo ? x.elegido.nombre : delPlano, sinNombre: !delPlano });
+    if (r) x.elegido = Object.assign({ archivo }, r);
+    return r;
+  }
+
+  /** opciones: `sinDestino` (R2b: no pregunta dónde ni sube) o `elegido` (lo que ya se respondió en el cuadro). */
+  async function componer(opciones) {
+    const o = opciones || {};
     if (enMarcha()) {
       caja.hidden = false; // ya hay una: se vuelve a mostrar su avance
       return;
@@ -420,7 +455,12 @@
     const ui = UI();
     if (!ui) return;
     let nombre = C.nombrePdf(ui.archivo());
-    if (!nombre) { // nunca se guardó: se pregunta ANTES de exportar, para no esperar a ciegas
+    let destino = null; // null: resultados, como siempre
+    if (DP() && !o.sinDestino) {
+      const r = o.elegido || await pedirDestino(ui.archivo());
+      if (!r) return;
+      ({ nombre, destino } = r);
+    } else if (!nombre) { // nunca se guardó: se pregunta ANTES de exportar, para no esperar a ciegas
       nombre = await pedirNombre(x.ultimoNombre);
       if (nombre === null) return;
       x.ultimoNombre = nombre;
@@ -466,19 +506,21 @@
     let r;
     const texto = UI().textoPlano();
     try {
-      r = await cliente.componer(C.cuerpo(texto, nombre, null, PP ? PP.avisos() : []));
+      r = await cliente.componer(C.cuerpo(texto, nombre, null, PP ? PP.avisos() : [],
+        destino && destino.tipo === "equipo" ? destino.carpeta : null));
     } catch (err) {
       mostrar("No se empezó a componer", [nodo("div", { class: "dato error" }, err.message),
         botones([["Cerrar", cerrar, { id: "btn-cerrar-componer" }]])], "fallida");
       return;
     }
-    x.enviado = { tarea: r.tarea.id, texto }; // R2b: de qué texto es el PDF de esta composición
+    x.enviado = { tarea: r.tarea.id, texto, destino, nombre }; // R2b: de qué texto es el PDF de esta composición
     await seguir(r.tarea);
   }
 
-  boton.addEventListener("click", componer);
+  boton.addEventListener("click", () => componer());
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape" || caja.hidden || enMarcha()) return;
+    if (document.querySelector && document.querySelector("dialog[open]")) return; // ese Esc es del otro cuadro
     if (x.preguntando) x.preguntando();
     else cerrar();
   });

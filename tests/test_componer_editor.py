@@ -332,7 +332,7 @@ def test_cancelar_descarta_al_terminar(obra, lento):
 def test_pdf_bloqueado_se_guarda_con_otro_nombre_sin_volver_a_componer(obra, lento, monkeypatch):
     soltar, _ = lento
     soltar.set()
-    real = ce.os.replace
+    real = ce.os.rename
     veces = []
 
     def bloqueado(origen, destino):
@@ -341,7 +341,7 @@ def test_pdf_bloqueado_se_guarda_con_otro_nombre_sin_volver_a_componer(obra, len
             raise PermissionError(13, "El proceso no tiene acceso al archivo")
         return real(origen, destino)
 
-    monkeypatch.setattr(ce.os, "replace", bloqueado)
+    monkeypatch.setattr(ce.os, "rename", bloqueado)
     c = composicion(obra)
     foto = esperar(c, c.componer(texto(), "Obra")["tarea"]["id"])
     assert foto["estado"] == "fallida" and foto["error"]["codigo"] == "PDF_BLOQUEADO"
@@ -362,7 +362,7 @@ def test_un_acceso_denegado_momentaneo_ya_no_da_pdf_bloqueado(obra, lento, monke
     reintenta (renombrar.reemplazar) y el PDF queda en resultados sin pedir otro nombre."""
     soltar, _ = lento
     soltar.set()
-    real = ce.os.replace
+    real = ce.os.rename
     fallas = []
 
     def momentaneo(origen, destino):
@@ -373,7 +373,7 @@ def test_un_acceso_denegado_momentaneo_ya_no_da_pdf_bloqueado(obra, lento, monke
             raise e
         return real(origen, destino)
 
-    monkeypatch.setattr(ce.os, "replace", momentaneo)
+    monkeypatch.setattr(ce.os, "rename", momentaneo)
     c = composicion(obra)
     foto = esperar(c, c.componer(texto(), "Obra")["tarea"]["id"])
     assert foto["estado"] == "terminada" and foto["resultado"]["archivo"] == "Obra.pdf"
@@ -469,8 +469,8 @@ def test_un_plano_viejo_de_una_sola_hoja(obra):
 # --- lo temporal en la carpeta local y la entrega del PDF (temporal_local.py) ----------------------
 
 def _otro_disco(monkeypatch):
-    """os.replace como entre dos discos: no puede mover de una carpeta a otra (WinError 17)."""
-    real = os.replace
+    """os.rename como entre dos discos: no puede mover de una carpeta a otra (WinError 17)."""
+    real = os.rename
 
     def replace(origen, destino):
         if Path(origen).parent != Path(destino).parent:
@@ -479,7 +479,7 @@ def _otro_disco(monkeypatch):
             raise e
         return real(origen, destino)
 
-    monkeypatch.setattr(temporal_local.os, "replace", replace)
+    monkeypatch.setattr(temporal_local.os, "rename", replace)
 
 
 def test_publicar_en_el_mismo_disco_renombra(tmp_path):
@@ -498,13 +498,13 @@ def test_publicar_entre_discos_copia_entera_y_luego_renombra(tmp_path, monkeypat
     datos = os.urandom(3 * 1024 * 1024 + 17)  # más de un bloque de copia
     origen.write_bytes(datos)
     nombres_al_renombrar = []
-    real = temporal_local.os.replace
+    real = temporal_local.os.rename
 
     def mirar(o, d):  # el renombre final: desde el parcial completo, en la misma carpeta
         nombres_al_renombrar.append((Path(o).name, Path(d).name, Path(o).read_bytes() == datos))
         return real(o, d)
 
-    monkeypatch.setattr(temporal_local.os, "replace", mirar)
+    monkeypatch.setattr(temporal_local.os, "rename", mirar)
     temporal_local.publicar(origen, tmp_path / "res" / "a.pdf")
     assert nombres_al_renombrar[-1] == (".a.pdf.parcial", "a.pdf", True)
     assert (tmp_path / "res" / "a.pdf").read_bytes() == datos and not origen.exists()
@@ -630,7 +630,7 @@ def test_largo_maximo_cuenta_la_carpeta_y_la_fecha_que_se_agrega(obra):
 
 def test_un_nombre_que_no_cabe_en_la_ruta_no_empieza(obra, monkeypatch):
     c = composicion(obra)
-    monkeypatch.setattr(ComposicionEditor, "largo_maximo", lambda self: 10)
+    monkeypatch.setattr(ComposicionEditor, "largo_maximo", lambda self, carpeta=None: 10)
     with pytest.raises(ErrorAplicacion) as e:
         c.revisar_nombre("Nombre_de_once")
     assert e.value.estado_http == 400 and "como mucho 10 caracteres" in e.value.mensaje

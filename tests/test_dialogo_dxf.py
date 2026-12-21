@@ -70,7 +70,7 @@ def tk_falso(monkeypatch):
     tk = types.ModuleType("tkinter")
     tk.Tk = Raiz
     fd = types.ModuleType("tkinter.filedialog")
-    fd.askopenfilename = askopenfilename
+    fd.askopenfilename = fd.askdirectory = askopenfilename
     tk.filedialog = fd
     monkeypatch.setitem(sys.modules, "tkinter", tk)
     monkeypatch.setitem(sys.modules, "tkinter.filedialog", fd)
@@ -146,3 +146,12 @@ def test_elegir_ortofoto(monkeypatch, tmp_path):
         returncode=1, stdout=b"", stderr=b"TclError: sin pantalla\n"))
     with pytest.raises(OrtofotoInvalida, match="elegir la ortofoto .*sin pantalla"):
         dialogo_dxf.elegir_ortofoto()
+
+
+def test_cuadro_de_la_carpeta_del_pdf(tk_falso, tmp_path, capsys):
+    tk_falso["elegido"] = "D:/Entregas/Ñandú"
+    assert dialogo_dxf.main(["--tipo", "carpeta", "--inicial", str(tmp_path)]) == 0
+    assert json.loads(capsys.readouterr().out) == {"ruta": "D:/Entregas/Ñandú"}
+    kw = tk_falso["kw"]
+    assert kw["title"] == "Carpeta para el PDF" and kw["mustexist"] is True and "filetypes" not in kw
+    assert kw["initialdir"] == str(tmp_path) and tk_falso["destruida"]

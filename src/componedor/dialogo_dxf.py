@@ -10,7 +10,8 @@ El editor nunca manda una ruta: el servidor carga solo lo que eligió este cuadr
 `validar_dxf`.
 
 El mismo cuadro sirve para «Cargar ortofoto» (`--tipo ortofoto`, archivos .tif/.tiff): la ruta
-la valida `ortofoto.validar_ruta`.
+la valida `ortofoto.validar_ruta`. Y para la CARPETA del PDF de «Componer PDF» (`--tipo carpeta`: solo
+carpetas que existen).
 """
 
 import argparse
@@ -30,6 +31,7 @@ TIPOS = {
                                      ("Todos los archivos", "*.*")]),
     "localizacion": ("Cargar imagen de localización", [("Imágenes PNG o JPG", "*.png *.jpg *.jpeg"),
                                                        ("Todos los archivos", "*.*")]),
+    "carpeta": ("Carpeta para el PDF", None),  # None: se elige una carpeta, no un archivo
 }
 
 
@@ -93,6 +95,20 @@ def elegir_localizacion(inicial: Path | None = None) -> Path | None:
     return Path(ruta) if ruta else None
 
 
+def elegir_carpeta(inicial: Path | None = None) -> Path | None:
+    """«Cambiar carpeta…» de «Componer PDF»: la carpeta elegida (existe) o None si se canceló. ValueError si
+    no sirve o si el cuadro falló."""
+    r = _abrir_cuadro(inicial, "carpeta")
+    ruta = ruta_elegida(r.returncode, r.stdout.decode("utf-8", "replace"),
+                        r.stderr.decode("utf-8", "replace"), "la carpeta", ValueError)
+    if not ruta:
+        return None
+    carpeta = Path(ruta).resolve()
+    if not carpeta.is_dir():
+        raise ValueError(f"No existe la carpeta «{carpeta}».")
+    return carpeta
+
+
 def ruta_elegida(codigo: int, salida: str, errores: str, que: str,
                  error: type[ValueError]) -> str | None:
     """La ruta (sin validar) que devolvió el proceso del cuadro, o None si se canceló."""
@@ -126,9 +142,13 @@ def main(argv: list[str] | None = None) -> int:
     raiz.attributes("-topmost", True)  # delante del navegador
     inicial = args.inicial if args.inicial and args.inicial.is_dir() else None
     titulo, tipos = TIPOS[args.tipo]
-    ruta = filedialog.askopenfilename(
-        parent=raiz, title=titulo, initialdir=str(inicial) if inicial else None,
-        filetypes=tipos)
+    if tipos is None:
+        ruta = filedialog.askdirectory(parent=raiz, title=titulo, mustexist=True,
+                                       initialdir=str(inicial) if inicial else None)
+    else:
+        ruta = filedialog.askopenfilename(
+            parent=raiz, title=titulo, initialdir=str(inicial) if inicial else None,
+            filetypes=tipos)
     raiz.destroy()
     print(json.dumps({"ruta": ruta or None}, ensure_ascii=False), flush=True)
     return 0

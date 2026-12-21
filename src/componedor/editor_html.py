@@ -87,7 +87,9 @@ MARCADORES = {
     "/*@@JS_REVISAR_DXF@@*/": "editor_revisar_dxf.js",  # ¿cambió el DXF de algún detalle? (F2 etapa 2): lógica
     "/*@@JS_PANEL_REVISAR_DXF@@*/": "editor_panel_revisar_dxf.js",  # sus avisos y marcas (antes de componer)
     "/*@@JS_PANEL_PREPARAR@@*/": "editor_panel_preparar.js",  # abrir un plano v12 en este equipo (F5, R1b)
+    "/*@@JS_DESTINO_PDF@@*/": "editor_destino_pdf.js",  # «Componer PDF»: dónde dejar el PDF: lógica
     "/*@@JS_COMPONER@@*/": "editor_componer.js",  # «Componer PDF» (F1): lógica
+    "/*@@JS_PANEL_DESTINO_PDF@@*/": "editor_panel_destino_pdf.js",  # su cuadro y la subida a SharePoint
     "/*@@JS_PANEL_COMPONER@@*/": "editor_panel_componer.js",  # su botón, su caja y sus avisos (al final: usa todo)
 }
 MARCADOR_DATOS = "@@DATOS_EDITOR@@"

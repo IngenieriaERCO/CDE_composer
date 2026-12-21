@@ -20,6 +20,9 @@
  * está al día: «Componer y guardar los dos» / «Guardar solo el plano» / «Cancelar». Antes de subir se revisan los dos
  * (una sola pregunta; la copia lleva el mismo nombre nuevo para los dos). Primero el plano, después el PDF por partes
  * en el servidor, con su avance; si el PDF falla, el plano queda guardado y se ofrece «Reintentar subida».
+ *
+ * window.EditorPanelAbrir: lo que usa «Componer PDF ▸ SharePoint» (editor_panel_destino_pdf.js): elegir una carpeta con
+ * este mismo explorador, seguir la subida de un PDF y «Reintentar subida».
  */
 (function () {
   "use strict";
@@ -105,18 +108,21 @@
   let pila = [INICIO]; // dónde se quedó (mientras la página esté abierta; bloques y tablas: carpetas.json)
   let x = null; // {dialogo, cuerpo, cuenta, tipo, modo, pestana, turno, descarga, inicio}
 
-  /** modo: "abrir" o "guardar" (tipo "plano"). */
-  function explorar(tipo, modo) {
-    const titulo = modo === "guardar" ? "Guardar el plano en SharePoint"
+  /** modo: "abrir" o "guardar" (tipo "plano"). `elegir` ({camino, alElegir, alCerrar}): como "guardar", pero solo se
+   *  elige una carpeta (la del PDF de «Componer PDF»); no se guarda nada. */
+  function explorar(tipo, modo, elegir) {
+    const titulo = elegir ? "Elegir la carpeta del PDF en SharePoint" : modo === "guardar" ? "Guardar el plano en SharePoint"
       : "Abrir desde SharePoint: " + P.TIPOS[tipo].titulo.toLowerCase();
     const dialogo = dialogoNuevo("dialogo-sharepoint", titulo, () => {
       if (x && x.descarga) cliente.cancelarDescarga(x.descarga).catch(() => {});
       x = null;
+      if (elegir) elegir.alCerrar();
     });
     const cuenta = nodo("div", { class: "cuenta-sharepoint dato" });
     const cuerpo = nodo("div", { class: "cuerpo-sharepoint" });
     dialogo.append(cuenta, cuerpo);
-    x = { dialogo, cuerpo, cuenta, tipo, modo, pestana: "explorar", turno: 0, descarga: null, inicio: false };
+    x = { dialogo, cuerpo, cuenta, tipo, modo, pestana: "explorar", turno: 0, descarga: null, inicio: false,
+      elegir: elegir || null };
     revisarSesion();
   }
 
@@ -145,7 +151,7 @@
   /** Guardar (R2a): la carpeta del plano abierto; si no vino de SharePoint, la que propone el servidor (entregables
    *  del proyecto, la última donde se guardó o el último sitio). */
   async function inicioDeGuardado(este) {
-    let camino = P.pilaOrigen(UI().origenSp());
+    let camino = este.elegir ? P.pilaDesde(este.elegir.camino) : P.pilaOrigen(UI().origenSp());
     if (!camino.length) {
       try {
         const plano = JSON.parse(UI().textoPlano());
@@ -170,7 +176,7 @@
       e = { disponible: false, motivo: err.message };
     }
     if (x !== este) return;
-    if (e.sin_conexion && este.modo === "guardar") { // R2a: sin conexión, una copia en este equipo
+    if (e.sin_conexion && este.modo === "guardar" && !este.elegir) { // R2a: sin conexión, una copia en este equipo
       const texto = UI().textoPlano();
       return guardarSinConexion(texto, P.nombreDeGuardado(UI().nombreParaGuardar()) || "plano.json",
         este.dialogo, P.pdfVigente(ultimoPdf(), texto));
@@ -306,7 +312,7 @@
       });
     } else {
       zona.append(caja);
-      if (x.modo === "guardar") zona.append(barraGuardar(nivel));
+      if (x.modo === "guardar") zona.append(x.elegir ? barraElegir(nivel) : barraGuardar(nivel));
       const soloCarpetas = x.modo === "guardar";
       pedirEn(caja, () => cliente.sharepoint("carpeta", { drive: nivel.drive, item: nivel.item }), (r) => {
         const vistas = P.visibles(r.entradas, x.tipo || "plano", soloCarpetas);
@@ -434,13 +440,38 @@
   // Guardar en SharePoint.
   // ---------------------------------------------------------------------------------------
 
+  /** Elegir la carpeta del PDF: solo el botón (el nombre ya se escribió en «Componer PDF»). */
+  function barraElegir(nivel) {
+    const barra = nodo("div", { class: "barra-sharepoint guardar-sharepoint" });
+    barra.append(nodo("span", { class: "dato" }, "El PDF quedará en «" + nivel.texto + "»."),
+      boton("Usar esta carpeta", () => {
+        const { dialogo, elegir } = x;
+        elegir.alElegir(P.caminoDe(pila));
+        dialogo.close();
+      }, { class: "principal", id: "btn-usar-carpeta" }));
+    return barra;
+  }
+
+  /** El explorador para elegir una carpeta: sus migas, o null si se cerró. No cambia dónde abren «Abrir» y «Guardar». */
+  function elegirCarpeta(camino) {
+    return new Promise((listo) => {
+      const antes = pila;
+      let elegida = null;
+      explorar("plano", "guardar", { camino, alElegir: (c) => { elegida = c; },
+        alCerrar: () => { pila = antes; listo(elegida); } });
+    });
+  }
+
   function barraGuardar(nivel) {
     const barra = nodo("div", { class: "barra-sharepoint guardar-sharepoint" });
     const nombre = nodo("input", { type: "text", "aria-label": "Nombre del archivo", autocomplete: "off" });
     nombre.value = UI().nombreParaGuardar();
     // R2b: el PDF va junto al plano. Marcada si el último «Componer PDF» es de este mismo plano.
     const casilla = nodo("input", { type: "checkbox", id: "subir-pdf-sharepoint" });
-    casilla.checked = P.pdfVigente(ultimoPdf(), UI().textoPlano());
+    const vigente = P.pdfVigente(ultimoPdf(), UI().textoPlano());
+    // Si «Componer PDF ▸ SharePoint» ya subió ese PDF, va desmarcada: no se sube dos veces (se puede marcar).
+    const subido = vigente && window.EditorPanelDestinoPdf ? window.EditorPanelDestinoPdf.subidoDe(ultimoPdf().tarea) : null;
+    casilla.checked = vigente && !subido;
     const guardar = boton("Guardar aquí", async () => {
       const archivo = P.nombreDeGuardado(nombre.value);
       if (!archivo) return UI().mensaje("Escriba el nombre del archivo.", "error");
@@ -454,6 +485,9 @@
     const etiqueta = nodo("label", { class: "casilla-pdf-sharepoint" });
     etiqueta.append(casilla, document.createTextNode(" Subir también el PDF"));
     barra.append(nodo("label", {}, "Nombre"), nombre, etiqueta, guardar);
+    if (subido) {
+      barra.append(nodo("div", { class: "nota-pdf-subido", id: "nota-pdf-subido" }, window.EditorDestinoPdf.textoCasilla(subido)));
+    }
     return barra;
   }
 
@@ -473,7 +507,7 @@
       } else {
         if (este) este.dialogo.close(); // la composición se ve en su panel
         este = null;
-        await window.EditorPanelComponer.componer();
+        await window.EditorPanelComponer.componer({ sinDestino: true }); // va junto al plano: no pregunta dónde
         texto = UI().textoPlano();
         if (!P.pdfVigente(ultimoPdf(), texto)) {
           return UI().mensaje("El PDF no quedó compuesto: no se guardó nada en SharePoint.", "error");
@@ -613,23 +647,27 @@
 
   const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
 
+  /** Empieza a subir un PDF y sigue su avance hasta el final: {estado, resultado, error, codigo}. */
+  async function seguirSubida(pdf, decir) {
+    try {
+      const { subida } = await cliente.sharepoint("subir_pdf", pdf);
+      decir(P.textoSubida(pdf.nombre, 0, 0));
+      for (;;) {
+        const fin = await cliente.subidaSharePoint(subida);
+        if (fin.estado !== "en_curso") return fin;
+        decir(P.textoSubida(pdf.nombre, fin.bytes, fin.total));
+        await esperar(400);
+      }
+    } catch (err) {
+      return { estado: "fallida", error: err.message, codigo: err.estadoHttp };
+    }
+  }
+
   /** Sube el PDF compuesto (`pdf.tarea`) y sigue su avance. Si falla, el plano ya quedó guardado: se ofrece
    *  «Reintentar subida» (solo mientras el editor esté abierto; no hay cola en disco). */
   async function subirPdf(nivel, carpeta, plano, pdf, linea, camino) {
     quitarReintento();
-    let fin;
-    try {
-      const { subida } = await cliente.sharepoint("subir_pdf", pdf);
-      UI().mensaje(P.textoSubida(pdf.nombre, 0, 0), "aviso");
-      for (;;) {
-        fin = await cliente.subidaSharePoint(subida);
-        if (fin.estado !== "en_curso") break;
-        UI().mensaje(P.textoSubida(pdf.nombre, fin.bytes, fin.total), "aviso");
-        await esperar(400);
-      }
-    } catch (err) {
-      fin = { estado: "fallida", error: err.message, codigo: err.estadoHttp };
-    }
+    const fin = await seguirSubida(pdf, (texto) => UI().mensaje(texto, "aviso"));
     if (fin.estado === "terminada") {
       UI().ponerOrigenPdf(Object.assign({}, fin.resultado.origen, { carpeta_texto: carpeta }));
       return UI().mensaje("Plano y PDF guardados en SharePoint: «" + plano + "» y «" + fin.resultado.nombre +
@@ -685,9 +723,18 @@
       return UI().mensaje("No hay conexión con SharePoint, y tampoco se pudo guardar en este equipo: " + err.message, "error");
     }
     if (dialogo) dialogo.close();
-    UI().mensaje(P.textoSinConexion(r.archivo) + (conPdf ? "\nEl PDF sigue en la carpeta resultados de este equipo." : ""),
+    UI().mensaje(P.textoSinConexion(r.archivo) + (conPdf ? "\nEl PDF sigue en la carpeta " + carpetaDelPdf() + " de este equipo." : ""),
       "aviso");
   }
+
+  /** «resultados», o la otra carpeta que se eligió en «Componer PDF». */
+  function carpetaDelPdf() {
+    const foto = window.EditorPanelComponer && window.EditorPanelComponer.estado && window.EditorPanelComponer.estado();
+    const r = foto && foto.resultado;
+    return r && r.otra_carpeta ? "«" + r.carpeta + "»" : "resultados";
+  }
+
+  if (cliente) window.EditorPanelAbrir = { elegirCarpeta, seguirSubida, ofrecerReintento, quitarReintento };
 
   document.getElementById("btn-menu-abrir").addEventListener("click", menuAbrir);
   document.getElementById("btn-menu-guardar").addEventListener("click", menuGuardar);

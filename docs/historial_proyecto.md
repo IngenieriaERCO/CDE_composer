@@ -4330,3 +4330,20 @@ salvo los finales de línea; la CTB es idéntica a la de la 0.1.0.
 - La caché de paquetes no mira la versión del Exportador (`exportar_dxf.motivos_de_otro_pedido`): DXF, bloque, escala,
   margen, página y estilo. Si una versión futura cambia el dibujo, lo ya exportado no se actualiza solo.
 - Pruebas: `test_exportador_instalado.py` (los extras, los metadatos, el pyproject del repositorio y las dos órdenes).
+
+## «Componer PDF» pregunta dónde dejar el PDF (2026-12-21)
+
+Decisiones del jefe de proyecto: nombre repetido en este equipo, fecha y hora; en SharePoint, `_v2` y preguntar siempre si
+el PDF ya existe; el PDF nunca se escribe directo en la carpeta elegida; sin ejecutables nuevos.
+
+- `renombrar.reemplazar(..., pisar=False)`: `os.rename`, que en Windows falla si el destino existe; `temporal_local.publicar`
+  lo usa y `componer_editor` busca otro nombre libre (hasta 5 intentos).
+- `dialogo_dxf.py`: `--tipo carpeta` y `elegir_carpeta`. `carpeta_sincronizada.py` (nuevo): si OneDrive sincroniza la
+  carpeta.
+- `componer_editor.py`: carpetas elegidas por id (`cambiar_carpeta`), `carpeta_por_defecto`, `otra_carpeta` en el
+  resultado y `renombrar(..., en_resultados)`. El candado sigue siendo el de la carpeta de resultados.
+- `destino_plano.siguiente_libre` y `sharepoint_editor.nombre_libre` aceptan un `.pdf` solo.
+- Editor: `editor_destino_pdf.js` (lógica) y `editor_panel_destino_pdf.js` (cuadro y subida), nuevos;
+  `editor_panel_abrir.js` (`elegirCarpeta`, `seguirSubida`, la nota de la casilla), `editor_panel_componer.js`,
+  `editor_componer.js`, `editor_servidor.js`, `editor.html`, `editor.css`; dos MARCADORES en `editor_html.py`.
+- Pruebas: `test_destino_pdf.py` y `test_editor_destino_pdf_js.py`.

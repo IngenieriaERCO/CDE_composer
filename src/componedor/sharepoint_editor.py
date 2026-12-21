@@ -488,8 +488,8 @@ class SharePointEditor:
 
     def nombre_libre(self, drive, carpeta, nombre, con_pdf=False) -> dict:
         """«Guardar como copia»: {nombre}, el primer `<nombre>_vN.json` que no está en esa carpeta (con `con_pdf`,
-        tampoco su .pdf: los dos van con el mismo nombre nuevo)."""
-        nombre = nombre_seguro(nombre, EXTENSIONES["plano"])
+        tampoco su .pdf: los dos van con el mismo nombre nuevo). De un PDF solo, `<nombre>_vN.pdf`."""
+        nombre = nombre_seguro(nombre, (".json", ".pdf"))
         item = None if carpeta in (None, "root") else carpeta
         entradas = self._con_token(lambda t: sp.hijos(t, drive, item))
         return {"nombre": destino_plano.siguiente_libre(nombre, [e.nombre for e in entradas], con_pdf is True)}

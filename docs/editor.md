@@ -1000,7 +1000,7 @@ fondo que está debajo no tapa al de encima.
   espera una tecla. Desde la consola:
   `python -m componedor.cli componer planos\plano.json --config componedor.json --sobrescribir`.
 - **Componer PDF** (con servidor local): el botón de la barra compone lo que hay en pantalla, sin
-  guardarlo, y deja el PDF en la carpeta de resultados sin reemplazar ninguno anterior (detalles en el
+  guardarlo, y deja el PDF en la carpeta que se elija, de este equipo o de SharePoint (detalles en el
   [README](../README.md#componer-pdf-desde-el-editor)). Manda el mismo texto que escribe «Guardar»; el
   servidor lo lee como `Componer.bat` (las rutas, relativas a la carpeta del editor) y compone con el
   formato de `componedor.json`. Las advertencias quedan en el panel Advertencias, en su propia lista «Al
@@ -1008,9 +1008,12 @@ fondo que está debajo no tapa al de encima.
   exportar, primero los exporta con la cola de «Exportar todas las hojas» (`EditorPanelDxf.exportarTodas`,
   que devuelve su resumen; `estadoTodas` y `cancelarTodas` dan la barra y «Cancelar») y, si todo salió
   bien, compone; si falla alguno, no compone y lo lista. Si se cierra el navegador a mitad, la
-  exportación no sigue. Plano sin nombre: antes de exportar, un cuadro pide el nombre del PDF
-  (`EditorComponer.validarNombrePdf` y `POST /api/componer/nombre` para el largo de la ruta); no guarda
-  ni renombra el plano.
+  exportación no sigue. Antes de exportar, un cuadro pide el nombre del PDF
+  (`EditorComponer.validarNombrePdf` y `POST /api/componer/nombre` para el largo de la ruta) y dónde dejarlo; no
+  guarda ni renombra el plano. El cuadro y la subida a SharePoint están en `editor_panel_destino_pdf.js`
+  (`window.EditorPanelDestinoPdf`: `preguntar`, `subir`, `subidoDe`) y su lógica, en `editor_destino_pdf.js`. La carpeta
+  de SharePoint se elige con el explorador de «Guardar» (`EditorPanelAbrir.elegirCarpeta`). «Componer y guardar los
+  dos» no pregunta: llama `componer({ sinDestino: true })`.
   **DXF que cambiaron** (F2, etapa 2): `editor_revisar_dxf.js` (lógica) y `editor_panel_revisar_dxf.js`
   preguntan al servidor (`POST /api/dxf/revisar`) al arrancar y en cada `abrirHojas` (al abrir un plano o
   proyecto), y otra vez un momento después si se agregan o quitan detalles. Los cambiados y los no

@@ -25,17 +25,20 @@ def esperas(monkeypatch):
 
 
 def _replace_que_falla(monkeypatch, errores: list[OSError]) -> list[tuple[str, str]]:
-    """os.replace que lanza `errores` en orden y después renombra de verdad. Devuelve los intentos."""
-    real = os.replace
+    """os.replace (y os.rename: sin pisar) que lanza `errores` en orden y después renombra de verdad. Devuelve los
+    intentos."""
     intentos: list[tuple[str, str]] = []
 
-    def falso(origen, destino):
-        intentos.append((Path(origen).name, Path(destino).name))
-        if errores:
-            raise errores.pop(0)
-        return real(origen, destino)
+    def falso(real):
+        def renombra(origen, destino):
+            intentos.append((Path(origen).name, Path(destino).name))
+            if errores:
+                raise errores.pop(0)
+            return real(origen, destino)
+        return renombra
 
-    monkeypatch.setattr(renombrar.os, "replace", falso)
+    for nombre in ("replace", "rename"):
+        monkeypatch.setattr(renombrar.os, nombre, falso(getattr(os, nombre)))
     return intentos
 
 
@@ -104,6 +107,17 @@ def test_publicar_entre_discos_reintenta_el_renombre_del_parcial(tmp_path, monke
     temporal_local.publicar(origen, tmp_path / "res" / "a.pdf")
     assert intentos[-1] == (".a.pdf.parcial", "a.pdf") and len(intentos) == 3 and esperas == [0.1]
     assert [r.name for r in (tmp_path / "res").iterdir()] == ["a.pdf"] and not origen.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="os.rename solo se niega a pisar en Windows")
+def test_sin_pisar_no_toca_un_archivo_que_ya_existe(tmp_path, esperas):
+    origen = _pdf(tmp_path)
+    (tmp_path / "a.pdf").write_bytes(b"ajeno")
+    with pytest.raises(FileExistsError):
+        renombrar.reemplazar(origen, tmp_path / "a.pdf", pisar=False)
+    assert (tmp_path / "a.pdf").read_bytes() == b"ajeno" and origen.exists() and esperas == []
+    renombrar.reemplazar(origen, tmp_path / "b.pdf", pisar=False)
+    assert (tmp_path / "b.pdf").is_file() and not origen.exists()
 
 
 def test_publicar_si_sigue_bloqueado_conserva_el_pdf_local(tmp_path, monkeypatch, esperas):

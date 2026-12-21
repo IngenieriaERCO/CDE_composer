@@ -24,12 +24,17 @@ def es_momentaneo(e: OSError) -> bool:
     return isinstance(e, PermissionError) and getattr(e, "winerror", None) in WINERROR_MOMENTANEOS
 
 
-def reemplazar(origen: str | Path, destino: str | Path) -> None:
+def reemplazar(origen: str | Path, destino: str | Path, pisar: bool = True) -> None:
     """`os.replace(origen, destino)` con hasta 5 reintentos ante WinError 5/32 (6 intentos en total).
-    Si todos fallan, o el error es otro, sale el error de `os.replace` tal cual."""
+    Si todos fallan, o el error es otro, sale el error de `os.replace` tal cual.
+    `pisar=False`: con `os.rename`, igual de atómico, pero en Windows da FileExistsError si `destino` ya existe
+    (también si apareció un instante antes): nunca se pierde un archivo ajeno."""
     for espera in (*ESPERAS_S, None):
         try:
-            os.replace(origen, destino)
+            if pisar:
+                os.replace(origen, destino)
+            else:
+                os.rename(origen, destino)
             return
         except PermissionError as e:
             if espera is None or not es_momentaneo(e):

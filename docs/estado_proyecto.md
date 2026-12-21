@@ -62,7 +62,27 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## F4 — El Exportador 0.2.0, de GitHub o del wheel (2026-12-21, probado a mano y aprobado; con commit)
+## «Componer PDF» pregunta dónde dejar el PDF (2026-12-21, probado a mano y aprobado; con commit)
+
+- **El cuadro**: nombre del PDF y destino, «Este equipo» (por defecto `resultados\`) o «SharePoint» (por defecto la
+  carpeta de entregables deducida del plano). «Cambiar carpeta…» en los dos: el cuadro de Windows que ya usaba «Agregar
+  bloque», o el explorador de SharePoint. El editor nunca manda rutas: el servidor recuerda la carpeta con un id.
+- **Este equipo**: nunca se pisa un PDF (el nuevo lleva fecha y hora). Se compone en la carpeta temporal local y pasa de
+  una vez con el renombre atómico, también a otra carpeta. Aviso si la sincroniza OneDrive; «Guardar en resultados» si la
+  carpeta no deja escribir.
+- **SharePoint**: se compone en `resultados\` (respaldo) y se sube una copia. Si el PDF ya existe allí, siempre pregunta
+  con los tres botones; la copia propone `_v2`. «Reintentar subida» no vuelve a componer.
+- **Con R2b**: si esa composición ya se subió, «Subir también el PDF» sale sin marcar y lo dice; «Componer y guardar los
+  dos» no pregunta ni sube dos veces.
+- **Límite**: la carpeta elegida y el «ya se subió» se olvidan al recargar la página o cerrar el editor.
+- **Probado a mano** (6 pruebas), excepto el corte de red a mitad de la subida: lo cubren las pruebas automáticas y Edge.
+- **Pendiente aparte (de antes)**: `ortofoto_copia.py` renombra la carpeta de la copia reducida sin reintentos; con el
+  equipo cargado, Windows a veces da «Acceso denegado» (WinError 5) y esa copia no queda (el PDF sí; sale una advertencia).
+  Hace fallar a ratos dos pruebas de `test_componer_ortofoto.py`; también en ff90df0.
+- **Verificado**: suite de 2811 (2805 pasan, 5 omitidas y 1 fallo por lo anterior, que a solas pasa); en Edge, con SharePoint falso y datos sintéticos (`verificar_destino_pdf.mjs`, y otra vez los de
+  R2b, F1 y F2).
+
+## F4 — El Exportador 0.2.0, de GitHub o del wheel (2026-12-21, probado a mano y aprobado; commit ff90df0, push hecho)
 
 - **Qué cambia**: el Componedor pide el Exportador **0.2.0** (etiqueta `v0.2.0`, commit f9541c7). En una copia de Git,
   `pip install -e ".[dev]"` lo baja de GitHub en ese commit: ya no hace falta el wheel. El ZIP (F6) lo instala desde

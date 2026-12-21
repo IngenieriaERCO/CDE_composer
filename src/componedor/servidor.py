@@ -28,8 +28,8 @@ bloque de esa carpeta; y para la vista previa de la ortofoto, números y código
 CAD de un detalle, mm por unidad, sistemas): la ortofoto la eligió el cuadro nativo.
 
 «Componer PDF» (`/api/componer...`, componer_editor): el editor manda el texto del plano, un nombre
-(se limpia: sin carpetas) y el número de hoja; la carpeta del PDF la decide el servidor (la de
-resultados de componedor.json) y «Abrir PDF» / «Abrir carpeta» solo abren el PDF de esa tarea.
+(se limpia: sin carpetas) y el número de hoja; la carpeta del PDF es la de resultados de
+componedor.json u otra elegida en un cuadro de Windows que abre el servidor (el editor solo manda su id) y «Abrir PDF» / «Abrir carpeta» solo abren el PDF de esa tarea.
 
 SharePoint (`/api/sharepoint/...`, sharepoint_editor): el editor manda ids de Microsoft Graph, un
 texto de búsqueda o un enlace de SharePoint, y para guardar, el nombre y el texto del plano.
@@ -78,7 +78,7 @@ RUTA_COMPOSICION = re.compile(r"^/api/componer/(c-\d+)$")
 RUTA_ACCION_COMPOSICION = re.compile(r"^/api/componer/(c-\d+)/(cancelar|abrir|nombre)$")
 RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/localizacion",
               "/api/localizacion/imagen", "/api/estilos", "/api/autoguardados",
-              "/api/personas", "/api/tablas", "/api/simbolos", "/api/sharepoint/estado")
+              "/api/personas", "/api/tablas", "/api/simbolos", "/api/sharepoint/estado", "/api/componer/resultados")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona",
               "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/plano/copia_v12", "/api/plano/copia_local", "/api/tablas/abrir", "/api/tablas/vista",
@@ -86,7 +86,7 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir", "/api/simbolos/hoja", "/api/simbolos/guardar",
               "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar",
-              "/api/componer", "/api/componer/nombre",
+              "/api/componer", "/api/componer/nombre", "/api/componer/carpeta",
               *(f"/api/sharepoint/{a}" for a in ("entrar", "salir", "sitios", "bibliotecas",
                                                   "carpeta", "buscar", "enlace", "traer",
                                                   "guardar", "inicio", "preparar", "propuesta",
@@ -409,10 +409,14 @@ def _manejador(servidor: ServidorEditor):
                 raise ErrorAplicacion(409, "Este servidor no sabe dónde dejar el PDF (falta la sección "
                                            "«componer» en componedor.json): use Componer.bat.")
             if ruta == "/api/componer/nombre":  # el cuadro del nombre: ¿sirve? (antes de exportar)
-                return composicion.revisar_nombre(cuerpo.get("nombre"))
+                return composicion.revisar_nombre(cuerpo.get("nombre"), cuerpo.get("carpeta"))
+            if ruta == "/api/componer/resultados":  # la carpeta de siempre, para mostrarla
+                return composicion.carpeta_por_defecto()
+            if ruta == "/api/componer/carpeta":  # «Cambiar carpeta…»: el cuadro de Windows lo abre el servidor
+                return composicion.cambiar_carpeta(cuerpo.get("actual"))
             if ruta == "/api/componer":
                 return composicion.componer(cuerpo.get("plano"), cuerpo.get("nombre"), cuerpo.get("hoja"),
-                                            cuerpo.get("avisos"))
+                                            cuerpo.get("avisos"), cuerpo.get("carpeta"))
             if metodo == "GET" and (m := RUTA_COMPOSICION.match(ruta)):
                 return composicion.foto(m.group(1))
             m = RUTA_ACCION_COMPOSICION.match(ruta)
@@ -421,7 +425,7 @@ def _manejador(servidor: ServidorEditor):
                 return composicion.cancelar(id_tarea)
             if accion == "abrir":
                 return composicion.abrir(id_tarea, cuerpo.get("que"))
-            return composicion.renombrar(id_tarea, cuerpo.get("nombre"))
+            return composicion.renombrar(id_tarea, cuerpo.get("nombre"), cuerpo.get("en_resultados"))
 
         def _sharepoint(self, ruta: str, cuerpo: dict) -> dict:
             app = servidor.app

@@ -91,4 +91,5 @@ def test_el_panel_sube_el_pdf_despues_del_plano():
         assert texto in panel, texto
     assert "ruta" not in panel.split('"subir_pdf"', 1)[1].split(";", 1)[0]  # solo el id de la composición
     componer = (CARPETA_JS / "editor_panel_componer.js").read_text(encoding="utf-8")
-    assert "ultimoPdf" in componer and "x.enviado = { tarea: r.tarea.id, texto }" in componer
+    assert "ultimoPdf" in componer and "x.enviado = { tarea: r.tarea.id, texto, destino, nombre }" in componer
+    assert "componer({ sinDestino: true })" in panel  # «Componer y guardar los dos»: sin cuadro ni segunda subida

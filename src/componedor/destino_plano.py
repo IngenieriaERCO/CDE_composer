@@ -6,7 +6,8 @@
   no la tienen no cuentan. La carpeta de entregables (por defecto `02_Entregables`) es su hermana.
 - `siguiente_libre`: «Guardar como copia» propone `<nombre>_v2.json`, `_v3`… el primero que no está en la
   carpeta (si el nombre ya termina en `_vN`, sigue desde N + 1). El usuario lo puede cambiar. Con el PDF (R2b), el
-  primero en que no están ni el .json ni el .pdf: los dos se guardan con el mismo nombre nuevo.
+  primero en que no están ni el .json ni el .pdf: los dos se guardan con el mismo nombre nuevo. Un PDF solo
+  («Componer PDF ▸ SharePoint»): `<nombre>_v2.pdf`.
 """
 
 import re
@@ -41,14 +42,15 @@ def ruta_entregables(prefijo: str, carpeta_entregables: str) -> str:
 
 def siguiente_libre(nombre: str, existentes, con_pdf: bool = False) -> str:
     """`<base>_vN.json` que no está en `existentes` (sin distinguir mayúsculas), con N desde 2 (o desde el N del
-    nombre + 1). `con_pdf`: tampoco debe estar `<base>_vN.pdf`."""
-    tallo = nombre[:-5] if nombre.lower().endswith(".json") else nombre
+    nombre + 1). `con_pdf`: tampoco debe estar `<base>_vN.pdf`. Si `nombre` es un .pdf, `<base>_vN.pdf`."""
+    fin = ".pdf" if nombre.lower().endswith(".pdf") else ".json"
+    tallo = nombre[:-len(fin)] if nombre.lower().endswith(fin) else nombre
     m = _VERSION.match(tallo)
     base, n = (m.group("base"), int(m.group("n")) + 1) if m else (tallo, 2)
     ocupados = {str(e).casefold() for e in existentes or []}
-    while f"{base}_v{n}.json".casefold() in ocupados or (con_pdf and f"{base}_v{n}.pdf".casefold() in ocupados):
+    while f"{base}_v{n}{fin}".casefold() in ocupados or (con_pdf and f"{base}_v{n}.pdf".casefold() in ocupados):
         n += 1
-    return f"{base}_v{n}.json"
+    return f"{base}_v{n}{fin}"
 
 
 def nombre_pdf(nombre_plano: str) -> str:

@@ -1018,6 +1018,11 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
 .caja-componer .pendientes-componer { margin: 4px 0; padding-left: 18px; max-height: 180px; overflow: auto; }
 .caja-componer .campo-nombre { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .caja-componer .campo-nombre input { flex: 1; min-width: 0; }
+/* El destino del PDF: «Este equipo» o «SharePoint», la carpeta y «Cambiar carpeta…». */
+.caja-componer .destinos-pdf { display: flex; gap: 16px; margin: 4px 0; }
+.caja-componer .opcion-destino { display: inline-flex; align-items: center; gap: 6px; }
+.caja-componer .opcion-destino input { margin: 0; }
+.nota-pdf-subido { flex: 1 1 100%; color: var(--suave); font-size: 12px; }
 .titulo-avisos-componer { margin: 10px 0 4px; font-size: 12px; color: var(--suave); font-weight: 600; }
 .titulo-avisos-componer[hidden], .avisos-componer[hidden] { display: none; }
 

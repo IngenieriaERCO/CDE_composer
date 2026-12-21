@@ -141,9 +141,14 @@
       composicion: (id) => pedir("GET", composicion(id)),
       cancelarComposicion: (id) => pedir("POST", composicion(id) + "/cancelar"),
       abrirComposicion: (id, que) => pedir("POST", composicion(id) + "/abrir", { que }),
-      renombrarComposicion: (id, nombre) => pedir("POST", composicion(id) + "/nombre", { nombre }),
+      // enResultados: en la carpeta de resultados, si la que se eligió no dejó guardar.
+      renombrarComposicion: (id, nombre, enResultados) => pedir("POST", composicion(id) + "/nombre",
+        enResultados ? { nombre, en_resultados: true } : { nombre }),
+      // Dónde queda el PDF en este equipo: {id, texto, aviso}. El cuadro de Windows lo abre el servidor; aquí, su id.
+      carpetaResultados: () => pedir("GET", "/api/componer/resultados"),
+      cambiarCarpetaPdf: (actual) => pedir("POST", "/api/componer/carpeta", { actual: actual || null }),
       // Plano sin guardar: ¿sirve este nombre para el PDF? {nombre, maximo} o error 400 (antes de exportar).
-      revisarNombrePdf: (nombre) => pedir("POST", "/api/componer/nombre", { nombre }),
+      revisarNombrePdf: (nombre, carpeta) => pedir("POST", "/api/componer/nombre", carpeta ? { nombre, carpeta } : { nombre }),
       // F2 etapa 2: ¿cambió el DXF de algún detalle desde que se exportó? (solo lee)
       revisarDxf: (plano) => pedir("POST", "/api/dxf/revisar", { plano }),
       // La copia del plano original antes de pasarlo a la versión 12 (F5): {archivo} (solo el nombre).

@@ -25,7 +25,12 @@ Las tareas son las del canal (`canal_trabajador.Tarea`, la misma foto que sigue 
 ids `c-1`, `c-2`…; no pasan por la cola del exportador. Cancelar: la composición no se puede
 cortar a la mitad, así que se marca y, al terminar, el PDF temporal se descarta.
 
-El editor nunca manda rutas: solo el texto del plano, un nombre (se limpia: sin carpetas) y el
+Otra carpeta de este equipo («Cambiar carpeta…»): la elige el cuadro de Windows que abre el SERVIDOR
+(`dialogo_dxf.elegir_carpeta`) y aquí queda anotada con un id (`k-1`…); el editor solo manda ese id. El PDF se
+compone igual en lo temporal local y pasa de una vez a esa carpeta, sin pisar. El candado sigue siendo el de
+resultados. Si esa carpeta no deja guardar, el PDF ya compuesto puede quedar en resultados (`renombrar`).
+
+El editor nunca manda rutas: solo el texto del plano, un nombre (se limpia: sin carpetas), el id de la carpeta y el
 número de hoja. «Abrir PDF» y «Abrir carpeta» abren solo el PDF que hizo esta tarea.
 """
 
@@ -55,8 +60,10 @@ from componedor.canal_trabajador import (
     Tarea,
 )
 from componedor.candado_componer import CandadoComponer
+from componedor.carpeta_sincronizada import sincronizada
 from componedor.componer import PlanoNoComponible, componer_plano
 from componedor.componer_proyecto import ProyectoNoComponible, componer_archivo_proyecto
+from componedor.dialogo_dxf import elegir_carpeta
 from componedor.plano import PlanoInvalido
 from componedor.plano_proyecto import VERSIONES, ProyectoInvalido, leer_proyecto
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
@@ -71,6 +78,8 @@ RESERVADOS = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
               *(f"LPT{i}" for i in range(1, 10))}
 MB = 1024 * 1024
 MAX_RUTA = 259  # Windows: 260 caracteres con el final de la cadena
+AVISO_SINCRONIZADA = ("Esta carpeta está sincronizada con OneDrive: el PDF también subirá a la nube (y a SharePoint, si "
+                      "es de una biblioteca).")
 SUFIJO_MAS_LARGO = len("_AAAAMMDD-HHMMSS_99.pdf")  # lo que puede agregar ruta_libre al nombre
 
 
@@ -128,7 +137,8 @@ class ComposicionEditor:
                  config_ortofoto=None, carpeta_simbolos: Path | None = None,
                  margen_mm: float | None = MARGEN_POR_DEFECTO_MM, config_tablas=None,
                  abrir_archivo: Callable[[Path], None] = _abrir_con_windows,
-                 mostrar_en_carpeta: Callable[[Path], None] = _mostrar_en_carpeta):
+                 mostrar_en_carpeta: Callable[[Path], None] = _mostrar_en_carpeta,
+                 elegir_carpeta: Callable[[Path | None], Path | None] = elegir_carpeta):
         self.carpeta_editor = Path(carpeta_editor)
         self.resultados = Path(resultados)
         self.formato = Path(formato)
@@ -138,6 +148,9 @@ class ComposicionEditor:
         self.config_tablas = config_tablas
         self._abrir_archivo = abrir_archivo
         self._mostrar_en_carpeta = mostrar_en_carpeta
+        self._elegir_carpeta = elegir_carpeta
+        self._dialogo = threading.Lock()  # un cuadro de carpeta a la vez
+        self._carpetas: dict[str, Path] = {}  # id → otra carpeta de este equipo, elegida en el cuadro
         self._tareas: dict[str, Tarea] = {}
         self._ids = itertools.count(1)
         self._candado_hilos = threading.Lock()
@@ -148,10 +161,11 @@ class ComposicionEditor:
 
     # --- API (la usa el servidor desde sus hilos) ---------------------------------------------
 
-    def componer(self, texto, nombre=None, hoja=None, avisos=None) -> dict:
+    def componer(self, texto, nombre=None, hoja=None, avisos=None, carpeta=None) -> dict:
         """Empieza a componer. {"tarea": foto}. 400 si el pedido no vale; 409 si ya se está
         componiendo (aquí, con Componer.bat u otro editor). `avisos`: textos del editor que van también al
-        registro de la composición (p. ej. «se usó la versión actual de X», F5 R1b, decisión B)."""
+        registro de la composición (p. ej. «se usó la versión actual de X», F5 R1b, decisión B). `carpeta`: el id que dio
+        `cambiar_carpeta` (None: resultados)."""
         if not isinstance(texto, str) or not texto.strip():
             raise ErrorAplicacion(400, "Falta el plano del editor.")
         if len(texto) > TAMANO_MAXIMO_PLANO:
@@ -170,7 +184,8 @@ class ComposicionEditor:
             raise ErrorAplicacion(400, f"El plano del editor no es un JSON válido: {e}.") from None
         if not isinstance(datos, dict):
             raise ErrorAplicacion(400, "El plano del editor debe ser un objeto JSON.")
-        limpio = self._revisar_largo(limpiar_nombre(nombre))
+        destino = self._carpeta(carpeta)
+        limpio = self._revisar_largo(limpiar_nombre(nombre), destino)
         with self._candado_hilos:
             if self._en_curso is not None:
                 actual = self._tareas[self._en_curso]
@@ -180,7 +195,8 @@ class ComposicionEditor:
             if not candado.tomar():
                 raise ErrorAplicacion(409, candado.mensaje_ocupado())
             tarea = Tarea(f"c-{next(self._ids)}", "componer", "componer",
-                          {"nombre": limpio, "hoja": hoja, "avisos": [a.strip() for a in avisos]})
+                          {"nombre": limpio, "hoja": hoja, "avisos": [a.strip() for a in avisos],
+                           "carpeta": carpeta})
             tarea.avance = {"stage": "revisar", "message": "Revisando el plano…"}
             self._tareas[tarea.id] = tarea
             self._en_curso = tarea.id
@@ -205,8 +221,54 @@ class ComposicionEditor:
                 tarea.estado = CANCELADA
         return tarea.foto()
 
-    def renombrar(self, id_tarea: str, nombre) -> dict:
-        """PDF_BLOQUEADO: guarda el PDF ya compuesto con otro nombre (sin volver a componer)."""
+    # --- la carpeta de este equipo ---------------------------------------------------------------
+
+    def _carpeta(self, ident) -> Path:
+        """La carpeta de un id de `cambiar_carpeta`; None: resultados."""
+        if ident is None:
+            return self.resultados
+        carpeta = self._carpetas.get(ident) if isinstance(ident, str) else None
+        if carpeta is None:
+            raise ErrorAplicacion(404, "Esa carpeta ya no se recuerda (se reinició el servidor): elíjala otra vez.")
+        if not carpeta.is_dir():
+            raise ErrorAplicacion(404, f"No se encuentra la carpeta «{carpeta}»: elija otra.")
+        return carpeta
+
+    @staticmethod
+    def _ficha_carpeta(ident: str | None, carpeta: Path) -> dict:
+        return {"id": ident, "texto": str(carpeta), "aviso": AVISO_SINCRONIZADA if sincronizada(carpeta) else None}
+
+    def carpeta_por_defecto(self) -> dict:
+        """La carpeta de resultados, para mostrarla: {id: None, texto, aviso (si la sincroniza OneDrive)}."""
+        return self._ficha_carpeta(None, self.resultados.resolve())
+
+    def cambiar_carpeta(self, actual=None) -> dict:
+        """«Cambiar carpeta…»: abre el cuadro de Windows en la carpeta actual. {"carpeta": {id, texto, aviso}}, o
+        {"carpeta": None} si se canceló."""
+        if not self._dialogo.acquire(blocking=False):
+            raise ErrorAplicacion(409, "Ya hay un cuadro abierto para elegir la carpeta.")
+        try:
+            inicial = self._carpetas.get(actual) if isinstance(actual, str) else None
+            elegida = self._elegir_carpeta(inicial or self.resultados)
+        except ValueError as e:
+            raise ErrorAplicacion(400, str(e)) from None
+        finally:
+            self._dialogo.release()
+        if elegida is None:
+            return {"carpeta": None}
+        elegida = Path(elegida).resolve()
+        if elegida == self.resultados.resolve():
+            return {"carpeta": self.carpeta_por_defecto()}
+        with self._candado_hilos:
+            ident = next((i for i, c in self._carpetas.items() if c == elegida), None)
+            if ident is None:
+                ident = f"k-{len(self._carpetas) + 1}"
+                self._carpetas[ident] = elegida
+        return {"carpeta": self._ficha_carpeta(ident, elegida)}
+
+    def renombrar(self, id_tarea: str, nombre, en_resultados=False) -> dict:
+        """PDF_BLOQUEADO: guarda el PDF ya compuesto con otro nombre (sin volver a componer). `en_resultados`: en la
+        carpeta de resultados, cuando la que se eligió no deja guardar."""
         tarea = self._tarea(id_tarea)
         with self._candado_hilos:
             par = self._sin_guardar.get(tarea.id)
@@ -214,7 +276,9 @@ class ComposicionEditor:
                 raise ErrorAplicacion(409, "Esa composición no tiene un PDF esperando nombre: vuelva a componer.")
             pdf, resultado = par
             try:
-                final = self._guardar(pdf, self._revisar_largo(limpiar_nombre(nombre)), resultado)
+                destino = (self.resultados if en_resultados is True
+                           else self._carpetas.get(tarea.datos["carpeta"], self.resultados))
+                final = self._guardar(pdf, self._revisar_largo(limpiar_nombre(nombre), destino), resultado, destino)
             except _Fallo as f:
                 tarea.error = f.error
                 return tarea.foto()
@@ -224,23 +288,25 @@ class ComposicionEditor:
             tarea.estado, tarea.error, tarea.resultado = TERMINADA, None, resultado
         return tarea.foto()
 
-    def revisar_nombre(self, nombre) -> dict:
+    def revisar_nombre(self, nombre, carpeta=None) -> dict:
         """El cuadro del nombre de un plano sin guardar: {"nombre": el que tendrá el PDF, "maximo"}; 400 si
-        no sirve (vacío o demasiado largo para la carpeta de resultados). No crea nada."""
+        no sirve (vacío o demasiado largo para su carpeta). No crea nada."""
         if not isinstance(nombre, str) or not nombre.strip():
             raise ErrorAplicacion(400, "Escriba un nombre para el PDF.")
-        return {"nombre": self._revisar_largo(limpiar_nombre(nombre)), "maximo": self.largo_maximo()}
+        destino = self._carpeta(carpeta)
+        return {"nombre": self._revisar_largo(limpiar_nombre(nombre), destino), "maximo": self.largo_maximo(destino)}
 
-    def largo_maximo(self) -> int:
+    def largo_maximo(self, carpeta: Path | None = None) -> int:
         """Cuántos caracteres puede tener el nombre del PDF para que la ruta completa, con la fecha y la
         hora que se agregan si ya existe uno, no pase de 260 (el límite de Windows)."""
-        carpeta = len(str(self.resultados.resolve())) + 1
-        return max(0, min(MAX_NOMBRE, MAX_RUTA - carpeta - SUFIJO_MAS_LARGO))
+        largo = len(str((carpeta or self.resultados).resolve())) + 1
+        return max(0, min(MAX_NOMBRE, MAX_RUTA - largo - SUFIJO_MAS_LARGO))
 
-    def _revisar_largo(self, limpio: str) -> str:
-        maximo = self.largo_maximo()
+    def _revisar_largo(self, limpio: str, carpeta: Path | None = None) -> str:
+        maximo = self.largo_maximo(carpeta)
         if len(limpio) > maximo:
-            raise ErrorAplicacion(400, f"El nombre «{limpio}» es demasiado largo para la carpeta de resultados: "
+            cual = "la carpeta de resultados" if carpeta in (None, self.resultados) else "la carpeta elegida"
+            raise ErrorAplicacion(400, f"El nombre «{limpio}» es demasiado largo para {cual}: "
                                        f"la ruta completa del PDF pasaría de 260 caracteres. Use como mucho "
                                        f"{maximo} caracteres.")
         return limpio
@@ -255,7 +321,7 @@ class ComposicionEditor:
         if pdf is None or tarea.datos.get("hoja") is not None:
             raise ErrorAplicacion(409, "Esa composición no dejó el PDF de todas las hojas: vuelva a componer.")
         if not pdf.is_file():
-            raise ErrorAplicacion(404, f"El PDF «{pdf.name}» ya no está en la carpeta de resultados: vuelva a componer.")
+            raise ErrorAplicacion(404, f"El PDF «{pdf.name}» ya no está en «{pdf.parent}»: vuelva a componer.")
         return pdf
 
     def abrir(self, id_tarea: str, que) -> dict:
@@ -317,7 +383,8 @@ class ComposicionEditor:
                                    for a in tarea.datos["avisos"]] + resultado["avisos"]
             self._avance(tarea, "guardar", "Guardando el PDF…")
             try:
-                final = self._guardar(pdf, nombre, resultado)
+                final = self._guardar(pdf, nombre, resultado,
+                                      self._carpetas.get(tarea.datos["carpeta"], self.resultados))
             except _Fallo as f:
                 guardar_trabajo = True
                 with self._candado_hilos:
@@ -430,20 +497,29 @@ class ComposicionEditor:
         return {"hojas": hojas, "paginas": paginas, "mb": round(pdf.stat().st_size / MB, 2),
                 "avisos": avisos}
 
-    def _guardar(self, pdf: Path, nombre: str, resultado: dict) -> Path:
-        """El PDF compuesto a `<resultados>/<nombre>.pdf` (sin pisar). Completa `resultado`."""
-        final, cambiado = ruta_libre(self.resultados, nombre)
+    def _guardar(self, pdf: Path, nombre: str, resultado: dict, carpeta: Path) -> Path:
+        """El PDF compuesto a `<carpeta>/<nombre>.pdf` (sin pisar). Completa `resultado`."""
+        otra = carpeta != self.resultados
+        final, cambiado = ruta_libre(carpeta, nombre)
         try:
-            self.resultados.mkdir(parents=True, exist_ok=True)
-            temporal_local.publicar(pdf, final)  # el nombre final aparece completo o no aparece
+            if not otra:  # la que eligió el usuario no se crea: si ya no está, se dice
+                carpeta.mkdir(parents=True, exist_ok=True)
+            for intento in range(5):
+                try:
+                    temporal_local.publicar(pdf, final)  # el nombre final aparece completo o no aparece
+                    break
+                except FileExistsError:  # apareció uno con ese nombre un instante antes: no se pisa
+                    if intento == 4:
+                        raise
+                    final, cambiado = ruta_libre(carpeta, nombre)
         except OSError as e:
             raise _Fallo("PDF_BLOQUEADO",
-                         f"No se pudo guardar «{final.name}» en «{self.resultados}»: Windows no lo deja "
+                         f"No se pudo guardar «{final.name}» en «{carpeta}»: Windows no lo deja "
                          f"({e.strerror or e}). Puede estar abierto en Acrobat u otro programa, o la "
                          f"carpeta no permite escribir.",
                          "Cierre el PDF y pruebe con otro nombre: el plano ya está compuesto y no se "
-                         "vuelve a componer.", nombre_propuesto=f"{nombre}_2") from None
-        resultado.update({"pdf": str(final), "archivo": final.name, "carpeta": str(self.resultados),
+                         "vuelve a componer.", nombre_propuesto=f"{nombre}_2", otra_carpeta=otra) from None
+        resultado.update({"pdf": str(final), "archivo": final.name, "carpeta": str(carpeta), "otra_carpeta": otra,
                           "renombrado": cambiado, "pedido": f"{nombre}.pdf"})
         return final
 

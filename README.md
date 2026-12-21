@@ -50,14 +50,26 @@ editor nunca borra los `plano.json` que usted guardó.
 
 Con el editor abierto por `Abrir editor.bat`, el botón **«Componer PDF»** (junto a «Guardar») compone
 **lo que hay en pantalla**, guardado o no, y da el mismo PDF que `Componer.bat` con ese plano. Todas las
-hojas van en un solo PDF, en `resultados\<nombre del plano>.pdf` (la carpeta `componer.resultados` de
-`componedor.json`). Si el plano **nunca se ha guardado** (no tiene nombre), antes de hacer nada pide el
-nombre del PDF en un cuadro corto («Componer» y «Cancelar»; Enter y Esc). Ese nombre es solo el del PDF:
-el plano no se guarda ni cambia de nombre. No acepta los caracteres que Windows no permite (`\ / : * ? " < > |`),
+hojas van en un solo PDF. Antes de hacer nada, un cuadro corto pregunta el **nombre del PDF** (propone el del
+plano) y **dónde dejarlo** («Componer» y «Cancelar»; Enter y Esc):
+
+- **Este equipo** (lo normal): la carpeta `resultados\` (`componer.resultados` de `componedor.json`). Con **«Cambiar
+  carpeta…»** se elige otra en el cuadro de Windows; el PDF va directo allí, sin copia en `resultados\`. Si esa carpeta
+  la sincroniza OneDrive, el cuadro lo avisa (OneDrive puede tardar o bloquear el PDF mientras lo sube). Si Windows no
+  deja escribir en ella, el aviso ofrece **«Guardar en resultados»**, sin volver a componer.
+- **SharePoint**: propone la carpeta de entregables del proyecto (`02_Entregables`, deducida de los bloques y tablas de
+  SharePoint del plano). Si no se puede deducir, hay que elegirla con **«Cambiar carpeta…»** («Usar esta carpeta»). El
+  PDF se compone en `resultados\`, donde queda de respaldo, y después se sube una copia. Si ya hay un PDF con ese
+  nombre, **siempre pregunta**: «Guardar como copia» (propone `_v2`), «Reemplazar de todos modos» o «Cancelar» (el PDF
+  queda solo en este equipo). Si la subida falla, **«Reintentar subida»** la repite sin volver a componer.
+
+La última elección se recuerda mientras la página esté abierta (la carpeta de SharePoint, solo para el mismo proyecto).
+El nombre es solo el del PDF: el plano no se guarda ni cambia de nombre. No acepta los caracteres que Windows no permite (`\ / : * ? " < > |`),
 espacio o punto al final, nombres reservados (CON, NUL, COM1…), «.pdf» repetido ni un nombre que haga pasar la
 ruta completa del PDF de 260 caracteres.
 
-- **Nunca reemplaza** un PDF anterior: si ya existe, el nuevo lleva la fecha y la hora en el nombre.
+- **En este equipo nunca reemplaza** un PDF anterior: si ya existe, el nuevo lleva la fecha y la hora en el nombre.
+- El PDF se compone en una carpeta temporal local y aparece ya terminado en la carpeta elegida, de una sola vez.
 - Una caja muestra el paso (revisar, componer, guardar) y el tiempo, con **«Cancelar»**: la composición
   no se puede cortar a la mitad, así que se descarta al terminar y no queda PDF.
 - Al terminar: **«Abrir PDF»** y **«Abrir carpeta»**. Las advertencias van al panel Advertencias, bajo
@@ -153,7 +165,8 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
     **«Cancelar»**. Antes de subir se revisan los dos archivos: si alguno cambió o ya existe, un solo cuadro para los
     dos («Guardar como copia» les pone el mismo nombre nuevo). La subida del PDF va por partes, con su avance. Si
     falla, el plano ya quedó guardado y el aviso ofrece **«Reintentar subida»** (mientras el editor siga abierto).
-    Sin conexión, el PDF sigue en `resultados\`.
+    Sin conexión, el PDF sigue en `resultados\`. Si ese PDF ya se subió con «Componer PDF ▸ SharePoint», la casilla
+    sale sin marcar y dice dónde quedó.
   - Los avisos de referencias locales y la copia del original (arriba) valen también aquí.
 
 ## Carpetas de trabajo
