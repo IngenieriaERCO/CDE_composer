@@ -16,7 +16,8 @@ Un GeoTIFF por detalle, ya en el sistema del DIBUJO:
 `indice.json` dice de qué ortofoto salió (nombre, bytes, fecha), en qué sistema está y qué caja
 cubre cada archivo. Si la copia ya está al día (mismo original, mismas cajas y resoluciones), no
 se vuelve a escribir. Si cambió, la nueva se escribe aparte y recién entonces reemplaza a la
-vieja (que es un archivo generado, como el PDF: se borra).
+vieja (que es un archivo generado, como el PDF: se borra). Los renombres de la carpeta aguantan un «Acceso
+denegado» de un instante (el antivirus revisando los GeoTIFF recién escritos): `renombrar.reemplazar`, sin pisar.
 """
 
 import json
@@ -37,6 +38,7 @@ from componedor.ortofoto_pdf import (
     en_metros,
 )
 from componedor.ortofoto_render import Fuente, destino, pintar
+from componedor.renombrar import reemplazar
 
 MARGEN = 0.10
 LADO_ESCRITURA_PX = 1024
@@ -116,11 +118,11 @@ def escribir_copia(carpeta: Path, original: dict, detalles: list[DetalleOrtofoto
             vieja = carpeta.with_name(carpeta.name + ".vieja")
             if vieja.exists():
                 shutil.rmtree(vieja)
-            carpeta.rename(vieja)
-            nueva.rename(carpeta)
+            reemplazar(carpeta, vieja, pisar=False)
+            reemplazar(nueva, carpeta, pisar=False)
             shutil.rmtree(vieja, ignore_errors=True)
         else:
-            nueva.rename(carpeta)
+            reemplazar(nueva, carpeta, pisar=False)
     finally:
         if nueva.exists():
             shutil.rmtree(nueva, ignore_errors=True)

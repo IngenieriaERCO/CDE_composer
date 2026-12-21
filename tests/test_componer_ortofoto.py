@@ -301,3 +301,22 @@ def test_cuadricula_aunque_la_foto_no_cubra(entorno):
                        entorno / "p.pdf", config_ortofoto=POCO)
     assert r.ortofoto.cobertura == {"a": 0.0} and r.ortofoto.mosaicos == []
     assert len(r.cuadriculas[0].lineas_mm) == 10  # las coordenadas valen igual
+
+
+def test_acceso_denegado_que_no_se_va_deja_el_pdf_y_el_mismo_aviso(entorno, monkeypatch):
+    """La copia reducida no se pudo renombrar ni con los reintentos: el PDF sale igual, con el aviso de siempre."""
+    from componedor import renombrar
+
+    def niega(origen, destino):
+        e = PermissionError(13, "Acceso denegado", str(origen), None, str(destino))
+        e.winerror = 5
+        raise e
+
+    monkeypatch.setattr(renombrar.os, "rename", niega)
+    monkeypatch.setattr(renombrar, "_esperar", lambda s: None)
+    r = componer_plano(plano(entorno), entorno / "p.pdf", config_ortofoto=POCO)
+    assert (entorno / "p.pdf").is_file() and r.copia is None
+    (aviso,) = [a for a in r.advertencias if "copia reducida" in a]
+    assert aviso.startswith("No se pudo escribir la copia reducida de la ortofoto en «")
+    assert "Acceso denegado" in aviso and "plano_ortofoto.nueva" in aviso
+    assert not (entorno / "planos" / "plano_ortofoto.nueva").exists()

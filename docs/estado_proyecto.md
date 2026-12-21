@@ -62,7 +62,22 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## «Componer PDF» pregunta dónde dejar el PDF (2026-12-21, probado a mano y aprobado; con commit)
+## Copia reducida de la ortofoto: reintentos al renombrar su carpeta (2026-12-21, sin commit)
+
+- `ortofoto_copia.escribir_copia` renombra la carpeta de la copia reducida (la nueva a su sitio y, si había, la vieja a
+  un lado) con `renombrar.reemplazar(..., pisar=False)`, como el PDF final desde 937ac5d: ante un «Acceso denegado»
+  momentáneo (WinError 5 o 32, el antivirus revisando los GeoTIFF recién escritos) espera 0,1 – 0,25 – 0,5 – 1 – 2 s y lo
+  intenta otra vez. Si sigue fallando, sale el mismo error y `componer` da el mismo aviso de antes; el PDF sale igual.
+  Nada más cambia en la composición.
+- Con el equipo cargado (6 procesos a la vez, 24 corridas de cada una): antes, 3 fallos entre
+  `test_solo_los_detalles_marcados_llevan_ortofoto` y `test_sin_el_original_usa_la_copia_y_avisa` (8 «Acceso
+  denegado»); después, ninguno (17 «Acceso denegado», todos resueltos al reintentar).
+- Siguen intermitentes, por otra causa: `test_cargar_otro_dxf_cancela_las_previas_en_cola` (una vista previa de 0,5 s
+  ya terminó cuando se recarga el DXF; también en ff90df0); queda por volverla robusta.
+- Solo interno: no hay nada que probar a mano.
+- Suite completa: 2812 pasan, 5 omitidas, 0 fallos.
+
+## «Componer PDF» pregunta dónde dejar el PDF (2026-12-21, probado a mano y aprobado; commit c5365df, push hecho)
 
 - **El cuadro**: nombre del PDF y destino, «Este equipo» (por defecto `resultados\`) o «SharePoint» (por defecto la
   carpeta de entregables deducida del plano). «Cambiar carpeta…» en los dos: el cuadro de Windows que ya usaba «Agregar
@@ -76,9 +91,8 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
   dos» no pregunta ni sube dos veces.
 - **Límite**: la carpeta elegida y el «ya se subió» se olvidan al recargar la página o cerrar el editor.
 - **Probado a mano** (6 pruebas), excepto el corte de red a mitad de la subida: lo cubren las pruebas automáticas y Edge.
-- **Pendiente aparte (de antes)**: `ortofoto_copia.py` renombra la carpeta de la copia reducida sin reintentos; con el
-  equipo cargado, Windows a veces da «Acceso denegado» (WinError 5) y esa copia no queda (el PDF sí; sale una advertencia).
-  Hace fallar a ratos dos pruebas de `test_componer_ortofoto.py`; también en ff90df0.
+- **Pendiente aparte (de antes)**: el «Acceso denegado» al renombrar la copia reducida de la ortofoto; arreglado en la
+  sección de arriba.
 - **Verificado**: suite de 2811 (2805 pasan, 5 omitidas y 1 fallo por lo anterior, que a solas pasa); en Edge, con SharePoint falso y datos sintéticos (`verificar_destino_pdf.mjs`, y otra vez los de
   R2b, F1 y F2).
 

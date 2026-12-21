@@ -4347,3 +4347,12 @@ el PDF ya existe; el PDF nunca se escribe directo en la carpeta elegida; sin eje
   `editor_panel_abrir.js` (`elegirCarpeta`, `seguirSubida`, la nota de la casilla), `editor_panel_componer.js`,
   `editor_componer.js`, `editor_servidor.js`, `editor.html`, `editor.css`; dos MARCADORES en `editor_html.py`.
 - Pruebas: `test_destino_pdf.py` y `test_editor_destino_pdf_js.py`.
+
+## Copia reducida de la ortofoto: reintentos al renombrar su carpeta (2026-12-21)
+
+Con el equipo cargado, Windows a veces negaba («Acceso denegado», WinError 5) el renombre de `<plano>_ortofoto.nueva`
+a `<plano>_ortofoto`: la copia reducida no quedaba (el PDF sí, con una advertencia) y dos pruebas de
+`test_componer_ortofoto.py` fallaban a ratos. `ortofoto_copia.escribir_copia` usa ahora `renombrar.reemplazar(...,
+pisar=False)` (el mismo `os.rename`, con los reintentos del PDF final) en sus tres renombres de carpeta. `renombrar.py` no
+cambia: ya servía para carpetas. Pruebas: `test_ortofoto_copia.py` (momentáneo la primera vez y al reemplazar, el que
+no se va y otro error sin reintento) y `test_componer_ortofoto.py` (el mismo aviso y el PDF).
