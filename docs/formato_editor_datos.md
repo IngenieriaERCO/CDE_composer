@@ -70,9 +70,9 @@ en ese caso reemplaza solo lo que genera (`editor_datos.json`, `plantilla.png`,
                    "caja": [-1.54, -1.40, 1.41, 1.40], "diametro_por_defecto_mm": 26.4, "grosor_mm": 0.18},
   "detalles": [
     {
-      "id": "perfil_k0010",
-      "manifiesto": "../input/perfil_k0010.manifest.json",
-      "bloque": "Perfil_K0010",
+      "id": "perfil_sintetico",
+      "manifiesto": "../input/perfil_sintetico.manifest.json",
+      "bloque": "Perfil_SINTETICO",
       "escala": 50.0,
       "tamano_pagina_mm": [416.98, 119.40],
       "limites_dibujo_mm": [10.43, 5.74, 406.55, 113.66],
@@ -80,7 +80,7 @@ en ese caso reemplaza solo lo que genera (`editor_datos.json`, `plantilla.png`,
       "tiene_fondo": false,
       "notas": [],
       "estilo": {"ctb": null, "sha256": null, "transparencia": true},
-      "miniatura": {"archivo": "miniaturas/perfil_k0010.png", "ancho_px": 1400, "alto_px": 401}
+      "miniatura": {"archivo": "miniaturas/perfil_sintetico.png", "ancho_px": 1400, "alto_px": 401}
     }
   ],
   "rechazados": [

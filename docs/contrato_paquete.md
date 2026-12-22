@@ -133,7 +133,7 @@ que los trazos del PDF (la caja de ezdxf incluye cosas que no dejan trazo, como 
 texto): la comprobación h lo admite hasta ±0,5 mm. Por eso la verificación final de `componer`
 («el dibujo quedó en…», ±0,1 mm) compara los trazos de la hoja con los trazos del **mismo PDF del
 detalle** movidos a su posición, y no con `page_bounds_mm`: así mide solo la colocación. Caso
-real: `Perfil_longitudinal_cercha_1-20…` declara su borde inferior 0,101 mm más abajo que su
+real (con el nombre cambiado): `Perfil_longitudinal_sintetico_1-20…` declara su borde inferior 0,101 mm más abajo que su
 trazo más bajo (coherencia h: 0,101 mm, pasa) y antes no se podía componer.
 
 **Regla de uso de `physical_scale_guaranteed`.** El componedor solo compone a escala

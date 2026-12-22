@@ -41,7 +41,7 @@ def test_instalacion_editable_con_pth(tmp_path):
     site = tmp_path / "Python312" / "Lib" / "site-packages"
     site.mkdir(parents=True)
     src = tmp_path / "Exportador Vectorial" / "src"
-    (site / "__editable__.cde_exportador_vectorial-0.1.0.pth").write_text(
+    (site / "__editable__.cde_exportador_vectorial-0.2.0.pth").write_text(
         f"# comentario\nimport algo\n{src}\n", encoding="utf-8")
     src.joinpath(*SUB).mkdir(parents=True)
     assert carpeta_ctb_del_exportador([str(exe)]) == src.joinpath(*SUB)

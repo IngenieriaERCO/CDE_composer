@@ -125,10 +125,13 @@ este equipo o en SharePoint.
 Componedor/   (carpeta raíz, en Documents)
   componedor.json        # configuración única (rutas genéricas)                                    [git]
   componedor.local.json  # ajustes de ESTE equipo, encima de componedor.json (aquí: ninguno)       [no]
+  Instalar.bat           # del ZIP (F6): Python 3.12 por usuario, .venv, wheels sin internet (CRLF)  [git]
   Abrir editor.bat       # doble clic: revisar-instalacion, genera editor/ y lo abre con el servidor [git]
   Componer.bat           # arrastrar un plano.json: PDF en resultados\<plano>.pdf (CRLF)             [git]
   src/componedor/        # paquete (src/componedor/editor/: HTML, CSS y JS del editor)                [git]
   tests/                 # pruebas pytest                                                             [git]
+  tools/armar_zip.py     # arma el ZIP de instalación en dist/ (no va en el ZIP)                      [git]
+  dist/                  # el ZIP, sus wheels y el instalador de Python                               [no]
   formatos/              # definiciones de hoja (A1_ERCO.json)                                        [git]
   simbolos/              # biblioteca local del equipo: indice.json v2 + biblioteca/<id>.pdf           [README]
   plantillas/            # rotulo_A1_ERCO_v3.pdf (el que usa el formato) [git]; las viejas            [no]

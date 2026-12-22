@@ -108,7 +108,7 @@ Vuelva a generar el editor cuando cambien los paquetes de la carpeta de entrada.
    pulse **Agregar al plano**. El detalle
    aparece centrado en el área de dibujo (con muchos detalles, escriba parte del nombre en
    **Buscar bloque…** para filtrar la lista). Puede agregar el mismo detalle varias veces: cada
-   copia lleva un id único (`perfil_k0010`, `perfil_k0010_2`, …) y se corre 10 mm para que se
+   copia lleva un id único (`perfil_sintetico`, `perfil_sintetico_2`, …) y se corre 10 mm para que se
    vea.
 3. **Arrastre** el detalle con el mouse. Su PÁGINA completa siempre queda dentro del área de
    dibujo: si lo lleva al rótulo, se detiene en el borde (la misma regla estricta que usa
@@ -422,7 +422,7 @@ exportarlas ofrece «Cargar ese DXF…» en «Exportar».
 Con `Abrir editor.bat` y `carpeta_tablas` en `componedor.json` (`data/input/tablas`).
 
 1. **Agregar tabla** abre la lista de los Excel de la carpeta (y subcarpetas), con un filtro por nombre.
-   No aparecen los que empiezan por `000_` (como `000_INDICE_TABLAS.xlsx`).
+   No aparecen los que empiezan por `000_` (como `000_INDICE.xlsx`).
 2. Al elegir uno se ve **la hoja de Excel** con sus encabezados (A, B, C… arriba y 1, 2, 3… a la
    izquierda) y, marcado en verde, el rango que se va a poner. Por defecto: la primera hoja visible y el
    rango con datos o bordes (o el área de impresión, si la tiene). Para elegir otro:
@@ -943,7 +943,7 @@ del DWG. Con el cuadro prendido, la etiqueta «ESC» suelta no se dibuja (va den
 - **Valor inicial**: un bloque o detalle nuevo empieza con el cuadro prendido y el nombre del archivo
   sin «NNN_NN_», sin lo que agrega el paquete (la escala y la marca del estilo: «_1-500_pb4a909_t»,
   «_1-500_p7a663f_t»), con espacios y con las tildes de `componedor.json` (`titulos.correcciones`), por ejemplo
-  «004_05_PLANTA_DE_CIMENTACION_01» → «PLANTA DE CIMENTACIÓN 01». Si el dibujo ya trae su nombre y escala
+  «001_02_PLANTA_DE_DISTRIBUCION_01» → «PLANTA DE DISTRIBUCIÓN 01». Si el dibujo ya trae su nombre y escala
   (la misma regla de «Mostrar escala»), empieza apagado. Los detalles de planos viejos abren sin cuadro.
 - **Nombre**: se escribe en el campo «Nombre» y se aplica con Enter o al salir del campo; sale en
   mayúsculas, en una sola línea (hasta 120 caracteres). Vacío no vale: vuelve el de antes.

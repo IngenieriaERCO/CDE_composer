@@ -1,5 +1,8 @@
 # Instalar el Componedor: paso a paso
 
+> **¿Sin Git ni cuenta de GitHub?** Use el ZIP con `Instalar.bat`: [instalar_zip.md](instalar_zip.md). Esta guía es
+> para una copia de desarrollo (con Git).
+
 Para instalar el Componedor y el Exportador en un PC con Windows, sin saber programar. Vaya marcando
 cada casilla. Tiempo: unos 30 minutos, más lo que tarden en bajar los archivos.
 

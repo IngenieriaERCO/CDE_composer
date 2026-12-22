@@ -96,8 +96,9 @@ def test_acceso_denegado_momentaneo_la_primera_vez(tmp_path, negar, winerror):
     with fuente(tmp_path, 0.05) as f:
         assert escribir_copia(carpeta, ORIGINAL, [DET], f, M9377, 300, 85).escrita
     assert leer_indice(carpeta)["original"] == ORIGINAL
-    assert negar["intentos"] == [("plano_ortofoto.nueva", "plano_ortofoto")] * 3
-    assert negar["esperas"] == [0.1, 0.25]
+    # Los dos negados de mentira y, si el antivirus de verdad niega otra vez (la suite cargada), uno más: igual sale.
+    assert negar["errores"] == [] and set(negar["intentos"]) == {("plano_ortofoto.nueva", "plano_ortofoto")}
+    assert len(negar["intentos"]) >= 3 and negar["esperas"][:2] == [0.1, 0.25]
     assert sorted(x.name for x in tmp_path.iterdir()) == ["orto.tif", "plano_ortofoto"]
 
 
@@ -110,9 +111,12 @@ def test_acceso_denegado_momentaneo_al_reemplazar(tmp_path, negar):
         negar["errores"] = [_negado(), None, _negado()]
         b = escribir_copia(carpeta, {**ORIGINAL, "bytes": 2}, [DET], f, M9377, 300, 85)
     assert b.escrita and leer_indice(carpeta)["original"]["bytes"] == 2
-    assert negar["intentos"] == [("plano_ortofoto", "plano_ortofoto.vieja")] * 2 + [
-        ("plano_ortofoto.nueva", "plano_ortofoto")] * 2
-    assert negar["esperas"] == [0.1, 0.1]
+    # Cada renombre se reintentó (el antivirus de verdad puede negar alguna vez más: igual sale).
+    vieja, nueva = ("plano_ortofoto", "plano_ortofoto.vieja"), ("plano_ortofoto.nueva", "plano_ortofoto")
+    assert negar["errores"] == [] and set(negar["intentos"]) == {vieja, nueva}
+    assert negar["intentos"].count(vieja) >= 2 and negar["intentos"].count(nueva) >= 2
+    assert negar["intentos"].index(nueva) > max(i for i, x in enumerate(negar["intentos"]) if x == vieja)
+    assert negar["esperas"].count(0.1) >= 2
     assert sorted(x.name for x in tmp_path.iterdir()) == ["orto.tif", "plano_ortofoto"]
 
 

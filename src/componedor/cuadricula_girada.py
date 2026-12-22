@@ -12,7 +12,7 @@ recortadas al recuadro de la ventana (que no gira). El intervalo es el de la hoj
   el cruce: una etiqueta mide unos 20 mm, más que la franja; si se sale del marco o choca con algo,
   se omite y se avisa (las mismas reglas que sin giro).
 
-Estilo (grosor, fuente, formato «4705900.000») y avisos: los de cuadricula.py.
+Estilo (grosor, fuente, formato «1000000.000») y avisos: los de cuadricula.py.
 """
 
 from componedor.cad_a_papel import MatrizCad, cad_a_papel

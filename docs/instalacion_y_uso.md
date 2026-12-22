@@ -1,5 +1,8 @@
 # Instalar y usar el Componedor y el Exportador en otro PC
 
+> **¿Sin Git ni cuenta de GitHub?** Use el ZIP con `Instalar.bat`: [instalar_zip.md](instalar_zip.md). Esta guía es
+> para una copia de desarrollo (con Git).
+
 Guía para dejar funcionando, en un PC con Windows, los dos programas:
 
 - **Exportador Vectorial** (repositorio `CDE_Extractor`): lee el DXF y exporta cada bloque como

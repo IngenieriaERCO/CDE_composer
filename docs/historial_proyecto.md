@@ -4356,3 +4356,23 @@ a `<plano>_ortofoto`: la copia reducida no quedaba (el PDF sí, con una adverten
 pisar=False)` (el mismo `os.rename`, con los reintentos del PDF final) en sus tres renombres de carpeta. `renombrar.py` no
 cambia: ya servía para carpetas. Pruebas: `test_ortofoto_copia.py` (momentáneo la primera vez y al reemplazar, el que
 no se va y otro error sin reintento) y `test_componer_ortofoto.py` (el mismo aviso y el PDF).
+
+## F6 — ZIP de instalación con `Instalar.bat` (2026-12-21)
+
+Decisiones del jefe de proyecto: Python 3.12 por usuario, sin TI (el instalador oficial va en el ZIP, con su SHA-256
+comprobado; si algo lo bloquea, se detiene); las carpetas de datos viajan vacías; el Exportador y todas las librerías
+van como wheels para instalar sin internet; ningún `.exe` de pip (se borran del `.venv`); versión 0.0.1 en un solo
+lugar; `componedor.json` con los ids de Entra sí va (no son secretos); nada de PowerShell ni de quitar la marca de
+descarga de Windows (si Windows bloquea el ZIP, se consulta a Alan).
+
+- `tools/armar_zip.py` (nuevo): `git ls-files` (lo ignorado nunca entra) sin `tests/`, `tools/` ni `vendor/`;
+  `LEAME.md`; el instalador de Python 3.12.10 (la última 3.12 con instalador para Windows; tamaño y MD5 de la API de
+  python.org y firma de la Python Software Foundation comprobados antes de fijar su SHA-256); el wheel del Exportador
+  del commit de la etiqueta y `pip download` para `win_amd64`/`cp312` con las versiones del `.venv`; `requisitos.txt`;
+  la revisión del ZIP ya escrito.
+- `Instalar.bat` (nuevo) y `src/componedor/lugar_instalacion.py` (nuevo; reutiliza `carpeta_sincronizada.py`).
+- `exportador_instalado.orden_instalar`: en el ZIP, `Instalar.bat`; se quitó `wheel_de_vendor` (ya no se usa).
+- `Abrir editor.bat` y `Componer.bat`: sin `.venv`, piden `Instalar.bat`.
+- `pyproject.toml`: versión 0.0.1 (antes 0.1.0). Los «0.1.0» que quedan en los documentos son del Exportador.
+- Pruebas: `test_armar_zip.py`, `test_lugar_instalacion.py`; ajustes en `test_exportador_instalado.py` y
+  `test_ctb_exportador.py`.

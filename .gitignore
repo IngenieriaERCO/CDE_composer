@@ -40,3 +40,6 @@ __pycache__/
 !/data/**/README.md
 /data/pruebas/
 /data/verificacion/
+
+# F6: lo que arma tools/armar_zip.py (el ZIP, los wheels y el instalador de Python): nunca va a git.
+/dist/

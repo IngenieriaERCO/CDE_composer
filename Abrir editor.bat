@@ -6,13 +6,13 @@ chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 set "PYTHONIOENCODING=utf-8"
-rem Con el python del sistema, el paquete se toma de src\ aunque no esté instalado.
+rem El paquete se toma de src\ (no se instala con pip); las librerías, del .venv que crea Instalar.bat.
 set "PYTHONPATH=%~dp0src"
-if exist ".venv\Scripts\python.exe" (
-  set "PY=.venv\Scripts\python.exe"
-) else (
-  echo No se encontró .venv\Scripts\python.exe; se usa «python» del sistema.
-  set "PY=python"
+set "PY=.venv\Scripts\python.exe"
+if not exist "%PY%" (
+  echo No se encontró .venv\Scripts\python.exe: corra primero Instalar.bat ^(doble clic^).
+  pause
+  exit /b 1
 )
 rem Primero, qué le falta a este equipo (solo lee). Si falta algo, lo dice y no sigue.
 "%PY%" -m componedor.cli revisar-instalacion --config componedor.json

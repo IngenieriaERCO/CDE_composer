@@ -41,8 +41,8 @@ Archivo `planos/mi_plano.json`:
   "formato": "../../formatos/A1_ERCO.json",
   "plantilla": null,
   "detalles": [
-    {"id": "via_ma", "manifiesto": "../input/via_ma_5000.manifest.json", "posicion_mm": [30, 175]},
-    {"id": "perfil", "manifiesto": "../input/perfil_k0010.manifest.json", "posicion_mm": [30, 30]},
+    {"id": "via_sintetica", "manifiesto": "../input/via_sintetica_5000.manifest.json", "posicion_mm": [30, 175]},
+    {"id": "perfil", "manifiesto": "../input/perfil_sintetico.manifest.json", "posicion_mm": [30, 30]},
     {"id": "otro",   "manifiesto": "../input/otro.manifest.json", "centrar": true, "etiqueta_escala": false}
   ],
   "rosa_vientos": {"visible": true, "posicion_mm": [610, 520]},
@@ -336,7 +336,7 @@ No se compone el plano. El rótulo tiene 1 problema:
 
 - Cada convención es un **símbolo** de la biblioteca (`simbolos/indice.json`) y, opcional,
   una **descripción** propia; sin ella va la descripción por defecto del índice.
-- **Símbolos disponibles** (biblioteca extraída del plano PRSE-25-0003-CIV-PL-101_A):
+- **Símbolos disponibles** (biblioteca extraída del plano PRSI-25-0001-CIV-PL-001_A):
   `limite_predio`, `curvas_nivel`, `cuerpos_agua`, `linea_electrica`, `via_existente`,
   `via_carreteable`, `limite_predio_proyectado`, `gps`, `panel_3vx8`, `panel_3vx24`, `corte`,
   `relleno`.
@@ -390,7 +390,7 @@ No se compone el plano. El rótulo tiene 1 problema:
 **La biblioteca** (`extraer-simbolos`, una sola vez por plano de origen):
 
 ```powershell
-python -m componedor.cli extraer-simbolos "C:\...\PRSE-25-0003-CIV-PL-101_A_Plano_Movimiento_de_Tierras.pdf"
+python -m componedor.cli extraer-simbolos "C:\...\PRSI-25-0001-CIV-PL-001_A_Plano_sintetico.pdf"
 ```
 
 Lee la leyenda de la página 1 del plano (misma rejilla que el rótulo v2), la normaliza
@@ -408,7 +408,7 @@ de ERCO y **no se versionan**; el índice sí.
  "simbolos": [
    {"id": "corte", "descripcion": "CORTE", "tipo": "vector",
     "tamano_mm": [17.695, 7.578], "margen_mm": 0.5, "trazos": 5,
-    "origen": {"clase": "plano_pdf", "plano": "PRSE-25-0003-CIV-PL-101_A_Plano_Movimiento_de_Tierras.pdf",
+    "origen": {"clase": "plano_pdf", "plano": "PRSI-25-0001-CIV-PL-001_A_Plano_sintetico.pdf",
                "pagina": 1, "casilla": 11, "rect_mm": [674.314, 148.124, 692.009, 155.702]},
     "fecha": "2026-11-21"}
  ]}
@@ -690,10 +690,10 @@ ortofoto» del editor). Un perfil u otro bloque que no la necesita queda sin ell
   `componedor.json` → `ortofoto.cuadricula_intervalo_m`, 50). Va en la página de cada detalle con
   ortofoto, o en toda el área de dibujo si se extiende, también donde la foto no cubre. Las
   coordenadas son las del sistema del dibujo.
-- Estilo copiado del plano de AutoCAD de PRSI (`data/input/PRSI-26-0002-GEN-PL-101_1_V0.pdf`):
+- Estilo copiado del plano de AutoCAD de PRSI (`data/input/PRSI-25-0001-GEN-PL-001_V0.pdf`, nombre cambiado):
   - líneas negras de 0,085 mm que cruzan toda la foto;
   - una etiqueta en cada línea y en los dos extremos, en ArialMT de 10 pt (cifras de 2,53 mm),
-    negra, con el formato «4705900.000» (3 decimales, sin letras);
+    negra, con el formato «1000000.000» (3 decimales, sin letras);
   - las etiquetas van fuera de la foto, sin fondo ni halo, centradas en una franja de 10 mm: la
     del marco al área de dibujo. El Este va abajo y arriba; el Norte, girado a los lados, se lee
     de abajo hacia arriba;
@@ -750,10 +750,10 @@ plano guarda todas las zonas, exportadas o no, en la entrada de su DXF:
 "dxf": [{"id": "d1", "archivo": "../data/input/PRSI.dxf", "sha256": "97dc…", "unidades": "m",
          "margen_mm": 5,
          "zonas": [
-           {"nombre": "Zona_01", "zona": [4736058.98, 2234185.8, 4736059.65, 2234186.45],
+           {"nombre": "Zona_01", "zona": [1000000.0, 2000000.0, 1000000.67, 2000000.65],
             "capas": null, "excluir": ["EDD_COTAS"], "escala": "1:20",
             "centro_mm": [342.55, 297.0], "tamano_m": [0.67, 0.65]},
-           {"nombre": "Zona_02", "zona": [4736058.98, 2234185.8, 4736059.65, 2234186.45],
+           {"nombre": "Zona_02", "zona": [1000000.0, 2000000.0, 1000000.67, 2000000.65],
             "capas": ["0", "_001_*"], "excluir": null, "escala": "1:10",
             "centro_mm": [520.0, 180.0], "tamano_m": [0.67, 0.65]}]}],
 "detalles": [
@@ -790,7 +790,7 @@ Un plano.json **por hoja**, todos en la carpeta del editor, y un índice
 `<proyecto>.hojas.json` con sus nombres en orden (lo escribe «Nueva hoja a partir de esta»):
 
 ```json
-{"version": 1, "hojas": ["Pruebadecambio.json", "Pruebadecambio_02.json"]}
+{"version": 1, "hojas": ["planoprueba.json", "planoprueba_02.json"]}
 ```
 
 La versión 7 es la 6 más:
@@ -810,7 +810,7 @@ sugerencia «… (automático)»):
 |---|---|---|
 | `hoja_actual` | `hoja` | La posición de la hoja en el índice (1, 2, …). |
 | `total_hojas` | `de` | Cuántas hojas tiene el índice. |
-| `numero_siguiente` | `no_plano` | El número de la hoja anterior con su **último** número sumado en 1, con sus ceros (`…-PL-106` → `…-PL-107`). La primera hoja lo escribe a mano; si una intermedia escribe el suyo, las siguientes siguen desde ese. |
+| `numero_siguiente` | `no_plano` | El número de la hoja anterior con su **último** número sumado en 1, con sus ceros (`…-PL-001` → `…-PL-002`). La primera hoja lo escribe a mano; si una intermedia escribe el suyo, las siguientes siguen desde ese. |
 
 Lo escrito a mano siempre manda. Una hoja que no está en ningún índice se compone como siempre
 (sin automáticos). Los planos de versiones 1 a 6 no cambian.
@@ -900,7 +900,7 @@ cae fuera del recuadro no se ve.
 ```json
 {"id": "via_1", "manifiesto": "../data/input/dxf/VIA/via_1-200_p7a663f_t.manifest.json",
  "ventana": {"centro_mm": [342.5, 420.0], "tamano_mm": [635.0, 132.0],
-             "centro_cad": [4705900.0, 2050800.0], "giro_grados": 59.4}}
+             "centro_cad": [1000000.0, 2000000.0], "giro_grados": 59.4}}
 ```
 
 - `centro_mm`: el centro del recuadro en la hoja (mm de papel). `tamano_mm`: ancho y alto en el papel

@@ -377,8 +377,9 @@ def _bat(nombre: str) -> str:
 
 def test_acceso_directo_editor():
     texto = _bat("Abrir editor.bat")
-    assert 'if exist ".venv\\Scripts\\python.exe"' in texto
-    assert 'set "PY=python"' in texto
+    # Sin .venv no usa el Python del sistema: pide correr Instalar.bat (F6).
+    assert 'set "PY=.venv\\Scripts\\python.exe"' in texto and 'set "PY=python"' not in texto
+    assert "corra primero Instalar.bat" in texto
     assert "-m componedor.cli editor --config componedor.json --sobrescribir" in texto
     # Después del editor, el servidor local; si no arranca, el editor sin servidor, como antes.
     lineas = texto.splitlines()
@@ -393,7 +394,8 @@ def test_acceso_directo_componer():
     texto = _bat("Componer.bat")
     assert 'set "PLANO=%~1"' in texto  # arrastrar un plano.json sobre el .bat
     assert 'set /p "PLANO=> "' in texto  # doble clic: pregunta por el plano
-    assert 'if not exist "%PY%" set "PY=python"' in texto
+    assert 'set "PY=.venv\\Scripts\\python.exe"' in texto and 'set "PY=python"' not in texto
+    assert "corra primero Instalar.bat" in texto  # sin .venv (F6)
     assert ('componer "%PLANO%" --config componedor.json --sobrescribir --codigo-avisos'
             in texto)
     assert f'if "%CODIGO%"=="{CODIGO_AVISOS}" goto :avisos' in texto

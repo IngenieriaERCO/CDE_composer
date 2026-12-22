@@ -1,6 +1,6 @@
 """Las hojas de un proyecto: un plano.json por hoja y un índice `<proyecto>.hojas.json`.
 
-    {"version": 1, "hojas": ["Pruebadecambio.json", "Pruebadecambio_02.json"]}
+    {"version": 1, "hojas": ["planoprueba.json", "planoprueba_02.json"]}
 
 El índice va en la misma carpeta que sus hojas (la del editor) y las nombra en orden, solo por
 nombre de archivo. Con él, los campos «automáticos» del rótulo (formato → "automatico") se
@@ -9,7 +9,7 @@ llenan solos si la hoja no los escribe:
 - "hoja_actual": la posición de la hoja en el índice (1, 2, …);
 - "total_hojas": cuántas hojas tiene el índice;
 - "numero_siguiente": el número de plano de la hoja anterior con su último número sumado en 1
-  (…-PL-106 → …-PL-107, con los mismos ceros a la izquierda). La primera hoja lo escribe a
+  (…-PL-001 → …-PL-002, con los mismos ceros a la izquierda). La primera hoja lo escribe a
   mano; si una hoja intermedia lo escribe, las siguientes siguen desde ese.
 
 Lo escrito a mano siempre manda. Una hoja que no está en ningún índice no tiene automáticos
@@ -86,7 +86,7 @@ def indice_de(plano: Path | str) -> tuple[Path, list[str]] | None:
 
 def siguiente_numero(numero: str) -> str | None:
     """El número con su último grupo de cifras sumado en 1, con los mismos ceros
-    (…-PL-106 → …-PL-107; «A-009» → «A-010»). None si no tiene cifras."""
+    (…-PL-001 → …-PL-002; «A-009» → «A-010»). None si no tiene cifras."""
     if not isinstance(numero, str):
         return None
     m = _ULTIMO_NUMERO.search(numero)

@@ -58,7 +58,7 @@ def es_indice(ruta: Path | str) -> bool:
 
 
 def nombre_proyecto(indice: Path | str) -> str:
-    """«Pruebadecambio.hojas.json» → «Pruebadecambio»."""
+    """«planoprueba.hojas.json» → «planoprueba»."""
     nombre = Path(indice).name
     return nombre[:-len(SUFIJO)]
 

@@ -3,9 +3,15 @@
 Arma planos A1 exactos en PDF a partir de los detalles vectoriales del
 Exportador Vectorial, sin abrir AutoCAD.
 
-## Instalación (Windows, PowerShell)
+## Instalación
 
-Para instalar todo en otro PC (este repositorio, el Exportador `CDE_Extractor`, los archivos de
+**Sin Git, sin internet y sin administrador (F6)**: el ZIP `Componedor_<versión>.zip`, con `Instalar.bat`. La guía va
+dentro del ZIP como `LEAME.md` ([docs/instalar_zip.md](docs/instalar_zip.md)). El ZIP lo arma
+`tools\armar_zip.py` (en un equipo con internet; deja el ZIP en `dist\`, que no va a git) y trae el instalador
+oficial de Python 3.12.10, el Exportador y todas las librerías. La versión del Componedor está en un solo lugar:
+`version` de `pyproject.toml` (hoy **0.0.1**), que `revisar-instalacion` muestra al abrir el editor.
+
+**Copia de desarrollo (Windows, PowerShell)**: para instalar todo en otro PC (este repositorio, el Exportador `CDE_Extractor`, los archivos de
 ERCO que no están en git y cómo conectarlos), siga
 [docs/instalacion_y_uso.md](docs/instalacion_y_uso.md) (versión corta para quien no programa, como lista para
 ir marcando: [docs/instalar_paso_a_paso.md](docs/instalar_paso_a_paso.md)). En resumen, para el Componedor:
@@ -19,8 +25,7 @@ python -m pip install -e ".[dev]"
 
 **El Exportador Vectorial viaja con el Componedor** (F4): esa última orden lo baja de GitHub (hace
 falta Git) y lo instala en el mismo `.venv`, en la versión exacta de `pyproject.toml` (hoy **0.2.0**). En la
-carpeta del ZIP de cada versión, sin Git, se instala desde el wheel de `vendor\`:
-[vendor/README.md](vendor/README.md). Después de un `git pull` que cambie esa versión hay que correr otra vez
+ZIP, sin Git, lo instala `Instalar.bat` desde `wheels\` (vea arriba). Después de un `git pull` que cambie esa versión hay que correr otra vez
 `python -m pip install -e ".[dev]"`: `revisar-instalacion` lo avisa. El Componedor lo lanza con su mismo
 Python, `python -P -m cde_exporter.cli worker …` (`-P` pide Python 3.11 o más), sin buscarlo en el PATH, y
 toma la CTB de ERCO de dentro de ese paquete. Nombres: paquete `cde-exportador-vectorial`, comando
@@ -43,7 +48,8 @@ Exportador o es otra versión lo marca **FALTA**, pero el editor abre igual y lo
    `resultados\<nombre del plano>.pdf` y lo abre. Si hay errores o advertencias, los muestra y
    espera una tecla (con error no hay PDF).
 
-Los dos usan `.venv\Scripts\python.exe` si existe; si no, el `python` del sistema. Regenerar el
+Los dos usan `.venv\Scripts\python.exe`; si no está, dicen que se corra antes `Instalar.bat` (ya no usan el
+`python` del sistema). Regenerar el
 editor nunca borra los `plano.json` que usted guardó.
 
 ### «Componer PDF» desde el editor
@@ -323,7 +329,7 @@ python -m componedor.cli preparar-editor data/input --formato formatos/A1_ERCO.j
 python -m componedor.cli detectar-elementos --formato formatos/A1_ERCO.json --salida resultados/elementos_plantilla.pdf
 python -m componedor.cli extraer-simbolos "C:\...\plano_con_leyenda.pdf" --formato formatos/A1_ERCO.json
 python -m componedor.cli migrar-simbolos --config componedor.json
-python -m componedor.cli recortar-simbolo data/input/bloques/VIA_PLANTA.dxf --ventana 4705931.0 2201165.6 4705966.5 2201173.4 --id paneles_fila --descripcion "PANELES SOLARES" --config componedor.json --indice data/pruebas/simbolos_recorte/indice.json
+python -m componedor.cli recortar-simbolo data/input/bloques/VIA_SINTETICA.dxf --ventana 1000.0 2000.0 1035.5 2007.8 --id paneles_fila --descripcion "PANELES SOLARES" --config componedor.json --indice data/pruebas/simbolos_recorte/indice.json
 python -m componedor.cli convertir-rosa data/input/ROSA_VIENTOS.dxf --salida formatos/rosa_8_puntas.json --sobrescribir
 ```
 
@@ -361,7 +367,7 @@ Con el manifiesto del exportador se puede anclar un punto CAD a un punto del pap
 ejemplo, que una esquina o un eje del dibujo caiga en una coordenada exacta de la hoja):
 
 ```powershell
-python -m componedor.cli colocar --formato formatos/A1_ERCO.json --detalle data/input/perfil_k0010.pdf --manifiesto data/input/perfil_k0010.manifest.json --salida resultados/a1_ancla.pdf --ancla-cad 1000000.00 2000000.00 --ancla-papel 40 300
+python -m componedor.cli colocar --formato formatos/A1_ERCO.json --detalle data/input/perfil_sintetico.pdf --manifiesto data/input/perfil_sintetico.manifest.json --salida resultados/a1_ancla.pdf --ancla-cad 1000000.00 2000000.00 --ancla-papel 40 300
 ```
 
 `--ancla-cad X Y` (unidades del dibujo) y `--ancla-papel X Y` (mm de papel) van juntos,
@@ -567,7 +573,7 @@ a la vista. La lista de «Detalles disponibles» va sin miniaturas (nombre y dat
 **Varias hojas en un proyecto** (plano versión 8, como layouts de un DWG): una pestaña por hoja
 bajo la barra del editor; se cambia de hoja al instante, sin guardar ni preguntar. «+» crea la
 hoja siguiente con el mismo rótulo (sin título); doble clic renombra; ◀ ▶ mueven; Duplicar y
-Borrar. Hoja, De y No. PLANO salen solos de la posición (…-PL-106 → …-PL-107). **Guardar plano**
+Borrar. Hoja, De y No. PLANO salen solos de la posición (…-PL-001 → …-PL-002). **Guardar plano**
 escribe un solo archivo con todas las hojas, y arrastrarlo a `Componer.bat` da
 `resultados/<archivo>.pdf` con todas las planchas. Un plano viejo se abre como una hoja y al
 guardar se propone `<nombre>_proyecto.json`. **«Exportar todas las hojas»** exporta los

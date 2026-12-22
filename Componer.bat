@@ -21,11 +21,10 @@ rem El índice de un proyecto (<proyecto>.hojas.json): todas las hojas en <proye
 if /i "%NOMBRE:~-6%"==".hojas" set "NOMBRE=%NOMBRE:~0,-6%_proyecto"
 cd /d "%~dp0"
 set "PYTHONIOENCODING=utf-8"
-rem Con el python del sistema, el paquete se toma de src\ aunque no esté instalado.
+rem El paquete se toma de src\ (no se instala con pip); las librerías, del .venv que crea Instalar.bat.
 set "PYTHONPATH=%~dp0src"
 set "PY=.venv\Scripts\python.exe"
-if not exist "%PY%" set "PY=python"
-if "%PY%"=="python" echo No se encontró .venv\Scripts\python.exe; se usa «python» del sistema.
+if not exist "%PY%" goto :sin_venv
 "%PY%" -m componedor.cli componer "%PLANO%" --config componedor.json --sobrescribir --codigo-avisos
 set "CODIGO=%ERRORLEVEL%"
 if "%CODIGO%"=="0" goto :abrir
@@ -47,5 +46,9 @@ pause
 exit /b 1
 :no_existe
 echo No existe el archivo: %PLANO%
+pause
+exit /b 1
+:sin_venv
+echo No se encontró .venv\Scripts\python.exe: corra primero Instalar.bat (doble clic).
 pause
 exit /b 1

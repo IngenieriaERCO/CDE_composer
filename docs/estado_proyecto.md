@@ -62,6 +62,51 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## F6 — ZIP de instalación con `Instalar.bat` (2026-12-21, sin commit; falta que Luis lo pruebe a mano)
+
+- **Qué es**: `dist\Componedor_0.0.1.zip` (112 MB), para instalar sin Git, sin cuenta de GitHub, sin internet y sin
+  administrador. Lleva el Componedor (lo de git, sin pruebas ni herramientas), `LEAME.md` (`docs/instalar_zip.md`, «solo
+  para uso interno de ERCO»), el instalador oficial de Python 3.12.10 (`instalador\`, SHA-256 fijado) y 31 wheels
+  (`wheels\`: el Exportador 0.2.0, hecho del commit de la etiqueta, y las librerías con las versiones del `.venv` de
+  desarrollo). Las carpetas de datos viajan vacías, con su README.
+- **`Instalar.bat`**: Python 3.12 del usuario o, si no, el instalador en silencio solo para el usuario (si una política
+  o el antivirus lo bloquean, se detiene y lo dice); revisa la carpeta (`lugar_instalacion.py`: OneDrive y ruta de más
+  de 129 caracteres); crea `.venv`; instala con `pip --no-index` desde `wheels\`; borra los `.exe` de pip en
+  `.venv\Scripts` (todo va con `python -m`); crea las carpetas que falten; corre `revisar-instalacion`. Se puede correr
+  otra vez sin romper nada y no borra nada del usuario.
+- **`Abrir editor.bat` y `Componer.bat`**: sin `.venv`, piden correr antes `Instalar.bat` (ya no usan el Python del
+  sistema). En el ZIP, `revisar-instalacion` propone `Instalar.bat` si falta el Exportador.
+- **Versión**: 0.0.1, solo en `version` de `pyproject.toml`; el programa la lee de ese archivo (no se instala con pip,
+  se usa desde `src\`).
+- **`tools/armar_zip.py`**: arma el ZIP y lo revisa; FALLA (y no deja ZIP) si encuentra DXF/DWG, contenido en las
+  carpetas de datos, `.git`, `.venv`, `tests`, `componedor.local.json`, otro `.exe`, el usuario de Windows, la
+  carpeta de OneDrive de la empresa, un nombre de `firmas\`, una ruta `C:\Users\<alguien>` o un secreto.
+- **Documentos del ZIP**: solo los de la lista `DOCS_PERMITIDOS` de `armar_zip.py` (los que sirven a quien instala y
+  usa el Componedor). Este archivo y `historial_proyecto.md` no van; un documento nuevo no entra hasta agregarlo a la
+  lista. En los permitidos y en `README.md`, los nombres de detalles, planos, proyectos y coordenadas reales se
+  cambiaron por ejemplos inventados.
+- **Pendiente (commit aparte, después de F6)**: limpiar de nombres reales `estado_proyecto.md` e
+  `historial_proyecto.md` en git (quedan nombres de planos, detalles y un proyecto de los datos de prueba de este
+  equipo). En el mismo commit, `tests/` (no va en el ZIP): quedan nombres reales en `test_simbolo_dxf.py` (también
+  coordenadas), `test_editor_titulo_js.py` y `test_titulo_detalle.py`.
+- **Revisión de nombres reales en `src/`: 0 coincidencias.** Los comentarios que tenían nombres de planos,
+  prefijos de proyecto o coordenadas reales se cambiaron por ejemplos inventados (solo comentarios, ningún código ni
+  texto visible). La misma búsqueda sobre todo el ZIP (`src/`, documentos, `LEAME.md`, `README.md`, `formatos/`,
+  `plantillas/`, `componedor.json`) da 0.
+- **Pendiente (después de la v0.0.1)**: volver robustas estas intermitentes, de antes de F6 (fallan también en una
+  copia limpia sin F6 con varios procesos a la vez y pasan solas):
+  - `test_componer_editor.py`: `test_con_bloques_pendientes_no_compone_y_dice_cuales_por_hoja`,
+    `test_un_plano_con_problemas_falla_con_el_nombre_del_plano_y_no_el_temporal`, `test_cancelar_descarta_al_terminar`
+    y `test_componer_entre_discos_deja_en_resultados_solo_el_pdf`. Falla `sin_restos`: la tarea queda en su estado
+    final antes de que el `finally` borre lo temporal, y la prueba mira en ese medio. No es un «Acceso denegado» (no
+    falló ningún borrado), así que el reintento de `renombrar.py` no aplica.
+  - `test_exportar_editor.py::test_cancelado_deja_el_viejo_donde_estaba`: con carga, la exportación de prueba (0,3 s)
+    termina antes de que llegue la cancelación («terminada» en vez de «cancelada»).
+- **Probado aquí**: ZIP descomprimido en una carpeta con espacio, tilde y «ñ» fuera del repositorio y de OneDrive;
+  `Instalar.bat` dos veces (72 s y 8 s), «Todo listo»; el editor del ZIP en Edge compone un PDF; el Exportador del ZIP
+  recorta un DXF sintético en vector. **No probado aquí**: la instalación de Python (este equipo ya lo tiene) ni el
+  bloqueo de Windows al ZIP descargado.
+
 ## Copia reducida de la ortofoto: reintentos al renombrar su carpeta (2026-12-21, sin commit)
 
 - `ortofoto_copia.escribir_copia` renombra la carpeta de la copia reducida (la nueva a su sitio y, si había, la vieja a

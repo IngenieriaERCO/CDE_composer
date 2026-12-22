@@ -64,7 +64,7 @@ def test_el_pyproject_del_repositorio_fija_el_exportador():
     assert re.fullmatch(r"cde-exportador-vectorial @ git\+https://github\.com/IngenieriaERCO/CDE_extractor"
                         r"@[0-9a-f]{40}", de_git)
     assert extras["zip"] == [f"cde-exportador-vectorial=={EI.version_fijada()}"]
-    assert EI.version_componedor()
+    assert EI.version_componedor() == proyecto["version"] == "0.0.1"  # un solo lugar: pyproject.toml
 
 
 def test_falta_o_es_otra_version_y_lo_dice_claro(monkeypatch, sin_exportador):
@@ -80,23 +80,14 @@ def test_falta_o_es_otra_version_y_lo_dice_claro(monkeypatch, sin_exportador):
     assert EI.motivo_no_disponible() is None
 
 
-def test_la_orden_de_instalar_trae_el_nombre_del_wheel(monkeypatch, tmp_path):
-    vendor = tmp_path / "vendor"
-    vendor.mkdir()
+def test_la_orden_de_instalar_en_git_y_en_el_zip(monkeypatch, tmp_path):
     monkeypatch.setattr(EI, "PROYECTO", tmp_path)
-    # El de la versión fijada, esté o no; uno de otra versión no sirve.
-    assert EI.wheel_de_vendor("0.2.0") == "cde_exportador_vectorial-0.2.0-py3-none-any.whl"
-    (vendor / "cde_exportador_vectorial-0.1.0-py3-none-any.whl").write_bytes(b"x")
-    assert EI.wheel_de_vendor("0.2.0") == "cde_exportador_vectorial-0.2.0-py3-none-any.whl"
-    assert EI.wheel_de_vendor() == "cde_exportador_vectorial-0.1.0-py3-none-any.whl"  # sin saber cuál: el único
-    # En la carpeta del ZIP (sin Git): el wheel, sin buscarlo en internet, y después el resto.
-    orden = EI.orden_instalar("0.2.0")
-    assert orden.startswith(".\\.venv\\Scripts\\python.exe -m pip install --no-index --no-deps "
-                            ".\\vendor\\cde_exportador_vectorial-0.2.0-py3-none-any.whl; ")
-    assert orden.endswith('pip install -e ".[zip]"')
+    # En la carpeta del ZIP (sin Git): Instalar.bat, que lo instala de wheels\ sin internet.
+    assert EI.orden_instalar("0.2.0").startswith("doble clic en Instalar.bat")
+    assert "pip" not in EI.orden_instalar("0.2.0")
     # En una copia de Git: una sola orden (lo baja de GitHub).
     (tmp_path / ".git").mkdir()
-    assert EI.orden_instalar("0.2.0") == '.\\.venv\\Scripts\\python.exe -m pip install -e ".[dev]"'
+    assert EI.orden_instalar("0.2.0") == '.\\.venv\\Scripts\\python.exe -m pip install -e ".[dev]" (vea vendor\\README.md)'
 
 
 def test_resolver_comando_del_mismo_python(monkeypatch, sin_exportador):
@@ -134,13 +125,13 @@ def test_la_ctb_real_viene_en_el_paquete():
 # --- revisar-instalacion: las dos versiones; sin Exportador, FALTA pero el editor abre ----------------
 
 def test_revisar_muestra_las_dos_versiones(monkeypatch, tmp_path):
-    monkeypatch.setattr(EI, "version_instalada", lambda: "0.1.0")
-    monkeypatch.setattr(EI, "version_fijada", lambda: "0.1.0")
-    monkeypatch.setattr(EI, "version_componedor", lambda: "0.1.0")
+    monkeypatch.setattr(EI, "version_instalada", lambda: "0.2.0")
+    monkeypatch.setattr(EI, "version_fijada", lambda: "0.2.0")
+    monkeypatch.setattr(EI, "version_componedor", lambda: "0.0.1")
     (linea,) = [x for x in revisar(_equipo(tmp_path)) if x.texto.startswith("Versiones")]
     assert linea.nivel == OK
-    assert linea.texto == ("Versiones: Componedor 0.1.0 · Exportador Vectorial 0.1.0 en este Python "
-                           "(fijada en pyproject.toml: 0.1.0)")
+    assert linea.texto == ("Versiones: Componedor 0.0.1 · Exportador Vectorial 0.2.0 en este Python "
+                           "(fijada en pyproject.toml: 0.2.0)")
 
 
 def test_sin_exportador_falta_pero_el_editor_abre(tmp_path, sin_exportador, capsys):

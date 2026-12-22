@@ -2,7 +2,7 @@
 previa. Solo lee; nunca escribe en la carpeta de tablas.
 
 - `listar()`: los .xlsx de la carpeta (y subcarpetas), menos los que empiezan por «000_» (como
-  000_INDICE_TABLAS.xlsx) y los temporales de Excel («~$…»). Para cada uno, su ruta tal como la
+  000_INDICE.xlsx) y los temporales de Excel («~$…»). Para cada uno, su ruta tal como la
   guarda el plano (relativa a la carpeta del editor).
 - `abrir(archivo_plano, hoja, rango)`: lee la tabla y prepara su vista previa (PNG, el mismo
   dibujo que `componer`). El editor manda la ruta del plano; aquí se exige que caiga DENTRO de la

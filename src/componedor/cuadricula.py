@@ -5,7 +5,7 @@ DIBUJO, dentro de una región de la hoja: la página de cada detalle con ortofot
 extendido, toda el área de dibujo. Como la matriz `cad_to_page` no tiene giro (si lo tiene, no
 hay cuadrícula), las líneas quedan paralelas a la hoja.
 
-Estilo copiado del plano de AutoCAD de PRSI (data/input/PRSI-26-0002-GEN-PL-101_1_V0.pdf, leído
+Estilo copiado de un plano de AutoCAD (data/input/VIA_SINTETICA.pdf, nombre cambiado, leído
 con PyMuPDF):
 
 - líneas negras de 0,085 mm, continuas, que cruzan toda la foto (la región entera);
@@ -14,7 +14,7 @@ con PyMuPDF):
   abajo y arriba (horizontal); el Norte a la izquierda y a la derecha, girado 90° (se lee de
   abajo hacia arriba). Sin fondo ni halo (van sobre el papel, no sobre la foto);
 - Arial (ArialMT, la fuente del rótulo) de 10 pt exactos (cifras de 2,53 mm); negro;
-- formato «4705900.000»: 3 decimales, punto, sin letras.
+- formato «1000000.000»: 3 decimales, punto, sin letras.
 
 Una etiqueta que se salga del marco, toque el rótulo (o otra zona no editable), la rosa, una
 etiqueta «ESC: 1:N» o la página de otro detalle se omite (y se cuenta). Las líneas van siempre.

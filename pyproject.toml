@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "componedor"
-version = "0.1.0"
+version = "0.0.1"  # la versión del Componedor: SOLO aquí (revisar-instalacion y el ZIP la leen de este archivo)
 description = "Componedor de planos PDF A1 a partir de detalles vectoriales del Exportador Vectorial (ERCO)."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -1,7 +1,7 @@
 # vendor/ — el Exportador Vectorial que usa el Componedor
 
-Aquí va el **wheel** del Exportador Vectorial (un archivo `.whl`) para el ZIP de cada versión, que se
-instala sin Git. **En una copia de Git no hace falta**: `pip install -e ".[dev]"` lo baja de GitHub. El wheel
+Aquí se puede dejar a mano el **wheel** del Exportador Vectorial (un archivo `.whl`). El ZIP de cada versión ya no lo
+toma de aquí: lo hace `tools\armar_zip.py`. **En una copia de Git no hace falta**: `pip install -e ".[dev]"` lo baja de GitHub. El wheel
 no va a git: se genera o se recibe aparte. En git va solo este README.
 
 Nombres (los tres son el mismo programa):
@@ -28,16 +28,9 @@ Desde la carpeta del Componedor, en PowerShell.
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-**Desde el ZIP (sin Git)**, dos:
-
-```
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps .\vendor\cde_exportador_vectorial-X.Y.Z-py3-none-any.whl
-.\.venv\Scripts\python.exe -m pip install -e ".[zip]"
-```
-
-La primera instala el wheel SOLO desde esta carpeta (`--no-index`: no se busca en internet un paquete con
-ese nombre). La segunda instala el Componedor y lo demás (PyMuPDF, ezdxf, Pillow…), que sí se baja de PyPI:
-hace falta internet.
+**Desde el ZIP (sin Git)**: `Instalar.bat` lo instala, con todo lo demás, desde la carpeta `wheels\` del ZIP y sin
+internet. Ese ZIP lo arma `tools\armar_zip.py`, que hace el wheel del Exportador del commit fijado en el extra `dev`
+(como en «Generar el wheel», abajo) y baja los de las demás librerías; vea [docs/instalar_zip.md](../docs/instalar_zip.md).
 
 El Componedor lanza el Exportador con su mismo Python: `python -P -m cde_exporter.cli worker …`
 (`-P`, Python 3.11 o más: la carpeta de trabajo no entra al buscador de módulos). No hace falta
