@@ -1,11 +1,12 @@
 """Dónde abre el explorador de SharePoint en ESTE equipo (F5, R1b): la última carpeta usada para bloques,
-para tablas y para la imagen de localización, y el último sitio visitado. Archivo `carpetas.json`:
+para tablas, para la imagen de localización y para notas, y el último sitio visitado. Archivo `carpetas.json`:
 
     %LOCALAPPDATA%/Componedor/sharepoint/carpetas.json   (fuera de git y de OneDrive: es de este equipo)
 
     {"version": 1,
      "sitio": {"clase": "sitio", "id": "<id del sitio>", "texto": "Sitio"},
      "carpetas": {"bloque": [<nivel>, …], "tabla": [<nivel>, …], "imagen": [<nivel>, …],
+                  "notas": [<nivel>, …],
                   "guardar": [<nivel>, …]}}
 
 `guardar` (F5, R2a): la carpeta donde se guardó el último plano en SharePoint (se anota al guardar, no al
@@ -34,7 +35,7 @@ from pathlib import Path
 from componedor import sharepoint_local
 
 ARCHIVO = "carpetas.json"
-TIPOS = ("bloque", "tabla", "imagen", "guardar")
+TIPOS = ("bloque", "tabla", "imagen", "notas", "guardar")
 MAXIMO_NIVELES = 20
 MAXIMO_TEXTO = 250
 _ID = re.compile(r"^[A-Za-z0-9!_.,\-]{1,250}$")  # como graph_sharepoint.validar_id
@@ -106,7 +107,7 @@ class CarpetasRecientes:
         return [sitio] if sitio and sitio["clase"] == "sitio" else []
 
     def recordar(self, tipo: str, valor) -> bool:
-        """Anota el camino de la carpeta de un archivo que se abrió: la carpeta, si es bloque, tabla o imagen, y
+        """Anota el camino de la carpeta de un archivo que se abrió: la carpeta, si es bloque, tabla, imagen o notas, y
         el sitio, si el camino pasa por uno. False si el camino no sirve (no se anota nada)."""
         limpio = camino(valor)
         if limpio is None:

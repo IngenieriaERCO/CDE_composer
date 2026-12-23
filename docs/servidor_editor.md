@@ -435,6 +435,7 @@ tokens se quedan en el servidor.
 | `POST /api/localizacion/elegir` | Cuerpo opcional `{"archivo_plano": "<la ruta que guardó el plano>"}`: solo para abrir el cuadro en esa carpeta. Abre el cuadro nativo (`.png`, `.jpg`, `.jpeg`), comprueba que sea un PNG o JPG que se pueda leer y la deja como la imagen de la sesión. `{elegida, localizacion}`. 400 si no sirve; 409 si ya hay un cuadro abierto. |
 | `GET /api/localizacion/imagen` | Los bytes de la imagen (`image/png` o `image/jpeg`), con el token en la cabecera. 404 sin imagen; 409 si cambió en el disco desde que se eligió. |
 | `POST /api/localizacion/sharepoint` | `{drive, item}` (ids de Graph) → `{localizacion}`: la ficha de una imagen de SharePoint que está en la caché de este equipo, con su `referencia` para el plano (versión 13). 404 si no está. |
+| `POST /api/notas/elegir` | Sin cuerpo. Abre el cuadro nativo (`.txt`) y lee el archivo (`notas_archivo.py`). `{cargadas: {nombre, notas: [{texto, vinetas}], avisos}}`, o `{cargadas: null}` si se canceló; nunca la ruta. 400 si no es texto o pesa más de 1 MB; 409 si ya hay un cuadro abierto. El de SharePoint llega por `traer` con `tipo: "notas"` y da lo mismo. |
 | `POST /api/localizacion/sharepoint/imagen` | `{drive, item}` → los bytes de esa imagen. Solo PNG y JPG. |
 
 ## Pruebas

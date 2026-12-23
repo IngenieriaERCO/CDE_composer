@@ -291,6 +291,15 @@ Sección **Notas** del Rótulo (entre las coordenadas y las convenciones, como e
   (editar a mano)»** y se conservan intactos: en el PDF van primero, por eso la numeración de
   la lista se ve como «+1.», «+2.»… (sigue después de ellas).
 - **Agregar nota a mano**: texto y, si quiere, viñetas (una por línea).
+- **Cargar notas de un archivo** (con servidor local): **Desde este equipo…** (cuadro de Windows, cualquier carpeta) o
+  **Desde SharePoint…** (el explorador de «Abrir», solo `.txt`; abre en la última carpeta usada). Se ven sus notas, cada
+  una con su **casilla**: marcarla la agrega al final de «Notas del plano»; desmarcarla la saca. **Agregar todas**
+  agrega las que falten; una que ya está no se repite, así que cargar dos veces el mismo .txt no duplica.
+  - Se **copian como texto**: el plano no guarda el archivo ni su ruta y no cambia de versión. Si el .txt cambia
+    después, el plano no se entera.
+  - Una nota por línea; «- » es viñeta, «#» es comentario y el número propio se quita (como en `notas\`).
+  - UTF-8 (con o sin BOM) y UTF-16 con BOM; si no, se lee como ANSI (Windows-1252) **con aviso**: revise las tildes.
+    Se rechaza lo que no es texto. Máximo 1 MB.
 - **Notas típicas**: el catálogo de `--notas`, por grupo (subcarpeta). Cada nota tiene una
   **casilla**: al marcarla pasa al final de «Notas del plano»; al desmarcarla, sale. Una nota ya
   elegida no se repite. Si la línea del .txt traía su propio número («3. …»), se ve el aviso de

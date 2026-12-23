@@ -6,7 +6,7 @@ y su id): la misma referencia para cualquier usuario. Nunca a la carpeta de bloq
 toma una copia sincronizada con OneDrive. Las ortofotos siguen yendo a la subcarpeta `sharepoint` de su
 carpeta (R4). Nunca se pisa un archivo local distinto: se guarda con otro nombre («plano (2).dxf»).
 
-Dónde abre el explorador (carpetas_sharepoint.py): en la carpeta del último bloque (tabla o imagen) que
+Dónde abre el explorador (carpetas_sharepoint.py): en la carpeta del último bloque (tabla, imagen o notas) que
 se abrió; la primera vez, en el último sitio visitado. Se anota al terminar de traer un archivo, con las migas
 del explorador si llevan a su carpeta, o con su carpeta si se llegó por la búsqueda o por un enlace.
 
@@ -37,7 +37,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from componedor import destino_plano
+from componedor import destino_plano, notas_archivo
 from componedor import graph_cliente as g
 from componedor import graph_lectura as gl
 from componedor import graph_sharepoint as sp
@@ -52,6 +52,7 @@ from componedor.limites_imagen import demasiado_grande
 
 EXTENSIONES = {"plano": (".json",), "bloque": (".dxf",), "tabla": (".xlsx",),
               "imagen": (".png", ".jpg", ".jpeg"),  # la de localización (plano versión 13)
+              "notas": (".txt",),  # se copian al plano como texto: sin referencia
                "ortofoto": (".tif", ".tiff")}
 COMPLEMENTOS = (".tfw", ".tifw", ".wld", ".prj")  # van al lado de la ortofoto, con su nombre
 SUBCARPETA = "sharepoint"
@@ -61,7 +62,7 @@ _PROHIBIDOS = re.compile(r'[<>:"/\\|?*#%\x00-\x1f]')
 _RESERVADOS = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
 _NUMERADO = re.compile(r" \(\d+\)$")
 SIN_CONFIG = "componedor.json no tiene la sección «sharepoint»."
-A_CACHE = ("bloque", "tabla", "imagen")  # se bajan a la caché y el plano los nombra con «sp:»
+A_CACHE = ("bloque", "tabla", "imagen", "notas")  # a la caché; el plano los nombra con «sp:» (menos las notas)
 SIN_CONEXION = "No hay conexión con SharePoint (sin red, o Microsoft no responde)."
 CAMBIO_EN_SHAREPOINT = ("El plano cambió en SharePoint después de abrirlo (otra persona u otro equipo lo "
                         "guardó): no se reemplazó.")
@@ -287,6 +288,8 @@ class SharePointEditor:
         nombre = nombre_seguro(ficha.nombre, extensiones)  # otro tipo: 400 antes de bajar nada
         if tipo == "imagen" and (ficha.bytes or 0) > MAXIMO_BYTES_IMAGEN:
             raise ErrorSharePoint(413, demasiado_grande(ficha.nombre, ficha.bytes))
+        if tipo == "notas" and (ficha.bytes or 0) > notas_archivo.MAXIMO_BYTES:
+            raise ErrorSharePoint(413, notas_archivo.demasiado_grande(ficha.nombre, ficha.bytes))
         with self._candado:
             ident = f"d-{next(self._numeros)}"
             tarea = {"estado": "en_curso", "nombre": nombre, "bytes": 0, "total": ficha.bytes,

@@ -50,6 +50,7 @@ from urllib.parse import parse_qs, urlsplit
 from componedor import copia_local_plano, copias_plano
 from componedor.aplicacion_editor import AplicacionEditor, ErrorAplicacion
 from componedor.localizacion_editor import ErrorLocalizacion
+from componedor.notas_editor import ErrorNotas
 from componedor.ortofoto_editor import ErrorOrtofoto
 from componedor.sharepoint_editor import ErrorSharePoint
 
@@ -84,7 +85,7 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/
               "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/plano/copia_v12", "/api/plano/copia_local", "/api/tablas/abrir", "/api/tablas/vista",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
-              "/api/localizacion/elegir", "/api/localizacion/sharepoint",
+              "/api/localizacion/elegir", "/api/localizacion/sharepoint", "/api/notas/elegir",
               "/api/localizacion/sharepoint/imagen", "/api/simbolos/hoja", "/api/simbolos/guardar",
               "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar",
               "/api/componer", "/api/componer/nombre", "/api/componer/carpeta",
@@ -289,7 +290,7 @@ def _manejador(servidor: ServidorEditor):
                     self._enviar(200, *servidor.app.localizacion.imagen_sp(cuerpo.get("drive"), cuerpo.get("item")))
                     return
                 self._responder(200, self._api(metodo, ruta, cuerpo))
-            except (ErrorAplicacion, ErrorOrtofoto, ErrorLocalizacion, ErrorSharePoint) as e:
+            except (ErrorAplicacion, ErrorOrtofoto, ErrorLocalizacion, ErrorNotas, ErrorSharePoint) as e:
                 self._responder(e.estado_http, {"error": e.mensaje})
             except Exception as e:  # noqa: BLE001 - un pedido no tumba el servidor
                 servidor.anotar(f"error interno en {metodo} {ruta}: {e!r}")
@@ -381,6 +382,8 @@ def _manejador(servidor: ServidorEditor):
                 return app.localizacion.elegir(cuerpo.get("archivo_plano"))
             if ruta == "/api/localizacion/sharepoint":  # la de una hoja (plano versión 13)
                 return app.localizacion.abrir_sp(cuerpo.get("drive"), cuerpo.get("item"))
+            if ruta == "/api/notas/elegir":  # el .txt lo elige el cuadro nativo: el editor no manda nada
+                return app.notas.elegir()
             # Símbolo de convenciones sacado de la hoja.
             if metodo == "GET" and ruta == "/api/simbolos":
                 return app.biblioteca_simbolos()

@@ -7,6 +7,7 @@
  * - «Notas del plano»: numeración en vivo (1…N; las viñetas no se numeran), subir, bajar,
  *   quitar, y texto y viñetas editables (la nota está COPIADA en el plano).
  * - Notas a mano, con viñetas (una por línea).
+ * - Notas de un .txt cualquiera, de este equipo o de SharePoint: editor_panel_notas_archivo.js.
  * - Tamaño (4.3e): las notas se MIDEN en su celda. «No cabe» (rojo) va en la tarjeta de la nota
  *   que nombra; la reducción de todas («se escribieron a X mm», ámbar), las de archivos y «el
  *   editor no puede medir…» (ámbar, informativo) van arriba de «Notas del plano». Todo, además,
@@ -220,6 +221,17 @@
       return s;
     }
 
+    /** «Cargar notas de un archivo» (editor_panel_notas_archivo.js, que se carga después: aquí solo su caja). */
+    const cajaArchivo = nodo("div");
+    const contexto = () => ({ caja: cajaArchivo, items: estado.items, archivos: estado.archivos, catalogo: CATALOGO,
+      editable: estado.editable, cambiarLista });
+    raiz.EditorPanelNotas.contexto = contexto;
+
+    function seccionArchivo() {
+      if (raiz.EditorPanelNotasArchivo) raiz.EditorPanelNotasArchivo.pintar(contexto());
+      return cajaArchivo;
+    }
+
     function seccionAMano() {
       const s = nodo("details", { class: "seccion" });
       s.open = true;
@@ -296,7 +308,7 @@
         return;
       }
       cajaProblemas = nodo("ul", { class: "advertencias problemas-rotulo" });
-      panel.replaceChildren(seccionPlano(), seccionAMano(), seccionCatalogo(),
+      panel.replaceChildren(seccionPlano(), seccionAMano(), seccionArchivo(), seccionCatalogo(),
         nodo("div", { class: "subtitulo" }, "Problemas de las notas"), cajaProblemas,
         nodo("div", { class: "medida" }, "El editor mide las notas con la fuente del rótulo (como componer); componer lo vuelve a comprobar."));
       for (const [caja, max] of crecientes) crecer(caja, max);

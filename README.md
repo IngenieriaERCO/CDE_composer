@@ -526,7 +526,8 @@ validar todo). `--proyecto` prellena un
 plano nuevo con los datos que se repiten ([docs/formato_proyecto.md](docs/formato_proyecto.md)).
 El panel **Notas** muestra el catálogo de notas típicas por tema con casillas, la lista de
 notas del plano (numerada en vivo, con subir/bajar/quitar y texto editable) y notas a mano con
-viñetas; se guardan copiadas en `rotulo.notas.adicionales`.
+viñetas, y «Cargar notas de un archivo» (un `.txt` de cualquier carpeta o de SharePoint); se
+guardan copiadas en `rotulo.notas.adicionales`.
 Abrir y guardar un plano sin tocar nada deja el plano.json idéntico; al editar, solo cambia lo
 editado. El panel **Convenciones** muestra los símbolos del índice como miniaturas con
 casillas, y la lista del plano con la casilla de la leyenda de cada uno (columna y fila, en

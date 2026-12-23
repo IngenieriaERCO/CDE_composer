@@ -71,7 +71,7 @@ from componedor.bloque_archivo import (
     zona_que_cabe,
 )
 from componedor.bloques_dxf import catalogo_dxf, pagina_mm
-from componedor import sharepoint_local
+from componedor import notas_archivo, sharepoint_local
 from componedor.revisar_dxf import RevisorDxf
 from componedor.canal_trabajador import (
     EN_COLA,
@@ -109,6 +109,7 @@ from componedor.importador import importar_paquete
 from componedor.inventario import ESCALA_MAXIMA
 from componedor.firmas import personas_firmas
 from componedor.localizacion_editor import LocalizacionEditor
+from componedor.notas_editor import NotasEditor
 from componedor.matriculas import leer_matricula
 from componedor.mensajes_trabajador import para_el_usuario
 from componedor.ortofoto_editor import OrtofotoEditor
@@ -188,7 +189,8 @@ class AplicacionEditor:
                  margen_hoja_mm: float = MARGEN_POR_DEFECTO_MM,
                  carpeta_bloques: Path | None = None, modelspace: bool = True,
                  firmas: Path | None = None, carpeta_tablas: Path | None = None,
-                 config_tablas=None, simbolos: dict | None = None, sharepoint=None):
+                 config_tablas=None, simbolos: dict | None = None, sharepoint=None,
+                 elegir_notas: Callable[[Path | None], Path | None] | None = None):
         self.ruta_html = Path(ruta_html)
         # «Abrir» y «Guardar» en SharePoint (sharepoint_editor.py); sin configurar: no disponible.
         self.sharepoint = sharepoint or SharePointEditor(None)
@@ -208,6 +210,8 @@ class AplicacionEditor:
         self.localizacion = (LocalizacionEditor(self.ruta_html.parent, elegir_localizacion, self.sharepoint.cache)
                              if elegir_localizacion
                              else LocalizacionEditor(self.ruta_html.parent, cache=self.sharepoint.cache))
+        # «Cargar notas de un archivo»: un .txt que se copia al plano como texto.
+        self.notas = NotasEditor(elegir_notas) if elegir_notas else NotasEditor()
         # «Cargar ortofoto» no usa el trabajador: funciona aunque falte la sección exportador.
         # Las fotos ya elegidas se recuerdan en la carpeta de trabajo (fuera de git).
         recordadas = config.trabajo / ARCHIVO_RECORDADAS if config else None
@@ -512,6 +516,12 @@ class AplicacionEditor:
             if tipo == "imagen":
                 try:
                     return self.localizacion.revisar_nueva_sp(ruta)
+                except ValueError as e:
+                    raise ErrorAplicacion(400, str(e)) from None
+            if tipo == "notas":  # solo su texto: el plano no guarda de dónde vino
+                ref = self.sharepoint.cache.referencia(ruta) or {}
+                try:
+                    return notas_archivo.leer(ruta, str(ref.get("archivo", ruta.name)).rsplit("/", 1)[-1])
                 except ValueError as e:
                     raise ErrorAplicacion(400, str(e)) from None
             return self.ortofoto.usar_archivo(ruta)

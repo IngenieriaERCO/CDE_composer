@@ -70,7 +70,7 @@
   function menuAbrir() {
     const d = dialogoNuevo("dialogo-menu", "Abrir");
     for (const [tipo, t] of Object.entries(P.TIPOS)) {
-      if (!t.boton) continue; // la imagen de localización se elige en su panel
+      if (!t.boton) continue; // la imagen de localización y las notas se eligen en su panel
       const original = document.getElementById(t.boton);
       const listo = !original.hidden && !original.disabled;
       const local = boton("Este equipo", () => { d.close(); original.click(); },
@@ -127,14 +127,14 @@
     revisarSesion();
   }
 
-  /** Dónde empezar: bloques, tablas e imagen, la carpeta del último que se abrió; si no hay, el último sitio
+  /** Dónde empezar: bloques, tablas, imagen y notas, la carpeta del último que se abrió; si no hay, el último sitio
    *  visitado (en esta página o el que recuerda el servidor), o «Sitios». Plano y ortofoto: donde se quedó
    *  en esta página; la primera vez, el último sitio. */
   async function prepararInicio(este) {
     if (este.inicio) return;
     este.inicio = true;
     if (este.modo === "guardar") return inicioDeGuardado(este);
-    const propio = ["bloque", "tabla", "imagen"].includes(este.tipo);
+    const propio = ["bloque", "tabla", "imagen", "notas"].includes(este.tipo);
     if (!propio && pila.length > 1) return;
     let camino = [];
     try {
@@ -434,6 +434,8 @@
       window.EditorPanelTablas.abrirArchivo(r.archivo);
     } else if (tipo === "imagen") {
       window.EditorPanelLocalizacion.usarSharePoint(r);
+    } else if (tipo === "notas") {
+      window.EditorPanelNotasArchivo.mostrar(r);
     } else {
       window.EditorPanelOrtofoto.usar(r);
     }

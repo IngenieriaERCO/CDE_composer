@@ -122,6 +122,8 @@
       localizacionSp: (ref) => pedir("POST", "/api/localizacion/sharepoint", { drive: ref.drive, item: ref.item }),
       imagenLocalizacionSp: (ref) => pedir("POST", "/api/localizacion/sharepoint/imagen",
         { drive: ref.drive, item: ref.item }, true),
+      // Notas de un .txt de este equipo: lo elige el cuadro nativo; no se manda ninguna ruta.
+      elegirNotas: () => pedir("POST", "/api/notas/elegir"),
       // Varias hojas (versión 7): planos de la carpeta del editor e índice <proyecto>.hojas.json.
       leerPlano: (archivo) => pedir("POST", "/api/planos/leer", { archivo }),
       hojas: (cuerpo) => pedir("POST", "/api/hojas", cuerpo),

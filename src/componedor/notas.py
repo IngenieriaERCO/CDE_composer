@@ -125,6 +125,13 @@ def leer_archivo_notas(ruta: Path, donde: str = "rotulo.notas") -> tuple[list[No
     except UnicodeDecodeError as e:
         return [], [], [f"{donde}: el archivo '{ruta}' no está en UTF-8 (byte inválido en la "
                         f"posición {e.start}); guárdelo como «UTF-8» en el Bloc de notas"]
+    return notas_de_contenido(contenido, ruta.name, str(ruta), donde)
+
+
+def notas_de_contenido(contenido: str, nombre: str, archivo: str, donde: str) -> tuple[list[Nota], list[str],
+                                                                                     list[str]]:
+    """Las notas del texto de un .txt (también las cargadas al plano: notas_archivo.py). `nombre`: para decir la
+    línea; `archivo`: cómo se nombra si no tiene notas."""
     notas, avisos, problemas = [], [], []
     for n, linea in enumerate(contenido.splitlines(), start=1):
         limpia = linea.strip()
@@ -133,20 +140,20 @@ def leer_archivo_notas(ruta: Path, donde: str = "rotulo.notas") -> tuple[list[No
         if linea.lstrip().startswith(VINETA) or limpia == "-":
             vineta = " ".join(limpia[1:].split())
             if not notas:
-                problemas.append(f"{donde}: la línea {n} de '{ruta.name}' es una viñeta "
+                problemas.append(f"{donde}: la línea {n} de '{nombre}' es una viñeta "
                                  f"(«{limpia}») y no hay ninguna nota antes en ese archivo; "
                                  f"una viñeta va debajo de su nota")
             elif vineta:
                 notas[-1] = Nota(notas[-1].texto, notas[-1].origen,
                                  notas[-1].vinetas + (vineta,))
             continue
-        nota, aviso = _nota(linea, f"{ruta.name}, línea {n}")
+        nota, aviso = _nota(linea, f"{nombre}, línea {n}")
         if nota is not None:
             notas.append(nota)
         if aviso:
             avisos.append(aviso)
     if not notas and not problemas:
-        return [], avisos, [f"{donde}: el archivo '{ruta}' no tiene notas (solo líneas en blanco "
+        return [], avisos, [f"{donde}: el archivo '{archivo}' no tiene notas (solo líneas en blanco "
                             f"o comentarios con #)"]
     return notas, avisos, problemas
 

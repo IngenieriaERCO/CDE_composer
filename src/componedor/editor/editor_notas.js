@@ -488,6 +488,39 @@
     return items.filter((x) => x.clave !== origen);
   }
 
+  // Notas cargadas de un .txt cualquiera ({texto, vinetas}, leídas por el servidor): se copian como texto.
+
+  /** La nota como la escribiría `componer` (sin espacios de más ni número propio), para comparar. */
+  function comparable(n) {
+    const r = leerNota(n.texto, "");
+    return { texto: r.nota ? r.nota.texto : "", vinetas: (n.vinetas || []).filter((v) => String(v).trim()) };
+  }
+
+  /** {indice: dónde está ya en la lista (-1: no está), enArchivos: ya entra por «archivos» del plano}. */
+  function estadoCargada(items, nota, archivosPlan, catalogo) {
+    const buscada = comparable(nota);
+    return { indice: items.findIndex((x) => mismaNota(comparable(x), buscada)),
+      enArchivos: notasDeArchivos(archivosPlan, catalogo).some((n) => n.texto === buscada.texto) };
+  }
+
+  /** La lista con las notas cargadas que falten, al final y en su orden. Una que ya está no se repite (cargar dos veces
+   *  el mismo .txt no duplica). Si es igual a una típica, queda enlazada a ella (su casilla sale marcada). */
+  function agregarCargadas(items, notas, archivosPlan, catalogo) {
+    const salida = items.slice();
+    const usadas = clavesIncluidas(archivosPlan, catalogo);
+    items.forEach((x) => { if (x.clave) usadas.add(x.clave); });
+    const indice = indiceCatalogo(catalogo);
+    for (const nota of notas) {
+      const e = estadoCargada(salida, nota, archivosPlan, catalogo);
+      if (e.indice >= 0 || e.enArchivos) continue;
+      const tipica = [...indice].find(([k, n]) => !usadas.has(k) && mismaNota(nota, n));
+      if (tipica) usadas.add(tipica[0]);
+      salida.push({ texto: nota.texto, vinetas: nota.vinetas.slice(), original: undefined, tocado: true,
+        clave: tipica ? tipica[0] : null });
+    }
+    return salida;
+  }
+
   /** Número de cada nota de la lista (1…N; las viñetas no se numeran). */
   function numeros(items) {
     return items.map((x, i) => i + 1);
@@ -521,6 +554,8 @@
     quitar,
     marcar,
     desmarcar,
+    estadoCargada,
+    agregarCargadas,
     numeros,
   };
 });

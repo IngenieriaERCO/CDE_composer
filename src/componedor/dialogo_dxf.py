@@ -31,6 +31,7 @@ TIPOS = {
                                      ("Todos los archivos", "*.*")]),
     "localizacion": ("Cargar imagen de localización", [("Imágenes PNG o JPG", "*.png *.jpg *.jpeg"),
                                                        ("Todos los archivos", "*.*")]),
+    "notas": ("Cargar notas", [("Archivos de texto", "*.txt"), ("Todos los archivos", "*.*")]),
     "carpeta": ("Carpeta para el PDF", None),  # None: se elige una carpeta, no un archivo
 }
 
@@ -92,6 +93,15 @@ def elegir_localizacion(inicial: Path | None = None) -> Path | None:
     ruta = ruta_elegida(r.returncode, r.stdout.decode("utf-8", "replace"),
                         r.stderr.decode("utf-8", "replace"), "la imagen de localización",
                         ValueError)
+    return Path(ruta) if ruta else None
+
+
+def elegir_notas(inicial: Path | None = None) -> Path | None:
+    """«Cargar notas»: la ruta elegida (sin validar: lo hace notas_archivo) o None si se canceló. ValueError si el
+    cuadro falló."""
+    r = _abrir_cuadro(inicial, "notas")
+    ruta = ruta_elegida(r.returncode, r.stdout.decode("utf-8", "replace"),
+                        r.stderr.decode("utf-8", "replace"), "las notas", ValueError)
     return Path(ruta) if ruta else None
 
 

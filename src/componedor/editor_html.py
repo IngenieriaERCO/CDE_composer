@@ -82,6 +82,7 @@ MARCADORES = {
     "/*@@JS_SHAREPOINT@@*/": "editor_sharepoint.js",  # «Abrir»/«Guardar» en SharePoint: lógica
     "/*@@JS_DIALOGO@@*/": "editor_dialogo.js",  # preguntas con botones (F5: referencias locales, decisiones B y C)
     "/*@@JS_PANEL_ABRIR@@*/": "editor_panel_abrir.js",  # menús «Abrir» y «Guardar» y el explorador
+    "/*@@JS_PANEL_NOTAS_ARCHIVO@@*/": "editor_panel_notas_archivo.js",  # «Cargar notas de un archivo»
     "/*@@JS_BUSCAR@@*/": "editor_buscar.js",  # buscador de «Detalles disponibles» (E1); al final: el DOM ya está
     "/*@@JS_PESTANAS_PANEL@@*/": "editor_pestanas_panel.js",  # pestañas Selección / Rótulo del panel derecho (E2c)
     "/*@@JS_REVISAR_DXF@@*/": "editor_revisar_dxf.js",  # ¿cambió el DXF de algún detalle? (F2 etapa 2): lógica

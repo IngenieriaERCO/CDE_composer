@@ -15,13 +15,14 @@
   "use strict";
 
   /** Lo que se puede abrir: título, qué es, extensiones y el botón que lo hace desde este equipo. Sin `boton`, no va
-   *  en el menú «Abrir»: la imagen se elige en su panel. */
+   *  en el menú «Abrir»: la imagen y las notas se eligen en su panel. */
   const TIPOS = {
     plano: { titulo: "Plano", detalle: "un plano.json guardado", extensiones: [".json"], boton: "btn-abrir" },
     bloque: { titulo: "Bloque", detalle: "un dibujo DXF", extensiones: [".dxf"], boton: "btn-agregar-bloque" },
     tabla: { titulo: "Tabla", detalle: "un Excel (.xlsx)", extensiones: [".xlsx"], boton: "btn-agregar-tabla" },
     ortofoto: { titulo: "Ortofoto", detalle: "un GeoTIFF", extensiones: [".tif", ".tiff"], boton: "btn-cargar-ortofoto" },
     imagen: { titulo: "Imagen de localización", detalle: "un PNG o JPG", extensiones: [".png", ".jpg", ".jpeg"] },
+    notas: { titulo: "Notas", detalle: "un archivo de texto (.txt)", extensiones: [".txt"] },
   };
 
   const sirve = (nombre, tipo) => TIPOS[tipo].extensiones.some((e) => String(nombre).toLowerCase().endsWith(e));

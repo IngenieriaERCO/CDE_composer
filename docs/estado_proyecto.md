@@ -62,6 +62,18 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## v0.0.2, lote A, commit 3: notas `.txt` de cualquier carpeta o de SharePoint (2026-12-23, probado a mano y aprobado)
+
+- **«Cargar notas de un archivo»** en el panel Notas: «Desde este equipo…» y «Desde SharePoint…» (solo `.txt`, última
+  carpeta usada). Se marcan una por una o con «Agregar todas»; una que ya está no se repite.
+- **Solo texto** en `rotulo.notas.adicionales`: sin archivo, sin ruta y sin cambiar la versión del plano.
+- **Lectura** (`notas_archivo.py`): UTF-8, UTF-16 con BOM y ANSI con aviso; rechaza lo que no es texto; máximo 1 MB (en
+  SharePoint, sin bajarlo). Las líneas, como en `notas\`, que sigue igual (solo UTF-8).
+- **Pruebas**: `test_notas_archivo.py`, `test_editor_notas_archivo_js.py`; en Edge sin ventana, con Graph falso.
+- **Probado a mano**: desde este equipo («Agregar todas», sin duplicar, guardar, reabrir y componer) y desde SharePoint
+  (solo `.txt`, recuerda la carpeta).
+- **No probado a mano; cubierto por pruebas automáticas**: archivo ANSI y archivo que no es texto.
+
 ## v0.0.2, lote A, commit 2: imagen de localización desde SharePoint (2026-12-23, probado a mano y aprobado)
 
 - **Botón «Desde SharePoint…»** en «Imagen de localización»: el explorador de siempre, solo PNG y JPG; abre en la última
@@ -105,7 +117,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 - **No probado a mano; cubierto por pruebas automáticas**: capturar un símbolo, cancelar a mitad, sin original ni copia,
   y dos hojas con imágenes distintas.
 - **Pendiente**: «Componer PDF» también deja carpetas con copias `.componiendo-…_hojaN_ortofoto` en `editor\`.
-- **Sigue**: commit 3 (notas `.txt`).
+- **Sigue**: commit 3 (arriba).
 
 ## F6 — ZIP de instalación con `Instalar.bat` (2026-12-21, sin commit; falta que Luis lo pruebe a mano)
 
