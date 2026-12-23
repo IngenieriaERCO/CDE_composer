@@ -51,10 +51,14 @@ VERSION_BORRADOR_GIRADO = 11
 # Versión 12 = la 11 más archivos de SharePoint ("sharepoint" y archivos «sp:…» con "item", "quickxor" y
 # "modificado"; plano_sharepoint.py). El editor la escribe solo si el plano tiene algún archivo «sp:».
 VERSION_SHAREPOINT = 12
-VERSIONES = (8, 9, 10, 11, 12)
-CON_TABLAS = (9, 10, 11, 12)
-CON_VENTANAS = (10, 11, 12)
-CON_BORRADOR_GIRADO = (11, 12)
+# Versión 13 = la 12 más la imagen de localización «sp:» en el rótulo de cada hoja (imagen_sharepoint.py). El
+# editor la escribe solo si alguna hoja tiene una imagen de SharePoint.
+VERSION_IMAGEN_SP = 13
+VERSIONES = (8, 9, 10, 11, 12, 13)
+CON_TABLAS = (9, 10, 11, 12, 13)
+CON_VENTANAS = (10, 11, 12, 13)
+CON_BORRADOR_GIRADO = (11, 12, 13)
+CON_SHAREPOINT = (12, 13)
 CLAVES_PROYECTO = {"version", "formato", "plantilla", "dxf", "ortofoto", "hojas"}
 CLAVES_PROYECTO_V12 = CLAVES_PROYECTO | {"sharepoint"}
 CLAVES_HOJA = {"nombre", "detalles", "zonas", "rosa_vientos", "rotulo", "copiado_de",
@@ -96,7 +100,7 @@ def es_proyecto(ruta: Path | str) -> bool:
 
 def leer_proyecto(ruta: Path | str, cache=None) -> Proyecto:
     """Lee el proyecto. Lanza `ProyectoInvalido` si el archivo entero no vale; los problemas de
-    cada hoja quedan en su `HojaLeida`. `cache`: la de SharePoint (versión 12; sin ella, la de este equipo)."""
+    cada hoja quedan en su `HojaLeida`. `cache`: la de SharePoint (versión 12 o más; sin ella, la de este equipo)."""
     ruta = Path(ruta)
     if not ruta.is_file():
         raise ProyectoInvalido(f"No se encontró el proyecto '{ruta}'.")
@@ -108,12 +112,12 @@ def leer_proyecto(ruta: Path | str, cache=None) -> Proyecto:
     if isinstance(datos, dict) and mas_nueva(datos.get("version")):
         raise ProyectoInvalido(f"'{ruta.name}': {mas_nueva(datos.get('version'))}")
     if not isinstance(datos, dict) or datos.get("version") not in VERSIONES:
-        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8 a 12).")
-    if datos.get("version") == VERSION_SHAREPOINT:
+        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8 a 13).")
+    if datos.get("version") in CON_SHAREPOINT:
         datos = plano_sharepoint.preparar(datos, errores, cache)
     else:
         plano_sharepoint.sin_claves_v12(datos, errores)
-    claves = CLAVES_PROYECTO_V12 if datos.get("version") == VERSION_SHAREPOINT else CLAVES_PROYECTO
+    claves = CLAVES_PROYECTO_V12 if datos.get("version") in CON_SHAREPOINT else CLAVES_PROYECTO
     for clave in sorted(set(datos) - claves):
         errores.append(f"{clave}: campo no reconocido en un proyecto (campos válidos: "
                        f"{', '.join(sorted(CLAVES_PROYECTO))}); lo de cada hoja va en «hojas»")

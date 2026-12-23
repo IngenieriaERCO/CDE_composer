@@ -774,6 +774,13 @@ elegir un PNG o JPG (por ejemplo, el mapa de localización exportado de QGIS).
 - **Escala**: «ESC:» se escribe a mano en el Rótulo («ESC. de localización»). Mientras esté
   vacía, un **aviso amarillo** dice que en el PDF saldrá «ESC: DEFINIR»; al escribirla, el aviso
   se va. Este y Norte también se escriben a mano, como siempre.
+- **Desde SharePoint…**: el mismo explorador de «Abrir», solo con PNG y JPG; abre en la última carpeta usada. La imagen
+  queda en la hoja y se ve también en otro equipo al abrir el plano (cada hoja, la suya). Si en SharePoint cambió, se
+  conserva la del plano si está en este equipo; si no, se usa la que hay, con aviso en el panel y en «Advertencias».
+  Para usar la nueva, elíjala otra vez. Si alguien la reemplazó por otro archivo, el editor pregunta.
+  Al abrir el plano, las que cambiaron, se reemplazaron, se borraron o **faltan** quedan fijas en «Advertencias», bajo
+  «Imagen de localización en SharePoint», con su hoja; el aviso se va al elegir la imagen otra vez o al quitarla.
+- Una imagen **nueva** puede pesar hasta 25 MB y tener hasta 50 megapíxeles.
 - **Quitar imagen de localización**: la saca del plano (el archivo no se toca).
 
 Se guarda en el plano.json con la ruta, el tamaño y la fecha del archivo; la imagen **no** va

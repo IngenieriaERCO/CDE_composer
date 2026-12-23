@@ -38,11 +38,36 @@
   // Versión 12 = la 11 más archivos de SharePoint: "sharepoint" (la carpeta del proyecto) y archivos «sp:…» con
   // "item", "quickxor" y "modificado" (plano_sharepoint.py). Se escribe solo si algún archivo es «sp:».
   const VERSION_SHAREPOINT = 12;
-  const VERSION_MAXIMA = 12; // como versiones_plano.VERSION_MAXIMA
-  const VERSIONES = [VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO, VERSION_SHAREPOINT];
+  // Versión 13 = la 12 más la imagen de localización «sp:» en el rótulo de cada hoja (imagen_sharepoint.py). Se escribe
+  // solo si alguna hoja la tiene.
+  const VERSION_IMAGEN_SP = 13;
+  const VERSION_MAXIMA = 13; // como versiones_plano.VERSION_MAXIMA
+  const VERSIONES = [VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO, VERSION_SHAREPOINT,
+    VERSION_IMAGEN_SP];
   const conVentanas = (version) => version >= VERSION_VENTANAS && version <= VERSION_MAXIMA;
   const conBorradorGirado = (version) => version >= VERSION_BORRADOR_GIRADO && version <= VERSION_MAXIMA;
   const esSp = (archivo) => typeof archivo === "string" && archivo.startsWith("sp:");
+
+  /** Los campos del rótulo de una hoja que guardan un archivo «sp:» (la imagen de localización): [[campo, valor]]. */
+  function imagenesSp(hoja) {
+    const rotulo = esObjeto(hoja) && esObjeto(hoja.rotulo) ? hoja.rotulo : {};
+    return Object.entries(rotulo).filter(([, v]) => esObjeto(v) && esSp(v.archivo));
+  }
+
+  /** Lo que no vale de las imágenes «sp:» de una hoja: antes de la versión 13 no existen; cada una lleva sus ids. */
+  function erroresImagenSp(proyecto, hoja) {
+    const errores = [];
+    for (const [campo, v] of imagenesSp(hoja)) {
+      if (proyecto.version < VERSION_IMAGEN_SP) {
+        errores.push("rotulo." + campo + ": una imagen de SharePoint («sp:») solo existe en la versión 13 del proyecto.");
+      } else if (typeof v.item !== "string" || !v.item) {
+        errores.push("rotulo." + campo + ".item: se esperaba el id del archivo en SharePoint.");
+      } else if (typeof v.drive !== "string" || !v.drive) {
+        errores.push("rotulo." + campo + ".drive: se esperaba el id de la biblioteca de SharePoint.");
+      }
+    }
+    return errores;
+  }
 
   /** El aviso de un plano de un Componedor más nuevo (como versiones_plano.mas_nueva), o null. */
   function masNueva(version) {
@@ -105,7 +130,7 @@
         : [{ nombre: "Hoja 1", resultado: r, cuadricula: cuadriculaLeida(r) }], ortofoto: r.ortofoto, errores: r.errores };
     }
     const errores = [];
-    const sp = proyecto.version === VERSION_SHAREPOINT;
+    const sp = proyecto.version >= VERSION_SHAREPOINT;
     const validas = ["version", "formato", "plantilla", "dxf", "ortofoto", "hojas"].concat(sp ? ["sharepoint"] : []);
     for (const clave of Object.keys(proyecto)) {
       if (clave === "sharepoint" && !sp) errores.push("sharepoint: solo existe en la versión 12 del proyecto.");
@@ -135,7 +160,7 @@
       }
       const r = L.leerPlano(JSON.stringify(planoDeHoja(proyecto, h)), datos,
         { ventanas: conVentanas(proyecto.version), ventanaEnZonas: conBorradorGirado(proyecto.version), sp });
-      for (const e of r.errores) errores.push(donde + ": " + e);
+      for (const e of r.errores.concat(erroresImagenSp(proyecto, h))) errores.push(donde + ": " + e);
       // Lo del proyecto queda sin la cuadrícula de la hoja: así se guarda igual si no se toca.
       if (esObjeto(r.original) && proyecto.ortofoto !== undefined) r.original.ortofoto = clonar(proyecto.ortofoto);
       const t = T.leer(esObjeto(h) ? h.tablas : undefined, { sp });
@@ -181,7 +206,8 @@
    * El objeto plano.json versión 8 del proyecto. `hojas`: [{nombre, colocaciones, extra, cuadricula}] con el
    * `extra` de EditorLogica.objetoPlano de cada hoja (rosa, rotulo, original, copiado); `comun`:
    * {ortofoto, sharepoint}. Los DXF reciben el mismo id en todas las hojas (mismo sha256 = mismo DXF). Con algún
-   * archivo «sp:» (de SharePoint) es la versión 12, con "sharepoint" solo si el plano la traía (las referencias
+   * archivo «sp:» (de SharePoint) es la versión 12 (la 13 si es una imagen de
+   * localización), con "sharepoint" solo si el plano la traía (las referencias
    * «sp:» se bastan solas); sin ninguno, se escribe como antes.
    */
   function objetoProyecto(hojas, datos, comun) {
@@ -230,7 +256,8 @@
       salida.version = VERSION_VENTANAS;
     }
     if (hojasSalida.some((h) => (h.zonas || []).some((z) => z.ventana !== undefined))) salida.version = VERSION_BORRADOR_GIRADO;
-    const conSp = (salida.dxf || []).some((d) => esSp(d.archivo)) ||
+    const conImagen = hojasSalida.some((h) => imagenesSp(h).length > 0);
+    const conSp = conImagen || (salida.dxf || []).some((d) => esSp(d.archivo)) ||
       hojasSalida.some((h) => (h.tablas || []).some((t) => esSp(t.archivo)));
     if (conSp) {
       const ordenada = {};
@@ -240,7 +267,7 @@
           ordenada.sharepoint = clonar(comun.sharepoint);
         }
       }
-      ordenada.version = VERSION_SHAREPOINT;
+      ordenada.version = conImagen ? VERSION_IMAGEN_SP : VERSION_SHAREPOINT;
       return ordenada;
     }
     return salida;
@@ -303,7 +330,7 @@
     return L.idUnico(nombre, usados);
   }
 
-  return { VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO, VERSION_SHAREPOINT, VERSION_MAXIMA,
+  return { VERSION, VERSION_TABLAS, VERSION_VENTANAS, VERSION_BORRADOR_GIRADO, VERSION_SHAREPOINT, VERSION_IMAGEN_SP, VERSION_MAXIMA,
     VERSIONES, masNueva, esSp, planoDeHoja, leerProyecto, objetoProyecto, serializarProyecto, nombreHojaNueva,
     siguienteNumero, automaticosDeLista, nombreParaGuardar, nombreZonaLibre };
 });

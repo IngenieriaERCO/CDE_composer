@@ -1,7 +1,7 @@
 /*
  * Editor de planos — abrir un plano versión 12 en cualquier equipo (F5, R1b-3 a R1b-5).
  *
- * Al abrir un plano con archivos «sp:» (bloques y tablas de SharePoint), los manda al servidor
+ * Al abrir un plano con archivos «sp:» (bloques, tablas e imagen de localización de SharePoint), los manda al servidor
  * (POST /api/sharepoint/preparar): una consulta $batch, y baja a la caché de este equipo lo que falte. Después:
  *
  * - avisa lo que falta (sin conexión), lo que ya no existe y lo que cambió en SharePoint;
@@ -20,7 +20,11 @@
  * Los avisos de la decisión B se juntan mientras el plano siga abierto (`avisos()`): «Componer PDF» los manda al
  * registro de la composición aunque se haya exportado antes con «Exportar».
  *
- * window.EditorPanelPreparar = { alAbrir, resultados, confirmarVersionActual, avisos }
+ * Las imágenes de localización que cambiaron, se reemplazaron o faltan quedan FIJAS en «Advertencias», en su propia
+ * lista (#avisos-imagen-localizacion) y con su hoja: la línea de mensajes se esconde sola a los 6 segundos. El aviso se
+ * va al elegir la imagen otra vez (`alElegirImagen`), al quitarla o al borrar su hoja (`alCambiarPlano`).
+ *
+ * window.EditorPanelPreparar = { alAbrir, resultados, confirmarVersionActual, avisos, alCambiarPlano, alElegirImagen }
  */
 (function () {
   "use strict";
@@ -35,7 +39,8 @@
   const conexion = S && P ? S.detectar(window.location) : null;
   if (!conexion) {
     window.EditorPanelPreparar = { alAbrir: revisar, resultados: () => [],
-      confirmarVersionActual: async () => ({ seguir: true, avisos: [] }), avisos: () => [] };
+      confirmarVersionActual: async () => ({ seguir: true, avisos: [] }), avisos: () => [],
+      alCambiarPlano: () => {}, alElegirImagen: () => {} };
     return;
   }
   const cliente = S.crearCliente(conexion, window.fetch.bind(window));
@@ -45,6 +50,41 @@
   const pausa = (ms) => new Promise((listo) => setTimeout(listo, ms));
 
   const plano = () => JSON.parse(UI().textoPlano());
+
+  // La lista fija de «Advertencias»: imágenes de localización de todas las hojas.
+  function nodo(nombre, atributos, texto) {
+    const n = document.createElement(nombre);
+    for (const [k, v] of Object.entries(atributos)) n.setAttribute(k, v);
+    if (texto !== undefined) n.textContent = texto; // nunca HTML: los nombres vienen del plano y de SharePoint
+    return n;
+  }
+  const tituloImagen = nodo("h3", { class: "titulo-avisos-dxf" }, "Imagen de localización en SharePoint");
+  const listaImagen = nodo("ul", { id: "avisos-imagen-localizacion", class: "advertencias avisos-dxf" });
+  tituloImagen.hidden = listaImagen.hidden = true;
+  const advertencias = document.getElementById("advertencias");
+  if (advertencias && advertencias.parentNode) {
+    advertencias.parentNode.insertBefore(listaImagen, advertencias.nextSibling);
+    advertencias.parentNode.insertBefore(tituloImagen, listaImagen);
+  }
+
+  function pintarImagenes() {
+    // Sin nada de imágenes no hace falta leer el plano (se llama en cada cambio de la hoja).
+    const lista = ultimos.some((a) => a.tipo === "imagen") ? P.avisosImagenPorHoja(plano(), ultimos) : [];
+    listaImagen.replaceChildren(...lista.map((a) => nodo("li", { class: "aviso" }, a.texto)));
+    tituloImagen.hidden = listaImagen.hidden = !lista.length;
+  }
+
+  let pintada = null;
+  /** El plano cambió (se eligió o se quitó una imagen, se deshizo, se borró una hoja): un solo repaso por tanda. */
+  function alCambiarPlano() {
+    if (pintada === null) pintada = setTimeout(() => { pintada = null; pintarImagenes(); }, 60);
+  }
+
+  /** Se eligió una imagen de SharePoint: `ref`, lo que guarda el plano. */
+  function alElegirImagen(ref) {
+    ultimos = P.conImagenElegida(ultimos, ref);
+    alCambiarPlano();
+  }
 
   /** Sigue la tarea de «preparar» (con su avance en la línea de mensajes). Su resultado, o null si otro plano
    *  se abrió mientras tanto. */
@@ -83,6 +123,7 @@
     const mio = ++turno;
     ultimos = [];
     avisosB = [];
+    pintarImagenes(); // los avisos del plano de antes
     const ui = UI();
     let objeto;
     try {
@@ -106,6 +147,8 @@
     }
     if (!resultado) return;
     ultimos = resultado.archivos || [];
+    pintarImagenes();
+    if (window.EditorPanelLocalizacion) window.EditorPanelLocalizacion.olvidarSharePoint(); // se pide otra vez a la caché
     const res = P.resumenPreparar(resultado);
     let cambio = false;
     for (const m of res.movidos) {
@@ -146,6 +189,7 @@
     }
     if (mio !== turno) return;
     if (cambio || res.bajados) reabrir(objeto, cambio);
+    pintarImagenes();
     if (res.lineas.length) UI().mensaje(res.lineas.join("\n"), "aviso");
     else if (res.bajados) UI().mensaje("SharePoint: " + res.bajados + " archivo(s) del plano bajados a este equipo.", "ok");
     revisar();
@@ -197,6 +241,9 @@
     return { seguir: true, avisos };
   }
 
-  window.EditorPanelPreparar = { alAbrir, resultados: () => ultimos.slice(), confirmarVersionActual,
-    avisos: () => avisosB.slice() };
+  /** Lo que va a «Advertencias» de la composición: lo de la decisión B y la imagen de localización que cambió. */
+  const avisos = () => avisosB.concat(P.avisosImagen(plano(), ultimos));
+
+  window.EditorPanelPreparar = { alAbrir, resultados: () => ultimos.slice(), confirmarVersionActual, avisos,
+    alCambiarPlano, alElegirImagen };
 })();

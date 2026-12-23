@@ -1,6 +1,6 @@
 """Abrir un plano versión 12 en cualquier equipo (F5, R1b-3): sus archivos `sp:` a la caché, con una consulta.
 
-El editor manda las referencias `sp:` del plano (bloques y tablas: biblioteca, id, ruta y lo que el plano guardó
+El editor manda las referencias `sp:` del plano (bloques, tablas e imagen de localización: biblioteca, id, ruta y lo que el plano guardó
 de su versión: quickXor, fecha, tamaño). Aquí:
 
 1. Se piden las fichas a Microsoft Graph con `$batch` (de a 20 por pedido; `graph_lectura.fichas`).
@@ -26,11 +26,12 @@ from componedor import graph_lectura as gl
 from componedor.cache_sharepoint import CacheSharePoint, ErrorCache, no_esta
 from componedor.graph_lectura import Ficha
 from componedor.graph_sharepoint import validar_id
+from componedor.imagen_sharepoint import es_otra_version
 from componedor.plano_sharepoint import es_sp, ruta_sp
 
 LIMITE = 500  # referencias por pedido
 VIDA_FICHAS_S = 300
-TIPOS = ("bloque", "tabla")
+TIPOS = ("bloque", "tabla", "imagen")
 
 IGUAL = "igual"  # en la caché, la misma versión que guardó el plano
 CAMBIADO = "cambiado"  # SharePoint tiene otra versión (`version_en_cache` dice cuál quedó en la caché)
@@ -75,7 +76,7 @@ def leer_referencias(valor) -> list[Referencia]:
     salida: list[Referencia] = []
     for i, r in enumerate(valor):
         if not isinstance(r, dict) or r.get("tipo") not in TIPOS:
-            raise ReferenciaInvalida(f"Archivo {i + 1}: se esperaba {{tipo: bloque o tabla, archivo, drive, item}}.")
+            raise ReferenciaInvalida(f"Archivo {i + 1}: se esperaba {{tipo: bloque, tabla o imagen, archivo, drive, item}}.")
         archivo = r.get("archivo")
         ruta = ruta_sp(archivo) if es_sp(archivo) else None
         if ruta is None:
@@ -163,7 +164,10 @@ def preparar(refs: list[Referencia], token: Callable[[], str], cache: CacheShare
 
     def sin_conexion(r: Referencia, motivo: str) -> None:
         if cache.en_cache(r.drive, r.item) is not None:
-            anotar(r, SIN_VERIFICAR, f"«{r.nombre}»: {motivo}; se usa la copia de este equipo.")
+            otra = es_otra_version({"quickxor": r.quickxor, "bytes": r.bytes, "modificado": r.modificado},
+                                   cache.entrada(r.drive, r.item))
+            anotar(r, SIN_VERIFICAR, f"«{r.nombre}»: {motivo}; se usa la copia de este equipo.",
+                   version="actual" if otra else "plano")
         else:
             anotar(r, FALTA, f"{no_esta(r.nombre)} ({motivo}).")
 

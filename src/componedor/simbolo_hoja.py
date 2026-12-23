@@ -48,6 +48,7 @@ from componedor.componer import (
 )
 from componedor.formato import Formato, RectMM
 from componedor.fuente import NOMBRE_EN_PDF
+from componedor.imagen_sharepoint import ImagenSp, imagenes_de_hoja
 from componedor.plano import Plano, PlanoInvalido, plano_desde_datos
 from componedor.plano_proyecto import VERSIONES, ProyectoInvalido, leer_proyecto
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
@@ -333,6 +334,9 @@ def clave_hoja(texto: str, hoja, plano: Plano, carpeta_simbolos: Path | None, ma
     estado(plano.plantilla)
     for t in plano.tablas:  # la misma búsqueda que al componer (una tabla guardada solo con su nombre)
         estado(ruta_tabla(t, config_tablas) if hasattr(t, "archivo") else None)
+    for _, imagen in imagenes_de_hoja({"rotulo": plano.rotulo}):
+        if isinstance(imagen, ImagenSp):  # de SharePoint: puede cambiar en la caché sin que cambie el plano
+            estado(imagen.copia)
     return h.hexdigest()
 
 

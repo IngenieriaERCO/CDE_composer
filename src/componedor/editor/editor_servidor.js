@@ -118,6 +118,10 @@
       elegirLocalizacion: (archivoPlano) => pedir("POST", "/api/localizacion/elegir",
         archivoPlano ? { archivo_plano: archivoPlano } : {}),
       imagenLocalizacion: () => pedir("GET", "/api/localizacion/imagen", null, true),
+      // La de SharePoint de una hoja (plano versión 13), de la caché: solo sus ids de Graph.
+      localizacionSp: (ref) => pedir("POST", "/api/localizacion/sharepoint", { drive: ref.drive, item: ref.item }),
+      imagenLocalizacionSp: (ref) => pedir("POST", "/api/localizacion/sharepoint/imagen",
+        { drive: ref.drive, item: ref.item }, true),
       // Varias hojas (versión 7): planos de la carpeta del editor e índice <proyecto>.hojas.json.
       leerPlano: (archivo) => pedir("POST", "/api/planos/leer", { archivo }),
       hojas: (cuerpo) => pedir("POST", "/api/hojas", cuerpo),
@@ -151,8 +155,8 @@
       revisarNombrePdf: (nombre, carpeta) => pedir("POST", "/api/componer/nombre", carpeta ? { nombre, carpeta } : { nombre }),
       // F2 etapa 2: ¿cambió el DXF de algún detalle desde que se exportó? (solo lee)
       revisarDxf: (plano) => pedir("POST", "/api/dxf/revisar", { plano }),
-      // La copia del plano original antes de pasarlo a la versión 12 (F5): {archivo} (solo el nombre).
-      copiaV12: (nombre, texto) => pedir("POST", "/api/plano/copia_v12", { nombre, texto }),
+      // La copia del plano original antes de pasarlo a la versión 12 (F5) o a la 13: {archivo} (solo el nombre).
+      copiaV12: (nombre, texto, version) => pedir("POST", "/api/plano/copia_v12", { nombre, texto, version: version || 12 }),
       // «Guardar ▸ SharePoint» sin conexión (F5, R2a): el plano queda en la carpeta del editor.
       copiaLocal: (nombre, texto) => pedir("POST", "/api/plano/copia_local", { nombre, texto }),
     };

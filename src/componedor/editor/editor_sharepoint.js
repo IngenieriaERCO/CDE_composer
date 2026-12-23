@@ -14,12 +14,14 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  /** Lo que se puede abrir: título, qué es, extensiones y el botón que lo hace desde este equipo. */
+  /** Lo que se puede abrir: título, qué es, extensiones y el botón que lo hace desde este equipo. Sin `boton`, no va
+   *  en el menú «Abrir»: la imagen se elige en su panel. */
   const TIPOS = {
     plano: { titulo: "Plano", detalle: "un plano.json guardado", extensiones: [".json"], boton: "btn-abrir" },
     bloque: { titulo: "Bloque", detalle: "un dibujo DXF", extensiones: [".dxf"], boton: "btn-agregar-bloque" },
     tabla: { titulo: "Tabla", detalle: "un Excel (.xlsx)", extensiones: [".xlsx"], boton: "btn-agregar-tabla" },
     ortofoto: { titulo: "Ortofoto", detalle: "un GeoTIFF", extensiones: [".tif", ".tiff"], boton: "btn-cargar-ortofoto" },
+    imagen: { titulo: "Imagen de localización", detalle: "un PNG o JPG", extensiones: [".png", ".jpg", ".jpeg"] },
   };
 
   const sirve = (nombre, tipo) => TIPOS[tipo].extensiones.some((e) => String(nombre).toLowerCase().endsWith(e));
@@ -99,7 +101,14 @@
     return Array.isArray(plano.tablas) ? plano.tablas : [];
   }
 
-  /** Lo que se manda a «preparar»: una referencia por archivo «sp:» (bloques de la lista "dxf" y tablas). */
+  /** Las hojas de un plano (versión 8 o más), o la hoja sola (versiones viejas). */
+  const hojasDe = (plano) => (!plano ? [] : Array.isArray(plano.hojas) ? plano.hojas.filter(Boolean) : [plano]);
+
+  /** Las imágenes de localización: los valores del rótulo de cada hoja que guardan un archivo ({archivo, …}). */
+  const imagenesDe = (plano) => [].concat(...hojasDe(plano).map((h) => Object.values(h.rotulo || {})
+    .filter((v) => v && typeof v === "object" && esTexto(v.archivo))));
+
+  /** Lo que se manda a «preparar»: una referencia por archivo «sp:» (bloques de la lista "dxf", tablas e imágenes). */
   function referenciasSp(plano) {
     const porDefecto = plano && plano.sharepoint && esTexto(plano.sharepoint.drive) ? plano.sharepoint.drive : null;
     const salida = [];
@@ -118,10 +127,12 @@
     };
     ((plano && plano.dxf) || []).forEach((d) => agregar("bloque", d));
     tablasDe(plano).forEach((t) => agregar("tabla", t));
+    imagenesDe(plano).forEach((v) => agregar("imagen", v));
     return salida;
   }
 
-  /** Los bloques y tablas con ruta de este equipo (no «sp:»): [{tipo: "Bloque" | "Tabla", nombre}], sin repetir. */
+  /** Lo que tiene una ruta de este equipo (no «sp:»), sin repetir: [{tipo, nombre}] con tipo "Bloque", "Tabla",
+   *  "Imagen de localización" o "Notas" (los .txt de `rotulo.notas.archivos`). */
   function referenciasLocales(plano) {
     const salida = [];
     const vistos = new Set();
@@ -132,6 +143,11 @@
     };
     ((plano && plano.dxf) || []).forEach((d) => d && agregar("Bloque", d.archivo));
     tablasDe(plano).forEach((t) => t && agregar("Tabla", t.archivo));
+    imagenesDe(plano).forEach((v) => agregar("Imagen de localización", v.archivo));
+    hojasDe(plano).forEach((h) => {
+      const notas = h.rotulo && h.rotulo.notas;
+      if (notas && Array.isArray(notas.archivos)) notas.archivos.forEach((a) => agregar("Notas", a));
+    });
     return salida;
   }
 
@@ -140,10 +156,10 @@
   /** «Bloque: VIA.dxf» (para la lista del aviso). */
   const textoLocal = (r) => r.tipo + ": " + r.nombre;
 
-  /** ¿Hay que dejar la copia del plano de antes? Se abrió en la versión 11 o anterior y se guarda en la 12. */
+  /** ¿Hay que dejar la copia del plano de antes? Se abrió en una versión anterior y se guarda en la 12 o la 13. */
   function necesitaCopiaV12(original, plano) {
     return !!(original && typeof original.texto === "string" && typeof original.version === "number" &&
-      original.version < 12 && !original.copiado && plano && plano.version === 12);
+      !original.copiado && plano && plano.version >= 12 && original.version < plano.version);
   }
 
   /** La línea que dice dónde quedó la copia (sin la ruta del equipo: con %LOCALAPPDATA%). */
@@ -173,7 +189,8 @@
    *  modificado, bytes}; para un bloque, también `sha256` si se sabe). Devuelve cuántas entradas cambió. */
   function cambiarReferencia(plano, ref, actual) {
     const porDefecto = plano && plano.sharepoint && plano.sharepoint.drive;
-    const lista = ref.tipo === "bloque" ? ((plano && plano.dxf) || []) : tablasDe(plano);
+    const lista = ref.tipo === "bloque" ? ((plano && plano.dxf) || [])
+      : ref.tipo === "imagen" ? imagenesDe(plano) : tablasDe(plano);
     let n = 0;
     for (const e of lista) {
       if (!e || !esSp(e.archivo) || e.item !== ref.item || (esTexto(e.drive) ? e.drive : porDefecto) !== ref.drive) continue;
@@ -189,6 +206,83 @@
       n++;
     }
     return n;
+  }
+
+  /** ¿El plano ya nombra la versión nueva (la imagen se volvió a elegir)? */
+  function yaEsLaNueva(r, actual) {
+    const a = actual || {};
+    return r.quickxor && a.quickxor ? r.quickxor === a.quickxor : r.modificado === a.modificado && r.bytes === a.bytes;
+  }
+
+  const ELEGIR_OTRA_VEZ = "elíjala otra vez con «Desde SharePoint…» (Rótulo ▸ Imagen de localización)";
+
+  /** Qué pasa con una imagen («» si nada), según el resultado `a` de «preparar» y la referencia `r` de su hoja. */
+  function problemaImagen(a, r) {
+    const copia = a.en_cache ? "se usa la copia que hay en este equipo"
+      : "no está en este equipo: no se ve y el plano no se puede componer";
+    const otra = a.version_en_cache === "actual";
+    if (a.estado === "cambiado" && !yaEsLaNueva(r, a.actual)) {
+      return otra ? "cambió en SharePoint y la versión que guardó el plano no está en este equipo: se usa la actual. " +
+        "Revísela y, para quitar este aviso, " + ELEGIR_OTRA_VEZ + "."
+        : "cambió en SharePoint: se usa la versión que guardó el plano. Para usar la nueva, " + ELEGIR_OTRA_VEZ + ".";
+    }
+    if (a.estado === "reemplazado") {
+      return "se reemplazó en SharePoint por otro archivo con el mismo nombre; " + copia + ". Para usar el nuevo, " +
+        ELEGIR_OTRA_VEZ + ".";
+    }
+    if (a.estado === "no_existe") return "ya no existe en SharePoint; " + copia + ". Para usar otra, " + ELEGIR_OTRA_VEZ + ".";
+    if (a.estado === "falta") {
+      return copia + ". Conéctese a SharePoint y abra otra vez el plano, o " + ELEGIR_OTRA_VEZ + ".";
+    }
+    if (a.estado === "error") return "no se pudo revisar en SharePoint (" + (a.mensaje || "sin detalle") + "); " + copia + ".";
+    if (a.estado === "sin_verificar" && otra) {
+      return "la copia de este equipo no es la versión que guardó el plano, y sin conexión no se pudo bajar. Se usa la copia.";
+    }
+    return "";
+  }
+
+  /** Los avisos FIJOS de las imágenes de localización para «Advertencias» del editor, de todas las hojas:
+   *  [{hoja, texto}]. Salen del plano de ahora: al elegir la imagen otra vez, al quitarla o al borrar la hoja, se van. */
+  function avisosImagenPorHoja(plano, resultados) {
+    const salida = [];
+    hojasDe(plano).forEach((h, i) => {
+      for (const r of referenciasSp({ sharepoint: plano.sharepoint, hojas: [{ rotulo: h.rotulo }] })) {
+        const a = (resultados || []).find((x) => x.tipo === "imagen" && x.drive === r.drive && x.item === r.item);
+        const problema = a ? problemaImagen(a, r) : "";
+        const hoja = esTexto(h.nombre) ? h.nombre : "Hoja " + (i + 1);
+        if (problema) salida.push({ hoja, texto: "«" + hoja + "» · Imagen de localización «" + nombreDe(r.archivo) + "»: " + problema });
+      }
+    });
+    return salida;
+  }
+
+  /** Los resultados de «preparar» después de elegir una imagen en SharePoint: en este equipo queda esa versión. Las
+   *  hojas que ya la nombran no tienen aviso; otra hoja con la misma imagen y la versión de antes, sí. */
+  function conImagenElegida(resultados, ref) {
+    return (resultados || []).filter((a) => !(a.tipo === "imagen" && a.drive === ref.drive && a.item === ref.item))
+      .concat({ tipo: "imagen", archivo: ref.archivo, drive: ref.drive, item: ref.item, estado: "cambiado",
+        version_en_cache: "actual", en_cache: true, actual: ref });
+  }
+
+  /** Para «Advertencias» de la composición: las imágenes de localización que cambiaron en SharePoint y de las que se usa
+   *  la versión del plano (la de este equipo), y las reemplazadas o borradas de las que se usa la copia. Si en este
+   *  equipo quedó otra versión, el aviso lo da `componer`. Una que se volvió a elegir no cuenta. */
+  function avisosImagen(plano, resultados) {
+    const refs = referenciasSp(plano).filter((r) => r.tipo === "imagen");
+    const salida = [];
+    for (const a of resultados || []) {
+      const r = a.tipo === "imagen" && refs.find((x) => x.drive === a.drive && x.item === a.item);
+      if (!r) continue;
+      const nombre = "Imagen de localización «" + nombreDe(r.archivo) + "»: ";
+      if (a.estado === "cambiado" && a.version_en_cache === "plano" && !yaEsLaNueva(r, a.actual)) {
+        salida.push(nombre + "cambió en SharePoint; el PDF salió con la versión que guardó el plano. Para usar la nueva, " +
+          "elíjala otra vez con «Desde SharePoint…».");
+      } else if (["reemplazado", "no_existe"].includes(a.estado) && a.en_cache) {
+        salida.push(nombre + (a.estado === "reemplazado" ? "se reemplazó en SharePoint por otro archivo"
+          : "ya no existe en SharePoint") + "; el PDF salió con la copia de este equipo.");
+      }
+    }
+    return salida;
   }
 
   /** Las entradas "dxf" del plano que usan los bloques y zonas SIN exportar (de todas las hojas). `sinPaquete`: los
@@ -351,7 +445,8 @@
 
   return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje, nivelLimpio, caminoDe, pilaDesde,
     referenciasSp, referenciasLocales, AVISO_LOCALES, textoLocal, necesitaCopiaV12, textoCopiaV12, resumenPreparar,
-    cambiarReferencia, dxfPendientes, soloVersionActual, avisoVersionActual, avisoEstiloEditor,
+    cambiarReferencia, avisosImagen, avisosImagenPorHoja, conImagenElegida,
+    dxfPendientes, soloVersionActual, avisoVersionActual, avisoEstiloEditor,
     origenLimpio, pilaOrigen, mismoArchivo, referenciasParaPropuesta, preguntaConflicto, textoSinConexion,
     pdfVigente, nombrePdf, archivosParaRevisar, preguntaConflictoPar, preguntaPdfViejo, textoSubida };
 });

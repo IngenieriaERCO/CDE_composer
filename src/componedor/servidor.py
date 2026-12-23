@@ -84,7 +84,8 @@ RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/
               "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/plano/copia_v12", "/api/plano/copia_local", "/api/tablas/abrir", "/api/tablas/vista",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
-              "/api/localizacion/elegir", "/api/simbolos/hoja", "/api/simbolos/guardar",
+              "/api/localizacion/elegir", "/api/localizacion/sharepoint",
+              "/api/localizacion/sharepoint/imagen", "/api/simbolos/hoja", "/api/simbolos/guardar",
               "/api/planos/leer", "/api/hojas", "/api/autoguardado/guardar", "/api/autoguardado/leer", "/api/autoguardado/borrar",
               "/api/componer", "/api/componer/nombre", "/api/componer/carpeta",
               *(f"/api/sharepoint/{a}" for a in ("entrar", "salir", "sitios", "bibliotecas",
@@ -284,6 +285,9 @@ def _manejador(servidor: ServidorEditor):
                 if ruta == "/api/localizacion/imagen":
                     self._enviar(200, *servidor.app.localizacion.imagen())
                     return
+                if ruta == "/api/localizacion/sharepoint/imagen":  # por sus ids de Graph, de la caché
+                    self._enviar(200, *servidor.app.localizacion.imagen_sp(cuerpo.get("drive"), cuerpo.get("item")))
+                    return
                 self._responder(200, self._api(metodo, ruta, cuerpo))
             except (ErrorAplicacion, ErrorOrtofoto, ErrorLocalizacion, ErrorSharePoint) as e:
                 self._responder(e.estado_http, {"error": e.mensaje})
@@ -334,9 +338,10 @@ def _manejador(servidor: ServidorEditor):
                                         cuerpo.get("sha256"))
             if ruta == "/api/personas/matricula":
                 return app.matricula(cuerpo.get("nombre"))
-            if ruta == "/api/plano/copia_v12":  # el plano de antes, la primera vez que se guarda como v12 (R1b-5)
+            if ruta == "/api/plano/copia_v12":  # el plano de antes, al pasar a la versión 12 o a la 13
                 try:
-                    return copias_plano.guardar_copia(cuerpo.get("nombre"), cuerpo.get("texto"))
+                    return copias_plano.guardar_copia(cuerpo.get("nombre"), cuerpo.get("texto"),
+                                                      version=cuerpo.get("version", 12))
                 except copias_plano.CopiaInvalida as e:
                     raise ErrorAplicacion(400, str(e)) from None
                 except OSError as e:
@@ -374,6 +379,8 @@ def _manejador(servidor: ServidorEditor):
                 return {"localizacion": app.localizacion.estado()}
             if ruta == "/api/localizacion/elegir":
                 return app.localizacion.elegir(cuerpo.get("archivo_plano"))
+            if ruta == "/api/localizacion/sharepoint":  # la de una hoja (plano versión 13)
+                return app.localizacion.abrir_sp(cuerpo.get("drive"), cuerpo.get("item"))
             # Símbolo de convenciones sacado de la hoja.
             if metodo == "GET" and ruta == "/api/simbolos":
                 return app.biblioteca_simbolos()

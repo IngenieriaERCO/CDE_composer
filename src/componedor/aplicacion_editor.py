@@ -205,8 +205,9 @@ class AplicacionEditor:
         # el de la exportación, más ancho, y componer recorta): con él se mide si «cabe».
         self.margen_hoja_mm = margen_hoja_mm
         # «Cargar imagen de localización» (rótulo): tampoco usa el trabajador.
-        self.localizacion = (LocalizacionEditor(self.ruta_html.parent, elegir_localizacion)
-                             if elegir_localizacion else LocalizacionEditor(self.ruta_html.parent))
+        self.localizacion = (LocalizacionEditor(self.ruta_html.parent, elegir_localizacion, self.sharepoint.cache)
+                             if elegir_localizacion
+                             else LocalizacionEditor(self.ruta_html.parent, cache=self.sharepoint.cache))
         # «Cargar ortofoto» no usa el trabajador: funciona aunque falte la sección exportador.
         # Las fotos ya elegidas se recuerdan en la carpeta de trabajo (fuera de git).
         recordadas = config.trabajo / ARCHIVO_RECORDADAS if config else None
@@ -508,6 +509,11 @@ class AplicacionEditor:
                 if ref is None:
                     raise ErrorAplicacion(500, f"«{ruta.name}» se bajó, pero no se sabe su ruta en SharePoint.")
                 return {"archivo": ref["archivo"]}
+            if tipo == "imagen":
+                try:
+                    return self.localizacion.revisar_nueva_sp(ruta)
+                except ValueError as e:
+                    raise ErrorAplicacion(400, str(e)) from None
             return self.ortofoto.usar_archivo(ruta)
 
         return self.sharepoint.traer(drive, item, tipo, al_terminar, camino)

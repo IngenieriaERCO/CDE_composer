@@ -168,7 +168,7 @@ def leer_plano(ruta: Path | str) -> Plano:
         raise PlanoInvalido(f"El plano '{ruta}' debe ser un objeto JSON {{...}}.")
     if mas_nueva(datos.get("version")):
         raise PlanoInvalido(f"'{ruta.name}': {mas_nueva(datos.get('version'))}")
-    if datos.get("version") in (8, 9, 10, 11, 12):
+    if datos.get("version") in (8, 9, 10, 11, 12, 13):
         raise PlanoInvalido(f"'{ruta.name}' es un proyecto de varias hojas (versión {datos.get('version')}): se lee con "
                             f"plano_proyecto.leer_proyecto (componer lo reconoce solo).")
     return plano_desde_datos(datos, ruta)

@@ -119,17 +119,18 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
   abrió (y «Abrir ▸ Tabla», en la de la última tabla). La primera vez, en el último sitio visitado o en la lista de
   sitios. No hay carpetas fijas. Se recuerda **en este equipo** en
   `%LOCALAPPDATA%\Componedor\sharepoint\carpetas.json` (solo ids y nombres; nunca un enlace pegado).
-- Bloques y tablas de SharePoint se **descargan a la caché** de este equipo
+- Bloques, tablas e imagen de localización de SharePoint se **descargan a la caché** de este equipo
   (`%LOCALAPPDATA%\Componedor\sharepoint\cache\`, una carpeta por archivo, sin copias «(2)»; lo que ya está y no
   cambió no se baja otra vez). Si la descarga se corta por tiempo de espera, reintenta sola hasta 3 veces.
   Ya no se usan las copias sincronizadas con OneDrive, y nunca se escribe nada en las carpetas de SharePoint.
 - El plano guarda de esos archivos una referencia `sp:` (ruta desde la raíz de la biblioteca + ids de
   Microsoft Graph), igual para todos los usuarios ([formato, versión 12](docs/formato_plano.md#archivos-de-sharepoint-versión-12));
-  nunca una ruta del equipo.
-- «Abrir ▸ … ▸ Este equipo» funciona como siempre. Al **guardar** (aquí o en SharePoint), si el plano tiene bloques
-  o tablas con ruta de este equipo, avisa «Este plano tiene referencias locales: no podrá abrirse desde SharePoint
+  nunca una ruta del equipo. Con una imagen de localización de SharePoint («Desde SharePoint…» en su panel) el plano es
+  [versión 13](docs/formato_plano.md#imagen-de-localización-de-sharepoint-versión-13).
+- «Abrir ▸ … ▸ Este equipo» funciona como siempre. Al **guardar** (aquí o en SharePoint), si el plano tiene bloques,
+  tablas, imagen de localización o archivos de notas con ruta de este equipo, avisa «Este plano tiene referencias locales: no podrá abrirse desde SharePoint
   ni por otros usuarios», con la lista, y pregunta «Guardar igual» / «Cancelar».
-- Cuando un plano de una versión anterior se guarda por primera vez en la versión 12, el servidor deja antes una
+- Cuando un plano de una versión anterior se guarda por primera vez en la versión 12 (o en la 13), el servidor deja antes una
   copia del original en `%LOCALAPPDATA%\Componedor\copias\` (`<plano>.antes_v12.<fecha>.bak`; solo las últimas 5
   por plano) y el editor lo dice en una línea.
 - Ortofotos: por ahora siguen bajando a `ortofotos\sharepoint\` (pendiente). El plano no se guarda en

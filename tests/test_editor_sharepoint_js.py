@@ -45,7 +45,7 @@ def test_nombre_de_guardado_tamano_y_porcentaje():
 @con_node
 def test_cada_tipo_usa_un_boton_que_existe_en_la_barra():
     html = (CARPETA_JS / "editor.html").read_text(encoding="utf-8")
-    for boton in js("return Object.values(P.TIPOS).map((t) => t.boton);"):
+    for boton in js("return Object.values(P.TIPOS).map((t) => t.boton).filter(Boolean);"):
         assert f'id="{boton}"' in html
 
 

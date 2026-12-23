@@ -7,6 +7,9 @@ carpeta del plano; tamaño y fecha del archivo cuando se eligió). La imagen nun
 plano.json ni de editor.html.
 
 `componer`:
+0. Si es de SharePoint (plano versión 13, imagen_sharepoint.py): usa su copia de la caché de este
+   equipo, y avisa si no es la versión que guardó el plano. Si no está, no se compone: hay que
+   conectarse una vez. No deja copia junto al plano. Lo que sigue es para una de este equipo.
 1. Usa el ORIGINAL si existe y coincide (tamaño y fecha, lo que el plano guardó) y deja una
    COPIA al lado del plano: `<plano>_localizacion.<ext>` (si ya está igual, no la reescribe).
    Si el original no está o cambió, usa la copia (si tiene el tamaño que guardó el plano) y lo
@@ -34,7 +37,9 @@ from pathlib import Path
 
 import pymupdf
 
+from componedor.cache_sharepoint import no_esta
 from componedor.formato import RectMM
+from componedor.imagen_sharepoint import ImagenSp, aviso_otra_version
 from componedor.ortofoto_fuente import datos_del_archivo, diferencias
 from componedor.transformaciones import rect_papel_a_pdf, rect_pdf_a_papel
 
@@ -52,7 +57,7 @@ class LocalizacionInvalida(ValueError):
 class ImagenLocalizacion:
     campo: str
     archivo: Path  # el que se usó (original o copia)
-    origen: str  # "original" o "copia"
+    origen: str  # "original", "copia" o "sharepoint"
     formato: str  # "png" o "jpeg"
     datos: bytes  # lo que entra al PDF
     px_original: tuple[int, int]
@@ -86,7 +91,7 @@ def _identidad(valor: dict) -> tuple:
 def _hay_otra_igual_de_nombre(valor: dict, otros) -> bool:
     """¿Otra hoja (`otros`: sus valores, sin validar) usa otra imagen con la misma extensión?"""
     extension = Path(valor["archivo"]).suffix.lower()
-    return any(isinstance(o, dict) and isinstance(o.get("archivo"), str)
+    return any(isinstance(o, dict) and not isinstance(o, ImagenSp) and isinstance(o.get("archivo"), str)
                and Path(o["archivo"]).suffix.lower() == extension and _identidad(o) != _identidad(valor)
                for o in otros)
 
@@ -142,7 +147,12 @@ def _copia_que_sirve(valor: dict, planos, extension: str, varias: bool) -> Path 
 
 def _elegir(valor: dict, ruta_plano: Path, donde: str, planos, varias: bool
             ) -> tuple[Path, str, list[str]]:
-    """(archivo a usar, "original" | "copia", avisos). LocalizacionInvalida si no hay."""
+    """(archivo a usar, "original" | "copia" | "sharepoint", avisos). LocalizacionInvalida si no hay."""
+    if isinstance(valor, ImagenSp):
+        if valor.copia is None:
+            raise LocalizacionInvalida(f"{donde}: la imagen de localización {no_esta(valor.nombre)}.")
+        avisos = [f"{donde}: {aviso_otra_version(valor.nombre)}"] if valor.otra_version else []
+        return valor.copia, "sharepoint", avisos
     original = (Path(ruta_plano).parent / valor["archivo"]).resolve()
     esperado = {"nombre": original.name, "bytes": valor.get("bytes"),
                 "modificado": valor.get("modificado")}

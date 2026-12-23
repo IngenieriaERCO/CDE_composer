@@ -1035,7 +1035,7 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
   color: var(--aviso-texto); background: var(--aviso-fondo); border: 1px solid var(--aviso-borde);
 }
 /* Con DXF cambiados a la vista, «Sin advertencias.» (la lista del editor) confunde: se oculta. */
-section:has(> #avisos-dxf-cambiados:not([hidden])) #advertencias > li.ninguna { display: none; }
+section:has(> #avisos-dxf-cambiados:not([hidden]), > #avisos-imagen-localizacion:not([hidden])) #advertencias > li.ninguna { display: none; }
 
 /* F5 R2b: el PDF no se subió; el aviso se queda con «Reintentar subida» hasta que se use o se descarte. */
 .reintento-subida {

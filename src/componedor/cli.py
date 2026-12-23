@@ -551,7 +551,7 @@ def texto_composicion(plano_ruta: Path, r: ResultadoComposicion) -> str:
                           f"{y1 - y0:.1f} mm)" + (f"; letra más chica {letra:.2f} mm" if letra else ""))
     if r.localizacion is not None:
         loc = r.localizacion
-        de = "la copia" if loc.origen == "copia" else "el original"
+        de = {"copia": "la copia", "sharepoint": "de SharePoint"}.get(loc.origen, "el original")
         reducida = (f", reducida de {loc.px_original[0]} × {loc.px_original[1]} px"
                     if loc.px != loc.px_original else "")
         lineas += ["", (f"Imagen de localización ({de}: {loc.archivo.name}): "

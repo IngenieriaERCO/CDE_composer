@@ -21,7 +21,10 @@ La versión 12 es la 11 más:
 - Al leer, cada archivo `sp:` es su copia en la caché de este equipo (cache_sharepoint.py), que puede no
   estar todavía (el editor la baja). El resto del plano se valida como la versión 11.
 
-Las claves `sharepoint`, `drive`, `item`, `quickxor` y `modificado` solo existen en la versión 12.
+Las claves `sharepoint`, `drive`, `item` y `quickxor` solo existen desde la versión 12.
+
+La versión 13 es la 12 más la imagen de localización de cada hoja en SharePoint: la misma referencia de una tabla,
+en `hojas[n].rotulo.localizacion_imagen` (imagen_sharepoint.py). El editor escribe la 13 solo si alguna hoja la tiene.
 """
 
 import copy
@@ -31,8 +34,10 @@ from pathlib import PurePosixPath
 
 from componedor.cache_sharepoint import CacheSharePoint
 from componedor.estilo_zona import leer_estilo_zona
+from componedor.imagen_sharepoint import desde_cache, imagenes_de_hoja
 
 VERSION = 12
+VERSION_IMAGEN = 13  # la imagen de localización «sp:»
 PREFIJO = "sp:"
 CLAVES_SHAREPOINT = {"drive", "carpeta", "nombre"}
 CLAVES_REFERENCIA = ("drive", "item", "quickxor", "modificado")  # las de un DXF (que ya tenía "bytes")
@@ -93,7 +98,7 @@ def leer_sharepoint(valor, problemas: list[str]) -> ProyectoSharePoint | None:
 
 
 def preparar(datos: dict, problemas: list[str], cache: CacheSharePoint | None = None) -> dict:
-    """Una copia del proyecto versión 12 lista para validar como la 11: sin "sharepoint", y cada archivo
+    """Una copia del proyecto versión 12 o 13 lista para validar como la 11: sin "sharepoint", y cada archivo
     `sp:` cambiado por la ruta de su copia en la caché (sin `item`, `quickxor` ni `modificado`). Los
     problemas de esas claves van a `problemas`."""
     salida = copy.deepcopy(datos)
@@ -109,6 +114,10 @@ def preparar(datos: dict, problemas: list[str], cache: CacheSharePoint | None = 
             for j, t in enumerate(h["tablas"]):
                 if isinstance(t, dict):
                     _referencia(t, f"hojas[{n}].tablas[{j}]", proyecto, cache, problemas, CLAVES_REFERENCIA_TABLA)
+        if datos.get("version") == VERSION_IMAGEN:
+            _imagenes(h, n, cache, problemas)
+        else:
+            _sin_imagen_sp(h, n, problemas)
         # El estilo con que se exportó cada zona (estilo_zona.py): se valida y se quita (componer no lo usa).
         for donde, z in _zonas_de_hoja(h, n):
             if "estilo" in z:
@@ -130,6 +139,7 @@ def sin_claves_v12(datos: dict, problemas: list[str]) -> None:
     entradas += [(f"hojas[{n}].tablas[{j}]", t) for n, h in enumerate(datos.get("hojas") or []) if isinstance(h, dict)
                  for j, t in enumerate(h.get("tablas") or []) if isinstance(t, dict)]
     for n, h in enumerate(datos.get("hojas") or []):
+        _sin_imagen_sp(h, n, problemas)
         for donde, z in _zonas_de_hoja(h, n):
             if "estilo" in z:
                 problemas.append(f"{donde}.estilo: solo existe en la versión 12 del proyecto (use \"version\": 12)")
@@ -140,6 +150,29 @@ def sin_claves_v12(datos: dict, problemas: list[str]) -> None:
                 problemas.append(f"{donde}.{clave}: solo existe en la versión 12 del proyecto (use \"version\": 12)")
         if es_sp(e.get("archivo")):
             problemas.append(f"{donde}.archivo: «sp:» (SharePoint) solo existe en la versión 12 del proyecto")
+
+
+def _imagenes(hoja, n: int, cache: CacheSharePoint, problemas: list[str]) -> None:
+    """Versión 13: cada imagen «sp:» del rótulo (siempre con su "drive"), por su copia en la caché. Las de este
+    equipo no se tocan."""
+    for campo, valor in imagenes_de_hoja(hoja):
+        if not es_sp(valor["archivo"]):
+            continue
+        donde = f"hojas[{n}].rotulo.{campo}"
+        if "drive" not in valor:
+            problemas.append(f"{donde}.drive: se esperaba el id de Microsoft Graph de la biblioteca (texto)")
+            continue
+        referencia, antes = dict(valor), len(problemas)
+        _referencia(valor, donde, None, cache, problemas, CLAVES_REFERENCIA_TABLA)
+        if len(problemas) == antes:
+            hoja["rotulo"][campo] = desde_cache(valor, referencia, nombre_sp(referencia["archivo"]), cache)
+
+
+def _sin_imagen_sp(hoja, n: int, problemas: list[str]) -> None:
+    for campo, valor in imagenes_de_hoja(hoja):
+        if es_sp(valor["archivo"]):
+            problemas.append(f"hojas[{n}].rotulo.{campo}.archivo: una imagen de SharePoint («sp:») solo existe en la "
+                             f"versión 13 del proyecto (use \"version\": 13)")
 
 
 def _referencia(entrada: dict, donde: str, proyecto: ProyectoSharePoint | None, cache: CacheSharePoint,

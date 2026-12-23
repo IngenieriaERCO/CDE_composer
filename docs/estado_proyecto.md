@@ -62,6 +62,36 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## v0.0.2, lote A, commit 2: imagen de localización desde SharePoint (2026-12-23, probado a mano y aprobado)
+
+- **Botón «Desde SharePoint…»** en «Imagen de localización»: el explorador de siempre, solo PNG y JPG; abre en la última
+  carpeta usada para imágenes. La imagen va a la caché (por id, con quickXor) y cada hoja puede tener la suya.
+- **Plano versión 13** (`imagen_sharepoint.py`): la 12 más `sp:` en `rotulo.localizacion_imagen`. Se escribe solo si
+  alguna hoja la tiene; los planos 8 a 12 se leen y se guardan igual. Al pasar a la 13, también desde la 12, queda la
+  copia del original (`.antes_v13.`). El Componedor 0.0.1 avisa «actualícelo» al abrir uno de la 13.
+- **Al abrir el plano** se baja lo que falte y se ve en cualquier equipo. Sin conexión, la caché; si no está, no se
+  compone y pide conectarse una vez. Reemplazada: pregunta. Cambiada: la del plano si está en la caché; si no, la que
+  haya, con aviso en el editor y en «Advertencias».
+- **Aviso fijo al abrir** (corregido tras la prueba a mano: solo salía en la línea de mensajes, que se esconde a los
+  6 segundos): cambiada, reemplazada, borrada o falta quedan en «Advertencias», en su lista
+  (`#avisos-imagen-localizacion`), con su hoja, hasta elegir la imagen otra vez o quitarla. Al componer también se
+  nombra la reemplazada o borrada de la que se usó la copia.
+- **`Componer.bat` no consulta SharePoint**: avisa (en la salida) si la copia de este equipo no es la versión del plano;
+  si es la del plano pero en SharePoint ya hay otra, no lo puede saber.
+- **Límites** (`limites_imagen.py`): 25 MB y 50 megapíxeles, solo al elegir una nueva (de este equipo o de SharePoint).
+- **Aviso de referencias locales**: nombra también la imagen de este equipo y los archivos de `notas.archivos`.
+- **Pruebas**: `test_imagen_sharepoint.py`, `test_editor_v13_js.py`, `test_editor_avisos_imagen_js.py`; en Edge sin
+  ventana, con Graph falso.
+- **Probado a mano**: una imagen por hoja, guardar y reabrir; imagen reemplazada por otra versión con el mismo nombre
+  (estado «cambiada»); aviso fijo al abrir, que se va al elegirla de nuevo; abrir con la caché vacía; componer sin conexión.
+- **No probado a mano; cubierto por pruebas automáticas**: imagen borrada y vuelta a subir (estado «reemplazada»), imagen
+  que falta sin conexión, y plano viejo (aviso de referencias locales y copia `.antes_v13.`).
+- **Intermitente conocida, por volver robusta**: `test_destino_pdf.py::test_un_pdf_que_aparece_un_instante_antes_no_se_pisa`
+  (`sin_restos`: queda un temporal un instante con el equipo ocupado). Falló una vez en la suite completa en 4 partes a
+  la vez; sola pasa 7 de 7. Vale solo si pasa al repetirla sola.
+- **Visto, sin tocar**: el índice de la caché de SharePoint se renombra sin reintentar; con el equipo ocupado, Windows
+  puede dar un «Acceso denegado» momentáneo y la descarga falla (al repetirla pasa).
+
 ## v0.0.2, lote A, commit 1: copias de la imagen de localización (2026-12-23, probado a mano y aprobado)
 
 - **El editor ya no deja copias en `editor\`**: «Componer PDF» (también si falla o se cancela) y «capturar símbolo
@@ -75,7 +105,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 - **No probado a mano; cubierto por pruebas automáticas**: capturar un símbolo, cancelar a mitad, sin original ni copia,
   y dos hojas con imágenes distintas.
 - **Pendiente**: «Componer PDF» también deja carpetas con copias `.componiendo-…_hojaN_ortofoto` en `editor\`.
-- **Sigue**: commit 2 (imagen `sp:` y aviso de referencias locales) y commit 3 (notas `.txt`).
+- **Sigue**: commit 3 (notas `.txt`).
 
 ## F6 — ZIP de instalación con `Instalar.bat` (2026-12-21, sin commit; falta que Luis lo pruebe a mano)
 

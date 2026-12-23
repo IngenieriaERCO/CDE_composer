@@ -188,7 +188,8 @@ son angostas (unos 10 mm útiles): use iniciales.
 ### Imagen de localización (`rotulo.localizacion_imagen`)
 
 Un PNG o JPG (exportado de QGIS, por ejemplo) en el recuadro LOCALIZACIÓN del rótulo. La elige
-«Cargar imagen de localización» del editor
+«Cargar imagen de localización» del editor (de este equipo) o «Desde SharePoint…»
+([versión 13](#imagen-de-localización-de-sharepoint-versión-13))
 ([editor.md](editor.md#2h-imagen-de-localización-con-servidor-local)). El plano guarda solo la
 ruta, el tamaño y la fecha del archivo; **la imagen nunca va dentro del plano.json**:
 
@@ -1019,13 +1020,32 @@ el equipo de cualquier compañero con permiso. (Datos de ejemplo, sintéticos.)
   zona; sin él, con el elegido en el editor y un aviso). Sin tocarlo, se guarda tal como vino. `componer` dice
   «N detalle(s) no están exportados en este equipo… use «Componer PDF»». Sin `origen`, el editor lo conserva tal
   cual (no se ve ni se compone en ese equipo).
-- `sharepoint`, `drive`, `item`, `quickxor`, `modificado`, `estilo` (en una zona) y `sp:` solo existen en la
+- `sharepoint`, `drive`, `item`, `quickxor`, `modificado`, `estilo` (en una zona) y `sp:` solo existen desde la
   versión 12. El editor escribe
   la 12 solo si el plano tiene algún archivo `sp:`; si no, la de siempre.
 - Un plano con ids de SharePoint es un dato del proyecto: **nunca va a git** (las pruebas usan datos inventados).
 - Un Componedor anterior rechaza la versión 12 sin tocar el archivo. Desde esta versión, un plano de una versión
   **más nueva** que la que entiende el Componedor da: «Este plano es de una versión más nueva del Componedor
-  (versión N; este Componedor entiende hasta la 12): actualícelo.»
+  (versión N; este Componedor entiende hasta la 13): actualícelo.»
+
+### Imagen de localización de SharePoint (versión 13)
+
+La **versión 13** es la 12 más la imagen de localización de cada hoja en SharePoint, con la misma referencia de una tabla:
+
+```json
+{"version": 13, "formato": "../formatos/A1_ERCO.json",
+ "hojas": [{"nombre": "Hoja 1", "detalles": [], "rotulo": {"localizacion_imagen": {
+   "archivo": "sp:Proyecto Sintético/03_Localizacion/localizacion.png", "drive": "b!bibliotecaSintetica",
+   "item": "01ITEMIMAGEN", "quickxor": "AbCdEfGhIjKlMnOpQrStUvWxYz0=", "bytes": 482113,
+   "modificado": "2026-12-10T08:15:00Z"}}}]}
+```
+
+- Cada hoja puede tener la suya, de SharePoint o de este equipo. `drive` e `item` son obligatorios.
+- El editor escribe la 13 **solo si** alguna hoja tiene una imagen `sp:`; si no, la versión de siempre. En las versiones
+  8 a 12, una imagen `sp:` es un error. Al pasar a la 13 queda la copia del original: `<plano>.antes_v13.<fecha>.bak`.
+- `componer` usa la copia de la caché de este equipo (no deja copia junto al plano). Si no es la versión que guardó el
+  plano, la usa y lo dice en una advertencia. Si no está, no se compone: «"X" no está en este equipo: conéctese a
+  SharePoint una vez para bajarlo». No consulta SharePoint.
 
 ## Qué hace `componer` con el plano
 

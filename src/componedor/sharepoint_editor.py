@@ -1,12 +1,12 @@
 """SharePoint para el editor (lado del servidor local): sesión, explorar, traer y guardar.
 
-Bloques y tablas (F5, R1b): se bajan a la caché de este equipo (cache_sharepoint.py, una copia por id de
+Bloques, tablas e imagen de localización (F5, R1b; v0.0.2): se bajan a la caché de este equipo (cache_sharepoint.py, una copia por id de
 Graph, verificada) y el plano los nombra con `sp:` (su ruta desde la raíz de la biblioteca, más su biblioteca
 y su id): la misma referencia para cualquier usuario. Nunca a la carpeta de bloques ni a la de tablas, ni se
 toma una copia sincronizada con OneDrive. Las ortofotos siguen yendo a la subcarpeta `sharepoint` de su
 carpeta (R4). Nunca se pisa un archivo local distinto: se guarda con otro nombre («plano (2).dxf»).
 
-Dónde abre el explorador (carpetas_sharepoint.py): en la carpeta del último bloque (o de la última tabla) que
+Dónde abre el explorador (carpetas_sharepoint.py): en la carpeta del último bloque (tabla o imagen) que
 se abrió; la primera vez, en el último sitio visitado. Se anota al terminar de traer un archivo, con las migas
 del explorador si llevan a su carpeta, o con su carpeta si se llegó por la búsqueda o por un enlace.
 
@@ -47,8 +47,11 @@ from componedor.cache_sharepoint import CacheSharePoint, ErrorCache
 from componedor.carpetas_sharepoint import CarpetasRecientes
 from componedor.carpetas_sharepoint import camino as camino_limpio
 from componedor.graph_configuracion import ConfigGraph
+from componedor.limites_imagen import MAXIMO_BYTES as MAXIMO_BYTES_IMAGEN
+from componedor.limites_imagen import demasiado_grande
 
 EXTENSIONES = {"plano": (".json",), "bloque": (".dxf",), "tabla": (".xlsx",),
+              "imagen": (".png", ".jpg", ".jpeg"),  # la de localización (plano versión 13)
                "ortofoto": (".tif", ".tiff")}
 COMPLEMENTOS = (".tfw", ".tifw", ".wld", ".prj")  # van al lado de la ortofoto, con su nombre
 SUBCARPETA = "sharepoint"
@@ -58,7 +61,7 @@ _PROHIBIDOS = re.compile(r'[<>:"/\\|?*#%\x00-\x1f]')
 _RESERVADOS = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.IGNORECASE)
 _NUMERADO = re.compile(r" \(\d+\)$")
 SIN_CONFIG = "componedor.json no tiene la sección «sharepoint»."
-A_CACHE = ("bloque", "tabla")  # se bajan a la caché y el plano los nombra con «sp:»
+A_CACHE = ("bloque", "tabla", "imagen")  # se bajan a la caché y el plano los nombra con «sp:»
 SIN_CONEXION = "No hay conexión con SharePoint (sin red, o Microsoft no responde)."
 CAMBIO_EN_SHAREPOINT = ("El plano cambió en SharePoint después de abrirlo (otra persona u otro equipo lo "
                         "guardó): no se reemplazó.")
@@ -272,7 +275,7 @@ class SharePointEditor:
         return {"descarga": ident}
 
     def _traer_a_cache(self, drive, item, tipo, extensiones, al_terminar, camino) -> dict:
-        """Bloques y tablas: a la caché (por id, verificada; si ya está la misma versión, no se baja)."""
+        """Bloques, tablas e imágenes: a la caché (por id, verificada; si ya está la misma versión, no se baja)."""
         try:
             sp.validar_id(drive, "biblioteca")
             sp.validar_id(item, "archivo")
@@ -282,6 +285,8 @@ class SharePointEditor:
         if ficha.es_carpeta:
             raise ErrorSharePoint(400, f"«{ficha.nombre}» es una carpeta.")
         nombre = nombre_seguro(ficha.nombre, extensiones)  # otro tipo: 400 antes de bajar nada
+        if tipo == "imagen" and (ficha.bytes or 0) > MAXIMO_BYTES_IMAGEN:
+            raise ErrorSharePoint(413, demasiado_grande(ficha.nombre, ficha.bytes))
         with self._candado:
             ident = f"d-{next(self._numeros)}"
             tarea = {"estado": "en_curso", "nombre": nombre, "bytes": 0, "total": ficha.bytes,

@@ -633,7 +633,7 @@
     const r = L.rectPapelAPantalla(CAMPO_LOCALIZACION.rect_mm, ESCALA);
     nodoSvg("rect", { x: r.x, y: r.y, width: r.ancho, height: r.alto, class: "localizacion-pendiente" }, capaLocalizacion);
     nodoSvg("text", { x: r.x + 4, y: r.y + 14, class: "etiqueta-fijo" }, capaLocalizacion).textContent =
-      "Imagen de localización: " + String(valor.archivo).split(/[\\/]/).pop();
+      "Imagen de localización: " + String(valor.archivo).replace(/^sp:/, "").split(/[\\/]/).pop();
   }
 
   let ultimasCuadriculas = [];
@@ -1653,6 +1653,7 @@
     if (panelDxf && panelDxf.alCambiarPlano) panelDxf.alCambiarPlano(); // «Exportar (N)»
     const panelOrtofoto = PO();
     if (panelOrtofoto && panelOrtofoto.alCambiarPlano) panelOrtofoto.alCambiarPlano();
+    if (window.EditorPanelPreparar) window.EditorPanelPreparar.alCambiarPlano(); // avisos fijos de las imágenes
   }
 
   // ---------------------------------------------------------------------------------------
@@ -3286,7 +3287,7 @@
   }
 
   /** Antes de guardar (F5): avisa las referencias locales (Guardar igual / Cancelar) y, si un plano de una versión
-   *  anterior pasa a la 12, pide al servidor la copia del original. {seguir, linea}: `linea`, el aviso de la copia. */
+   *  anterior pasa a la 12 o a la 13, pide al servidor la copia del original. {seguir, linea}: `linea`, el aviso de la copia. */
   async function antesDeGuardar(texto, nombre) {
     const SP = window.EditorSharePoint;
     let objeto;
@@ -3312,13 +3313,13 @@
     if (!conexion) return { seguir: true, linea: "" };
     try {
       const r = await window.EditorServidor.crearCliente(conexion, window.fetch.bind(window))
-        .copiaV12(estado.archivo || nombre, abierto.texto);
+        .copiaV12(estado.archivo || nombre, abierto.texto, objeto.version);
       abierto.copiado = true;
       return { seguir: true, linea: SP.textoCopiaV12(r.archivo, abierto.version) };
     } catch (err) {
       const seguir = window.EditorDialogo ? await window.EditorDialogo.preguntar({ id: "dialogo-copia-v12",
         titulo: "No se pudo guardar la copia del original",
-        texto: "No se pudo guardar la copia del plano original antes de pasarlo a la versión 12: " + err.message,
+        texto: "No se pudo guardar la copia del plano original antes de pasarlo a la versión " + objeto.version + ": " + err.message,
         botones: [{ texto: "Guardar igual", valor: true, id: "btn-guardar-sin-copia" },
           { texto: "Cancelar", valor: false, principal: true, id: "btn-cancelar-copia" }] }) : true;
       return { seguir: !!seguir, linea: "" };

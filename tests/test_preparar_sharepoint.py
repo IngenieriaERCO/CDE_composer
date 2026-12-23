@@ -176,11 +176,14 @@ def test_sin_conexion_con_graph_usa_la_cache(falso, tmp_path):
     r = _preparar(editor, [ref, _ref(falso, ids["corte"], "Proyecto Sintético/00_bloques/sub/CORTE_A.dxf")])
     assert r["sin_conexion"] == "sin conexión con Microsoft Graph"
     assert [a["estado"] for a in r["archivos"]] == ["sin_verificar", "falta"]
+    assert r["archivos"][0]["version_en_cache"] == "plano"
+    otra = _preparar(editor, [ref | {"quickxor": "OTRO"}])["archivos"][0]  # la copia no es la que guardó el plano
+    assert (otra["estado"], otra["version_en_cache"]) == ("sin_verificar", "actual")
 
 
 @pytest.mark.parametrize("malo, dice", [
     ("x", "lista de archivos"),
-    ([{"tipo": "ortofoto", "archivo": "sp:a.tif", "drive": DRIVE, "item": "i"}], "bloque o tabla"),
+    ([{"tipo": "ortofoto", "archivo": "sp:a.tif", "drive": DRIVE, "item": "i"}], "bloque, tabla o imagen"),
     ([{"tipo": "bloque", "archivo": "C:/x/a.dxf", "drive": DRIVE, "item": "i"}], "«sp:<ruta"),
     ([{"tipo": "bloque", "archivo": "sp:../a.dxf", "drive": DRIVE, "item": "i"}], "«sp:<ruta"),
     ([{"tipo": "bloque", "archivo": "sp:a.dxf", "drive": DRIVE, "item": "../i"}], "no válido"),

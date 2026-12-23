@@ -70,6 +70,7 @@
   function menuAbrir() {
     const d = dialogoNuevo("dialogo-menu", "Abrir");
     for (const [tipo, t] of Object.entries(P.TIPOS)) {
+      if (!t.boton) continue; // la imagen de localización se elige en su panel
       const original = document.getElementById(t.boton);
       const listo = !original.hidden && !original.disabled;
       const local = boton("Este equipo", () => { d.close(); original.click(); },
@@ -126,14 +127,14 @@
     revisarSesion();
   }
 
-  /** Dónde empezar: bloques y tablas, la carpeta del último que se abrió; si no hay, el último sitio
+  /** Dónde empezar: bloques, tablas e imagen, la carpeta del último que se abrió; si no hay, el último sitio
    *  visitado (en esta página o el que recuerda el servidor), o «Sitios». Plano y ortofoto: donde se quedó
    *  en esta página; la primera vez, el último sitio. */
   async function prepararInicio(este) {
     if (este.inicio) return;
     este.inicio = true;
     if (este.modo === "guardar") return inicioDeGuardado(este);
-    const propio = este.tipo === "bloque" || este.tipo === "tabla";
+    const propio = ["bloque", "tabla", "imagen"].includes(este.tipo);
     if (!propio && pila.length > 1) return;
     let camino = [];
     try {
@@ -431,6 +432,8 @@
       window.EditorPanelBloques.seguir(r);
     } else if (tipo === "tabla") {
       window.EditorPanelTablas.abrirArchivo(r.archivo);
+    } else if (tipo === "imagen") {
+      window.EditorPanelLocalizacion.usarSharePoint(r);
     } else {
       window.EditorPanelOrtofoto.usar(r);
     }
@@ -734,7 +737,7 @@
     return r && r.otra_carpeta ? "«" + r.carpeta + "»" : "resultados";
   }
 
-  if (cliente) window.EditorPanelAbrir = { elegirCarpeta, seguirSubida, ofrecerReintento, quitarReintento };
+  if (cliente) window.EditorPanelAbrir = { explorar: (tipo) => explorar(tipo, "abrir"), elegirCarpeta, seguirSubida, ofrecerReintento, quitarReintento };
 
   document.getElementById("btn-menu-abrir").addEventListener("click", menuAbrir);
   document.getElementById("btn-menu-guardar").addEventListener("click", menuGuardar);

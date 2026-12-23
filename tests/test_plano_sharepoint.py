@@ -189,13 +189,13 @@ def test_componer_sin_la_tabla_en_este_equipo_lo_dice_sin_rutas_del_equipo(obra)
 
 def test_mensaje_de_version_mas_nueva():
     assert mas_nueva(VERSION_MAXIMA) is None and mas_nueva(12) is None and mas_nueva(True) is None
-    assert mas_nueva(13) == ("Este plano es de una versión más nueva del Componedor (versión 13; este Componedor "
-                             "entiende hasta la 12): actualícelo.")
+    assert mas_nueva(14) == ("Este plano es de una versión más nueva del Componedor (versión 14; este Componedor "
+                             "entiende hasta la 13): actualícelo.")
 
 
 def test_un_proyecto_de_una_version_mas_nueva(tmp_path):
     escribir_formato(tmp_path / "formato.json")
-    ruta = _proyecto(tmp_path, version=13)
+    ruta = _proyecto(tmp_path, version=14)
     with pytest.raises(ProyectoInvalido, match="versión más nueva del Componedor"):
         leer_proyecto(ruta)
     with pytest.raises(PlanoInvalido, match="versión más nueva del Componedor"):  # lo que hace `componer`
@@ -204,7 +204,7 @@ def test_un_proyecto_de_una_version_mas_nueva(tmp_path):
 
 
 def test_desde_el_editor_tambien(tmp_path):
-    texto = json.dumps({"version": 13, "formato": "formato.json", "hojas": []})
+    texto = json.dumps({"version": 14, "formato": "formato.json", "hojas": []})
     with pytest.raises(SimboloNoGuardado, match="versión más nueva del Componedor"):
         plano_de_texto(texto, 0, tmp_path)
     with pytest.raises(PlanoInvalido, match="versión más nueva del Componedor"):

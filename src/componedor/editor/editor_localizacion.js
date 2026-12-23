@@ -67,8 +67,23 @@
     return lista;
   }
 
-  /** El valor para el plano a partir de la ficha del servidor. */
-  const valorParaPlano = (ficha) => ({ archivo: ficha.archivo_plano, bytes: ficha.bytes, modificado: ficha.modificado });
+  /** ¿El valor del plano es una imagen de SharePoint («sp:…», versión 13)? */
+  const esSp = (valor) => !!valor && typeof valor.archivo === "string" && valor.archivo.startsWith("sp:");
+
+  /** ¿La copia de este equipo (ficha) es otra versión que la que guarda el plano? Por el quickXor que dio SharePoint;
+   *  sin él, por tamaño y fecha (como imagen_sharepoint.es_otra_version). */
+  function esOtraVersion(valor, ficha) {
+    const r = ficha.referencia;
+    if (valor.quickxor && r.quickxor) return valor.quickxor !== r.quickxor;
+    return ["bytes", "modificado"].some((k) => valor[k] !== undefined && r[k] !== undefined && valor[k] !== r[k]);
+  }
+
+  const avisoOtraVersion = (nombre) => "«" + nombre + "» cambió en SharePoint: en este equipo hay otra versión, no la que " +
+    "guardó el plano. Se ve, y sale en el PDF, la de este equipo.";
+
+  /** El valor para el plano a partir de la ficha del servidor: la de SharePoint, su referencia; la de este equipo,
+   *  su ruta, tamaño y fecha. */
+  const valorParaPlano = (ficha) => (ficha.referencia ? Object.assign({}, ficha.referencia) : { archivo: ficha.archivo_plano, bytes: ficha.bytes, modificado: ficha.modificado });
 
   /** ¿La escala de localización está vacía? (entonces sale «DEFINIR» y se avisa). */
   const escalaVacia = (valor) => valor === undefined || valor === null || (typeof valor === "string" && !valor.trim());
@@ -88,6 +103,6 @@
     return lineas;
   }
 
-  return { MARGEN_PPP, campoImagen, contener, enElPdf, diferencias, valorParaPlano, escalaVacia, AVISO_ESCALA,
-    lineasFicha };
+  return { MARGEN_PPP, campoImagen, contener, enElPdf, diferencias, esSp, esOtraVersion, avisoOtraVersion, valorParaPlano,
+    escalaVacia, AVISO_ESCALA, lineasFicha };
 });

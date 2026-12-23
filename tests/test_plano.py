@@ -90,7 +90,7 @@ def test_detalles_invalidos(tmp_path, detalles, esperado):
 
 @pytest.mark.parametrize("cambio, esperado", [
     ({"version": 0}, "- version: versión 0 no soportada; el componedor entiende las versiones 1 a 7"),
-    ({"version": 13}, "Este plano es de una versión más nueva del Componedor (versión 13"),
+    ({"version": 14}, "Este plano es de una versión más nueva del Componedor (versión 14"),
     ({"version": "1"}, "- version: se esperaba un número entero; tiene texto '1'"),
     ({"version": True}, "- version: se esperaba un número entero; tiene un booleano"),
     ({"formato": None}, "- formato: se esperaba una ruta (texto); tiene null"),
