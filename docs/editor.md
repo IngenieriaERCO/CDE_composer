@@ -788,7 +788,9 @@ Al abrir un plano con imagen de localización:
 
 Sin servidor el panel dice qué imagen usa el plano y la conserva al guardar, pero no la dibuja.
 En el PDF la pone `componer`; si el original se movió, usa la copia
-`<plano>_localizacion.<ext>` que deja al lado del plano (con advertencia).
+`<plano>_localizacion.<ext>` que deja al lado del plano (con advertencia). «Componer PDF» también
+la usa y lo dice en «Advertencias» (la busca junto al plano, en `editor\` o en `planos\`), pero no deja
+copias: las deja `Componer.bat`. Sin original ni copia, pide volver a cargar la imagen.
 
 ## 3. Qué se ve en la hoja
 

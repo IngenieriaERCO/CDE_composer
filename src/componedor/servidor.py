@@ -416,7 +416,7 @@ def _manejador(servidor: ServidorEditor):
                 return composicion.cambiar_carpeta(cuerpo.get("actual"))
             if ruta == "/api/componer":
                 return composicion.componer(cuerpo.get("plano"), cuerpo.get("nombre"), cuerpo.get("hoja"),
-                                            cuerpo.get("avisos"), cuerpo.get("carpeta"))
+                                            cuerpo.get("avisos"), cuerpo.get("carpeta"), cuerpo.get("archivo"))
             if metodo == "GET" and (m := RUTA_COMPOSICION.match(ruta)):
                 return composicion.foto(m.group(1))
             m = RUTA_ACCION_COMPOSICION.match(ruta)

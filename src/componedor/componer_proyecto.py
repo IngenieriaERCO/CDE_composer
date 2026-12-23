@@ -96,9 +96,12 @@ def componer_archivo_proyecto(ruta: Path | str, salida: Path | str, sobrescribir
                               config_ortofoto: ConfigOrtofoto | None = None,
                               carpeta_simbolos: Path | None = None,
                               margen_mm: float | None = MARGEN_POR_DEFECTO_MM,
-                              formato: Path | None = None, config_tablas=None) -> ResultadoProyecto:
+                              formato: Path | None = None, config_tablas=None,
+                              copias_localizacion=None) -> ResultadoProyecto:
     """Lo mismo para un proyecto de varias hojas en UN archivo (plano versión 8,
-    plano_proyecto.py). Los problemas de cada hoja (al leerla o al componerla) se juntan."""
+    plano_proyecto.py). Los problemas de cada hoja (al leerla o al componerla) se juntan.
+    `copias_localizacion`: si `ruta` es un archivo temporal, dónde puede estar el plano de verdad
+    (localizacion.preparar)."""
     ruta, salida = Path(ruta), Path(salida)
     if salida.exists() and not sobrescribir:
         raise FileExistsError(f"El archivo '{salida}' ya existe. Use --sobrescribir para "
@@ -118,12 +121,12 @@ def componer_archivo_proyecto(ruta: Path | str, salida: Path | str, sobrescribir
 
     entradas = [(f"«{h.nombre}»", cargar(h)) for h in proyecto.hojas]
     return _componer_hojas(ruta, ruta.stem, entradas, salida, config_ortofoto, carpeta_simbolos,
-                           margen_mm, formato, config_tablas)
+                           margen_mm, formato, config_tablas, copias_localizacion)
 
 
 def _componer_hojas(origen: Path, nombre: str, entradas: list, salida: Path,
                     config_ortofoto, carpeta_simbolos, margen_mm, formato,
-                    config_tablas=None) -> ResultadoProyecto:
+                    config_tablas=None, copias_localizacion=None) -> ResultadoProyecto:
     """Compone cada hoja (`entradas`: [(etiqueta, función que da su Plano)]) en temporal, junta
     los problemas de todas, une las páginas y verifica el PDF unido."""
     total = len(entradas)
@@ -139,7 +142,8 @@ def _componer_hojas(origen: Path, nombre: str, entradas: list, salida: Path,
                 resultado = componer_plano(plano, Path(temporal) / f"hoja_{i:03d}.pdf", True,
                                            config_ortofoto=config_ortofoto,
                                            carpeta_simbolos=carpeta_simbolos, margen_mm=margen_mm,
-                                           config_tablas=config_tablas)
+                                           config_tablas=config_tablas,
+                                           copias_localizacion=copias_localizacion)
             except (PlanoInvalido, PlanoNoComponible, OSError, ValueError) as e:
                 texto = str(e)
                 problemas.append(f"{donde}: {texto}" if "\n" not in texto

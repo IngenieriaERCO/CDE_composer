@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-21)
+# Estado del proyecto (2026-12-23)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -61,6 +61,21 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Buscador E1 | «Buscar bloque…» encima de la lista de «Detalles disponibles» (pegajoso): filtra por nombre sin tildes ni mayúsculas, con varias palabras; «N de M», «Ningún detalle coincide», Esc y «×». No se guarda en el plano. `editor_buscar.js` (un `<script>` más) con un MutationObserver sobre `#catalogo` | commit «Editor: buscador de detalles en el panel izquierdo (fase E1)» |
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
+
+## v0.0.2, lote A, commit 1: copias de la imagen de localización (2026-12-23, probado a mano y aprobado)
+
+- **El editor ya no deja copias en `editor\`**: «Componer PDF» (también si falla o se cancela) y «capturar símbolo
+  de la hoja» componen desde un plano temporal; no dejan copias (`copias_localizacion`).
+- **Original movido**: «Componer PDF» usa la copia que dejó `Componer.bat` junto al plano (en `editor\` o `planos\`) y
+  lo dice en «Advertencias», igual que el .bat. El editor manda solo el nombre del plano.json.
+- **Dos hojas con imágenes distintas de la misma extensión** (`Componer.bat`): cada una tiene su copia,
+  `<plano>_localizacion_<8 cifras>.<ext>`. Con una sola imagen, el nombre de siempre. Las copias de antes sirven.
+- **Pruebas**: `test_localizacion_copias.py` (20) y una por HTTP en `test_componer_editor.py`.
+- **Probado a mano**: sin restos en `editor\`; con el original movido, el botón y `Componer.bat` usan la copia y avisan.
+- **No probado a mano; cubierto por pruebas automáticas**: capturar un símbolo, cancelar a mitad, sin original ni copia,
+  y dos hojas con imágenes distintas.
+- **Pendiente**: «Componer PDF» también deja carpetas con copias `.componiendo-…_hojaN_ortofoto` en `editor\`.
+- **Sigue**: commit 2 (imagen `sp:` y aviso de referencias locales) y commit 3 (notas `.txt`).
 
 ## F6 — ZIP de instalación con `Instalar.bat` (2026-12-21, sin commit; falta que Luis lo pruebe a mano)
 

@@ -9,7 +9,7 @@
  *   pendientes(hojas)       → [{hoja, nombreHoja, bloques: [id]}] de EditorUI.hojasParaExportar():
  *                             los bloques sin exportar (componer no los acepta).
  *   nombrePdf(archivo)      → el nombre que se pide para el PDF («Obra.json» → «Obra»; sin archivo: "").
- *   cuerpo(texto, nombre, hoja, avisos, carpeta) → lo que se manda a POST /api/componer.
+ *   cuerpo(texto, nombre, hoja, avisos, carpeta, archivo) → lo que se manda a POST /api/componer.
  *   etapa(foto)             → {numero, total, texto}: «Revisando», «Componiendo», «Guardando».
  *   textoAvance(foto, segundos) → la línea de la barra (con «lleva N s»).
  *   avisosPorHoja(avisos)   → [texto] con su hoja delante, para el panel Advertencias.
@@ -68,11 +68,13 @@
   }
 
   /** `avisos`: textos del editor que van también al registro de la composición (decisión B de R1b).
-   *  `carpeta`: el id de otra carpeta de este equipo (sin él, resultados). */
-  function cuerpo(texto, nombre, hoja, avisos, carpeta) {
+   *  `carpeta`: el id de otra carpeta de este equipo (sin él, resultados).
+   *  `archivo`: el nombre del plano.json abierto (para la copia de su imagen de localización). */
+  function cuerpo(texto, nombre, hoja, avisos, carpeta, archivo) {
     const c = { plano: texto, nombre: nombre || "", hoja: hoja === undefined ? null : hoja };
     if (Array.isArray(avisos) && avisos.length) c.avisos = avisos.slice();
     if (carpeta) c.carpeta = carpeta;
+    if (archivo) c.archivo = archivo;
     return c;
   }
 

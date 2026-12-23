@@ -430,6 +430,12 @@ def test_paridad_con_componer_bat_pagina_por_pagina(obra, servidor):
             assert _firma(a[i]) == _firma(b[i]), f"página {i + 1}"
 
 
+def test_por_http_llega_el_nombre_del_plano_abierto(obra, servidor):
+    foto = componer_http(servidor, {"plano": texto(), "nombre": "Entrega 1", "archivo": "Obra.json"})
+    tarea = servidor.app.componer._tarea(foto["id"])
+    assert tarea.datos["archivo"] == "Obra.json" and foto["resultado"]["archivo"] == "Entrega 1.pdf"
+
+
 def test_por_http_abrir_y_errores(obra, servidor):
     foto = componer_http(servidor, {"plano": texto(), "nombre": "Obra"})
     estado, r = pedido(servidor, "POST", f"/api/componer/{foto['id']}/abrir",

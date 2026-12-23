@@ -232,7 +232,7 @@ def armar_hoja(plano: Plano, carpeta: Path, *, carpeta_simbolos: Path | None = N
     try:
         resultado = componer_plano(plano_para_capturar(plano), Path(carpeta) / "hoja.pdf", True,
                                    carpeta_simbolos=carpeta_simbolos, margen_mm=margen_mm,
-                                   config_tablas=config_tablas)
+                                   config_tablas=config_tablas, copias_localizacion=())
     except (PlanoNoComponible, PlanoInvalido, ValueError, OSError) as e:
         raise SimboloNoGuardado(f"No se pudo armar la hoja para capturarla: {e}") from None
     return HojaArmada(resultado.ruta_pdf, {d.id: d.ocupado for d in resultado.detalles})

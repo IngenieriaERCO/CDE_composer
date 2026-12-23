@@ -101,7 +101,8 @@ def test_este_equipo_compone_en_resultados_sin_subir_nada():
       return [cuadro, nombre, antes, componerPedido()[0][2], subidos.length, textoCaja()];""")
     assert "Este equipo" in r[0] and "SharePoint" in r[0] and "C:/Prueba/resultados" in r[0] and r[1] == "Obra"
     assert "todavía no tiene nombre" not in r[0]
-    assert r[2] == 0 and r[3] == {"plano": '{"version": 8}', "nombre": "Obra", "hoja": None}
+    assert r[2] == 0 and r[3] == {"plano": '{"version": 8}', "nombre": "Obra", "hoja": None,
+                                      "archivo": "Obra.json"}
     assert r[4] == 0 and "PDF listo" in r[5]
 
 

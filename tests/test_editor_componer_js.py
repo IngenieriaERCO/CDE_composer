@@ -313,7 +313,8 @@ def test_compone_y_al_terminar_ofrece_abrir_y_pone_los_avisos():
       const avisos = document.getElementById("avisos-componer");
       return [pedidos, t, avisos.hidden, avisos.children.map((c) => c.textContent), mensajes[0][0]];""")
     pedidos, texto, oculto, avisos, tipo = r
-    assert pedidos[0] == ["POST", "/api/componer", {"plano": '{"version": 8}', "nombre": "Obra", "hoja": None}]
+    assert pedidos[0] == ["POST", "/api/componer", {"plano": '{"version": 8}', "nombre": "Obra", "hoja": None,
+                                                    "archivo": "Obra.json"}]
     assert ["GET", "/api/componer/c-1", None] in pedidos
     assert pedidos[-2:] == [["POST", "/api/componer/c-1/abrir", {"que": "pdf"}],
                             ["POST", "/api/componer/c-1/abrir", {"que": "carpeta"}]]

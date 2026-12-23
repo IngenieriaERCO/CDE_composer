@@ -507,7 +507,7 @@
     const texto = UI().textoPlano();
     try {
       r = await cliente.componer(C.cuerpo(texto, nombre, null, PP ? PP.avisos() : [],
-        destino && destino.tipo === "equipo" ? destino.carpeta : null));
+        destino && destino.tipo === "equipo" ? destino.carpeta : null, UI().archivo()));
     } catch (err) {
       mostrar("No se empezó a componer", [nodo("div", { class: "dato error" }, err.message),
         botones([["Cerrar", cerrar, { id: "btn-cerrar-componer" }]])], "fallida");

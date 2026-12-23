@@ -294,14 +294,17 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
                    guias: bool = False, config_ortofoto: ConfigOrtofoto | None = None,
                    carpeta_simbolos: Path | None = None,
                    margen_mm: float | None = MARGEN_POR_DEFECTO_MM,
-                   config_tablas: ConfigTablas | None = None) -> ResultadoComposicion:
+                   config_tablas: ConfigTablas | None = None,
+                   copias_localizacion=None) -> ResultadoComposicion:
     """Compone `plano` en `salida`. Lanza `PlanoNoComponible` (o `FileExistsError`).
     config_ortofoto: ppp y calidad JPEG de la ortofoto (por defecto 300 y 85).
     carpeta_simbolos: la biblioteca de convenciones (`carpeta_simbolos` de componedor.json);
     None: la del formato. margen_mm: el borde que se deja alrededor del dibujo de cada detalle
     (`margen_detalle_mm` de componedor.json); un detalle puede traer el suyo. None: la página
     entera, sin recorte (como antes de la Fase 11). config_tablas: la letra y los separadores de
-    las tablas de Excel (versión 9); None: Arial Narrow y «,» «.»."""
+    las tablas de Excel (versión 9); None: Arial Narrow y «,» «.». copias_localizacion: None, la
+    copia de la imagen de localización va junto al plano; si `plano.ruta` es temporal, dónde puede
+    estar el plano de verdad (localizacion.preparar)."""
     salida = Path(salida)
     if salida.exists() and not sobrescribir:
         raise FileExistsError(
@@ -345,7 +348,7 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
         textos, valores, avisos = _textos(plano, formato, colocados, elementos + [
             ElementoPlantilla(f"rosa_{r.indice + 1}", caja) for r, caja in rosas])
         advertencias += avisos
-        localizacion = _localizacion(plano, formato)
+        localizacion = _localizacion(plano, formato, copias_localizacion)
         if localizacion is not None:
             advertencias += localizacion.avisos
         ortofoto = None
@@ -422,7 +425,7 @@ def _rosas(plano: Plano, formato: Formato) -> tuple[dict | None, list[tuple[Rosa
     return geo, salida
 
 
-def _localizacion(plano: Plano, formato: Formato) -> ImagenLocalizacion | None:
+def _localizacion(plano: Plano, formato: Formato, copias_de) -> ImagenLocalizacion | None:
     """La imagen de localización del rótulo (campo de tipo "imagen"), si el plano la tiene."""
     from componedor.rotulo_formato import CampoImagen
 
@@ -440,7 +443,8 @@ def _localizacion(plano: Plano, formato: Formato) -> ImagenLocalizacion | None:
         escala = plano.rotulo.get(campo.campo_escala) if campo.campo_escala else "-"
         vacia = escala is None or (isinstance(escala, str) and not escala.strip())
         try:
-            return preparar_localizacion(campo, valor, plano.ruta, vacia)
+            return preparar_localizacion(campo, valor, plano.ruta, vacia, copias_de,
+                                         [r.get(campo.nombre) for r in plano.rotulos_proyecto])
         except LocalizacionInvalida as e:
             raise PlanoNoComponible(f"No se compone el plano: {e}") from None
     return None

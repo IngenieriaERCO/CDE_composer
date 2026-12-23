@@ -11,6 +11,11 @@ plano.json ni de editor.html.
    COPIA al lado del plano: `<plano>_localizacion.<ext>` (si ya está igual, no la reescribe).
    Si el original no está o cambió, usa la copia (si tiene el tamaño que guardó el plano) y lo
    avisa, como con la ortofoto. Si no hay ninguna, no se compone (error claro).
+   - Si otra hoja del proyecto usa OTRA imagen con la misma extensión, cada una tiene su copia:
+     `<plano>_localizacion_<8 cifras>.<ext>` (las cifras salen de lo que guardó el plano, no de
+     la posición de la hoja: moverla no cambia su copia).
+   - Lo que compone el editor viene de un plano temporal: no deja ninguna copia y busca la del
+     plano de verdad en `copias_de` (dónde puede estar ese plano; vacío: no tiene copia).
 2. La ajusta al recuadro SIN deformarla («contener»): entera, centrada; lo que sobra queda en
    blanco (el papel).
 3. Resolución ~300 ppp (`ppp` del campo): un PNG con más se reduce a 300 ppp (sin pérdida); con
@@ -22,6 +27,7 @@ Si hay imagen y la escala de localización («ESC:», el campo `campo_escala`) e
 «DEFINIR» y se avisa: se escribe a mano.
 """
 
+import hashlib
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -65,9 +71,24 @@ def formato_de(datos: bytes) -> str | None:
     return None
 
 
-def copia_junto_al_plano(ruta_plano: Path, extension: str) -> Path:
+def copia_junto_al_plano(ruta_plano: Path, extension: str, valor: dict | None = None) -> Path:
+    """La copia del plano; con `valor`, la propia de esa imagen (proyectos con varias)."""
     ruta_plano = Path(ruta_plano)
-    return ruta_plano.parent / f"{ruta_plano.stem}_localizacion{extension.lower()}"
+    marca = "" if valor is None else "_" + hashlib.sha1(repr(_identidad(valor)).encode("utf-8")).hexdigest()[:8]
+    return ruta_plano.parent / f"{ruta_plano.stem}_localizacion{marca}{extension.lower()}"
+
+
+def _identidad(valor: dict) -> tuple:
+    """Qué imagen es, según lo que guardó el plano."""
+    return valor["archivo"].replace("\\", "/"), valor.get("bytes"), valor.get("modificado")
+
+
+def _hay_otra_igual_de_nombre(valor: dict, otros) -> bool:
+    """¿Otra hoja (`otros`: sus valores, sin validar) usa otra imagen con la misma extensión?"""
+    extension = Path(valor["archivo"]).suffix.lower()
+    return any(isinstance(o, dict) and isinstance(o.get("archivo"), str)
+               and Path(o["archivo"]).suffix.lower() == extension and _identidad(o) != _identidad(valor)
+               for o in otros)
 
 
 def contener(rect: RectMM, ancho_px: int, alto_px: int) -> RectMM:
@@ -104,7 +125,23 @@ def leer_valor(valor, donde: str, problemas: list[str]) -> dict | None:
     return valor if len(problemas) == n else None
 
 
-def _elegir(valor: dict, ruta_plano: Path, donde: str) -> tuple[Path, str, list[str]]:
+def _copia_que_sirve(valor: dict, planos, extension: str, varias: bool) -> Path | None:
+    """La copia de esta imagen junto a alguno de `planos`: la suya (mismo tamaño) o, si el proyecto
+    pasó de una imagen a varias o al revés, la del otro nombre. La del nombre común puede ser de
+    otra hoja: si hay varias, se le exige además la fecha."""
+    for plano in planos:
+        comun, propia = copia_junto_al_plano(plano, extension), copia_junto_al_plano(plano, extension, valor)
+        for copia in (propia, comun) if varias else (comun, propia):
+            esperado = {"bytes": valor.get("bytes")}
+            if varias and copia == comun:
+                esperado["modificado"] = valor.get("modificado")
+            if copia.is_file() and not diferencias(esperado, datos_del_archivo(copia)):
+                return copia
+    return None
+
+
+def _elegir(valor: dict, ruta_plano: Path, donde: str, planos, varias: bool
+            ) -> tuple[Path, str, list[str]]:
     """(archivo a usar, "original" | "copia", avisos). LocalizacionInvalida si no hay."""
     original = (Path(ruta_plano).parent / valor["archivo"]).resolve()
     esperado = {"nombre": original.name, "bytes": valor.get("bytes"),
@@ -116,20 +153,30 @@ def _elegir(valor: dict, ruta_plano: Path, donde: str) -> tuple[Path, str, list[
         motivo = f"«{original}» cambió desde que se eligió ({'; '.join(dif)})"
     else:
         motivo = f"no se encontró «{original}»"
-    copia = copia_junto_al_plano(ruta_plano, original.suffix)
-    if copia.is_file() and (valor.get("bytes") is None or copia.stat().st_size == valor["bytes"]):
+    copia = _copia_que_sirve(valor, planos, original.suffix, varias)
+    if copia is not None:
         aviso = (f"{donde}: la imagen de localización original {motivo}: se usó la copia "
                  f"«{copia.name}» de la carpeta del plano.")
         return copia, "copia", [aviso]
-    raise LocalizacionInvalida(f"{donde}: la imagen de localización {motivo} y no hay una copia "
-                               f"«{copia.name}» que sirva junto al plano. Vuelva a cargarla en el "
-                               f"editor («Cargar imagen de localización») y guarde el plano.")
+    sin_copia = ""
+    if planos:
+        nombre = copia_junto_al_plano(planos[0], original.suffix, valor if varias else None).name
+        sin_copia = f" y no hay una copia «{nombre}» que sirva junto al plano"
+    raise LocalizacionInvalida(f"{donde}: la imagen de localización {motivo}{sin_copia}. Vuelva a "
+                               f"cargarla en el editor («Cargar imagen de localización») y guarde "
+                               f"el plano.")
 
 
-def preparar(campo, valor: dict, ruta_plano: Path, escala_vacia: bool) -> ImagenLocalizacion:
-    """Elige el archivo, deja la copia, ajusta y reduce. `campo`: rotulo_formato.CampoImagen."""
+def preparar(campo, valor: dict, ruta_plano: Path, escala_vacia: bool, copias_de=None,
+             otros=()) -> ImagenLocalizacion:
+    """Elige el archivo, deja la copia, ajusta y reduce. `campo`: rotulo_formato.CampoImagen.
+    `copias_de`: None, la copia va junto al plano; si el plano es temporal, las rutas donde puede
+    estar el de verdad (solo para buscar su copia: no se deja ninguna). `otros`: lo que guardan en este campo las
+    hojas del proyecto (para que las copias de imágenes distintas no se pisen)."""
     donde = f"rotulo.{campo.nombre}"
-    archivo, origen, avisos = _elegir(valor, ruta_plano, donde)
+    varias = _hay_otra_igual_de_nombre(valor, otros)
+    planos = [Path(ruta_plano)] if copias_de is None else [Path(p) for p in copias_de]
+    archivo, origen, avisos = _elegir(valor, ruta_plano, donde, planos, varias)
     datos = archivo.read_bytes()
     formato = formato_de(datos)
     if formato is None:
@@ -150,8 +197,8 @@ def preparar(campo, valor: dict, ruta_plano: Path, escala_vacia: bool) -> Imagen
         px = (ancho, alto)
         ppp = ancho / pulgadas
     copia = None
-    if origen == "original":
-        copia = copia_junto_al_plano(ruta_plano, archivo.suffix)
+    if origen == "original" and copias_de is None:
+        copia = copia_junto_al_plano(ruta_plano, archivo.suffix, valor if varias else None)
         if not (copia.is_file() and copia.stat().st_size == archivo.stat().st_size
                 and copia.read_bytes() == archivo.read_bytes()):
             shutil.copy2(archivo, copia)

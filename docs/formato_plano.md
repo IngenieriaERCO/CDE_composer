@@ -215,7 +215,9 @@ ruta, el tamaño y la fecha del archivo; **la imagen nunca va dentro del plano.j
 `componer` usa el **original** si existe y coincide con el plano (mismo tamaño y fecha) y deja
 una **copia** al lado del plano: `<nombre del plano>_localizacion.png` (o `.jpg`). Si el original
 no está o cambió, usa esa copia y lo dice en una advertencia, como con la ortofoto. Si tampoco
-hay copia, **no se compone** y el error dice qué hacer. La imagen va debajo de los textos del
+hay copia, **no se compone** y el error dice qué hacer. Si dos hojas del proyecto usan imágenes
+distintas con la misma extensión, cada una tiene su copia (`…_localizacion_<8 cifras>.png`). «Componer
+PDF» del editor usa esas copias, con el mismo aviso, pero no deja ninguna. La imagen va debajo de los textos del
 rótulo, y la verificación del PDF comprueba que esté en su recuadro (±0,1 mm), con los píxeles
 esperados y, si es JPG, que siga siendo el JPEG original.
 

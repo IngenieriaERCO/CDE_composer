@@ -64,12 +64,14 @@ from componedor.carpeta_sincronizada import sincronizada
 from componedor.componer import PlanoNoComponible, componer_plano
 from componedor.componer_proyecto import ProyectoNoComponible, componer_archivo_proyecto
 from componedor.dialogo_dxf import elegir_carpeta
+from componedor.hojas_proyecto import nombre_valido
 from componedor.plano import PlanoInvalido
 from componedor.plano_proyecto import VERSIONES, ProyectoInvalido, leer_proyecto
 from componedor.recorte_detalle import MARGEN_POR_DEFECTO_MM
 from componedor.simbolo_dxf import SimboloNoGuardado
 from componedor.simbolo_hoja import plano_de_texto
 
+CARPETA_PLANOS = "planos"  # al lado de la del editor: un plano.json sirve igual en las dos
 PREFIJO_TRABAJO = ".componiendo-"  # la copia del plano en la carpeta del editor (sus rutas son relativas a ella)
 MAX_NOMBRE = 120
 MAX_AVISOS_EDITOR, MAX_AVISO = 50, 500  # «avisos» del editor (decisión B de R1b)
@@ -161,11 +163,12 @@ class ComposicionEditor:
 
     # --- API (la usa el servidor desde sus hilos) ---------------------------------------------
 
-    def componer(self, texto, nombre=None, hoja=None, avisos=None, carpeta=None) -> dict:
+    def componer(self, texto, nombre=None, hoja=None, avisos=None, carpeta=None, archivo=None) -> dict:
         """Empieza a componer. {"tarea": foto}. 400 si el pedido no vale; 409 si ya se está
         componiendo (aquí, con Componer.bat u otro editor). `avisos`: textos del editor que van también al
         registro de la composición (p. ej. «se usó la versión actual de X», F5 R1b, decisión B). `carpeta`: el id que dio
-        `cambiar_carpeta` (None: resultados)."""
+        `cambiar_carpeta` (None: resultados). `archivo`: el nombre del plano.json abierto (sin carpetas; None si
+        nunca se guardó), para buscar la copia de su imagen de localización."""
         if not isinstance(texto, str) or not texto.strip():
             raise ErrorAplicacion(400, "Falta el plano del editor.")
         if len(texto) > TAMANO_MAXIMO_PLANO:
@@ -196,7 +199,7 @@ class ComposicionEditor:
                 raise ErrorAplicacion(409, candado.mensaje_ocupado())
             tarea = Tarea(f"c-{next(self._ids)}", "componer", "componer",
                           {"nombre": limpio, "hoja": hoja, "avisos": [a.strip() for a in avisos],
-                           "carpeta": carpeta})
+                           "carpeta": carpeta, "archivo": archivo if nombre_valido(archivo) else None})
             tarea.avance = {"stage": "revisar", "message": "Revisando el plano…"}
             self._tareas[tarea.id] = tarea
             self._en_curso = tarea.id
@@ -428,7 +431,7 @@ class ComposicionEditor:
         try:
             r = componer_archivo_proyecto(temporal, pdf, True, self.config_ortofoto,
                                           self.carpeta_simbolos, self.margen_mm, self.formato,
-                                          self.config_tablas)
+                                          self.config_tablas, copias_localizacion=self._planos(tarea))
         except (ProyectoNoComponible, PlanoInvalido, PlanoNoComponible, ValueError, OSError) as e:
             raise _Fallo("NO_SE_COMPUSO", self._sin_temporal(str(e), temporal, nombre)) from None
         avisos = [{"hoja": h.numero - 1, "nombre_hoja": nombres[h.numero - 1], "texto": a}
@@ -449,13 +452,21 @@ class ComposicionEditor:
         try:
             r = componer_plano(replace(plano, formato=self.formato), pdf, True, False,
                                self.config_ortofoto, self.carpeta_simbolos, self.margen_mm,
-                               self.config_tablas)
+                               self.config_tablas, copias_localizacion=self._planos(tarea))
         except (PlanoNoComponible, PlanoInvalido, ValueError, OSError) as e:
             raise _Fallo("NO_SE_COMPUSO", str(e)) from None
         indice = hoja if hoja is not None else None
         avisos = [{"hoja": indice, "nombre_hoja": nombres[hoja] if hoja is not None else None,
                    "texto": a} for a in r.advertencias]
         return self._resumen(pdf, 1, avisos)
+
+    def _planos(self, tarea: Tarea) -> tuple[Path, ...]:
+        """Dónde puede estar el plano abierto (el editor solo sabe su nombre): su carpeta o planos/, al
+        lado. Ahí deja Componer.bat la copia de la imagen de localización."""
+        archivo = tarea.datos["archivo"]
+        if archivo is None:
+            return ()
+        return self.carpeta_editor / archivo, self.carpeta_editor.parent / CARPETA_PLANOS / archivo
 
     def _revisar(self, hojas, indices) -> None:
         """Problemas de lectura y pendientes de las hojas elegidas (antes de componer)."""
