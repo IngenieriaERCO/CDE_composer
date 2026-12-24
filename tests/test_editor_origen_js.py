@@ -171,6 +171,6 @@ def test_decision_b_tambien_para_los_que_se_vuelven_a_exportar():
     plano = {"version": 12, "dxf": [DXF_SP], "hojas": [{"detalles": [FALTA], "zonas": [ZONA]}]}
     sin, con, aviso, sin_ctb = _p(PENDIENTES_JS, {"sp": sp, "plano": plano})
     assert sin == [] and con == ["d1"]
-    assert aviso == ("«Zona_01»: se exportó con el estilo «CTB_ERCO_V2.ctb», sin transparencia (el elegido en el "
-                     "editor): el plano no guardaba el suyo.")
-    assert "con el estilo sin CTB (el elegido" in sin_ctb
+    assert aviso == ("«Zona_01»: se exportó con «CTB_ERCO_V2.ctb», sin transparencia (el elegido); el plano no "
+                     "guardaba su estilo.")
+    assert "se exportó sin CTB (el elegido); el plano" in sin_ctb

@@ -40,11 +40,13 @@
 
   const titulo = nodo("h3", { class: "titulo-avisos-dxf" }, "DXF que cambiaron");
   const listaAvisos = nodo("ul", { id: "avisos-dxf-cambiados", class: "advertencias avisos-dxf" });
-  titulo.hidden = listaAvisos.hidden = true;
+  const instruccion = nodo("p", { id: "ayuda-dxf-cambiados", class: "medida" }, R.INSTRUCCION);
+  titulo.hidden = instruccion.hidden = listaAvisos.hidden = true;
   const advertencias = document.getElementById("advertencias");
   if (advertencias && advertencias.parentNode) {
     advertencias.parentNode.insertBefore(listaAvisos, advertencias.nextSibling);
     advertencias.parentNode.insertBefore(titulo, listaAvisos);
+    advertencias.parentNode.insertBefore(instruccion, listaAvisos);
   }
 
   const x = { lista: [], vuelta: 0, huella: null, espera: null };
@@ -57,9 +59,10 @@
     // Primero los cambiados (son los que piden hacer algo), luego los que no se pudieron revisar.
     const orden = R.cambiados(lista).concat(R.noVerificados(lista));
     listaAvisos.replaceChildren(...orden.map((item) =>
-      nodo("li", { class: item.estado === R.CAMBIADO ? "aviso dxf-cambiado" : "info no-verificado" },
-        R.textoAviso(item))));
+      nodo("li", { class: item.estado === R.CAMBIADO ? "aviso dxf-cambiado" : "info no-verificado",
+        title: R.textoAviso(item) }, R.textoCorto(item))));
     titulo.hidden = listaAvisos.hidden = !orden.length;
+    instruccion.hidden = !R.cambiados(lista).length; // los no revisados no piden quitar nada
   }
 
   function marcar() {

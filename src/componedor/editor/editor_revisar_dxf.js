@@ -65,6 +65,17 @@
     return "No se pudo revisar si cambió el DXF «" + item.dxf + "»: " + item.motivo + ". " + lugar + ".";
   }
 
+  const INSTRUCCION = "Quite el detalle viejo y agréguelo de nuevo."; // una vez, encima de la lista
+
+  /** El mismo aviso, corto: lo que se ve en la lista (el completo sale al dejar el ratón encima). */
+  function textoCorto(item) {
+    const lugar = textoLugar(item.detalles) + ".";
+    if (item.estado === CAMBIADO) return "«" + item.dxf + "» cambió. " + lugar;
+    const nombre = "«" + item.dxf + "» ";
+    const motivo = item.motivo.startsWith(nombre) ? item.motivo.slice(nombre.length) : item.motivo; // sin repetirlo
+    return "«" + item.dxf + "»: sin revisar, " + motivo + ". " + lugar;
+  }
+
   /** Para la caja de «Componer PDF»: una línea por DXF cambiado. */
   function textoConfirmar(item) {
     return "«" + item.dxf + "»: " + textoLugar(item.detalles);
@@ -93,6 +104,6 @@
       ((h && h.colocaciones) || []).map((c) => c.id).join("|")).join("/");
   }
 
-  return { CAMBIADO, NO_VERIFICADO, textoLugar, vigentes, cambiados, noVerificados, textoAviso, textoConfirmar,
+  return { CAMBIADO, NO_VERIFICADO, textoLugar, vigentes, cambiados, noVerificados, textoAviso, textoCorto, INSTRUCCION, textoConfirmar,
     marcasPorHoja, esLineaDe, huellaDetalles };
 });

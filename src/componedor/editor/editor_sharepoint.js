@@ -379,10 +379,9 @@
   /** El aviso de un detalle que se vuelve a exportar en este equipo con el estilo elegido en el editor, porque el
    *  plano no guardaba el suyo (F5, origen del detalle exportado). `estilo`: {ctb, transparencia} o null. */
   function avisoEstiloEditor(nombre, estilo) {
-    const texto = estilo && estilo.ctb ? "«" + estilo.ctb + "»" : "sin CTB";
+    const texto = estilo && estilo.ctb ? "con «" + estilo.ctb + "»" : "sin CTB";
     const transparencia = estilo && estilo.transparencia === false ? ", sin transparencia" : "";
-    return "«" + nombre + "»: se exportó con el estilo " + texto + transparencia + " (el elegido en el editor): el plano " +
-      "no guardaba el suyo.";
+    return "«" + nombre + "»: se exportó " + texto + transparencia + " (el elegido); el plano no guardaba su estilo.";
   }
 
   // ---------------------------------------------------------------------------------------

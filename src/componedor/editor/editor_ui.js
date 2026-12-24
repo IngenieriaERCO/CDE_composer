@@ -448,16 +448,21 @@
         const sugerida = sugeridaDe(c);
         lista.push({ nivel: "muy_fuerte", ids: [c.id], texto: "'" + c.id + "' no cabe en el área de dibujo a " +
           B.textoEscala(c.escala) + ": sobran " + mm1(e.exceso[0]) + " × " + mm1(e.exceso[1]) + " mm" +
-          (sugerida ? "; sugerida " + B.textoEscala(sugerida) : "") + "." });
+          (sugerida ? "; sugerida " + B.textoEscala(sugerida) : "") + ".",
+        corto: "'" + c.id + "' no cabe a " + B.textoEscala(c.escala) + " (sobran " + mm1(e.exceso[0]) + " × " + mm1(e.exceso[1]) +
+          " mm)" + (sugerida ? "; sugerida " + B.textoEscala(sugerida) : "") + " (no deja componer)." });
       } else if (!e.dentro) {
         lista.push({ nivel: "muy_fuerte", ids: [c.id], texto: "'" + c.id +
-          "' se sale del área de dibujo: muévalo (cabe a " + B.textoEscala(c.escala) + ")." });
+          "' se sale del área de dibujo: muévalo (cabe a " + B.textoEscala(c.escala) + ").",
+        corto: "'" + c.id + "' se sale del área: muévalo (no deja componer)." });
       }
     }
     for (const c of bloques.filter((x) => x.faltaPaquete)) { // proyecto v12 en otro equipo (F5)
       lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': su paquete no está en este equipo: «Componer PDF» " +
         "(o «Exportar») lo vuelve a exportar desde la caché de SharePoint" + (c.bloque.zona.estilo ? "."
-          : ", con el estilo de impresión elegido en el editor (el plano no guarda el suyo).") });
+          : ", con el estilo de impresión elegido en el editor (el plano no guarda el suyo)."),
+      corto: "'" + c.id + "': falta su paquete; «Componer PDF» lo exporta otra vez" +
+        (c.bloque.zona.estilo ? "." : ", con el estilo elegido.") });
     }
     for (const c of bloques) {
       if (!B.esNormalizada(c.escala, escalasDe(c))) {
@@ -467,33 +472,39 @@
     }
     for (const c of estado.colocaciones.filter(esDeArchivo)) {
       const aviso = avisoRecuadro(c);
-      if (aviso) lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': " + aviso.charAt(0).toLowerCase() + aviso.slice(1) });
+      if (aviso) lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': " + aviso.charAt(0).toLowerCase() + aviso.slice(1),
+        corto: "'" + c.id + "': " + avisoRecuadroCorto(c) });
     }
     const deArchivo = bloques.filter(esDeArchivo);
     const zonas = bloques.filter((c) => esZona(c) && !esDeArchivo(c));
     const soloBloques = bloques.length - zonas.length - deArchivo.length;
     if (soloBloques) {
       lista.push({ nivel: "aviso", ids: [], texto: soloBloques + " bloque(s) del DXF sin exportar: el plano " +
-        "se guarda como versión 3 y «Componer PDF» los exporta antes de componer." });
+        "se guarda como versión 3 y «Componer PDF» los exporta antes de componer.",
+      corto: soloBloques + " bloque(s) del DXF sin exportar: «Componer PDF» los exporta." });
     }
     if (deArchivo.length) {
       lista.push({ nivel: "aviso", ids: [], texto: deArchivo.length + " bloque(s) sin exportar: «Componer PDF» los " +
-        "exporta antes de componer." });
+        "exporta antes de componer.", corto: deArchivo.length + " bloque(s) sin exportar: «Componer PDF» los exporta." });
     }
     if (zonas.length) {
       lista.push({ nivel: "aviso", ids: [], texto: zonas.length + " zona(s) borrador sin exportar: el plano " +
-        "se guarda como versión 6 y «Componer PDF» las exporta antes de componer." });
+        "se guarda como versión 6 y «Componer PDF» las exporta antes de componer.",
+      corto: zonas.length + " zona(s) sin exportar: «Componer PDF» las exporta." });
     }
     const ZE = window.EditorZonas;
     // Una zona (borrador o exportada) a otra escala que la de su dibujo: los textos cambian de tamaño.
     for (const c of estado.colocaciones) {
       const dibujo = esZona(c) ? c.bloque.zona.escala_dibujo : c.zona ? c.zona.escala_dibujo : null;
-      const aviso = dibujo && ZE ? ZE.avisoEscala(esZona(c) ? c.escala : c.detalle.escala, dibujo) : null;
-      if (aviso) lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': " + aviso });
+      const n = esZona(c) ? c.escala : c.detalle.escala;
+      const aviso = dibujo && ZE ? ZE.avisoEscala(n, dibujo) : null;
+      if (aviso) lista.push({ nivel: "aviso", ids: [c.id], texto: "'" + c.id + "': " + aviso,
+        corto: "'" + c.id + "': " + ZE.avisoEscalaCorto(n, dibujo) });
     }
     for (const [a, b] of (ZE ? ZE.zonasRepetidas(estado.colocaciones) : [])) {
       lista.push({ nivel: "muy_fuerte", ids: [a, b], texto: "'" + a + "' y '" + b + "' tienen el mismo nombre y la " +
-        "misma escala: serían el MISMO paquete. Cambie el nombre de una." });
+        "misma escala: serían el MISMO paquete. Cambie el nombre de una.",
+      corto: "'" + a + "' y '" + b + "' tienen igual nombre y escala: cambie un nombre." });
     }
     return lista;
   }
@@ -748,11 +759,13 @@
     const k = VV.cobertura(c.ventana, c.detalle);
     if (!k.toca) {
       return { nivel: "muy_fuerte", texto: "el recuadro de su ventana no muestra nada del dibujo: componer no lo " +
-        "acepta. Mueva el dibujo dentro (Ctrl + arrastrar) o cambie el centro CAD." };
+        "acepta. Mueva el dibujo dentro (Ctrl + arrastrar) o cambie el centro CAD.",
+      corto: "su recuadro está vacío. Mueva el dibujo dentro, con Ctrl + arrastrar (no deja componer)." };
     }
     if (!k.completa) {
       return { nivel: "fuerte", texto: "la ventana pide dibujo que no está en el paquete: esa parte del recuadro " +
-        "saldrá en blanco. Ajuste el pan, el giro o el recuadro, o vuelva a exportar el bloque con más área." };
+        "saldrá en blanco. Ajuste el pan, el giro o el recuadro, o vuelva a exportar el bloque con más área.",
+      corto: "parte del recuadro saldrá en blanco. Ajústelo o exporte con más área." };
     }
     return null;
   }
@@ -762,12 +775,13 @@
     const lista = [];
     for (const c of estado.colocaciones.filter(conVentana)) {
       const a = avisoVentana(c);
-      if (a) lista.push({ nivel: a.nivel, ids: [c.id], texto: "'" + c.id + "': " + a.texto });
+      if (a) lista.push({ nivel: a.nivel, ids: [c.id], texto: "'" + c.id + "': " + a.texto, corto: "'" + c.id + "': " + a.corto });
     }
     if (extendidaPedida() && girada(marcados()[0])) {
       const c = marcados()[0];
       lista.push({ nivel: "aviso", ids: [c.id], texto: "«Extender a todo el layout» no se puede con una ventana " +
-        "girada: la ortofoto de '" + c.id + "' queda dentro de su recuadro." });
+        "girada: la ortofoto de '" + c.id + "' queda dentro de su recuadro.",
+      corto: "'" + c.id + "' está girado: no se puede «Extender a todo el layout»." });
     }
     return lista;
   }
@@ -777,7 +791,8 @@
     const lista = [];
     for (const c of estado.colocaciones) {
       const a = avisoOrtofoto(c);
-      if (a) lista.push({ nivel: a.nivel, ids: [c.id], texto: "'" + c.id + "': " + a.largo });
+      if (a) lista.push({ nivel: a.nivel, ids: [c.id], texto: "'" + c.id + "': " + a.largo,
+        corto: "'" + c.id + "': " + a.lista });
     }
     return lista;
   }
@@ -1015,6 +1030,7 @@
     }
     r.centro = RS.centroLimitado(r, GEO_ROSA, girosVentanas(), r.centro, ZONA);
     estado.rosas.push(r);
+    seccionRosas.abrir();
     estado.seleccion = r.uid;
     marcarCambios();
     actualizar();
@@ -1487,6 +1503,13 @@
     return l && rect ? RC.avisoCortes(RC.cortes(rect, l.tinta)) : "";
   }
 
+  /** El mismo aviso, corto y con los milímetros de papel que corta por cada lado. */
+  function avisoRecuadroCorto(c) {
+    const l = limitesDe(c);
+    const rect = esBloque(c) ? (esZona(c) ? c.bloque.zona.rect : null) : c.zona ? c.zona.rect : null;
+    return l && rect ? RC.avisoCortesCorto(rect, l.tinta, kDe(c, esBloque(c) ? null : c.zona.dxf)) : "";
+  }
+
   /** Un bloque exportado vuelve a ser un bloque por exportar (en el mismo lugar), para ajustarlo. */
   function aBorrador(c) {
     const z = c.zona;
@@ -1632,7 +1655,8 @@
     for (const aviso of etiquetasActuales.avisos) lista.push({ nivel: "aviso", texto: aviso, ids: [] });
     for (const q of etiquetasActuales.cuadros) {
       const a = avisoAnchoTitulo(q);
-      if (a) lista.push({ nivel: "aviso", texto: "'" + q.id + "': " + a, ids: [] });
+      if (a) lista.push({ nivel: "aviso", texto: "'" + q.id + "': " + a, ids: [],
+        corto: "'" + q.id + "': el título (" + mm(q.rect[2] - q.rect[0]) + " mm) es más ancho que el dibujo (" + mm(q.ancho_dibujo) + " mm)." });
     }
     ultimasAdvertencias = lista;
     if (estado.hojas[estado.activa].avisos !== lista.length) {
@@ -2242,18 +2266,21 @@
   function advertenciasHoja() {
     const lista = [];
     if (!estado.colocaciones.length) {
-      lista.push({ nivel: "aviso", ids: [], texto: "La hoja no tiene detalles: al componer sale solo el rótulo." });
+      lista.push({ nivel: "aviso", ids: [], texto: "La hoja no tiene detalles: al componer sale solo el rótulo.",
+        corto: "Hoja sin detalles: saldrá solo el rótulo." });
     }
     const partido = DEFINICION_ROTULO && DEFINICION_ROTULO.titulo_partido;
     if (partido) {
       const t = window.EditorAmbito.partirTitulo(R.valor(estado.rotulo, partido));
       if (t.proyecto.trim() && !t.titulo.trim()) {
-        lista.push({ nivel: "aviso", ids: [], texto: "Rótulo: falta el título del plano (su renglón sale vacío)." });
+        lista.push({ nivel: "aviso", ids: [], texto: "Rótulo: falta el título del plano (su renglón sale vacío).",
+          corto: "Rótulo: falta el título del plano." });
       }
     }
     for (const campo of (estado.copiado && estado.copiado.revisar) || []) {
       lista.push({ nivel: "aviso", ids: [], texto: "Rótulo · " + campo + ": copiado de la hoja «" +
-        estado.copiado.hoja + "», revíselo (el aviso se quita al cambiarlo)." });
+        estado.copiado.hoja + "», revíselo (el aviso se quita al cambiarlo).",
+      corto: "Rótulo · " + campo + ": copiado de «" + estado.copiado.hoja + "», revíselo." });
     }
     return lista;
   }
@@ -2262,8 +2289,7 @@
     const elegido = estiloElegido();
     if (!elegido || !DX()) return [];
     return estado.colocaciones.filter((c) => !esBloque(c) && DX().mismoEstilo(c.detalle.estilo, elegido) === false)
-      .map((c) => ({ nivel: "aviso", ids: [], texto: "'" + c.id + "': exportado con " + DX().textoEstilo(c.detalle.estilo) +
-        ", distinto del estilo elegido para exportar (" + DX().textoEstilo(elegido) + "): se queda así." }));
+      .map((c) => Object.assign({ nivel: "aviso", ids: [] }, DX().avisoOtroEstilo(c.id, c.detalle.estilo, elegido)));
   }
 
   /** «Usar ortofoto» del detalle (versión 5): solo los marcados la llevan detrás. */
@@ -2804,13 +2830,15 @@
     }
   }
 
+  /** La lista «Advertencias»: el texto corto y, al dejar el ratón encima, el completo. */
   function pintarAdvertencias(lista) {
     const ul = document.getElementById("advertencias");
     if (!lista.length) {
       ul.replaceChildren(nodo("li", { class: "ninguna" }, "Sin advertencias."));
       return;
     }
-    ul.replaceChildren(...lista.map((a) => nodo("li", { class: a.nivel }, a.texto)));
+    ul.replaceChildren(...lista.map((a) => (a.corto
+      ? nodo("li", { class: a.nivel, title: a.texto }, a.corto) : nodo("li", { class: a.nivel }, a.texto))));
   }
 
   /**
@@ -2858,10 +2886,13 @@
     panelConvenciones.reiniciar(); // y las convenciones
   }
 
+  const seccionRosas = window.EditorSecciones.crear(document.getElementById("bloque-rosas"));
+
   /** Panel «Rosas de 8 puntas» (2026-12-11: ya sin «Mostrar rosa de los vientos» ni «Restaurar
    *  posición»; la rosa de la plantilla no se toca desde el editor). */
   function pintarRosa() {
     const filas = filasRosas8();
+    seccionRosas.ajustar(estado.rosas.length > 0);
     document.getElementById("panel-rosa").replaceChildren(...(filas.length ? filas
       : [nodo("div", { class: "vacio" }, "El formato no trae la geometría de la rosa de 8 puntas (clave «rosa_detalle»).")]));
   }
@@ -2876,8 +2907,7 @@
     agregar.addEventListener("click", () => agregarRosa8(null));
     const botones = nodo("div", { class: "botones" });
     botones.appendChild(agregar);
-    return [nodo("div", { class: "medida" }, n ? n + " en esta hoja (" + sueltas + " suelta(s), " + (n - sueltas) + " de detalles)."
-        : "Ninguna. Una suelta: este botón; una que gire con un detalle: en el panel del detalle."), botones];
+    return [nodo("div", { class: "medida" }, RS.resumen(n, sueltas)), botones];
   }
 
   // ---------------------------------------------------------------------------------------

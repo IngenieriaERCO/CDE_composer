@@ -144,6 +144,17 @@
     return "El recuadro corta el dibujo (" + lista.join(", ") + "): lo de afuera no saldrá en el plano.";
   }
 
+  /** Lo mismo que avisoCortes, corto y con cuánto corta por cada lado, para la lista «Advertencias». `k`: mm de papel
+   *  por unidad CAD (sin él, solo los lados). */
+  function avisoCortesCorto(rect, tinta, k) {
+    const lista = cortes(rect, tinta);
+    if (!lista.length) return "";
+    const largo = { izquierda: () => rect[0] - tinta[0], derecha: () => tinta[2] - rect[2],
+      abajo: () => rect[1] - tinta[1], arriba: () => tinta[3] - rect[3] };
+    const lado = (l) => l + (k > 0 ? " " + (largo[l]() * k).toFixed(1).replace(".", ",") + " mm" : "");
+    return "el recuadro corta el dibujo (" + lista.map(lado).join(", ") + ").";
+  }
+
   return { TIRADORES, MINIMO_MM, BORDE_MM, lados, limiteDeArea, ajustar, alBorde, nuevoCentro, cortes, afuera, esCompleto, puntos,
-    avisoCortes, avisoAfuera };
+    avisoCortes, avisoCortesCorto, avisoAfuera };
 });

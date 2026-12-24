@@ -62,6 +62,16 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## v0.0.2, lote B: barra lateral más simple (2026-12-24, probado a mano y aprobado)
+
+- **«Rosas de 8 puntas» y «Ortofoto» plegables**: cerradas si están vacías, con una línea de ayuda. Se abren solas al
+  agregar algo o con un error; lo que el usuario abra o cierre se respeta (`editor_secciones.js`).
+- **«Advertencias» y «DXF que cambiaron» más cortas**, sin quitar ninguna: el texto completo sale al dejar el ratón
+  encima. El PDF sigue avisando con los textos completos.
+- **«(no deja componer)»** al final de las que bloquean: bloque que no cabe o se sale, recuadro de ventana vacío, tabla
+  o rosa fuera del área, rosa de un detalle que no está en la hoja.
+- Ya no dice «con sin CTB».
+
 ## «Sin CTB» explícito al exportar y en las vistas previas (2026-12-24, probado a mano y aprobado)
 
 - **Qué pasaba**: con «sin CTB», el pedido no llevaba `plot_style`, y el Exportador, sin esa clave, usa su CTB por defecto

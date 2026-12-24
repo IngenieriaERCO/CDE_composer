@@ -40,6 +40,7 @@
   const conexion = S.detectar(window.location);
   const UI = () => window.EditorUI || null;
   const ESPERA_MS = 250;
+  const seccion = window.EditorSecciones.crear(document.getElementById("bloque-ortofoto"));
   const SIN_SERVIDOR = "Para cargar una ortofoto, abra el editor con «Abrir editor.bat» (servidor local). " +
     "Con doble clic en editor.html, la ortofoto del plano se conserva al guardar, pero no se dibuja.";
 
@@ -201,8 +202,7 @@
     if (!UI() || !lista()) return;
     const cajas = UI().cajasOrtofoto(); // solo los detalles con «Usar ortofoto»
     if (!cajas.length) {
-      estadoDetalles.appendChild(nodo("li", {}, "Ningún detalle usa la ortofoto: seleccione uno y marque " +
-        "«Usar ortofoto» en Selección."));
+      estadoDetalles.appendChild(nodo("li", {}, "Marque «Usar ortofoto» en un detalle."));
     }
     for (const g of UI().cuadriculas ? UI().cuadriculas() : []) {
       estadoDetalles.appendChild(nodo("li", {}, g.id + ": cuadrícula cada " + g.intervalo_m + " m, " +
@@ -256,24 +256,27 @@
     return caja;
   }
 
+  /** Abierta si el plano tiene ortofoto o la hoja, cuadrícula; también con un error nuevo (editor_secciones.js). */
+  const ajustarSeccion = () => seccion.ajustar(!!planoOrtofoto() || sinFoto(), vista.error);
+
   function pintar() {
     const o = planoOrtofoto();
     const hijos = [];
+    ajustarSeccion();
     if (vista.error) hijos.push(nodo("div", { class: "aviso-ortofoto error" }, vista.error));
     if (!conexion) {
-      hijos.push(nodo("p", { class: "ayuda" }, o
-        ? "El plano usa la ortofoto «" + o.archivo + "» (opacidad " + Math.round(o.opacidad * 100) +
-          " %). " + SIN_SERVIDOR
-        : SIN_SERVIDOR));
+      hijos.push(nodo("p", { class: "ayuda", title: (o ? "El plano usa la ortofoto «" + o.archivo + "» (opacidad " +
+        Math.round(o.opacidad * 100) + " %). " : "") + SIN_SERVIDOR }, "Para verla, use «Abrir editor.bat»."));
       if (o || sinFoto()) hijos.push(seccionHoja());
       panel.replaceChildren(...hijos);
       return;
     }
     const e = vista.estado;
     if (!e) {
-      hijos.push(nodo("p", { class: "ayuda" }, o
-        ? "El plano usa la ortofoto «" + o.archivo + "»: cárguela con «Abrir ▸ Ortofoto» para verla."
-        : "Sin ortofoto. «Abrir ▸ Ortofoto» elige un GeoTIFF: va detrás de los detalles, recortada a cada uno."));
+      hijos.push(o
+        ? nodo("p", { class: "ayuda", title: o.archivo }, "Para ver «" + String(o.archivo).split(/[\\/]/).pop() + "»: «Abrir ▸ Ortofoto».")
+        : nodo("p", { class: "ayuda", title: "Elige un GeoTIFF: va detrás de los detalles, recortada a cada uno." },
+          "Póngala con «Abrir ▸ Ortofoto»."));
       if (o) hijos.push(seccionHoja(), botonQuitar("Quitar la ortofoto del proyecto"));
       else if (sinFoto()) hijos.push(seccionHoja());
       panel.replaceChildren(...hijos);
@@ -445,6 +448,7 @@
       UI().fijarOrtofoto(nuevaParaPlano(anterior));
     }
     prellenar();
+    seccion.abrir();
   }
 
   /** Para «Abrir ▸ SharePoint»: la que se acaba de descargar. */
@@ -475,6 +479,7 @@
   window.EditorPanelOrtofoto = { previa, intervalo, usar,
     repintar: () => { pintar(); abrirRecordada(); },
     alCambiarPlano: () => {
+      ajustarSeccion(); // otra hoja, u otra cuadrícula
       if (prellenar()) return;
       // «Extender» aparece o desaparece según cuántos detalles usan la ortofoto.
       if (UI() && vista.estado && UI().marcadosOrtofoto() !== ultimoMarcados) pintar();

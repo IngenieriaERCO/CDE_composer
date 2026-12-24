@@ -90,7 +90,7 @@
 
   /**
    * Advertencias de las tablas de la hoja: [{nivel, ids, texto}]. `paginas`: [{id, pagina}] de
-   * los detalles y bloques (lo que se ve de cada uno).
+   * los detalles y bloques (lo que se ve de cada uno). Con `corto`, la lista muestra ese.
    */
   function advertencias(tablas, paginas, zona) {
     const lista = [];
@@ -102,16 +102,19 @@
       const r = rect(t);
       if (!dentro(r, zona)) {
         lista.push({ nivel: "muy_fuerte", ids: [t.id], texto: "La tabla '" + t.id + "' se sale del área de dibujo " +
-          "(" + mm1(t.ancho) + " × " + mm1(alto(t)) + " mm): muévala o achíquela; componer no la acepta así." });
+          "(" + mm1(t.ancho) + " × " + mm1(alto(t)) + " mm): muévala o achíquela; componer no la acepta así.",
+          corto: "La tabla '" + t.id + "' se sale del área: muévala o achíquela (no deja componer)." });
       }
       const l = letra(t);
       if (l !== null && l < LETRA_MINIMA_MM - 1e-9) {
         lista.push({ nivel: "aviso", ids: [t.id], texto: "La tabla '" + t.id + "' queda con letra de " +
-          l.toFixed(2).replace(".", ",") + " mm (menos de 2 mm): agrándela si cuesta leerla." });
+          l.toFixed(2).replace(".", ",") + " mm (menos de 2 mm): agrándela si cuesta leerla.",
+          corto: "La tabla '" + t.id + "' tiene letra de " + l.toFixed(2).replace(".", ",") + " mm (menos de 2 mm)." });
       }
       if (t.info && t.info.cambio) {
         lista.push({ nivel: "aviso", ids: [t.id], texto: "La tabla '" + t.id + "' cambió en su Excel desde que se puso: " +
-          "se muestra la versión de ahora." });
+          "se muestra la versión de ahora.",
+          corto: "La tabla '" + t.id + "' cambió en Excel: se ve la versión de ahora." });
       }
       for (const a of (t.info && t.info.avisos) || []) {
         lista.push({ nivel: "aviso", ids: [t.id], texto: "Tabla '" + t.id + "': " + a });

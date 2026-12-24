@@ -266,13 +266,14 @@
   // vienen de advertencias.py, incrustadas en los datos).
   // ---------------------------------------------------------------------------------------
 
-  /** Rellena una plantilla de advertencias.py ({a}, {b}, {elemento}, {ancho}, {alto}). */
-  function textoAdvertencia(plantillas, clave, medidas, nombres) {
+  /** Rellena una plantilla de advertencias.py ({a}, {b}, {elemento}, {ancho}, {alto}). `cual`: "texto" (el completo,
+   *  si no se dice) o "corto" (el de la lista «Advertencias»). */
+  function textoAdvertencia(plantillas, clave, medidas, nombres, cual) {
     const valores = Object.assign(
       { ancho: medidas[0].toFixed(1), alto: medidas[1].toFixed(1) },
       nombres
     );
-    return plantillas[clave].texto.replace(/\{(\w+)\}/g, (_, nombre) => valores[nombre]);
+    return plantillas[clave][cual || "texto"].replace(/\{(\w+)\}/g, (_, nombre) => valores[nombre]);
   }
 
   /**
@@ -298,7 +299,7 @@
 
   /**
    * colocados: [{id, pagina: [x0,y0,x1,y1], dibujo: [...], tiene_fondo}] en orden de
-   * apilado. Devuelve [{clave, nivel, texto, ids, elemento}] en el mismo orden que componer:
+   * apilado. Devuelve [{clave, nivel, texto, corto, ids, elemento}] en el mismo orden que componer:
    * primero los pares de detalles, luego cada detalle contra cada elemento fijo.
    */
   function advertencias(colocados, elementos, plantillas) {
@@ -308,6 +309,7 @@
         clave: clave,
         nivel: plantillas[clave].nivel,
         texto: textoAdvertencia(plantillas, clave, medidas, nombres),
+        corto: textoAdvertencia(plantillas, clave, medidas, nombres, "corto"),
         ids: ids,
         elemento: elemento || null,
       });

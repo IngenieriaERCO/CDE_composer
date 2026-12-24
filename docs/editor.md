@@ -38,6 +38,11 @@ recuerda hasta dónde estaba desplazada, y «Selección» muestra cuántas adver
 `display:none` (queda invisible y sin alto, con su ancho): las cajas de texto que crecen solas (Notas) se miden aunque
 se dibujen con la pestaña cerrada; con `display:none` quedarían aplastadas. Código: `editor_pestanas_panel.js`.
 
+«Rosas de 8 puntas» y «Ortofoto» (v0.0.2, lote B) son secciones plegables: cerradas si están vacías (la hoja no tiene
+rosas; no hay ortofoto ni cuadrícula puesta en la hoja), con una sola línea de ayuda. Se abren solas al agregar una
+rosa o una ortofoto y cuando la ortofoto da un error; si el usuario las abre o las cierra, se respeta mientras el
+editor esté abierto (`editor_secciones.js`).
+
 Panel «Selección» en grupos (v0.0.2, lote B). Siempre a la vista: el **nombre**, los **avisos** («NO CABE», el
 recuadro que corta el dibujo, la ortofoto que no cubre, otro estilo de impresión, el título que no sale…) y los
 botones **Centrar**, **Ajustar a la hoja** (solo en bloques sin exportar) y **Quitar**; en tablas y rosas, **Que entre
@@ -971,8 +976,11 @@ La barra superior muestra la posición del **cursor** sobre la hoja, en mm de pa
 
 ## 5. Advertencias
 
-Son las mismas de `componer`, con el mismo texto (salen de un único lugar,
-`advertencias.py`). Ninguna impide guardar ni componer.
+La lista muestra un texto **corto**; **al dejar el ratón encima sale el completo**. Los traslapes son los mismos de
+`componer`, y sus dos textos salen de un único lugar, `advertencias.py` («corto» y «texto»; el PDF usa el completo).
+Ninguna impide guardar. Las que terminan en **«(no deja componer)»** hay que arreglarlas antes de «Componer PDF»:
+un bloque sin exportar que no cabe o se sale del área, una ventana con el recuadro vacío, una tabla o una rosa
+fuera del área y una rosa de un detalle que no está en la hoja.
 
 Dependen de si el detalle de **encima** (o el que toca un elemento fijo) tiene fondo blanco:
 
@@ -1078,7 +1086,7 @@ fondo que está debajo no tapa al de encima.
   **DXF que cambiaron** (F2, etapa 2): `editor_revisar_dxf.js` (lógica) y `editor_panel_revisar_dxf.js`
   preguntan al servidor (`POST /api/dxf/revisar`) al arrancar y en cada `abrirHojas` (al abrir un plano o
   proyecto), y otra vez un momento después si se agregan o quitan detalles. Los cambiados y los no
-  verificados van en su lista bajo Advertencias (`#avisos-dxf-cambiados`); los cambiados de la hoja activa
+  verificados van en su lista bajo Advertencias (`#avisos-dxf-cambiados`), en corto y con qué hacer una sola vez encima; los cambiados de la hoja activa
   llevan la clase `dxf-cambiado` en «En el plano» (un MutationObserver la repone cuando el editor repinta).
   El aviso de un detalle que se quitó desaparece. Una copia bajada de SharePoint (la carpeta local del equipo
   o, en planos de antes, `bloques\sharepoint\`) que no cambió no tapa el cambio del original del mismo nombre:

@@ -76,10 +76,15 @@
     <section id="seccion-seleccion" class="seccion-pestana" role="tabpanel" aria-labelledby="pestana-panel-seleccion">
       <h2>Selección</h2>
       <div id="propiedades" class="propiedades"></div>
-      <h2>Rosas de 8 puntas</h2>
-      <div id="panel-rosa" class="propiedades"></div>
-      <h2>Ortofoto <small>(detrás de los detalles)</small></h2>
-      <div id="panel-ortofoto" class="panel-ortofoto"></div>
+      <!-- Cerradas si están vacías (editor_secciones.js). -->
+      <details id="bloque-rosas" class="seccion bloque-panel">
+        <summary>Rosas de 8 puntas</summary>
+        <div id="panel-rosa" class="propiedades"></div>
+      </details>
+      <details id="bloque-ortofoto" class="seccion bloque-panel">
+        <summary>Ortofoto</summary>
+        <div id="panel-ortofoto" class="panel-ortofoto"></div>
+      </details>
       <h2>En el plano <small>(el último queda encima)</small></h2>
       <ol id="lista-plano" class="lista-plano"></ol>
       <h2>Advertencias</h2>
@@ -225,6 +230,9 @@
 </script>
 <script>
 /*@@JS_GRUPOS@@*/
+</script>
+<script>
+/*@@JS_SECCIONES@@*/
 </script>
 <script>
 /*@@JS_UI@@*/

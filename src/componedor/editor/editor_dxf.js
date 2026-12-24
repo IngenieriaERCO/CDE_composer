@@ -212,6 +212,19 @@
     return base + (estilo.transparencia === false ? ", sin transparencia" : "");
   }
 
+  /** «exportado con X.ctb» / «exportado sin CTB»: el estilo dentro de una frase. */
+  const conEstilo = (estilo, texto) => (estilo && !estilo.ctb ? "" : "con ") + (texto || textoEstilo(estilo));
+
+  /** Un detalle exportado con otro estilo que el elegido: {texto, corto} para «Advertencias». El SHA de la tabla
+   *  solo sale en el corto si es la misma tabla con otro contenido. */
+  function avisoOtroEstilo(id, delDetalle, elegido) {
+    const mismaTabla = !!delDetalle.ctb && delDetalle.ctb === elegido.ctb && delDetalle.sha256 !== elegido.sha256;
+    const breve = (e) => textoEstilo(mismaTabla ? e : Object.assign({}, e, { sha256: null }));
+    return { texto: "'" + id + "': exportado " + conEstilo(delDetalle) + ", distinto del estilo elegido para exportar (" +
+      textoEstilo(elegido) + "): se queda así.",
+    corto: "'" + id + "': exportado " + conEstilo(delDetalle, breve(delDetalle)) + "; el elegido es " + breve(elegido) + "." };
+  }
+
   /** Lo que distingue una vista previa de otra del mismo bloque: tabla y transparencia. */
   function claveEstilo(estilo) {
     if (!estilo) return "";
@@ -258,7 +271,7 @@
     return null; // «detenida» (otro load): no hay nada que avisar
   }
 
-  return { ETAPAS, SIN_NOTICIAS_S, LIMITE_TARJETAS, textoPreparacion, transcurrido, textoDetalle, textoEstilo, claveEstilo, mismoEstilo, tamanoArchivo, textoUnidades, textoTamano,
+  return { ETAPAS, SIN_NOTICIAS_S, LIMITE_TARJETAS, textoPreparacion, transcurrido, textoDetalle, textoEstilo, avisoOtroEstilo, claveEstilo, mismoEstilo, tamanoArchivo, textoUnidades, textoTamano,
     textoOcurrencia, textoEscala, nombreBloque, lineasBloque, separarBloques, filtrarBloques, textosAnonimos,
     resumenDxf, detalleDxf, textoAvance, textoError };
 });

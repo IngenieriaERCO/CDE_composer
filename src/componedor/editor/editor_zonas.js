@@ -317,6 +317,14 @@
       ": los textos saldrán " + tamano + ".";
   }
 
+  /** Lo mismo que avisoEscala, corto, para la lista «Advertencias» (después de «'A': »). */
+  function avisoEscalaCorto(nExporta, nDibujo) {
+    const largo = avisoEscala(nExporta, nDibujo);
+    if (!largo) return null;
+    return "dibujado a " + B.textoEscala(nDibujo) + " y va a " + B.textoEscala(nExporta) + ": textos " +
+      largo.slice(largo.indexOf("saldrán ") + 8);
+  }
+
   // ---------------------------------------------------------------------------------------
   // Zonas borrador en la hoja (Fase 10e)
   // ---------------------------------------------------------------------------------------
@@ -478,6 +486,6 @@
     encuadrar, zoomEnPunto, desplazar, factorRueda, cajaDeImagen, necesitaVistaNitida, interseccion,
     grupoEnPunto, paginaZona, tamanoM, escalaSugerida, tamanoEnHoja, ordenarCapas, textoEstadoCad,
     filtroCapas, textoFiltro, cuerpoPrevia, clavePrevia, limpiarNombre, esZona, esZonaExportada,
-    pedidosZonas, zonasRepetidas, analizarEscalas, avisoEscala, textoFuente, etiquetaEscala, textoGrupo, textoTranscurrido,
+    pedidosZonas, zonasRepetidas, analizarEscalas, avisoEscala, avisoEscalaCorto, textoFuente, etiquetaEscala, textoGrupo, textoTranscurrido,
     textoZona };
 });

@@ -418,7 +418,7 @@ def test_editor_sin_panel_de_la_rosa_de_la_hoja():
     carpeta = LOGICA.parent
     html = (carpeta / "editor.html").read_text(encoding="utf-8")
     ui = (carpeta / "editor_ui.js").read_text(encoding="utf-8")
-    assert "<h2>Rosas de 8 puntas</h2>" in html and "<h2>Rosa de los vientos</h2>" not in html
+    assert "<summary>Rosas de 8 puntas</summary>" in html and "<h2>Rosa de los vientos</h2>" not in html
     for viejo in ('" Mostrar rosa de los vientos"', '"Restaurar posición"', "moverRosa", "mostrarRosa",
                   "restaurarRosa", "empezarArrastreRosa(", "rosaSeleccionada"):
         assert viejo not in ui, viejo

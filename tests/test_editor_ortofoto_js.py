@@ -453,12 +453,14 @@ def test_aviso_de_cobertura_dice_donde_esta_la_foto():
       O.avisoCobertura(0, [0, 0, 10, 10], [-5, 600, 5, 610], 1000)];""", [detalle, foto])
     nada, sin_foto, parte, poquito, casi, toda, este, norte = r
     assert nada == {"nivel": "fuerte", "corto": "La ortofoto no cubre este detalle",
+                    "lista": "la ortofoto no lo cubre (está a 30,9 km al sur). Revise la foto y el sistema.",
                     "largo": "La ortofoto no cubre este detalle: la foto queda a 30,9 km al sur (su "
                              "centro, en el sistema del dibujo: X 4 706 045, Y 2 201 151). Revise "
                              "que sea la foto de esta obra y que el sistema del dibujo sea el "
                              "correcto."}
     assert sin_foto["largo"] == "La ortofoto no cubre este detalle."
     assert parte == {"nivel": "aviso", "corto": "La ortofoto cubre solo el 37 % de este detalle",
+                     "lista": "la ortofoto cubre solo el 37 %.",
                      "largo": "La ortofoto cubre solo el 37 % de este detalle: el resto queda sin "
                               "foto (en blanco)."}
     assert poquito["corto"] == "La ortofoto cubre solo el 1 % de este detalle"

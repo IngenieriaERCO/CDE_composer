@@ -249,7 +249,12 @@
     return "Rosa " + (i + 1) + (r.detalle ? " (de «" + r.detalle + "»)" : "");
   }
 
-  /** Avisos de las rosas de la hoja: [{nivel, texto, ids}] (como los de las tablas). `idsDetalles`:
+  /** La línea de ayuda de la sección «Rosas de 8 puntas»: `n` rosas en la hoja, `sueltas` de ellas sin detalle. */
+  const resumen = (n, sueltas) => (n ? n + " en esta hoja: " + [sueltas ? sueltas + (sueltas === 1 ? " suelta" : " sueltas") : "",
+    n - sueltas ? n - sueltas + (n - sueltas === 1 ? " de un detalle" : " de detalles") : ""].filter(Boolean).join(", ") + "."
+    : "La de un detalle se pone en «Selección».");
+
+  /** Avisos de las rosas de la hoja: [{nivel, texto, corto?, ids}] (como los de las tablas). `idsDetalles`:
    *  los detalles de la hoja. Fuera del área o de un detalle que no está: componer no compone. */
   function advertencias(rosas, geo, giros, zona, idsDetalles) {
     const lista = [];
@@ -260,10 +265,12 @@
     const ids = new Set(idsDetalles || []);
     rosas.forEach((r, i) => {
       if (r.detalle && !ids.has(r.detalle)) {
-        lista.push({ nivel: "muy_fuerte", texto: nombre(r, i) + ": «" + r.detalle + "» no es un detalle de esta hoja (componer no la acepta). Elija otro detalle o hágala suelta.", ids: [r.uid] });
+        lista.push({ nivel: "muy_fuerte", texto: nombre(r, i) + ": «" + r.detalle + "» no es un detalle de esta hoja (componer no la acepta). Elija otro detalle o hágala suelta.",
+          corto: "Rosa " + (i + 1) + ": «" + r.detalle + "» no está en esta hoja. Elija otro detalle o hágala suelta (no deja componer).", ids: [r.uid] });
       }
       if (!dentro(caja(r, geo, giros), zona)) {
-        lista.push({ nivel: "muy_fuerte", texto: nombre(r, i) + ": se sale del área de dibujo (componer no la acepta). Use «Que entre en el área».", ids: [r.uid] });
+        lista.push({ nivel: "muy_fuerte", texto: nombre(r, i) + ": se sale del área de dibujo (componer no la acepta). Use «Que entre en el área».",
+          corto: "Rosa " + (i + 1) + " se sale del área. Use «Que entre en el área» (no deja componer).", ids: [r.uid] });
       }
     });
     return lista;
@@ -271,5 +278,5 @@
 
   return { CLAVES, DIAMETRO_MAXIMO_MM, DIAMETRO_MINIMO_MM, GIRO_MAXIMO, SIGNO_GIRO, PREFIJO_UID, nuevoUid, esUid, leer,
     paraGuardar, clonar, giroDe, diametroDe, transformacion, puntosArco, caja, rutasSvg, transformSvg, centroLimitado,
-    llevarConDetalle, nombre, advertencias };
+    llevarConDetalle, nombre, resumen, advertencias };
 });

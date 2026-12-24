@@ -1045,3 +1045,6 @@ section:has(> #avisos-dxf-cambiados:not([hidden]), > #avisos-imagen-localizacion
 .avanzado-exportar { border-top: 1px dashed var(--borde); padding-top: 4px; }
 .avanzado-exportar > summary { cursor: pointer; font-weight: 600; color: var(--suave); }
 .avanzado-exportar .botones-avanzado { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+
+/* Lo que hay que hacer con los «DXF que cambiaron»: una vez, encima de la lista. */
+#ayuda-dxf-cambiados { margin: 0 0 4px; font-size: 12px; color: var(--suave); }

@@ -139,6 +139,7 @@ for (const f of ARCHIVOS) vm.runInThisContext(fs.readFileSync(f, "utf-8"));
 const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const marcas = () => listaPlano.children.map((li) => [li.textContent.split(" ")[0], li.className, li.title]);
 const avisos = () => document.getElementById("avisos-dxf-cambiados");
+const ayuda = () => document.getElementById("ayuda-dxf-cambiados");
 """
 
 
@@ -153,13 +154,13 @@ def test_al_arrancar_revisa_avisa_y_marca_los_de_la_hoja_activa():
     r = panel("""
       await esperar(20);
       const ids = panel.children.map((c) => c.id || c.tagName);
-      return [pedidos, ids, avisos().hidden, avisos().children.map((li) => [li.className, li.textContent]), marcas(),
+      return [pedidos, ids, avisos().hidden, avisos().children.map((li) => [li.className, li.textContent, li.getAttribute("title")]), marcas(),
               EditorPanelRevisarDxf.desactualizados().map((i) => i.dxf)];""")
     pedidos, ids, oculta, lista, marcas, desactualizados = r
     assert pedidos == [["POST", "/api/dxf/revisar", {"plano": '{"version": 11}'}]]
-    assert ids == ["lista-plano", "advertencias", "h3", "avisos-dxf-cambiados"] and oculta is False
-    assert lista[0][0] == "aviso dxf-cambiado" and lista[0][1].startswith("El DXF «A.dxf» cambió desde que se exportó")
-    assert "Hoja 1 («Planta»): B1; Hoja 2 («Cortes»): B3" in lista[0][1]
+    assert ids == ["lista-plano", "advertencias", "h3", "ayuda-dxf-cambiados", "avisos-dxf-cambiados"] and oculta is False
+    assert lista[0][:2] == ["aviso dxf-cambiado", "«A.dxf» cambió. Hoja 1 («Planta»): B1; Hoja 2 («Cortes»): B3."]
+    assert lista[0][2].startswith("El DXF «A.dxf» cambió desde que se exportó")  # el completo, en el title
     assert lista[1][0] == "info no-verificado" and "solo en la nube" in lista[1][1] and "Hoja 1 («Planta»): B10" in lista[1][1]
     assert marcas[0][:2] == ["B1", "sel dxf-cambiado"] and "SHA-256" in marcas[0][2]
     assert marcas[1] == ["B10", "", ""]  # «no verificado» no se marca; B10 no es B1
@@ -187,8 +188,19 @@ def test_una_respuesta_sin_cambios_quita_las_marcas_y_esconde_la_lista():
       await esperar(20);
       respuestas["POST /api/dxf/revisar"] = { dxf: [] };
       const lista = await EditorPanelRevisarDxf.revisar();
-      return [lista, marcas(), avisos().hidden];""")
-    assert r == [[], [["B1", "sel", ""], ["B10", "", ""]], True]
+      return [lista, marcas(), avisos().hidden, ayuda().hidden];""")
+    assert r == [[], [["B1", "sel", ""], ["B10", "", ""]], True, True]
+
+
+def test_la_instruccion_sale_una_vez_y_solo_si_hay_cambiados():
+    r = panel("""
+      await esperar(20);
+      const con = [ayuda().hidden, ayuda().textContent, avisos().textContent.includes("Quite")];
+      respuestas["POST /api/dxf/revisar"] = { dxf: [{ dxf: "N.dxf", estado: "no_verificado", motivo: "x",
+        detalles: [{ hoja: 0, nombre_hoja: "Planta", id: "B10" }] }] };
+      await EditorPanelRevisarDxf.revisar();
+      return [con, ayuda().hidden, avisos().hidden];""")
+    assert r == [[False, "Quite el detalle viejo y agréguelo de nuevo.", False], True, False]
 
 
 def test_si_el_servidor_no_responde_devuelve_null_y_deja_lo_que_habia():
