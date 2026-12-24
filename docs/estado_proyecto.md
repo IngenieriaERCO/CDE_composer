@@ -74,6 +74,24 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
   (solo `.txt`, recuerda la carpeta).
 - **No probado a mano; cubierto por pruebas automáticas**: archivo ANSI y archivo que no es texto.
 
+## v0.0.2, lote B, commit 1: sin la franja negra de abajo (2026-12-23, probado a mano y aprobado)
+
+- **Se quitó el pie negro**: «Guarde el plano.json en la MISMA carpeta…», «Copiar comando» y la nota de ayuda. El
+  comando y la nota están en [editor.md](editor.md).
+- **El aviso de la carpeta sale solo al guardar en «Este equipo»**, en el cuadro «Referencias locales», y solo si
+  desde otra carpeta `Componer.bat` no encontraría algo (`avisoCarpeta` en `editor_sharepoint.js`): detalles exportados,
+  tablas, imagen, notas, ortofoto en uso o plantilla con ruta relativa. No cuentan los detalles que se pueden volver a
+  exportar desde SharePoint ni los DXF (componer no los lee). Dice `editor\` o `planos\`, sin rutas del equipo.
+- **Lo mismo** dicen el mensaje de después de guardar (la carpeta, solo si importa) y la ventana de
+  `Abrir editor.bat` (`texto_donde_guardar`; el comando, con la ruta corta).
+- **Pruebas**: `test_editor_aviso_carpeta_js.py` (también con `componer` de verdad, desde otra carpeta).
+- **Probado a mano**: el aviso y el mensaje al guardar en «Este equipo» con un detalle exportado de un DXF local; sin
+  aviso cuando todo es de SharePoint; la franja ya no está.
+- **No probado a mano; cubierto por pruebas automáticas**: el texto de la ventana de `Abrir editor.bat`; el aviso por
+  tabla, imagen, notas, ortofoto o plantilla con ruta relativa; el mensaje cuando el navegador deja el plano en
+  Descargas; «Cancelar» en el cuadro (en Edge sin ventana); y que al guardar en SharePoint no se hable de la carpeta.
+- **Siguen en el lote B**: commit 2, panel «Selección» en plegables; commit 3, una sola pila de detalles y tablas (v14).
+
 ## v0.0.2, lote A, commit 2: imagen de localización desde SharePoint (2026-12-23, probado a mano y aprobado)
 
 - **Botón «Desde SharePoint…»** en «Imagen de localización»: el explorador de siempre, solo PNG y JPG; abre en la última

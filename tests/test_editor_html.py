@@ -2,11 +2,12 @@
 
 import base64
 import re
+from pathlib import Path
 
 import pytest
 
 from componedor.advertencias import PLANTILLAS
-from componedor.cli import main
+from componedor.cli import main, texto_donde_guardar
 from componedor.datos_editor import preparar_editor
 from componedor.editor_html import construir_html, datos_incrustados, generar_editor
 from conftest import crear_paquete_real, crear_plantilla_sintetica, escribir_formato
@@ -137,6 +138,16 @@ def test_carpeta_existente(entorno):
     assert mio.read_text(encoding="utf-8") == "{}"  # lo que no genera el editor no se toca
 
 
+def test_donde_guardar_sin_la_ruta_completa(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # como «Abrir editor.bat»: desde la carpeta del Componedor
+    texto = texto_donde_guardar(tmp_path / "editor")
+    assert str(tmp_path) not in texto
+    assert f'componer "{Path("editor/plano.json")}" --salida "{Path("editor/plano.pdf")}"' in texto
+    (tmp_path / "otra").mkdir()
+    monkeypatch.chdir(tmp_path / "otra")  # fuera de ella: completa, para que el comando sirva
+    assert str((tmp_path / "editor" / "plano.json").resolve()) in texto_donde_guardar(tmp_path / "editor")
+
+
 def test_cli_editor(entorno, capsys):
     args = ["editor", str(entorno / "input"), "--formato", str(entorno / "formato.json"),
             "--salida", str(entorno / "editor")]
@@ -144,7 +155,8 @@ def test_cli_editor(entorno, capsys):
     out = capsys.readouterr().out
     carpeta = (entorno / "editor").resolve()
     assert f"Editor generado: {carpeta / 'editor.html'}" in out
-    assert f"Guarde el plano.json en la MISMA carpeta que editor.html: {carpeta}" in out
+    assert "Guarde el plano.json en la carpeta editor\\ o en planos\\ del Componedor" in out
+    assert "MISMA carpeta" not in out
     assert "python -m componedor.cli componer" in out
     assert main(args) == 1
     assert "Use --sobrescribir" in capsys.readouterr().err

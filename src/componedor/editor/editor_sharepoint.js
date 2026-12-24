@@ -157,6 +157,57 @@
   /** «Bloque: VIA.dxf» (para la lista del aviso). */
   const textoLocal = (r) => r.tipo + ": " + r.nombre;
 
+  /** Lo que `Componer.bat` no encontraría si el plano se guarda fuera de «editor» y «planos» (Lote B): lo que va con
+   *  una ruta relativa. En textos sin rutas: ["2 detalles exportados", "Tabla: T.xlsx", …]. No cuentan: lo «sp:» ni las
+   *  rutas completas; un detalle que se puede volver a exportar desde SharePoint (paquetes_faltantes.py); un DXF
+   *  (componer no lo lee); una tabla guardada solo por su nombre (se busca en sus carpetas); la ortofoto que ningún
+   *  detalle usa; ni el formato (`Componer.bat` usa el de componedor.json). */
+  function dependeDeLaCarpeta(plano) {
+    const relativa = (a) => esTexto(a) && !esSp(a) && !/^([a-z]:|[\\/])/i.test(a);
+    const hojas = hojasDe(plano);
+    const deSp = new Set(((plano && plano.dxf) || []).filter((d) => d && esSp(d.archivo)).map((d) => d.id));
+    let exportados = 0;
+    let conOrtofoto = false;
+    for (const h of hojas) {
+      const zonasSp = new Set((h.zonas || []).filter((z) => z && deSp.has(z.dxf)).map((z) => z.nombre));
+      for (const d of (h.detalles || []).filter(Boolean)) {
+        if (d.ortofoto === true) conOrtofoto = true;
+        if (relativa(d.manifiesto) && !(d.origen && zonasSp.has(d.origen.zona))) exportados++;
+      }
+    }
+    const salida = new Set();
+    const agregar = (tipo, archivo) => relativa(archivo) && salida.add(textoLocal({ tipo, nombre: nombreDe(archivo) }));
+    if (exportados) salida.add(exportados === 1 ? "1 detalle exportado" : exportados + " detalles exportados");
+    tablasDe(plano).forEach((t) => t && /[\\/]/.test(t.archivo) && agregar("Tabla", t.archivo));
+    imagenesDe(plano).forEach((v) => agregar("Imagen de localización", v.archivo));
+    hojas.forEach((h) => {
+      const notas = h.rotulo && h.rotulo.notas;
+      if (notas && Array.isArray(notas.archivos)) notas.archivos.forEach((a) => agregar("Notas", a));
+    });
+    if (conOrtofoto && plano.ortofoto) agregar("Ortofoto", plano.ortofoto.archivo);
+    if (plano) agregar("Plantilla", plano.plantilla);
+    return [...salida];
+  }
+
+  /** El aviso de la carpeta al guardar en «Este equipo», o "" si el plano sirve igual en cualquiera. */
+  function avisoCarpeta(plano) {
+    const cosas = dependeDeLaCarpeta(plano);
+    return cosas.length ? "Guárdelo en la carpeta editor\\ o en planos\\ del Componedor: desde otra carpeta, Componer.bat no " +
+      "encontraría: " + cosas.join("; ") + "." : "";
+  }
+
+  /** Lo que se dice después de guardar en «Este equipo» (`descargado`: el navegador lo dejó en Descargas). La carpeta,
+   *  solo si importa: como avisoCarpeta. */
+  function mensajeGuardado(nombre, descargado, plano) {
+    const importa = dependeDeLaCarpeta(plano).length > 0;
+    if (descargado) {
+      return "Se descargó '" + nombre + "' en la carpeta de descargas del navegador." +
+        (importa ? "\nMuévalo a la carpeta editor\\ o a planos\\ del Componedor antes de componer." : "");
+    }
+    return "Plano guardado como '" + nombre + "'." +
+      (importa ? " Verifique que quedó en la carpeta editor\\ o en planos\\ del Componedor." : "");
+  }
+
   /** ¿Hay que dejar la copia del plano de antes? Se abrió en una versión anterior y se guarda en la 12 o la 13. */
   function necesitaCopiaV12(original, plano) {
     return !!(original && typeof original.texto === "string" && typeof original.version === "number" &&
@@ -445,7 +496,7 @@
     "con el DXF nuevo, no con el que tenía el plano).";
 
   return { TIPOS, sirve, visibles, tamanoTexto, nombreDeGuardado, porcentaje, nivelLimpio, caminoDe, pilaDesde,
-    referenciasSp, referenciasLocales, AVISO_LOCALES, textoLocal, necesitaCopiaV12, textoCopiaV12, resumenPreparar,
+    referenciasSp, referenciasLocales, AVISO_LOCALES, textoLocal, avisoCarpeta, mensajeGuardado, necesitaCopiaV12, textoCopiaV12, resumenPreparar,
     cambiarReferencia, avisosImagen, avisosImagenPorHoja, conImagenElegida,
     dxfPendientes, soloVersionActual, avisoVersionActual, avisoEstiloEditor,
     origenLimpio, pilaOrigen, mismoArchivo, referenciasParaPropuesta, preguntaConflicto, textoSinConexion,

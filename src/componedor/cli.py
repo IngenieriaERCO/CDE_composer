@@ -135,6 +135,17 @@ def _guardar(doc: pymupdf.Document, salida: Path) -> None:
     doc.close()
 
 
+def texto_donde_guardar(carpeta: Path) -> str:
+    """Dónde guardar el plano.json y cómo componerlo, al generar el editor en `carpeta`: la ruta, desde la carpeta
+    actual (completa solo si el editor está fuera de ella)."""
+    ruta = carpeta.resolve()
+    if ruta.is_relative_to(Path.cwd()):
+        ruta = ruta.relative_to(Path.cwd())
+    return (f"Guarde el plano.json en la carpeta {carpeta.name}\\ o en planos\\ del Componedor: desde otra carpeta, "
+            f"Componer.bat puede no encontrar sus archivos.\n"
+            f"Luego: python -m componedor.cli componer \"{ruta / 'plano.json'}\" --salida \"{ruta / 'plano.pdf'}\"")
+
+
 def hoja_formato(ruta_formato: Path, salida: Path, guias: bool = False,
                  sobrescribir: bool = False, usar_plantilla: bool = True,
                  ) -> tuple[Formato, InformePlantilla | None]:
@@ -1329,9 +1340,7 @@ def _ejecutar(args) -> int:
             for linea in texto_rotulo_editor(datos_html)[1:]:
                 print(linea)
             print("Ábralo con doble clic (Edge o Chrome); no necesita servidor ni internet.")
-            print(f"Guarde el plano.json en la MISMA carpeta que editor.html: {carpeta}")
-            print(f"Luego: python -m componedor.cli componer \"{carpeta / 'plano.json'}\" "
-                  f"--salida \"{carpeta / 'plano.pdf'}\"")
+            print(texto_donde_guardar(carpeta))
         elif args.subcomando == "revisar-instalacion":
             lineas = revisar_instalacion(args.config)
             print(texto_instalacion(lineas, args.config))

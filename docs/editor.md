@@ -12,8 +12,8 @@ con significado se conservan (azul = selección, morado = pendiente, ámbar/nara
 peligro, verde = OK/exportado). Letra Inter si está instalada, si no Segoe UI.
 Barra superior (fase B): negra, con el logo ERCO y los botones en grupos (plano · agregar · zoom y vista · vista
 previa, paso y cursor); «Vista previa del rótulo» se ve como interruptor; en una ventana angosta la barra pasa a
-dos renglones. El pie también es negro y crece cuando aparece «Para generar el PDF».
-Pestañas de hoja (fase C): abajo, sobre el pie; la activa con subrayado lima. Con muchas hojas se desplazan de lado
+dos renglones. El pie negro («Guarde el plano.json…», «Copiar comando») se quitó en la v0.0.2, lote B.
+Pestañas de hoja (fase C): abajo del todo; la activa con subrayado lima. Con muchas hojas se desplazan de lado
 (Shift + rueda o la barra delgada) y ◀ ▶ Duplicar Borrar quedan siempre a la vista a la derecha.
 Panel izquierdo, hoja y cuadros (fase D1): tarjetas con «Agregar al plano» en verde; en «Exportar», cada trabajo
 queda verde al terminar, rojo si falla y gris si se cancela, y «Detener a la fuerza» va aparte a la derecha; la hoja
@@ -118,11 +118,12 @@ Vuelva a generar el editor cuando cambien los paquetes de la carpeta de entrada.
    `posicion_mm` del plano.json), con origen abajo a la izquierda de la hoja e Y hacia arriba,
    como en AutoCAD.
 5. Revise la lista **Advertencias** (ver abajo).
-6. Pulse **Guardar plano** (o Ctrl+S) y guárdelo **en la misma carpeta que `editor.html`**.
-7. Copie el comando que aparece abajo (**Copiar comando**) y ejecútelo para generar el PDF:
+6. Pulse **Guardar plano** (o Ctrl+S) y guárdelo en `editor\` o en `planos\` (ver «Dónde guardarlo»).
+7. Genere el PDF con **Componer PDF**, o arrastre el plano sobre `Componer.bat`. Desde la consola, en la carpeta
+   del Componedor (este comando ya no sale en pantalla):
 
    ```powershell
-   python -m componedor.cli componer "C:\...\data\editor\plano.json" --salida "C:\...\data\editor\plano.pdf"
+   python -m componedor.cli componer "editor\plano.json" --salida "editor\plano.pdf"
    ```
 
 ## 2b. Rosa de los vientos de la plantilla (ya no se edita)
@@ -1005,13 +1006,15 @@ fondo que está debajo no tapa al de encima.
   mismo con `"etiqueta_escala": false`.
 - En Edge y Chrome aparece el diálogo de **Guardar como** (nombre sugerido `plano.json`). Si el
   navegador no lo ofrece o falla (permisos, archivo abierto desde el disco), el plano se
-  **descarga** a la carpeta de descargas: **muévalo** a la carpeta de `editor.html` antes de
+  **descarga** a la carpeta de descargas: **muévalo** a `editor\` o a `planos\` antes de
   componer. Si usted cancela el diálogo, no pasa nada.
-- **Dónde guardarlo**: en la **misma carpeta que `editor.html`** (`editor\`) o en `planos\`.
-  Las rutas del plano (`formato`, `manifiesto`, notas) son relativas a la carpeta del editor, y
-  `planos\` está al mismo nivel, así que el plano sirve igual en las dos. La pantalla muestra la
-  carpeta en la que se generó el editor; es un dato informativo (desde una página no se puede
-  saber la ruta real del disco): si movió el editor, use la carpeta donde está ahora.
+- **Dónde guardarlo**: en `editor\` (donde está `editor.html`) o en `planos\`. Las rutas del plano
+  (`manifiesto`, tablas, imagen, notas, ortofoto) son relativas a la carpeta del editor, y `planos\` está al mismo
+  nivel, así que el plano sirve igual en las dos. En otra carpeta el editor lo abre igual, pero `Componer.bat` no
+  encuentra esos archivos. Al guardar en **Este equipo**, el cuadro «Referencias locales» lo dice solo si pasaría, y
+  nombra qué faltaría (`EditorSharePoint.avisoCarpeta`). No cuentan: los archivos de SharePoint, los detalles que se
+  pueden volver a exportar desde SharePoint, un DXF de este equipo (componer no lo lee) ni lo guardado con su ruta
+  completa (otro disco).
 - **Componer**: arrastre el `plano.json` sobre **`Componer.bat`** (o doble clic y arrastre la
   ruta a la ventana). Usa el formato de `componedor.json`, deja el PDF en
   `resultados\<nombre del plano>.pdf` y lo abre; si hay errores o advertencias, los muestra y

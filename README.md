@@ -129,7 +129,8 @@ carpeta de SharePoint (Ctrl+S guarda en este equipo). En la guía, «Agregar blo
   [versión 13](docs/formato_plano.md#imagen-de-localización-de-sharepoint-versión-13).
 - «Abrir ▸ … ▸ Este equipo» funciona como siempre. Al **guardar** (aquí o en SharePoint), si el plano tiene bloques,
   tablas, imagen de localización o archivos de notas con ruta de este equipo, avisa «Este plano tiene referencias locales: no podrá abrirse desde SharePoint
-  ni por otros usuarios», con la lista, y pregunta «Guardar igual» / «Cancelar».
+  ni por otros usuarios», con la lista, y pregunta «Guardar igual» / «Cancelar». En este equipo dice además que se
+  guarde en `editor\` o en `planos\`, solo si desde otra carpeta `Componer.bat` no encontraría algo, y qué.
 - Cuando un plano de una versión anterior se guarda por primera vez en la versión 12 (o en la 13), el servidor deja antes una
   copia del original en `%LOCALAPPDATA%\Componedor\copias\` (`<plano>.antes_v12.<fecha>.bak`; solo las últimas 5
   por plano) y el editor lo dice en una línea.

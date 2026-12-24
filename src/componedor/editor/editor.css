@@ -80,7 +80,7 @@
   --ok-fondo: var(--verde-claro);
   --ok-borde: #c8e3b4;
   --ok-velo: rgba(54, 128, 31, 0.12);
-  /* Barra superior y pie (fase B): fondo negro ERCO. */
+  /* Barra superior (fase B): fondo negro ERCO. */
   --oscuro-borde: #3a3a3a;
   --oscuro-borde-hover: #6b6f6c;
   --oscuro-hover: rgba(255, 255, 255, 0.08);
@@ -89,7 +89,6 @@
   --oscuro-suave: #a8b3ab;
   --oscuro-apagado: #7d847f;
   --oscuro-apagado-borde: #2c2c2e;
-  --oscuro-codigo: rgba(255, 255, 255, 0.1);
   --lima-hover: #b9dc4f;
   --lima-texto: var(--negro-erco);
   --lima-velo: rgba(168, 208, 48, 0.16);
@@ -146,18 +145,18 @@ button[aria-pressed="true"] { background: var(--pulsado-fondo); border-color: va
 .paso select { margin-left: 4px; }
 .barra label { white-space: nowrap; }
 
-/* Botones sobre fondo negro (barra y pie): borde gris oscuro, fondo transparente, texto blanco. */
-.barra button, .pie button {
+/* Botones sobre fondo negro (barra): borde gris oscuro, fondo transparente, texto blanco. */
+.barra button {
   padding: 6px 10px; border-radius: 8px; border-color: var(--oscuro-borde);
   background: transparent; color: var(--texto-sobre-oscuro); white-space: nowrap;
 }
-.barra button:hover:not(:disabled), .pie button:hover:not(:disabled) {
+.barra button:hover:not(:disabled) {
   border-color: var(--oscuro-borde-hover); background: var(--oscuro-hover);
 }
-.barra button:disabled, .pie button:disabled {
+.barra button:disabled {
   opacity: 1; color: var(--oscuro-apagado); border-color: var(--oscuro-apagado-borde);
 }
-.barra button:focus-visible, .pie button:focus-visible, .barra select:focus-visible, .barra input:focus-visible {
+.barra button:focus-visible, .barra select:focus-visible, .barra input:focus-visible {
   outline: 2px solid var(--foco-oscuro); outline-offset: 2px;
 }
 .barra button.principal { background: var(--lima); border-color: var(--lima); color: var(--lima-texto); font-weight: 600; }
@@ -320,19 +319,6 @@ main { flex: 1; display: flex; min-height: 0; }
 .advertencias li.fuerte { border-color: var(--fuerte); background: var(--fuerte-fondo); }
 .advertencias li.muy_fuerte { border-color: var(--muy-fuerte); background: var(--error-fondo); }
 .advertencias li.ninguna { border-color: var(--ok); background: var(--ok-fondo); }
-
-/* Pie (fase B): negro; crece cuando aparece «Para generar el PDF» (nunca se esconde texto). */
-.pie {
-  padding: 6px 16px; background: var(--negro-erco); color: var(--texto-sobre-oscuro); border-top: 1px solid var(--negro-erco);
-  display: flex; flex-direction: column; gap: 4px; min-height: 32px;
-}
-.donde-guardar { font-size: 13px; }
-.donde-guardar code { font-size: 12px; }
-.pie code { color: var(--texto-sobre-oscuro); background: var(--oscuro-codigo); padding: 1px 5px; border-radius: 4px;
-  overflow-wrap: anywhere; }
-.comando { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.comando code { background: var(--oscuro-codigo); padding: 3px 6px; border-radius: 4px; font-size: 12px; }
-.nota { font-size: 11px; color: var(--oscuro-suave); }
 
 .mensaje {
   position: fixed; top: 68px; left: 50%; transform: translateX(-50%); max-width: 720px;
@@ -527,7 +513,7 @@ main { flex: 1; display: flex; min-height: 0; }
   background: var(--aviso-fondo); border: 1px solid var(--aviso-borde); color: var(--aviso-texto); }
 
 /* Hojas del proyecto (versión 8): una pestaña por hoja, «+» y las acciones de la activa.
-   Fase C de la estética: la fila va abajo, sobre el pie. Con muchas hojas, las pestañas se desplazan de lado y
+   Fase C de la estética: la fila va abajo del todo. Con muchas hojas, las pestañas se desplazan de lado y
    ◀ ▶ Duplicar Borrar quedan siempre a la vista, pegados al borde derecho (sticky). */
 .pestanas { flex: none; display: flex; align-items: stretch; gap: 2px; min-height: 44px; padding: 0 0 0 12px;
   background: var(--panel); border-top: 1px solid var(--borde-suave); overflow-x: auto; overflow-y: hidden;

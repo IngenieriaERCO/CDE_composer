@@ -3254,28 +3254,6 @@
   // Guardar y abrir plano.json.
   // ---------------------------------------------------------------------------------------
 
-  const SEPARADOR = DATOS.carpeta_editor.includes("\\") ? "\\" : "/";
-
-  function pintarDondeGuardar() {
-    const caja = document.getElementById("donde-guardar");
-    caja.replaceChildren(
-      nodo("strong", {}, "Guarde el plano.json en la MISMA carpeta que este editor.html "),
-      nodo("span", {}, "(las rutas del plano son relativas a esa carpeta). Al generar el editor, " +
-        "esa carpeta era: "),
-      nodo("code", {}, DATOS.carpeta_editor),
-      nodo("span", {}, " (dato informativo: si movió el editor, use la carpeta donde está ahora).")
-    );
-  }
-
-  function mostrarComando(nombre) {
-    const base = nombre.replace(/\.json$/i, "");
-    const ruta = DATOS.carpeta_editor + SEPARADOR;
-    const comando = 'python -m componedor.cli componer "' + ruta + nombre + '" --salida "' +
-      ruta + base + '.pdf"';
-    document.getElementById("texto-comando").textContent = comando;
-    document.getElementById("comando").hidden = false;
-  }
-
   function descargar(texto, nombre) {
     const blob = new Blob([texto], { type: "application/json" });
     const enlace = nodo("a", { download: nombre });
@@ -3287,8 +3265,10 @@
   }
 
   /** Antes de guardar (F5): avisa las referencias locales (Guardar igual / Cancelar) y, si un plano de una versión
-   *  anterior pasa a la 12 o a la 13, pide al servidor la copia del original. {seguir, linea}: `linea`, el aviso de la copia. */
-  async function antesDeGuardar(texto, nombre) {
+   *  anterior pasa a la 12 o a la 13, pide al servidor la copia del original. `enEquipo`: se guarda en
+   *  «Este equipo»; dice también en qué carpeta, si importa (SP.avisoCarpeta). {seguir, linea}: `linea`, el aviso
+   *  de la copia. */
+  async function antesDeGuardar(texto, nombre, enEquipo) {
     const SP = window.EditorSharePoint;
     let objeto;
     try {
@@ -3298,9 +3278,11 @@
     }
     if (!SP) return { seguir: true, linea: "" };
     const locales = SP.referenciasLocales(objeto);
-    if (locales.length && window.EditorDialogo) {
+    const carpeta = enEquipo ? SP.avisoCarpeta(objeto) : "";
+    if ((locales.length || carpeta) && window.EditorDialogo) {
       const seguir = await window.EditorDialogo.preguntar({ id: "dialogo-locales", titulo: "Referencias locales",
-        texto: SP.AVISO_LOCALES, lista: locales.map(SP.textoLocal),
+        texto: [locales.length ? SP.AVISO_LOCALES : "", carpeta].filter(Boolean).join("\n\n"),
+        lista: locales.map(SP.textoLocal),
         botones: [{ texto: "Guardar igual", valor: true, principal: true, id: "btn-guardar-igual" },
           { texto: "Cancelar", valor: false, id: "btn-cancelar-locales" }] });
       if (!seguir) return { seguir: false, linea: "" };
@@ -3329,7 +3311,7 @@
   async function guardar() {
     // Una hoja vacía (solo el rótulo) se guarda en la versión 7; componer avisa.
     const texto = textoPlano();
-    const previo = await antesDeGuardar(texto, P8.nombreParaGuardar(estado.archivo, estado.viejo));
+    const previo = await antesDeGuardar(texto, P8.nombreParaGuardar(estado.archivo, estado.viejo), true);
     if (!previo.seguir) return;
     lineaCopia = previo.linea;
     if (window.showSaveFilePicker) {
@@ -3374,19 +3356,13 @@
   function guardado(nombre, descargado) {
     estado.cambios = false;
     textoGuardado = textoPlano();
-    mostrarComando(nombre);
     // Bloques sin exportar: se guarda igual (versión 3), con aviso; componer los pedirá.
     const avisos = advertenciasBloques().map((a) => a.texto);
     if (lineaCopia) avisos.unshift(lineaCopia);
     lineaCopia = "";
     const extra = avisos.length ? "\n- " + avisos.join("\n- ") : "";
-    if (descargado) {
-      mensaje("Se descargó '" + nombre + "' en la carpeta de descargas del navegador.\n" +
-        "Muévalo a la carpeta de este editor.html antes de componer." + extra, avisos.length ? "aviso" : "ok");
-    } else {
-      mensaje("Plano guardado como '" + nombre + "'. Verifique que quedó en la carpeta de este editor.html." + extra,
-        avisos.length ? "aviso" : "ok");
-    }
+    mensaje(window.EditorSharePoint.mensajeGuardado(nombre, descargado, JSON.parse(textoGuardado)) + extra,
+      avisos.length ? "aviso" : "ok");
   }
 
   /** Abre un plano.json: un proyecto versión 8 (una pestaña por hoja) o un plano de las
@@ -3733,23 +3709,6 @@
       if (abrir(texto, archivo.name) && estado.viejo && window.EditorPanelHojas) window.EditorPanelHojas.ofrecerIndice();
     }, (e) => mensaje("No se pudo leer el archivo: " + e.message, "error"));
   });
-  document.getElementById("btn-copiar").addEventListener("click", () => {
-    const texto = document.getElementById("texto-comando").textContent;
-    const copiado = () => mensaje("Comando copiado.", "ok");
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(texto).then(copiado, () => seleccionarTexto());
-    } else {
-      seleccionarTexto();
-    }
-  });
-  function seleccionarTexto() {
-    const rango = document.createRange();
-    rango.selectNodeContents(document.getElementById("texto-comando"));
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(rango);
-    mensaje("Seleccioné el comando: cópielo con Ctrl+C.", "");
-  }
 
   window.addEventListener("beforeunload", (ev) => {
     if (!estado.cambios) return;
@@ -4056,7 +4015,6 @@
   calcularAutomaticos();
   pintarRotulo();
   pintarPestanas();
-  pintarDondeGuardar();
   ajustarVista();
   actualizar();
   historial.reiniciar(textoPlano());
