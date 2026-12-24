@@ -830,6 +830,13 @@ svg.capturando, svg.capturando * { cursor: crosshair !important; }
   border-color: var(--peligro-texto); background: var(--error-fondo); }
 #propiedades .ajuste-recuadro { border-radius: 10px; padding: 8px 10px; }
 
+/* Grupos plegables de «Selección» (v0.0.2, lote B): el mismo aspecto de las secciones del Rótulo. El primer
+   renglón no lleva el espacio de arriba de las filas de botones, y las casillas largas parten la línea. */
+#propiedades > .botones { margin-bottom: 10px; }
+.grupo-seleccion > .botones:nth-child(2) { margin-top: 6px; }
+.grupo-seleccion .botones + * { margin-top: 8px; }
+.grupo-seleccion .casilla-ortofoto { width: auto; white-space: normal; }
+
 /* Rótulo: cada sección es un renglón con borde y radio; la flecha de plegar es discreta y gira al abrir. */
 .panel.derecha details.seccion { border: 1px solid var(--borde-suave); border-radius: 10px; padding: 0 10px;
   margin: 6px 0; background: var(--panel); }

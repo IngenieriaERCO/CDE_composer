@@ -1028,10 +1028,10 @@
     return f;
   }
 
-  function pintarPropiedadesRosa8(panel, r) {
+  function pintarPropiedadesRosa8(r) {
     const i = estado.rosas.indexOf(r);
     const giros = girosVentanas();
-    const filas = [nodo("div", { class: "nombre" }, RS.nombre(r, i) + " · rosa de 8 puntas")];
+    const filas = [];
     // De qué detalle es (o suelta): al cambiarlo, el giro que se ve no cambia.
     const f = nodo("div", { class: "fila" });
     const lista = nodo("select", { id: "detalle-rosa8" });
@@ -1090,20 +1090,13 @@
     }
     const c = RS.caja(r, GEO_ROSA, giros);
     filas.push(nodo("div", { class: "medida" }, "Ocupa " + mm(c[2] - c[0]) + " × " + mm(c[3] - c[1]) + " mm con las letras."));
-    const botones = nodo("div", { class: "botones" });
-    const acciones = [
-      ["Que entre en el área", () => cambiarRosa8(r, { centro: RS.centroLimitado(r, GEO_ROSA, giros, r.centro, ZONA) })],
+    filas.push(filaBotones([
       ["Tamaño por defecto", () => cambiarRosa8(r, { diametro: null })],
-      [r.detalle ? "Ajuste 0°" : "Giro 0°", () => cambiarRosa8(r, r.detalle ? { ajuste: 0 } : { giro: 0 })],
-      ["Quitar", () => quitarRosa8(r)]];
-    for (const [texto, accion] of acciones) {
-      const b = nodo("button", { type: "button" }, texto);
-      b.addEventListener("click", accion);
-      botones.appendChild(b);
-    }
-    filas.push(botones);
+      [r.detalle ? "Ajuste 0°" : "Giro 0°", () => cambiarRosa8(r, r.detalle ? { ajuste: 0 } : { giro: 0 })]]));
     filas.push(nodo("div", { class: "medida" }, "Flechas: mover (Shift: ×10) · + y −: tamaño · Supr: quitar."));
-    panel.replaceChildren(...filas);
+    pintarGrupos(r, r.uid, [nodo("div", { class: "nombre" }, RS.nombre(r, i) + " · rosa de 8 puntas"), filaBotones([
+      ["Que entre en el área", () => cambiarRosa8(r, { centro: RS.centroLimitado(r, GEO_ROSA, giros, r.centro, ZONA) })],
+      ["Quitar", () => quitarRosa8(r)]])], { posicion: filas });
   }
 
   function dibujarTablas(niveles) {
@@ -1212,9 +1205,11 @@
     mensaje("Tabla «" + t.id + "»: rango " + d.info.rango + (t.rango ? "" : " (automático)") + ", al " + Math.round(s * 100) + " % del Excel.", "ok");
   }
 
-  function pintarPropiedadesTabla(panel, t) {
-    const filas = [nodo("div", { class: "nombre" }, t.id + " · tabla de Excel")];
-    filas.push(nodo("div", { class: "medida archivo-tabla" }, t.archivo.split("/").pop() + (t.info && t.info.hoja ? " · hoja «" +
+  function pintarPropiedadesTabla(t) {
+    const arriba = [nodo("div", { class: "nombre" }, t.id + " · tabla de Excel")];
+    const escala = [];
+    const filas = [];
+    arriba.push(nodo("div", { class: "medida archivo-tabla" }, t.archivo.split("/").pop() + (t.info && t.info.hoja ? " · hoja «" +
       t.info.hoja + "»" : "") + (t.info && t.info.rango ? " · " + t.info.rango : "")));
     const ancho = nodo("input", { type: "text", inputmode: "decimal", id: "ancho-tabla", value: mm(t.ancho) });
     ancho.addEventListener("change", () => {
@@ -1224,10 +1219,10 @@
     });
     const fila = nodo("div", { class: "fila" });
     fila.append(nodo("label", {}, "Ancho (mm)"), ancho);
-    filas.push(fila);
+    escala.push(fila);
     const s = T.escala(t);
     const l = T.letra(t);
-    filas.push(nodo("div", { class: "medida" }, "Alto " + mm(T.alto(t)) + " mm" + (s ? " · al " + Math.round(s * 100) + " % del Excel" : "") +
+    escala.push(nodo("div", { class: "medida" }, "Alto " + mm(T.alto(t)) + " mm" + (s ? " · al " + Math.round(s * 100) + " % del Excel" : "") +
       (l ? " · letra más chica " + l.toFixed(2).replace(".", ",") + " mm" : "")));
     for (const [etiqueta, i] of [["Centro X (mm)", 0], ["Centro Y (mm)", 1]]) {
       const f = nodo("div", { class: "fila" });
@@ -1242,24 +1237,21 @@
       f.append(nodo("label", {}, etiqueta), input);
       filas.push(f);
     }
-    const botones = nodo("div", { class: "botones" });
-    const acciones = [["Centrar", () => moverTabla(t, [(ZONA[0] + ZONA[2]) / 2, (ZONA[1] + ZONA[3]) / 2])],
-      ["Al 100 %", () => t.info && t.info.natural_mm && cambiarAnchoTabla(t, t.info.natural_mm[0])],
+    escala.push(filaBotones([["Al 100 %", () => t.info && t.info.natural_mm && cambiarAnchoTabla(t, t.info.natural_mm[0])]]));
+    escala.push(nodo("div", { class: "medida" }, "Teclas + y −: 10 % más grande o más chica."));
+    filas.push(nodo("div", { class: "medida" }, "Flechas: mover · Supr: quitar."));
+    // El rango define el tamaño de la tabla: va con sus medidas.
+    filas.push(filaBotones([
+      ["Cambiar rango…", () => { if (PT() && PT().disponible) PT().abrir(t); else mensaje("Para cambiar el rango, abra el editor con «Abrir editor.bat».", "error"); }],
+      ["Volver a leer el Excel", () => { if (PT()) PT().cargarInfo(t); }]]));
+    arriba.push(filaBotones([
+      ["Centrar", () => moverTabla(t, [(ZONA[0] + ZONA[2]) / 2, (ZONA[1] + ZONA[3]) / 2])],
       ["Que entre en el área", () => {
         if (t.info && t.info.natural_mm) t.ancho = T.anchoInicial(t.info.natural_mm, ZONA);
         moverTabla(t, T.centroLimitado(t, t.centro, ZONA));
       }],
-      ["Cambiar rango…", () => { if (PT() && PT().disponible) PT().abrir(t); else mensaje("Para cambiar el rango, abra el editor con «Abrir editor.bat».", "error"); }],
-      ["Volver a leer el Excel", () => { if (PT()) PT().cargarInfo(t); }],
-      ["Quitar", () => quitarTabla(t)]];
-    for (const [texto, accion] of acciones) {
-      const b = nodo("button", { type: "button" }, texto);
-      b.addEventListener("click", accion);
-      botones.appendChild(b);
-    }
-    filas.push(botones);
-    filas.push(nodo("div", { class: "medida" }, "Flechas: mover · + y −: 10 % más grande o más chica · Supr: quitar."));
-    panel.replaceChildren(...filas);
+      ["Quitar", () => quitarTabla(t)]]));
+    pintarGrupos(t, t.id, arriba, { escala, posicion: filas });
   }
 
   /** Un bloque sin exportar: su caja exacta, la vista previa encima y, si está seleccionado,
@@ -1809,6 +1801,50 @@
   // Fase E2c: la selección que se pintó la última vez (y en qué hoja), para saber cuándo cambia.
   let seleccionPintada = { hoja: null, id: null };
 
+  // Panel «Selección» (v0.0.2, lote B): arriba, siempre a la vista, el nombre, los avisos y los botones de más uso;
+  // debajo, los grupos plegables. editor_grupos.js recuerda cuáles están abiertos y no deja perder el cursor.
+  const GRUPOS_SELECCION = window.EditorGrupos.crear(document, document.getElementById("propiedades"));
+
+  /** Pone en el panel `arriba` y los grupos de `contenido` ({ escala: [nodos], posicion: … }; vacío: no sale). */
+  function pintarGrupos(objeto, id, arriba, contenido) {
+    GRUPOS_SELECCION.pintar(objeto, id, [...arriba, ...GRUPOS_SELECCION.armar(contenido)]);
+  }
+
+  /** Una fila de botones: [[texto, acción, atributos], …]. */
+  function filaBotones(acciones) {
+    const fila = nodo("div", { class: "botones" });
+    for (const [texto, accion, atributos] of acciones) {
+      const b = nodo("button", Object.assign({ type: "button" }, atributos), texto);
+      b.addEventListener("click", accion);
+      fila.appendChild(b);
+    }
+    return fila;
+  }
+
+  const filaOrden = (c) => filaBotones([["Traer al frente", () => reordenar(c, +Infinity)],
+    ["Enviar atrás", () => reordenar(c, -Infinity)]]);
+
+  const esAviso = (n) => n.classList.contains("aviso-escala") || n.classList.contains("no-cabe");
+
+  /** Saca los avisos de cada grupo de `contenido`: con el grupo cerrado no se verían. Los devuelve en orden. */
+  function sacarAvisos(contenido) {
+    const avisos = [];
+    for (const clave of Object.keys(contenido)) {
+      avisos.push(...contenido[clave].filter(esAviso));
+      contenido[clave] = contenido[clave].filter((n) => !esAviso(n));
+    }
+    return avisos;
+  }
+
+  /** Los avisos del recuadro, la ortofoto y el título de un detalle o bloque. */
+  function avisosDe(c) {
+    const textos = [esDeArchivo(c) && (c.bloque || c.zona) ? avisoRecuadro(c) : "", avisoTitulo(c)];
+    const filas = textos.filter(Boolean).map((t) => nodo("div", { class: "medida aviso-escala" }, t));
+    const foto = avisoOrtofoto(c);
+    if (foto) filas.push(nodo("div", { class: "aviso-ortofoto-seleccion " + foto.nivel }, foto.largo));
+    return filas;
+  }
+
   function pintarPropiedades() {
     const panel = document.getElementById("propiedades");
     // Al seleccionar algo nuevo en la misma hoja (clic en la hoja, en «En el plano», agregar…), el panel derecho
@@ -1827,25 +1863,25 @@
     const c = seleccionada();
     const rosa8 = c ? null : rosa8Seleccionada();
     if (rosa8) {
-      pintarPropiedadesRosa8(panel, rosa8);
+      pintarPropiedadesRosa8(rosa8);
       return;
     }
     const tabla = c ? null : tablaSeleccionada();
     if (tabla) {
-      pintarPropiedadesTabla(panel, tabla);
+      pintarPropiedadesTabla(tabla);
       return;
     }
     if (!c) {
-      panel.replaceChildren(nodo("div", { class: "vacio" },
-        "Haga clic en un detalle del plano para moverlo o editar su posición."));
+      pintarGrupos(null, null, [nodo("div", { class: "vacio" },
+        "Haga clic en un detalle del plano para moverlo o editar su posición.")], {});
       return;
     }
     if (esBloque(c)) {
-      pintarPropiedadesBloque(panel, c);
+      pintarPropiedadesBloque(c);
       return;
     }
     if (conVentana(c)) {
-      pintarPropiedadesVentana(panel, c);
+      pintarPropiedadesVentana(c);
       return;
     }
     const pagina = L.paginaEnPapel(c.detalle, c.pos);
@@ -1853,14 +1889,15 @@
     const dibujo = L.dibujoEnPapel(c.detalle, c.pos);
     // Se muestra exactamente lo que se guardará (0,01 mm, redondeado hacia dentro del área).
     const guardada = L.redondearDetalle(c.pos, vistoDe(c), margenDe(c), ZONA);
-    const filas = [
-      nodo("div", { class: "fila" }, ""),
+    const titulo = nodo("div", { class: "fila" }, "");
+    titulo.appendChild(nodo("strong", {}, c.id));
+    titulo.appendChild(nodo("span", { class: "medida" }, " · " + c.detalle.id + " · 1:" + c.detalle.escala));
+    const posicion = [
       campo("X (mm)", guardada[0], 0),
       campo("Y (mm)", guardada[1], 1),
       ...(c.zona ? [nodo("div", { class: "medida" }, esDeArchivo(c) ? "Exportado desde el bloque «" +
         c.zona.dxf.nombre + "», completo." : "Exportado desde la zona «" + c.zona.nombre + "» del Model " +
-        "Space. Si cambia el DXF: «Volver a cargar» y «Volver a exportar zonas» (queda en este mismo lugar)."),
-      ...(c.zona.escala_dibujo ? lineasEscalaDibujo(c.zona.escala_dibujo, c.detalle.escala) : [])] : []),
+        "Space. Si cambia el DXF: «Volver a cargar» y «Volver a exportar zonas» (queda en este mismo lugar).")] : []),
       nodo("div", { class: "medida" }, "Esquina inferior izquierda de la PÁGINA (posicion_mm)."),
       nodo("div", { class: "medida" }, "Página: X " + mm(pagina[0]) + " a " + mm(pagina[2]) +
         ", Y " + mm(pagina[1]) + " a " + mm(pagina[3]) + " mm"),
@@ -1872,23 +1909,17 @@
         mm(visible[3] - visible[1]) + " mm: es lo que debe caber en el área de dibujo)."),
       ...filasEstilo(c),
     ];
-    filas[0].appendChild(nodo("strong", {}, c.id));
-    filas[0].appendChild(nodo("span", { class: "medida" }, " · " + c.detalle.id + " · 1:" + c.detalle.escala));
-    const botones = nodo("div", { class: "botones" });
-    if (esDeArchivo(c) && c.zona) filas.push(...filasRecuadro(c));
-    const acciones = [
+    const contenido = {
+      escala: c.zona && c.zona.escala_dibujo ? lineasEscalaDibujo(c.zona.escala_dibujo, c.detalle.escala) : [],
+      posicion,
+      ventana: [seccionVentana(c), ...(esDeArchivo(c) && c.zona ? filasRecuadro(c) : [])],
+      ortofoto: [casillaOrtofoto(c)],
+      titulo: [casillaEscala(c), casillasTitulo(c)],
+      orden: [filaOrden(c)],
+    };
+    pintarGrupos(c, c.id, [titulo, ...sacarAvisos(contenido), ...avisosDe(c), filaBotones([
       ["Centrar", () => mover(c, L.centrarDetalle(vistoDe(c), margenDe(c), ZONA))],
-      ["Traer al frente", () => reordenar(c, +Infinity)],
-      ["Enviar atrás", () => reordenar(c, -Infinity)],
-      ["Quitar", () => quitar(c)],
-    ];
-    for (const [texto, accion] of acciones) {
-      const b = nodo("button", { type: "button" }, texto);
-      b.addEventListener("click", accion);
-      botones.appendChild(b);
-    }
-    panel.replaceChildren(...filas, seccionVentana(c), casillaOrtofoto(c), ...casillaCuadricula(c), casillaEscala(c),
-      casillasTitulo(c), botones);
+      ["Quitar", () => quitar(c)]])], contenido);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -2091,7 +2122,7 @@
   }
 
   /** Propiedades de un detalle con ventana: recuadro (centro y tamaño), pan (centro CAD) y giro. */
-  function pintarPropiedadesVentana(panel, c) {
+  function pintarPropiedadesVentana(c) {
     const v = c.ventana;
     const r = VV.rect(v);
     const g = VV.paraGuardar(v, ZONA); // se muestra lo que se guardará
@@ -2100,9 +2131,7 @@
     const titulo = nodo("div", { class: "fila" }, "");
     titulo.appendChild(nodo("strong", {}, c.id));
     titulo.appendChild(nodo("span", { class: "medida" }, " · " + c.detalle.id + " · 1:" + c.detalle.escala + " · ventana"));
-    const filas = [titulo,
-      ...(c.zona ? [nodo("div", { class: "medida" }, (esDeArchivo(c) ? "Exportado desde el bloque «" + c.zona.dxf.nombre
-        : "Exportado desde la zona «" + c.zona.nombre) + "».")] : []),
+    const posicion = [
       nodo("div", { class: "subtitulo" }, "Recuadro (queda fijo, no gira)"),
       campoVentana(c, "Centro X (mm)", "ventana-x", mm(g.centro_mm[0]), (n) => VV.mover(v, [n - v.tamano[0] / 2, r[1]], ZONA), noCabe),
       campoVentana(c, "Centro Y (mm)", "ventana-y", mm(g.centro_mm[1]), (n) => VV.mover(v, [r[0], n - v.tamano[1] / 2], ZONA), noCabe),
@@ -2110,6 +2139,11 @@
         "El ancho va de más de 0 hasta lo que cabe en el área de dibujo."),
       campoVentana(c, "Alto (mm)", "ventana-alto", mm(g.tamano_mm[1]), (n) => VV.conTamano(v, [v.tamano[0], n], ZONA),
         "El alto va de más de 0 hasta lo que cabe en el área de dibujo."),
+      ...(c.zona ? [nodo("div", { class: "medida" }, (esDeArchivo(c) ? "Exportado desde el bloque «" + c.zona.dxf.nombre
+        : "Exportado desde la zona «" + c.zona.nombre) + "».")] : []),
+      ...filasEstilo(c),
+    ];
+    const ventana = [
       nodo("div", { class: "subtitulo" }, "Pan: el punto del dibujo en el centro del recuadro (unidades del DXF)"),
       campoVentana(c, "Centro X (CAD)", "pan-x", cad(g.centro_cad[0]),
         (n) => Object.assign(VV.clonar(v), { centro_cad: [n, v.centro_cad[1]] })),
@@ -2120,31 +2154,20 @@
       nodo("div", { class: "medida" }, AYUDA_VENTANA),
     ];
     const a = avisoVentana(c);
-    if (a) filas.push(nodo("div", { class: "medida aviso-escala aviso-ventana" }, a.texto.charAt(0).toUpperCase() + a.texto.slice(1)));
-    filas.push(...filasEstilo(c));
-    if (esDeArchivo(c) && c.zona) filas.push(...filasRecuadro(c)); // «Ajustar recuadro» también girado
-    const botones = nodo("div", { class: "botones" });
-    const acciones = [
-      ["Centrar", () => fijarVentana(c, VV.mover(v, L.posicionCentrada(v.tamano, ZONA), ZONA) || v)],
+    if (a) ventana.push(nodo("div", { class: "medida aviso-escala aviso-ventana" }, a.texto.charAt(0).toUpperCase() + a.texto.slice(1)));
+    ventana.push(filaBotones([
       ["Otra ventana de este detalle", () => otraVentana(c)],
-      ["Rosa de este detalle", () => agregarRosa8(c)],
-      ["Quitar ventana", () => quitarVentana(c)],
-      ["Traer al frente", () => reordenar(c, +Infinity)],
-      ["Enviar atrás", () => reordenar(c, -Infinity)],
-      ["Quitar", () => quitar(c)],
-    ];
-    for (const [texto, accion] of acciones) {
-      const b = nodo("button", { type: "button" }, texto);
-      if (texto === "Quitar ventana") b.title = "Vuelve a colocarlo normal: el dibujo entero, sin giro, en el mismo sitio.";
-      if (texto === "Rosa de este detalle") {
-        b.id = "rosa-del-detalle";
-        b.title = "Pone una rosa de 8 puntas junto a este detalle: gira con su ventana (más un ajuste propio).";
-        b.disabled = !GEO_ROSA;
-      }
-      b.addEventListener("click", accion);
-      botones.appendChild(b);
-    }
-    panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
+      ["Rosa de este detalle", () => agregarRosa8(c), Object.assign({ id: "rosa-del-detalle",
+        title: "Pone una rosa de 8 puntas junto a este detalle: gira con su ventana (más un ajuste propio)." },
+      GEO_ROSA ? {} : { disabled: "" })],
+      ["Quitar ventana", () => quitarVentana(c),
+        { title: "Vuelve a colocarlo normal: el dibujo entero, sin giro, en el mismo sitio." }]]));
+    if (esDeArchivo(c) && c.zona) ventana.push(...filasRecuadro(c)); // «Ajustar recuadro» también girado
+    const contenido = { posicion, ventana, ortofoto: [casillaOrtofoto(c), ...casillaCuadricula(c)],
+      titulo: [casillaEscala(c), casillasTitulo(c)], orden: [filaOrden(c)] };
+    pintarGrupos(c, c.id, [titulo, ...sacarAvisos(contenido), ...avisosDe(c), filaBotones([
+      ["Centrar", () => fijarVentana(c, VV.mover(v, L.posicionCentrada(v.tamano, ZONA), ZONA) || v)],
+      ["Quitar", () => quitar(c)]])], contenido);
   }
 
   /** Otro detalle del MISMO paquete con su propia ventana (10 mm al lado). En el PDF el paquete va una
@@ -2232,11 +2255,7 @@
       : "Primero cargue una ortofoto («Abrir ▸ Ortofoto»).";
     casilla.addEventListener("change", () => usarOrtofoto(c, casilla.checked));
     fila.append(casilla, " Usar ortofoto");
-    const a = avisoOrtofoto(c);
-    if (!a) return fila;
-    const caja = nodo("div");
-    caja.append(fila, nodo("div", { class: "aviso-ortofoto-seleccion " + a.nivel }, a.largo));
-    return caja;
+    return fila;
   }
 
   /** «Cuadrícula» de un detalle con ventana (versión 10): la cuadrícula de la hoja va en su recuadro aunque
@@ -2276,6 +2295,18 @@
     const caja = nodo("div");
     caja.append(fila, nodo("div", { class: "medida" }, "El dibujo ya trae «ESC " + B.textoEscala(dibujo) + "» escrito."));
     return caja;
+  }
+
+  /** Lo que avisa el cuadro de título: no sale en el PDF o es más ancho que el dibujo ("" si nada). */
+  function avisoTitulo(c) {
+    const q = c.titulo ? etiquetasActuales.cuadros.find((x) => x.id === c.id) : null;
+    if (!q) return "";
+    if (!q.dibujado) {
+      return "Así como está, el título NO sale en el PDF (vea las advertencias): arrástrelo a un sitio libre o " +
+        "mueva el detalle.";
+    }
+    const ancho = avisoAnchoTitulo(q);
+    return ancho ? "Ojo: " + ancho : "";
   }
 
   /**
@@ -2330,20 +2361,9 @@
       actualizar();
     });
     caja.append(filaNombre, filaMarco, volver);
-    const q = etiquetasActuales.cuadros.find((x) => x.id === c.id);
-    const ancho = q ? avisoAnchoTitulo(q) : null;
-    let nota;
-    if (q && !q.dibujado) {
-      nota = nodo("div", { class: "medida aviso-escala" }, "Así como está, el título NO sale en el PDF (vea las " +
-        "advertencias): arrástrelo a un sitio libre o mueva el detalle.");
-    } else if (ancho) {
-      nota = nodo("div", { class: "medida aviso-escala" }, "Ojo: " + ancho);
-    } else {
-      nota = nodo("div", { class: "medida" }, c.titulo.desplazamiento_mm
-        ? "Movido a mano: arrástrelo en la hoja para moverlo otra vez."
-        : "Debajo del dibujo, centrado (si no cabe, encima). Arrástrelo en la hoja para moverlo.");
-    }
-    caja.appendChild(nota);
+    caja.appendChild(nodo("div", { class: "medida" }, c.titulo.desplazamiento_mm
+      ? "Movido a mano: arrástrelo en la hoja para moverlo otra vez."
+      : "Debajo del dibujo, centrado (si no cabe, encima). Arrástrelo en la hoja para moverlo."));
     return caja;
   }
 
@@ -2377,7 +2397,7 @@
   const numero1 = (v) => v.toFixed(3).replace(".", ",");
 
   /** Propiedades de un bloque sin exportar: escala (selector), centro, página y vista previa. */
-  function pintarPropiedadesBloque(panel, c) {
+  function pintarPropiedadesBloque(c) {
     const b = c.bloque;
     const e = estadoBloque(c);
     const sugerida = sugeridaDe(c);
@@ -2388,11 +2408,11 @@
     titulo.appendChild(nodo("span", { class: "medida" }, esDeArchivo(c) ? " · bloque completo · sin exportar"
       : esZona(c) ? " · zona borrador del Model Space · sin exportar"
       : " · bloque «" + etiqueta + "» · sin exportar"));
-    const filas = [titulo, ...(esZona(c) ? filasZona(c) : [
+    const zona = esZona(c) ? filasZona(c) : { nombre: [], escala: [], origen: [
       nodo("div", { class: "medida" }, b.dxf.nombre + (etiqueta !== b.nombre ? " · anónimo " + b.nombre : "") +
-        (b.ocurrencia > 1 || b.total_ocurrencias > 1 ? " · ocurrencia " + b.ocurrencia : "") + " · handle " + b.handle)]),
-      nodo("div", { class: "medida" }, (esDeArchivo(c) ? "Tamaño con holgura (al componer se recorta al dibujo): "
-        : "Tamaño real: ") + numero1(b.tamano_m[0]) + " × " + numero1(b.tamano_m[1]) + " m")];
+        (b.ocurrencia > 1 || b.total_ocurrencias > 1 ? " · ocurrencia " + b.ocurrencia : "") + " · handle " + b.handle)] };
+    const tamano = nodo("div", { class: "medida" }, (esDeArchivo(c) ? "Tamaño con holgura (al componer se recorta al dibujo): "
+        : "Tamaño real: ") + numero1(b.tamano_m[0]) + " × " + numero1(b.tamano_m[1]) + " m");
     const fila = nodo("div", { class: "fila" });
     fila.appendChild(nodo("label", { for: "escala-bloque" }, "Escala"));
     const selector = nodo("select", { id: "escala-bloque" });
@@ -2414,47 +2434,50 @@
     escrita.value = B.textoEscala(c.escala);
     escrita.addEventListener("change", () => escribirEscala(c, escrita.value));
     filaEscrita.appendChild(escrita);
-    filas.push(fila, filaEscrita,
-      campoCentro("Centro X (mm)", c.centro[0], 0), campoCentro("Centro Y (mm)", c.centro[1], 1),
+    const posicion = [campoCentro("Centro X (mm)", c.centro[0], 0), campoCentro("Centro Y (mm)", c.centro[1], 1),
       c.ventana ? nodo("div", { class: "medida" }, "Recuadro de la ventana: " + mm(c.ventana.tamano[0]) + " × " +
         mm(c.ventana.tamano[1]) + " mm (queda fijo al cambiar la escala: el dibujo crece o se achica alrededor de su centro).")
         : nodo("div", { class: "medida" }, "Página a " + B.textoEscala(c.escala) + ": " + (b.caja_exacta ? "" : "≤ ") +
-        mm(pagina[0]) + " × " + mm(pagina[1]) + " mm (centro fijo al cambiar la escala)."),
-      ...(B.esNormalizada(c.escala, escalasDe(c)) ? [] : [nodo("div", { class: "medida aviso-escala" },
-        "Escala no normalizada (" + B.textoEscala(c.escala) + "): se permite; el paquete y el rótulo la usan tal cual.")]),
+        mm(pagina[0]) + " × " + mm(pagina[1]) + " mm (centro fijo al cambiar la escala)."), tamano, ...zona.origen];
+    // «NO CABE» va primero entre los avisos.
+    const escala = [
       nodo("div", { class: e.cabe && e.dentro ? "medida" : "medida no-cabe" }, !e.cabe
         ? "NO CABE: sobran " + mm1(e.exceso[0]) + " × " + mm1(e.exceso[1]) + " mm" +
           (sugerida ? "; sugerida " + B.textoEscala(sugerida) : "") + ". Se puede guardar, pero componer lo rechaza."
-        : !e.dentro ? "Se sale del área de dibujo: muévalo." : "Cabe en el área de dibujo."));
+        : !e.dentro ? "Se sale del área de dibujo: muévalo." : "Cabe en el área de dibujo."),
+      ...(B.esNormalizada(c.escala, escalasDe(c)) ? [] : [nodo("div", { class: "medida aviso-escala" },
+        "Escala no normalizada (" + B.textoEscala(c.escala) + "): se permite; el paquete y el rótulo la usan tal cual.")]),
+      ...zona.escala,
+      nodo("div", { class: "medida" }, c.ventana ? "Teclas + y − cambian la escala (el recuadro queda fijo)."
+        : "Teclas + y − (o el tirador de la esquina) cambian la escala.")];
     const previa = previaDe(c);
     const textoPrevia = { lista: "Vista previa lista" + (previa.datos && previa.datos.en_cache ? " (de la caché)" : "") + ".",
       pidiendo: "Pidiendo vista previa al trabajador…" }[previa.estado] || previa.mensaje || "";
-    if (textoPrevia) filas.push(nodo("div", { class: "medida" }, textoPrevia));
-    if (esDeArchivo(c)) filas.push(...filasRecuadro(c));
-    if (c.ventana || pendienteGirable(c)) filas.push(...filasVentanaPendiente(c));
-    filas.push(nodo("div", { class: "medida" }, c.ventana ? "Teclas + y − cambian la escala (el recuadro queda fijo)."
-      : "Teclas + y − (o el tirador de la esquina) cambian la escala."));
-    const botones = nodo("div", { class: "botones" });
-    const acciones = [
-      ["Centrar", () => moverCentro(c, B.centroZona(ZONA))],
-      ["Escala sugerida", () => sugerida && cambiarEscala(c, sugerida)],
-      ["Ajustar a la hoja", () => ajustarALaHoja(c)],
-      ["Traer al frente", () => reordenar(c, +Infinity)],
-      ["Enviar atrás", () => reordenar(c, -Infinity)],
-      ["Quitar", () => quitar(c)],
-    ];
-    if (previa.estado === "error" && P()) acciones.splice(2, 0, ["Reintentar vista previa", () => { P().reintentar(b); actualizar(); }]);
-    for (const [texto, accion] of acciones) {
-      const boton = nodo("button", { type: "button" }, texto);
-      boton.addEventListener("click", accion);
-      if (texto === "Escala sugerida") boton.disabled = !sugerida || sugerida === c.escala;
-      if (texto === "Ajustar a la hoja" && c.ventana) {
-        boton.disabled = true; // con ventana lo que cabe es el recuadro: se ajusta con «Ajustar recuadro»
-        boton.title = "Con ventana, lo que debe caber es el recuadro: ajústelo con «Ajustar recuadro».";
-      }
-      botones.appendChild(boton);
+    // Sin vista previa por un error: es un aviso, con su botón para volver a pedirla.
+    const fallo = previa.estado === "error" && P();
+    if (textoPrevia && !fallo) posicion.push(nodo("div", { class: "medida" }, textoPrevia));
+    escala.unshift(fila, filaEscrita, filaBotones([["Escala sugerida", () => sugerida && cambiarEscala(c, sugerida),
+      !sugerida || sugerida === c.escala ? { disabled: "" } : {}]]));
+    const contenido = {
+      escala,
+      posicion,
+      ventana: [...(c.ventana || pendienteGirable(c) ? filasVentanaPendiente(c) : []), ...(esDeArchivo(c) ? filasRecuadro(c) : [])],
+      ortofoto: [casillaOrtofoto(c)],
+      titulo: [casillaEscala(c), casillasTitulo(c)],
+      orden: [filaOrden(c)],
+    };
+    const avisos = sacarAvisos(contenido).concat(avisosDe(c));
+    if (fallo) {
+      avisos.push(nodo("div", { class: "medida aviso-escala" }, textoPrevia),
+        filaBotones([["Reintentar vista previa", () => { P().reintentar(b); actualizar(); }]]));
     }
-    panel.replaceChildren(...filas, casillaOrtofoto(c), casillaEscala(c), casillasTitulo(c), botones);
+    // Con ventana lo que debe caber es el recuadro: se ajusta con «Ajustar recuadro».
+    const sinAjuste = c.ventana ? { disabled: "", title: "Con ventana, lo que debe caber es el recuadro: ajústelo con " +
+      "«Ajustar recuadro»." } : {};
+    pintarGrupos(c, c.id, [titulo, ...zona.nombre, ...avisos, filaBotones([
+      ["Centrar", () => moverCentro(c, B.centroZona(ZONA))],
+      ["Ajustar a la hoja", () => ajustarALaHoja(c), sinAjuste],
+      ["Quitar", () => quitar(c)]])], contenido);
   }
 
   /** La lista de símbolos cambió (uno sacado de la hoja): Convenciones, la vista previa del rótulo y los avisos. */
@@ -2491,10 +2514,10 @@
     return [caja];
   }
 
-  /** «Ajustar recuadro» en el panel Selección: el botón o, en el modo, el recuadro y sus botones. */
+  /** «Ajustar recuadro» en el panel Selección: el botón o, en el modo, el recuadro y sus botones (lo que
+   *  corta el recuadro lo dice avisosDe, arriba). */
   function filasRecuadro(c) {
     const filas = [];
-    const aviso = avisoRecuadro(c);
     if (ajuste && ajuste.id === c.id && c.ventana) { // una ventana: el recuadro, recto en el papel
       const caja = nodo("div", { class: "ajuste-recuadro" });
       caja.append(nodo("div", { class: "medida" }, "Ajustando el recuadro de la ventana: arrastre los cuadritos de los " +
@@ -2521,7 +2544,6 @@
       nodo("div", { class: "medida" }, completo ? "Muestra el bloque completo."
         : mas && !menos ? "Muestra el bloque completo y más." : mas ? "Muestra más que el bloque por un lado y menos por otro."
           : "Muestra una parte del bloque."));
-      if (aviso) caja.append(nodo("div", { class: "medida aviso-escala" }, aviso));
       const afueraTexto = avisoAfuera(c);
       if (afueraTexto) caja.append(nodo("div", { class: "medida", id: "aviso-recuadro-afuera" }, afueraTexto));
       const botones = nodo("div", { class: "botones" });
@@ -2535,7 +2557,6 @@
       filas.push(caja);
       return filas;
     }
-    if (aviso) filas.push(nodo("div", { class: "medida aviso-escala" }, aviso));
     const afueraTexto = avisoAfuera(c);
     if (afueraTexto) filas.push(nodo("div", { class: "medida", id: "aviso-recuadro-afuera" }, afueraTexto));
     const b = nodo("button", { type: "button", id: "btn-ajustar-recuadro",
@@ -2547,7 +2568,8 @@
     return filas;
   }
 
-  /** Lo propio de una zona borrador en el panel Selección: nombre (editable), DXF, zona y capas. */
+  /** Lo propio de una zona borrador en el panel Selección, por dónde va: su nombre (editable; arriba), la
+   *  escala del dibujo y su origen (DXF, zona y capas). */
   function filasZona(c) {
     const b = c.bloque;
     const z = b.zona;
@@ -2559,17 +2581,17 @@
     input.addEventListener("change", () => renombrarZona(c, input.value));
     fila.appendChild(input);
     if (esDeArchivo(c)) {
-      return [fila, nodo("div", { class: "medida" }, "El dibujo completo de " + b.dxf.nombre + "."),
-        ...(z.escala_dibujo ? lineasEscalaDibujo(z.escala_dibujo, c.escala) : [])];
+      return { nombre: [fila], origen: [nodo("div", { class: "medida" }, "El dibujo completo de " + b.dxf.nombre + ".")],
+        escala: z.escala_dibujo ? lineasEscalaDibujo(z.escala_dibujo, c.escala) : [] };
     }
     const n = (v) => v.toFixed(3).replace(".", ",");
     const capas = z.capas ? "solo " + z.capas.length + " capa(s)" : z.excluir ? "todas menos " + z.excluir.length
       : "todas las capas";
-    return [fila,
+    return { nombre: [fila], origen: [
       nodo("div", { class: "medida" }, b.dxf.nombre + " · zona X " + n(z.rect[0]) + " a " + n(z.rect[2]) +
         ", Y " + n(z.rect[1]) + " a " + n(z.rect[3])),
-      nodo("div", { class: "medida" }, "Capas: " + capas + "."),
-      ...lineasEscalaDibujo(z.escala_dibujo, c.escala)];
+      nodo("div", { class: "medida" }, "Capas: " + capas + ".")],
+    escala: lineasEscalaDibujo(z.escala_dibujo, c.escala) };
   }
 
   /** La escala a la que está dibujada una zona y, si va a otra, el aviso ámbar. */

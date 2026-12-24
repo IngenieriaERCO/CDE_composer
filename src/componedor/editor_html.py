@@ -64,6 +64,7 @@ MARCADORES = {
     "/*@@JS_PANEL_CONVENCIONES@@*/": "editor_panel_convenciones.js",
     "/*@@JS_PROYECTO@@*/": "editor_proyecto.js",  # varias hojas en un archivo (versión 8)
     "/*@@JS_DESHACER@@*/": "editor_deshacer.js",  # Ctrl+Z / Ctrl+Y: historial del plano (antes de la UI)
+    "/*@@JS_GRUPOS@@*/": "editor_grupos.js",  # grupos plegables y cursor del panel «Selección» (antes de la UI)
     "/*@@JS_UI@@*/": "editor_ui.js",
     "/*@@JS_SERVIDOR@@*/": "editor_servidor.js",
     "/*@@JS_DXF@@*/": "editor_dxf.js",

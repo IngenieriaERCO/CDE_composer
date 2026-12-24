@@ -38,6 +38,27 @@ recuerda hasta dónde estaba desplazada, y «Selección» muestra cuántas adver
 `display:none` (queda invisible y sin alto, con su ancho): las cajas de texto que crecen solas (Notas) se miden aunque
 se dibujen con la pestaña cerrada; con `display:none` quedarían aplastadas. Código: `editor_pestanas_panel.js`.
 
+Panel «Selección» en grupos (v0.0.2, lote B). Siempre a la vista: el **nombre**, los **avisos** («NO CABE», el
+recuadro que corta el dibujo, la ortofoto que no cubre, otro estilo de impresión, el título que no sale…) y los
+botones **Centrar**, **Ajustar a la hoja** (solo en bloques sin exportar) y **Quitar**; en tablas y rosas, **Que entre
+en el área**. Debajo, los grupos plegables; solo salen los que aplican:
+
+| Grupo | Al abrir el editor | Qué trae |
+|---|---|---|
+| Escala | abierto | Bloque sin exportar: lista de escalas, «o escriba» y «Escala sugerida». Tabla: ancho y «Al 100 %». Detalle exportado: solo si se sabe a qué escala está dibujado. |
+| Posición y medidas | abierto | X / Y o Centro X / Y, tamaños, «Margen», de dónde sale y su estilo de impresión. Ventana: su recuadro. Tabla: también «Cambiar rango…» y «Volver a leer el Excel». Rosa: todo lo suyo. |
+| Ventana y recuadro | cerrado | Giro, pan, «Usar ventana» / «Quitar ventana», «Otra ventana…», «Rosa de este detalle» y «Ajustar recuadro». |
+| Ortofoto y cuadrícula | cerrado | «Usar ortofoto» y, en una ventana, «Cuadrícula (aunque no use la ortofoto)». |
+| Título y etiqueta | cerrado | «Mostrar escala» y «Mostrar título» con su nombre y su marco. |
+| Orden | cerrado | «Traer al frente» y «Enviar atrás». |
+
+- **Se recuerda** qué grupos están abiertos al cambiar de detalle o de hoja, mientras el editor esté abierto; al
+  volver a abrirlo empiezan como en la tabla. No se guarda en el plano.
+- **El cursor no se pierde**: Enter lo deja en el campo, Tab pasa al siguiente, y un clic en un botón o en un grupo
+  justo después de escribir una medida aplica la medida y hace el clic. Si el panel se rearma solo (llega una vista
+  previa) a media escritura, lo escrito sigue ahí. Con un clic en la hoja, las flechas vuelven a mover el detalle.
+- Código: `editor_grupos.js` (grupos y cursor) y `pintarGrupos` en `editor_ui.js` (qué va en cada uno).
+
 ## 1. Generar el editor
 
 > - `data/input`: los paquetes del Exportador Vectorial (PDF + manifiesto) que el editor ofrece
@@ -904,8 +925,8 @@ Panel izquierdo: detalles disponibles (miniatura, escala 1:N, tamaño de página
 que **no caben** (deshabilitados, con su nota y la escala sugerida aproximada) y los
 **rechazados** con sus motivos (no se pueden agregar).
 
-Panel derecho: la selección (X, Y, página y dibujo en mm; botones **Centrar**, **Traer al
-frente**, **Enviar atrás**, **Quitar**), la lista **En el plano** (orden de apilado: el último
+Panel derecho: la selección (nombre, avisos, botones y grupos plegables; ver «Panel «Selección» en grupos»
+al comienzo), la lista **En el plano** (orden de apilado: el último
 queda encima, igual que en plano.json; un clic selecciona) y las **Advertencias**.
 
 La barra superior muestra la posición del **cursor** sobre la hoja, en mm de papel.
@@ -946,7 +967,7 @@ Dependen de si el detalle de **encima** (o el que toca un elemento fijo) tiene f
 La rosa cuenta **en su posición actual**; oculta, no cuenta. `componer` usa la misma regla
 con la posición guardada en el plano.json.
 
-**«Mostrar escala».** En el panel Selección, debajo de «Usar ortofoto», cada detalle, bloque o zona
+**«Mostrar escala».** En el panel Selección, grupo «Título y etiqueta», cada detalle, bloque o zona
 borrador tiene el casillero **«Mostrar escala («ESC: 1:N»)»**. Desmarcado, su etiqueta no se
 dibuja en la hoja ni sale en el PDF, y su aviso de etiqueta desaparece (se guarda
 `"etiqueta_escala": false`). Una zona agregada con su «ESC 1:N» leído del dibujo, a esa misma

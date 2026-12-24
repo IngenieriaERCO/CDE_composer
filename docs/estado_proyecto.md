@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-23)
+# Estado del proyecto (2026-12-24)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -74,6 +74,23 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
   (solo `.txt`, recuerda la carpeta).
 - **No probado a mano; cubierto por pruebas automáticas**: archivo ANSI y archivo que no es texto.
 
+## v0.0.2, lote B, commit 2: panel «Selección» en grupos plegables (2026-12-24, probado a mano y aprobado)
+
+- **Siempre a la vista**: nombre, avisos y los botones «Centrar», «Ajustar a la hoja» (bloques sin exportar) y
+  «Quitar»; en tablas y rosas, «Que entre en el área». Los avisos que estaban regados por el panel suben con ellos.
+- **Seis grupos** (Escala, Posición y medidas, Ventana y recuadro, Ortofoto y cuadrícula, Título y etiqueta, Orden);
+  solo los que aplican, abiertos al inicio los dos primeros. Se recuerdan mientras el editor esté abierto. Qué va en
+  cada uno: [editor.md](editor.md). Ningún id ni texto de botón cambió.
+- **El cursor no se pierde** cuando el panel se rearma (`editor_grupos.js`): Enter, Tab, clic en otro control y
+  repintado a media escritura.
+- **Corregido de paso**: «Cuadrícula (aunque no use la ortofoto)» estaba documentada, pero no salía en el panel de una
+  ventana; y escribir X o Y y hacer clic en otro detalle aplica la medida al primero.
+- **Pruebas**: `test_editor_grupos_js.py`; en Edge sin ventana, con datos sintéticos.
+- **Probado a mano**: «NO CABE» y «Ajustar a la hoja» en un bloque sin exportar, los grupos recordados al cambiar de
+  bloque, y el cursor (Tab, clic en un grupo, flechas) en un detalle exportado.
+- **No probado a mano; cubierto por pruebas automáticas**: tablas, rosas, ventanas y el repintado a media escritura.
+- **Sigue**: commit 3, una sola pila de detalles y tablas (v14).
+
 ## v0.0.2, lote B, commit 1: sin la franja negra de abajo (2026-12-23, probado a mano y aprobado)
 
 - **Se quitó el pie negro**: «Guarde el plano.json en la MISMA carpeta…», «Copiar comando» y la nota de ayuda. El
@@ -90,7 +107,6 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 - **No probado a mano; cubierto por pruebas automáticas**: el texto de la ventana de `Abrir editor.bat`; el aviso por
   tabla, imagen, notas, ortofoto o plantilla con ruta relativa; el mensaje cuando el navegador deja el plano en
   Descargas; «Cancelar» en el cuadro (en Edge sin ventana); y que al guardar en SharePoint no se hable de la carpeta.
-- **Siguen en el lote B**: commit 2, panel «Selección» en plegables; commit 3, una sola pila de detalles y tablas (v14).
 
 ## v0.0.2, lote A, commit 2: imagen de localización desde SharePoint (2026-12-23, probado a mano y aprobado)
 
