@@ -339,7 +339,7 @@ def _manejador(servidor: ServidorEditor):
                                         cuerpo.get("sha256"))
             if ruta == "/api/personas/matricula":
                 return app.matricula(cuerpo.get("nombre"))
-            if ruta == "/api/plano/copia_v12":  # el plano de antes, al pasar a la versión 12 o a la 13
+            if ruta == "/api/plano/copia_v12":  # el plano de antes, al pasar a la versión 12, 13 o 14
                 try:
                     return copias_plano.guardar_copia(cuerpo.get("nombre"), cuerpo.get("texto"),
                                                       version=cuerpo.get("version", 12))

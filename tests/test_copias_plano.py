@@ -28,7 +28,7 @@ def test_al_pasar_a_la_13_lleva_su_nombre_y_se_poda_aparte(tmp_path):
         r = cp.guardar_copia("Obra.json", '{"version": 12}', tmp_path, ahora=1_700_000_000 + i * 60, version=13)
     assert r["archivo"].startswith("Obra.antes_v13.")
     assert len(list(tmp_path.glob("*.antes_v13.*"))) == 5 and len(list(tmp_path.glob("*.antes_v12.*"))) == 1
-    for mala in (11, 14, True, "13", None):
+    for mala in (11, 15, True, "13", None):
         with pytest.raises(cp.CopiaInvalida):
             cp.guardar_copia("Obra.json", "{}", tmp_path, version=mala)
 

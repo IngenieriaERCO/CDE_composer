@@ -50,7 +50,7 @@ en el área**. Debajo, los grupos plegables; solo salen los que aplican:
 | Ventana y recuadro | cerrado | Giro, pan, «Usar ventana» / «Quitar ventana», «Otra ventana…», «Rosa de este detalle» y «Ajustar recuadro». |
 | Ortofoto y cuadrícula | cerrado | «Usar ortofoto» y, en una ventana, «Cuadrícula (aunque no use la ortofoto)». |
 | Título y etiqueta | cerrado | «Mostrar escala» y «Mostrar título» con su nombre y su marco. |
-| Orden | cerrado | «Traer al frente» y «Enviar atrás». |
+| Orden | cerrado | «Traer al frente» y «Enviar atrás», también en tablas. |
 
 - **Se recuerda** qué grupos están abiertos al cambiar de detalle o de hoja, mientras el editor esté abierto; al
   volver a abrirlo empiezan como en la tabla. No se guarda en el plano.
@@ -487,6 +487,8 @@ En el PDF la tabla es **vector**: rellenos, bordes y texto real en Arial Narrow,
 bordes tienen grosor fijo (fino 0,13 mm, medio 0,25 mm, grueso 0,5 mm). Un plano con tablas se guarda
 como **versión 9** (`tablas` en cada hoja); uno sin tablas sigue en la 8.
 
+Para poner la tabla debajo de un detalle, vea [«Una sola pila»](#una-sola-pila-de-detalles-y-tablas).
+
 ## 2e-quinquies. Ventana de un detalle: pan y giro (proyecto versión 10)
 
 Como una ventana gráfica del Layout de AutoCAD: el **recuadro queda fijo** en la hoja y el dibujo se
@@ -913,12 +915,29 @@ cuesta lo mismo con y sin vista previa (~4 ms de trabajo por movimiento; un cuad
 
 El editor sigue siendo una ayuda: `componer` vuelve a maquetar y a validar todo.
 
+### Una sola pila de detalles y tablas
+
+Los detalles, los bloques sin exportar y las tablas comparten un solo orden en cada hoja, el mismo en el editor y en
+el PDF. «Orden» (panel Selección) los mueve: **«Traer al frente»**, encima de todos; **«Enviar atrás»**, debajo de todos.
+
+- Lo nuevo entra como siempre: una tabla, encima de todo; un detalle, encima de los demás detalles y debajo de las
+  tablas que ya los tapaban.
+- Exportar un bloque, cambiarle el nombre, duplicar la hoja, deshacer y rehacer conservan el orden.
+- Las rosas, los títulos y los textos van siempre encima; la ortofoto y la cuadrícula, siempre debajo.
+- Un detalle con fondo blanco (paquetes viejos) tapa la tabla que tiene debajo; uno sin fondo deja verla entre sus
+  líneas.
+- Si una tabla queda debajo de un detalle, aunque no se toquen, el plano se guarda como **versión 14**, y la primera
+  vez el editor deja una copia del original. Un Componedor anterior no lo abre: pide actualizarse.
+- Límite: un bloque **sin exportar** que está debajo de un detalle exportado solo conserva ese lugar al guardar y
+  reabrir si el plano es versión 14. En las demás versiones vuelve encima, como hasta ahora.
+- Código: `editor_pila.js` (la regla) y `pila_hoja.py` (lo mismo en `componer`).
+
 ### Detalles traslapados: elegir el de abajo
 
 - Un **clic** en la zona traslapada selecciona el de **encima** (el que va después en el plano).
-- **Alt + clic** en ese punto selecciona el de **debajo**; repetido, recorre todos los que hay
+- **Alt + clic** en ese punto selecciona el de **debajo**; repetido, recorre todos (también las tablas)
   en ese punto y vuelve al de encima.
-- En la lista **En el plano** del panel derecho, un clic selecciona cualquier detalle, aunque
+- En la lista **En el plano** del panel derecho, un clic selecciona cualquier detalle o tabla, aunque
   esté tapado. Luego se mueve con las flechas o con X / Y.
 
 Panel izquierdo: detalles disponibles (miniatura, escala 1:N, tamaño de página, si cabe), los
@@ -926,8 +945,8 @@ que **no caben** (deshabilitados, con su nota y la escala sugerida aproximada) y
 **rechazados** con sus motivos (no se pueden agregar).
 
 Panel derecho: la selección (nombre, avisos, botones y grupos plegables; ver «Panel «Selección» en grupos»
-al comienzo), la lista **En el plano** (orden de apilado: el último
-queda encima, igual que en plano.json; un clic selecciona) y las **Advertencias**.
+al comienzo), la lista **En el plano** (la pila de la hoja: el último
+queda encima; después, las rosas; un clic selecciona) y las **Advertencias**.
 
 La barra superior muestra la posición del **cursor** sobre la hoja, en mm de papel.
 

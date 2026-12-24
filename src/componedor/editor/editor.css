@@ -474,7 +474,7 @@ main { flex: 1; display: flex; min-height: 0; }
    ortofoto cuando la foto se extiende a toda el área de dibujo. */
 .capa-cuadricula { pointer-events: none; }
 .etiqueta-cuadricula { font-family: Arial, Helvetica, sans-serif; fill: var(--pdf-negro); }
-.fondo-blanco { fill: var(--pdf-blanco); stroke: none; }
+.fondo-blanco { fill: var(--pdf-blanco); stroke: none; pointer-events: none; }
 .campo-intervalo { display: flex; align-items: center; gap: 4px; font-size: 13px; }
 .campo-intervalo input { width: 70px; }
 /* Imagen de localización: la imagen en su recuadro, o un recuadro punteado si no está cargada. */

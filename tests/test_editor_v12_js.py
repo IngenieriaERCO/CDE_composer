@@ -79,10 +79,10 @@ def test_sin_archivos_sp_se_guarda_como_antes(entorno_editor):  # noqa: F811
 def test_aviso_de_un_plano_mas_nuevo(entorno_editor):  # noqa: F811
     _, datos = entorno_editor
     r = _p("return P.leerProyecto(JSON.stringify(entrada.proyecto), entrada.datos);",
-           {"proyecto": _proyecto(datos, version=14), "datos": datos})
-    assert r["errores"] == [("Este plano es de una versión más nueva del Componedor (versión 14; este Componedor "
-                             "entiende hasta la 13): actualícelo.")]
-    assert _p("return [P.masNueva(13), P.masNueva(14) !== null, P.VERSIONES.includes(13)];", {}) == [None, True, True]
+           {"proyecto": _proyecto(datos, version=15), "datos": datos})
+    assert r["errores"] == [("Este plano es de una versión más nueva del Componedor (versión 15; este Componedor "
+                             "entiende hasta la 14): actualícelo.")]
+    assert _p("return [P.masNueva(14), P.masNueva(15) !== null, P.VERSIONES.includes(14)];", {}) == [None, True, True]
 
 
 def test_las_claves_de_sharepoint_no_existen_antes_de_la_12(entorno_editor):  # noqa: F811

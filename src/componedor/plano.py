@@ -128,6 +128,9 @@ class Plano:
     rotulos_proyecto: tuple = ()
     tablas: tuple = ()  # versión 9: las tablas de Excel de la hoja (plano_tablas.TablaPlano)
     rosas: tuple = ()  # versión 10: las rosas de 8 puntas de la hoja (rosa_detalle.RosaDetalle)
+    # Versión 14: la pila de la hoja, (("detalle" | "tabla", id), …) de abajo hacia arriba (pila_hoja.py); (): los
+    # detalles y encima las tablas.
+    orden: tuple = ()
     # Versión 8 en adelante: la "cuadricula" de la hoja, (visible, intervalo_m o None); None: la
     # hoja no la trae. La usan los detalles con "cuadricula": true (sin ortofoto).
     cuadricula_hoja: tuple[bool, float | None] | None = None
@@ -168,7 +171,7 @@ def leer_plano(ruta: Path | str) -> Plano:
         raise PlanoInvalido(f"El plano '{ruta}' debe ser un objeto JSON {{...}}.")
     if mas_nueva(datos.get("version")):
         raise PlanoInvalido(f"'{ruta.name}': {mas_nueva(datos.get('version'))}")
-    if datos.get("version") in (8, 9, 10, 11, 12, 13):
+    if datos.get("version") in (8, 9, 10, 11, 12, 13, 14):
         raise PlanoInvalido(f"'{ruta.name}' es un proyecto de varias hojas (versión {datos.get('version')}): se lee con "
                             f"plano_proyecto.leer_proyecto (componer lo reconoce solo).")
     return plano_desde_datos(datos, ruta)

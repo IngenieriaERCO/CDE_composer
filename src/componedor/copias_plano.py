@@ -1,10 +1,10 @@
-"""Copia del plano de antes, la primera vez que se guarda como versión 12 (F5, R1b-5) o 13.
+"""Copia del plano de antes, la primera vez que se guarda como versión 12 (F5, R1b-5), 13 o 14.
 
 Un plano de la versión 11 o anterior que se guarda con archivos de SharePoint pasa a la versión 12, que un
 Componedor viejo no abre. Antes, el servidor deja una copia del texto ORIGINAL (el que se abrió) en
 `%LOCALAPPDATA%/Componedor/copias/<plano>.antes_v12.<AAAAMMDD-HHMMSS>.bak`, sin preguntar, y el editor lo dice
 en una línea. Lo mismo al pasar a la versión 13 (imagen de localización de SharePoint): `.antes_v13.`, también si el
-plano era de la 12. Se conservan las últimas `MAXIMO` copias de cada plano: las más viejas se borran (son copias
+plano era de la 12; y a la 14 (una tabla debajo de un detalle): `.antes_v14.`. Se conservan las últimas `MAXIMO` copias de cada plano: las más viejas se borran (son copias
 propias de esta carpeta, nunca archivos del usuario).
 
 El nombre del plano se limpia (sin carpetas ni caracteres que Windows no admite): el editor nunca manda rutas.
@@ -17,7 +17,7 @@ from pathlib import Path
 
 MAXIMO = 5
 TAMANO_MAXIMO = 20 * 1024 * 1024
-VERSIONES = (12, 13)  # las que un Componedor de antes no abre
+VERSIONES = (12, 13, 14)  # las que un Componedor de antes no abre
 _PROHIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
@@ -51,7 +51,7 @@ def guardar_copia(nombre, texto, carpeta: Path | None = None, ahora: float | Non
     if len(texto.encode("utf-8")) > TAMANO_MAXIMO:
         raise CopiaInvalida("El plano es demasiado grande para la copia (más de 20 MB).")
     if isinstance(version, bool) or version not in VERSIONES:
-        raise CopiaInvalida("La versión a la que pasa el plano debe ser 12 o 13.")
+        raise CopiaInvalida("La versión a la que pasa el plano debe ser 12, 13 o 14.")
     base = f"{base_del_nombre(nombre)}.antes_v{version}."
     carpeta = Path(carpeta) if carpeta is not None else carpeta_copias()
     carpeta.mkdir(parents=True, exist_ok=True)

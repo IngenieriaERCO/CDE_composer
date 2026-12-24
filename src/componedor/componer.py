@@ -44,6 +44,10 @@ se recortan al recuadro (ortofoto_girada.py, cuadricula_girada.py). «Extender»
 foto queda en su recuadro (con aviso). Un detalle con ventana y "cuadricula": true lleva la cuadrícula
 de su hoja aunque no use la ortofoto (`_CuadriculaSola`): las mismas líneas y etiquetas, sin imágenes.
 
+Versión 14 (pila_hoja.py): los detalles y las tablas de Excel van en UNA pila, de abajo hacia arriba (`plano.orden`);
+sin ella, los detalles y encima las tablas. Rosas de 8 puntas, títulos y textos, siempre encima de la pila; la
+ortofoto, la cuadrícula y los fondos blancos, siempre debajo. La verificación separa los trazos en ese mismo orden.
+
 Imagen de localización (localizacion.py): un campo "imagen" del rótulo; el original si existe y
 coincide (y deja la copia `<plano>_localizacion.<ext>`), si no la copia (con aviso); ajustada al
 recuadro sin deformar, ~300 ppp, debajo de los textos del rótulo y verificada en el PDF.
@@ -127,6 +131,7 @@ from componedor.ortofoto_pdf import (
 )
 from componedor.ortofoto_render import abrir_fuente
 from componedor.paquetes_faltantes import por_volver_a_exportar, texto_sin_paquete
+from componedor.pila_hoja import DETALLE, TABLA, apilar
 from componedor.plano import Plano
 from componedor.plano_dxf import texto_pendientes
 from componedor.plano_zonas import texto_zonas_sin_exportar
@@ -371,7 +376,7 @@ def componer_plano(plano: Plano, salida: Path | str, sobrescribir: bool = False,
             sola.obstaculos += [t.rect for t in tablas] + [caja for _, caja in rosas]
         resultado = _componer_y_verificar(formato, colocados, salida, guias, destino_rosa,
                                           textos, ortofoto, localizacion, tablas, (geo_rosas, rosas),
-                                          sola)
+                                          sola, plano.orden)
     finally:
         for doc in documentos.values():
             doc.close()
@@ -842,7 +847,8 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                           localizacion: ImagenLocalizacion | None = None,
                           tablas: list[TablaColocada] = (),
                           rosas: tuple = (None, []),
-                          cuadricula_sola: _CuadriculaSola | None = None) -> ResultadoComposicion:
+                          cuadricula_sola: _CuadriculaSola | None = None,
+                          orden: tuple = ()) -> ResultadoComposicion:
     textos = textos or _Textos()
     geo_rosas, rosas_hoja = rosas
     cajas_rosas: list[RectMM] = []
@@ -892,12 +898,21 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                 cuadriculas += _dibujar_cuadriculas(base, formato, s.detalles, s.intervalo_m, s.obstaculos,
                                                     s.paginas, textos.fuente)
                 trazos_base = peso_trazos(base.get_drawings())
-            trazos_por_detalle = []
+            # Detalles y tablas de Excel, en el orden de la pila (versión 14; antes, las tablas encima).
+            pila = apilar(orden, [c.id for *_, c in colocados], [t.id for t in tablas])
+            trazos_por_detalle = [0] * len(colocados)
+            trazos_tablas = [0] * len(tablas)
             pesos: dict[int, int] = {}  # por documento: varias ventanas del mismo paquete, una vez
-            for _, _, doc_detalle, colocado in colocados:
+            for tipo, i in pila:
+                if tipo == TABLA:
+                    t = tablas[i]
+                    trazos_tablas[i] = peso_trazos(t.documento[0].get_drawings())
+                    base.show_pdf_page(rect_papel_a_pdf(t.rect, formato.alto_mm), t.documento, 0)
+                    continue
+                _, _, doc_detalle, colocado = colocados[i]
                 if id(doc_detalle) not in pesos:
                     pesos[id(doc_detalle)] = peso_trazos(doc_detalle[0].get_drawings())
-                trazos_por_detalle.append(pesos[id(doc_detalle)])
+                trazos_por_detalle[i] = pesos[id(doc_detalle)]
                 if colocado.giro:
                     x0, y0, x1, y1 = colocado.pagina_completa
                     insertar_girado(base, formato.alto_mm, doc_detalle, (x0, y0), (x1 - x0, y1 - y0),
@@ -905,11 +920,6 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                 else:
                     insertar_pagina(base, formato, doc_detalle, 0, colocado.pagina_completa[:2],
                                     colocado.recorte)
-            # Tablas de Excel (versión 9): encima de los detalles, debajo de los textos del rótulo.
-            trazos_tablas = []
-            for t in tablas:
-                trazos_tablas.append(peso_trazos(t.documento[0].get_drawings()))
-                base.show_pdf_page(rect_papel_a_pdf(t.rect, formato.alto_mm), t.documento, 0)
             # Rosas de 8 puntas (versión 10): encima de detalles y tablas, debajo de títulos y textos.
             for r, _ in rosas_hoja:
                 trazos_rosas.append(peso_rosa_detalle(geo_rosas, r, formato.ancho_mm, formato.alto_mm))
@@ -937,7 +947,7 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
                                trazos_base, trazos_por_detalle, imagenes_base, todos,
                                textos.notas, textos.simbolos, textos.firmas, informe_orto,
                                cuadriculas, localizacion, textos.muestras, list(tablas), trazos_tablas,
-                               textos.cuadros, list(zip([r for r, _ in rosas_hoja], cajas_rosas)), trazos_rosas)
+                               textos.cuadros, list(zip([r for r, _ in rosas_hoja], cajas_rosas)), trazos_rosas, pila)
         if problemas:
             raise PlanoNoComponible(
                 "La verificación del PDF compuesto falló; no se generó el plano:\n"
@@ -1017,8 +1027,12 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                localizacion: ImagenLocalizacion | None = None,
                muestras: list[ColocacionMuestra] = (), tablas: list[TablaColocada] = (),
                trazos_tablas: list[int] = (), cuadros: list[CuadroPuesto] = (),
-               rosas: list[tuple] = (), trazos_rosas: list[int] = ()) -> list[str]:
-    """Mide el PDF guardado. Devuelve la lista de problemas (vacía si todo está bien)."""
+               rosas: list[tuple] = (), trazos_rosas: list[int] = (),
+               pila: list[tuple[str, int]] | None = None) -> list[str]:
+    """Mide el PDF guardado. Devuelve la lista de problemas (vacía si todo está bien). `pila`: en qué orden se
+    dibujaron detalles y tablas (pila_hoja.apilar); None: los detalles y luego las tablas."""
+    if pila is None:
+        pila = apilar((), [c.id for c in colocados], [t.id for t in tablas])
     with pymupdf.open(ruta) as final:
         page = final[0]
         # Una sola lectura de los trazos de la hoja guardada (no cambia mientras se verifica):
@@ -1038,7 +1052,8 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
         esperados = trazos_base + sum(trazos_por_detalle) + sum(trazos_tablas) + sum(trazos_rosas) + marcos
         # Por peso (relleno y borde por separado: comprobacion_dibujo.peso_trazo), así no
         # importa si get_drawings() junta un relleno y un borde del mismo camino al insertar.
-        grupos = cortar_por_peso(trazos, [trazos_base, *trazos_por_detalle, *trazos_tablas, *trazos_rosas]
+        de_la_pila = [(trazos_tablas if tipo == TABLA else trazos_por_detalle)[i] for tipo, i in pila]
+        grupos = cortar_por_peso(trazos, [trazos_base, *de_la_pila, *trazos_rosas]
                                  + ([marcos] if marcos else []))
         if grupos is None:
             # Los trazos de cada detalle se separan por su orden de dibujo; si el conteo no
@@ -1049,14 +1064,16 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
                     f"{' + '.join(map(str, trazos_por_detalle))} + tablas {sum(trazos_tablas)}"
                     + (f" + rosas {sum(trazos_rosas)}" if trazos_rosas else "")
                     + (f" + marcos de título {marcos}" if marcos else "") + ")"]
+        propios_de = dict(zip(pila, grupos[1:]))  # los trazos de cada detalle y de cada tabla
         problemas = []
         if marcos:
             problemas += verificar_marcos(list(cuadros), grupos[-1], formato.alto_mm)
-        for t, propios in zip(tablas, grupos[1 + len(colocados):]):
-            problemas += _verificar_tabla(page, t, propios, formato.alto_mm)
-        for (rosa, caja), propios in zip(rosas, grupos[1 + len(colocados) + len(tablas):]):
+        for i, t in enumerate(tablas):
+            problemas += _verificar_tabla(page, t, propios_de[TABLA, i], formato.alto_mm)
+        for (rosa, caja), propios in zip(rosas, grupos[1 + len(pila):]):
             problemas += verificar_rosa_detalle(rosa, caja, propios, formato.alto_mm)
-        for colocado, propios in zip(colocados, grupos[1:1 + len(colocados)]):
+        for i, colocado in enumerate(colocados):
+            propios = propios_de[DETALLE, i]
             if colocado.giro:
                 problemas += _verificar_girado(colocado, propios, formato.alto_mm)
                 continue

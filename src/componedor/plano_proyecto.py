@@ -33,6 +33,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from componedor import plano_sharepoint
+from componedor.pila_hoja import leer_orden
 from componedor.plano import Plano, PlanoInvalido, plano_desde_datos
 from componedor.plano_ortofoto import leer_cuadricula
 from componedor.plano_tablas import leer_tablas
@@ -54,15 +55,18 @@ VERSION_SHAREPOINT = 12
 # Versión 13 = la 12 más la imagen de localización «sp:» en el rótulo de cada hoja (imagen_sharepoint.py). El
 # editor la escribe solo si alguna hoja tiene una imagen de SharePoint.
 VERSION_IMAGEN_SP = 13
-VERSIONES = (8, 9, 10, 11, 12, 13)
-CON_TABLAS = (9, 10, 11, 12, 13)
-CON_VENTANAS = (10, 11, 12, 13)
-CON_BORRADOR_GIRADO = (11, 12, 13)
-CON_SHAREPOINT = (12, 13)
+# Versión 14 = la 13 más "orden" en cada hoja: la pila de detalles y tablas (pila_hoja.py). El editor la escribe solo
+# si en alguna hoja una tabla queda debajo de un detalle; puede tener archivos «sp:» o no.
+VERSION_ORDEN = 14
+VERSIONES = (8, 9, 10, 11, 12, 13, 14)
+CON_TABLAS = (9, 10, 11, 12, 13, 14)
+CON_VENTANAS = (10, 11, 12, 13, 14)
+CON_BORRADOR_GIRADO = (11, 12, 13, 14)
+CON_SHAREPOINT = (12, 13, 14)
 CLAVES_PROYECTO = {"version", "formato", "plantilla", "dxf", "ortofoto", "hojas"}
 CLAVES_PROYECTO_V12 = CLAVES_PROYECTO | {"sharepoint"}
 CLAVES_HOJA = {"nombre", "detalles", "zonas", "rosa_vientos", "rotulo", "copiado_de",
-              "cuadricula", "tablas", "rosas"}
+              "cuadricula", "tablas", "rosas", "orden"}
 
 
 class ProyectoInvalido(PlanoInvalido):
@@ -112,7 +116,7 @@ def leer_proyecto(ruta: Path | str, cache=None) -> Proyecto:
     if isinstance(datos, dict) and mas_nueva(datos.get("version")):
         raise ProyectoInvalido(f"'{ruta.name}': {mas_nueva(datos.get('version'))}")
     if not isinstance(datos, dict) or datos.get("version") not in VERSIONES:
-        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8 a 13).")
+        raise ProyectoInvalido(f"'{ruta.name}' no es un proyecto de varias hojas (versión 8 a 14).")
     if datos.get("version") in CON_SHAREPOINT:
         datos = plano_sharepoint.preparar(datos, errores, cache)
     else:
@@ -161,6 +165,8 @@ def leer_proyecto(ruta: Path | str, cache=None) -> Proyecto:
                 problemas.append("rosas: solo existe en la versión 10 del proyecto (use \"version\": 10)")
             else:
                 rosas = leer_rosas(h["rosas"], problemas)
+        if "orden" in h and datos.get("version") != VERSION_ORDEN:
+            problemas.append("orden: solo existe en la versión 14 del proyecto (use \"version\": 14)")
         zonas = h.get("zonas", [])
         if not isinstance(zonas, list):
             problemas.append("zonas: se esperaba una lista de zonas del Model Space")
@@ -186,10 +192,14 @@ def leer_proyecto(ruta: Path | str, cache=None) -> Proyecto:
                 problemas += _lineas(str(e))
             else:
                 problemas += problemas_de_detalles(rosas, {d.id for d in plano.detalles})
+                orden = ()
+                if "orden" in h:
+                    orden = leer_orden(h["orden"], [d.id for d in (*plano.detalles, *plano.pendientes)]
+                                       + [z.nombre for z in plano.borradores], [t.id for t in tablas], problemas)
                 if not problemas:
                     leidas.append(HojaLeida(i + 1, nombres[i], replace(
                         plano, hoja=nombres[i], posicion=i, rotulos_proyecto=tuple(rotulos), tablas=tablas,
-                        rosas=rosas, cuadricula_hoja=cuadricula)))
+                        rosas=rosas, cuadricula_hoja=cuadricula, orden=orden)))
                     continue
         leidas.append(HojaLeida(i + 1, nombres[i], None, problemas))
     return Proyecto(ruta, leidas)

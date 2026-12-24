@@ -25,6 +25,7 @@ Las claves `sharepoint`, `drive`, `item` y `quickxor` solo existen desde la vers
 
 La versión 13 es la 12 más la imagen de localización de cada hoja en SharePoint: la misma referencia de una tabla,
 en `hojas[n].rotulo.localizacion_imagen` (imagen_sharepoint.py). El editor escribe la 13 solo si alguna hoja la tiene.
+La 14 (pila_hoja.py) puede traer todo lo de la 12 y la 13, o nada.
 """
 
 import copy
@@ -98,7 +99,7 @@ def leer_sharepoint(valor, problemas: list[str]) -> ProyectoSharePoint | None:
 
 
 def preparar(datos: dict, problemas: list[str], cache: CacheSharePoint | None = None) -> dict:
-    """Una copia del proyecto versión 12 o 13 lista para validar como la 11: sin "sharepoint", y cada archivo
+    """Una copia del proyecto versión 12, 13 o 14 lista para validar como la 11: sin "sharepoint", y cada archivo
     `sp:` cambiado por la ruta de su copia en la caché (sin `item`, `quickxor` ni `modificado`). Los
     problemas de esas claves van a `problemas`."""
     salida = copy.deepcopy(datos)
@@ -114,7 +115,7 @@ def preparar(datos: dict, problemas: list[str], cache: CacheSharePoint | None = 
             for j, t in enumerate(h["tablas"]):
                 if isinstance(t, dict):
                     _referencia(t, f"hojas[{n}].tablas[{j}]", proyecto, cache, problemas, CLAVES_REFERENCIA_TABLA)
-        if datos.get("version") == VERSION_IMAGEN:
+        if datos.get("version") >= VERSION_IMAGEN:
             _imagenes(h, n, cache, problemas)
         else:
             _sin_imagen_sp(h, n, problemas)

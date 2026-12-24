@@ -157,7 +157,7 @@
       revisarNombrePdf: (nombre, carpeta) => pedir("POST", "/api/componer/nombre", carpeta ? { nombre, carpeta } : { nombre }),
       // F2 etapa 2: ¿cambió el DXF de algún detalle desde que se exportó? (solo lee)
       revisarDxf: (plano) => pedir("POST", "/api/dxf/revisar", { plano }),
-      // La copia del plano original antes de pasarlo a la versión 12 (F5) o a la 13: {archivo} (solo el nombre).
+      // La copia del plano original antes de pasarlo a la versión 12 (F5), a la 13 o a la 14: {archivo} (solo el nombre).
       copiaV12: (nombre, texto, version) => pedir("POST", "/api/plano/copia_v12", { nombre, texto, version: version || 12 }),
       // «Guardar ▸ SharePoint» sin conexión (F5, R2a): el plano queda en la carpeta del editor.
       copiaLocal: (nombre, texto) => pedir("POST", "/api/plano/copia_local", { nombre, texto }),

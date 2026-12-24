@@ -889,7 +889,8 @@ La versión 9 es la 8 más, en cada hoja, la lista `tablas`:
   alto sale de la proporción del Excel. `alto_mm` es informativo.
 - La tabla debe quedar entera dentro del área de dibujo (si no, no se compone). Se pisa con un detalle u
   otra tabla: advertencia.
-- Va encima de los detalles y debajo de los textos del rótulo, con fondo blanco. Se verifica en el PDF
+- Va encima de los detalles (o donde diga la [pila de la hoja, versión 14](#la-pila-de-la-hoja-detalles-y-tablas-versión-14))
+  y debajo de los textos del rótulo, con fondo blanco. Se verifica en el PDF
   guardado: sus trazos en su sitio y cada texto dentro de su celda.
 
 El editor escribe la versión 9 solo si alguna hoja tiene tablas.
@@ -1026,7 +1027,7 @@ el equipo de cualquier compañero con permiso. (Datos de ejemplo, sintéticos.)
 - Un plano con ids de SharePoint es un dato del proyecto: **nunca va a git** (las pruebas usan datos inventados).
 - Un Componedor anterior rechaza la versión 12 sin tocar el archivo. Desde esta versión, un plano de una versión
   **más nueva** que la que entiende el Componedor da: «Este plano es de una versión más nueva del Componedor
-  (versión N; este Componedor entiende hasta la 13): actualícelo.»
+  (versión N; este Componedor entiende hasta la 14): actualícelo.»
 
 ### Imagen de localización de SharePoint (versión 13)
 
@@ -1046,6 +1047,31 @@ La **versión 13** es la 12 más la imagen de localización de cada hoja en Shar
 - `componer` usa la copia de la caché de este equipo (no deja copia junto al plano). Si no es la versión que guardó el
   plano, la usa y lo dice en una advertencia. Si no está, no se compone: «"X" no está en este equipo: conéctese a
   SharePoint una vez para bajarlo». No consulta SharePoint.
+
+## La pila de la hoja: detalles y tablas (versión 14)
+
+La **versión 14** es la 13 más `orden` en una hoja: en qué orden se apilan sus detalles y sus tablas, de **abajo hacia
+arriba** (el último queda encima), como «Traer al frente» y «Enviar atrás» de AutoCAD:
+
+```json
+{"version": 14, "formato": "../formatos/A1_ERCO.json",
+ "hojas": [{"nombre": "Hoja 1", "detalles": [{"id": "PLANTA", "…": "…"}], "tablas": [{"id": "CUADRO", "…": "…"}],
+            "orden": [{"tipo": "tabla", "id": "CUADRO"}, {"tipo": "detalle", "id": "PLANTA"}]}]}
+```
+
+- `tipo`: `"detalle"` o `"tabla"`. Un bloque o una zona sin exportar también es `"detalle"`, por su nombre; al
+  exportarlo conserva el nombre y el lugar. El tipo va porque un detalle y una tabla pueden tener el mismo `id`.
+- Nombra **todos** los detalles y tablas de la hoja, una vez cada uno. Si falta uno, sobra o se repite, la hoja no se
+  lee y se dice cuál.
+- Sin `orden` (o en las versiones de antes): los detalles en el orden de `detalles` y las tablas encima.
+- Las rosas de 8 puntas, los títulos y los textos van siempre **encima** de la pila; la ortofoto y la cuadrícula,
+  siempre **debajo**. `componer` comprueba el PDF guardado en ese mismo orden.
+- El editor escribe la 14 **solo si** en alguna hoja una tabla queda debajo de un detalle, y `orden` solo en esas hojas.
+  Si las tablas vuelven arriba, se guarda en la versión de siempre. Con archivos `sp:` o sin ellos. Al pasar a la 14 queda
+  la copia del original: `<plano>.antes_v14.<fecha>.bak`.
+- Un Componedor anterior no abre ni compone un plano 14, y no lo toca: dice «Este plano es de una versión más nueva del
+  Componedor (versión 14; este Componedor entiende hasta la 12): actualícelo.» (la 12 en el 0.0.1). No hay riesgo de
+  que lo componga con la tabla en otro lugar.
 
 ## Qué hace `componer` con el plano
 

@@ -208,7 +208,7 @@
       (importa ? " Verifique que quedó en la carpeta editor\\ o en planos\\ del Componedor." : "");
   }
 
-  /** ¿Hay que dejar la copia del plano de antes? Se abrió en una versión anterior y se guarda en la 12 o la 13. */
+  /** ¿Hay que dejar la copia del plano de antes? Se abrió en una versión anterior y se guarda en la 12, la 13 o la 14. */
   function necesitaCopiaV12(original, plano) {
     return !!(original && typeof original.texto === "string" && typeof original.version === "number" &&
       !original.copiado && plano && plano.version >= 12 && original.version < plano.version);

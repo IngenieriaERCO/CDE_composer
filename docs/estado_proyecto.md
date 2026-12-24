@@ -74,6 +74,25 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
   (solo `.txt`, recuerda la carpeta).
 - **No probado a mano; cubierto por pruebas automáticas**: archivo ANSI y archivo que no es texto.
 
+## v0.0.2, lote B, commit 3: una sola pila de detalles y tablas (2026-12-24, probado a mano y aprobado)
+
+- **Un solo orden por hoja** para detalles, bloques sin exportar y tablas (`editor_pila.js`, `pila_hoja.py`), igual en el
+  editor y en el PDF. «Traer al frente» y «Enviar atrás» también en tablas; «En el plano» y Alt + clic siguen la pila.
+  Rosas, títulos y textos, encima; ortofoto y cuadrícula, debajo.
+- **Plano versión 14** (`orden` en la hoja, tipo e id): solo si una tabla queda debajo de un detalle, con copia del
+  original (`.antes_v14.`). El Componedor 0.0.1 y los siguientes no lo abren ni lo componen: «actualícelo».
+- **La comprobación del PDF** separa los trazos en el orden de la pila; si no coincide con lo dibujado, no se entrega.
+- **Deshacer** guarda en cada paso el orden de todas las hojas (en memoria, no en el archivo).
+- **Corregido de paso**: con «Extender», el blanco de un detalle sin ortofoto tapaba en el editor lo que tenía debajo, y
+  el de una ventana no se veía; en el PDF va debajo de todos los detalles. Ahora es igual.
+- **Límite conocido** (de antes): fuera de la versión 14, un bloque sin exportar vuelve encima de los exportados al
+  guardar y reabrir.
+- **Pruebas**: `test_pila_hoja.py`, `test_editor_pila_js.py`; en Edge sin ventana, con datos sintéticos.
+- **Probado a mano**: una tabla debajo de un detalle (deshacer, rehacer, guardar con la copia y componer) y exportar un
+  bloque debajo de la tabla sin que pierda su lugar, también al reabrir.
+- **No probado a mano; cubierto por pruebas automáticas**: duplicar la hoja, cambiar el nombre de un bloque, Alt + clic
+  y el fondo blanco con «Extender».
+
 ## v0.0.2, lote B, commit 2: panel «Selección» en grupos plegables (2026-12-24, probado a mano y aprobado)
 
 - **Siempre a la vista**: nombre, avisos y los botones «Centrar», «Ajustar a la hoja» (bloques sin exportar) y
@@ -89,7 +108,6 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 - **Probado a mano**: «NO CABE» y «Ajustar a la hoja» en un bloque sin exportar, los grupos recordados al cambiar de
   bloque, y el cursor (Tab, clic en un grupo, flechas) en un detalle exportado.
 - **No probado a mano; cubierto por pruebas automáticas**: tablas, rosas, ventanas y el repintado a media escritura.
-- **Sigue**: commit 3, una sola pila de detalles y tablas (v14).
 
 ## v0.0.2, lote B, commit 1: sin la franja negra de abajo (2026-12-23, probado a mano y aprobado)
 
