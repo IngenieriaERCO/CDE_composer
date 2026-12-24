@@ -92,8 +92,8 @@ def test_convive_con_el_paquete_viejo_sin_ctb(armar, tmp_path):
     viejo = esperar(app, app.exportar([pedido(carpeta)], sin)["tareas"][0]["id"])["resultado"]
     assert viejo["paquete"] == "BLOQUE1_1-5000"
     assert viejo["estilo"] == {"ctb": None, "sha256": None, "transparencia": True}
-    assert "plot_style" not in app.canal.tarea(app._exportacion[next(iter(app._exportacion))]).datos[
-        "options"]  # sin CTB, el pedido de siempre
+    pedidas = app.canal.tarea(app._exportacion[next(iter(app._exportacion))]).datos["options"]
+    assert "plot_style" in pedidas and pedidas["plot_style"] is None  # «sin CTB», explícito
     nuevo = esperar(app, app.exportar([pedido(carpeta)], {"ctb": NOMBRE, "transparencia": False})[
         "tareas"][0]["id"])["resultado"]
     assert nuevo["paquete"] != viejo["paquete"] and nuevo["movidos"] == []  # no lo reemplaza
@@ -159,7 +159,9 @@ def test_vista_previa_con_el_estilo(armar):
     fin = esperar(app, con["id"])
     assert fin["estado"] == "terminada", fin["error"]
     sin = esperar(app, app.pedir_previa(ref, {"ctb": None, "transparencia": True})["tarea"]["id"])
-    assert "plot_style" not in app.canal.tarea(sin["id"]).datos
+    datos = app.canal.tarea(sin["id"]).datos
+    assert "plot_style" in datos and datos["plot_style"] is None  # «sin CTB», explícito
+    assert not app._previas[sin["id"]].stem.endswith("_pd0d0d0")  # no es la CTB por defecto
     assert sin["id"] != con["id"]
     # Cada estilo tiene su PNG en la caché del trabajador.
     assert app._previas[con["id"]] != app._previas[sin["id"]]
@@ -189,3 +191,29 @@ def test_por_http(armar, tmp_path):
         assert estado == 200 and app.canal.tarea(r["tarea"]["id"]).datos["print_transparency"] is False
     finally:
         s.detener()
+
+
+def test_exportar_y_ver_una_zona_sin_ctb(armar):
+    """La V2 está en la lista y es la de componedor.json: «sin CTB» no puede acabar en ella."""
+    app, _ = armar()
+    sin = {"ctb": None, "transparencia": False}
+    zona = [0.0, 0.0, 4.0, 2.0]
+    previa = app.pedir_previa_zona(zona=zona, estilo=sin)["tarea"]
+    datos = app.canal.tarea(previa["id"]).datos
+    assert "plot_style" in datos and datos["plot_style"] is None
+    assert esperar(app, previa["id"])["estado"] == "terminada"
+    assert app._previas[previa["id"]].stem.endswith("_visible_t")  # sin marca _p…: sin CTB
+    foto = esperar(app, app.exportar_zona(zona=zona, escala=100, nombre="Z", estilo=sin)["tarea"]["id"])
+    assert foto["estado"] == "terminada", foto["error"]
+    assert foto["resultado"]["estilo"] == {"ctb": None, "sha256": None, "transparencia": False}
+
+
+def test_el_trabajador_falso_sin_plot_style_pone_la_v2_como_el_real(armar, monkeypatch):
+    """Así falló «sin CTB»: si el pedido omite la clave, el paquete sale con la V2 y se rechaza."""
+    from componedor import estilos_impresion
+    app, carpeta = armar()
+    monkeypatch.setattr(estilos_impresion, "opciones", lambda estilo, transparencia: {})
+    foto = esperar(app, app.exportar([pedido(carpeta)], {"ctb": None, "transparencia": True})[
+        "tareas"][0]["id"])
+    assert foto["estado"] == "fallida" and "CTB_ERCO_V2.ctb" in foto["error"]["mensaje"]
+    assert "se pidió sin CTB" in foto["error"]["mensaje"]

@@ -66,7 +66,8 @@ def test_exportar_un_bloque(armar, tmp_path):
                      "jobs": [{"job": "j1", "handle": "50CA", "scale": "1:5000",
                                "package": "BLOQUE1_1-5000"}],
                      "options": {"solids": "footprint", "omit_unsupported": True,
-                                 "overwrite": False, "write_summary": False}}
+                                 "overwrite": False, "write_summary": False,
+                                 "plot_style": None}}
     foto = esperar(app, foto["id"])
     assert foto["estado"] == "terminada", foto["error"]
     r = foto["resultado"]

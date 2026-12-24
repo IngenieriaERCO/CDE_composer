@@ -230,7 +230,8 @@ def test_vista_previa_de_un_bloque(armar, tmp_path):
     assert r["tarea"]["tipo"] == "previa"
     # Al trabajador va el handle solo (el ref de un *U cambia entre sesiones).
     assert app.canal.tarea(r["tarea"]["id"]).datos == {
-        "session": "s-1", "handle": "1A", "long_side_px": 1500, "include_hidden_layers": None}
+        "session": "s-1", "handle": "1A", "long_side_px": 1500, "include_hidden_layers": None,
+        "plot_style": None}
     foto = esperar_tarea(app, r["tarea"]["id"])
     assert foto["estado"] == "terminada", foto["error"]
     previa = foto["resultado"]

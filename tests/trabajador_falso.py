@@ -31,8 +31,8 @@ usan las etapas 1 a 3 (`load`, `preview`, `export`, `status`, `cancel`, `close`)
   OUTPUT_EXISTS; `units`/`margin_mm` distintos de load → BAD_REQUEST. Avance por trabajo con las
   etapas del contrato; cancelar deja publicados los ya hechos.
 - Estilo de impresión (manifiesto 1.4): `plot_style` (ruta de una .ctb; BAD_REQUEST si no
-  existe) y `print_transparency` en `preview` y en `options` de `export`. El manifiesto los
-  guarda como el real (`options.plot_style` = {name, sha256}) y la vista previa los devuelve
+  existe; null o "ninguna": sin CTB; SIN la clave, la V2 por defecto, como el real) y
+  `print_transparency` en `preview` y en `options` de `export`. El manifiesto los guarda como el real (`options.plot_style` = {name, sha256}) y la vista previa los devuelve
   y les da otro nombre en la caché (`_p<sha6>`, `_t`). Con "ignorar_estilo": true en el «DXF»,
   publica como si no los hubiera pedido (para probar la verificación).
 
@@ -113,6 +113,8 @@ MENSAJES_EXPORT = {"extract": "Extrayendo", "analyze": "Analizando", "draw": "Di
 RE_PAQUETE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]*$")
 MM_A_PT = 72 / 25.4
 MAX_PAQUETE = 60
+# La CTB que el Exportador pone si el pedido no trae «plot_style» (aquí, un SHA-256 inventado).
+ESTILO_POR_DEFECTO = {"name": "CTB_ERCO_V2.ctb", "sha256": "d0" * 32}
 
 
 def marca_estilo(estilo) -> str:
@@ -121,6 +123,19 @@ def marca_estilo(estilo) -> str:
         return ""
     ps = estilo.get("plot_style")
     return (f"_p{ps['sha256'][:6]}" if ps else "") + ("" if estilo["print_transparency"] else "_t")
+
+
+def estilo_preparado(pedido) -> dict:
+    """El estilo con que `load` prepara la vista: el de `prepare_preview`; sin la clave, la V2."""
+    config = pedido if isinstance(pedido, dict) else {}
+    if "plot_style" not in config:
+        estilo = ESTILO_POR_DEFECTO
+    elif config["plot_style"] in (None, "ninguna"):
+        estilo = None
+    else:
+        estilo = {"name": Path(config["plot_style"]).name, "sha256": "ab" * 32}
+    return {"plot_style": estilo,
+            "print_transparency": config.get("print_transparency", True) is not False}
 
 
 def nombre_paquete(nombre: str) -> str:
@@ -313,8 +328,8 @@ class Falso:
                                     zip(respuesta["blocks"], spec.get("blocks", []))}}
         prepara = self.menor() >= 2 and datos.get("prepare_preview", True) is not False
         respuesta["preview_preparation"] = (
-            {"state": "running", "stage": "boxes", "percent": 0.0, "plot_style": None,
-             "print_transparency": True, "error": None} if prepara else None)
+            {"state": "running", "stage": "boxes", "percent": 0.0,
+             **estilo_preparado(datos.get("prepare_preview")), "error": None} if prepara else None)
         if self.menor() < 2:
             del respuesta["preview_preparation"]  # un trabajador 1.0/1.1 no la conoce
         self.responder(id_, "load", respuesta)
@@ -481,10 +496,7 @@ class Falso:
 
     def preparar(self, sesion, spec, pedido):
         """§4.2: prepara en otro hilo y avisa con eventos (sin pedido: id null)."""
-        config = pedido if isinstance(pedido, dict) else {}
-        ctb = config.get("plot_style")
-        estilo = ({"name": Path(ctb).name, "sha256": "ab" * 32} if isinstance(ctb, str) else None)
-        transparencia = config.get("print_transparency", True) is not False
+        preparado = estilo_preparado(pedido)
         duracion = float(spec.get("preparar_s", 0.3))
 
         def evento(nombre, data):
@@ -503,8 +515,7 @@ class Falso:
                 evento("preview_failed", {"message": spec["preparar_falla"]})
                 return
             evento("preview_ready", {"items": 1234, "points": 5678, "memory_mb": 1.5,
-                                     "seconds": duracion, "plot_style": estilo,
-                                     "print_transparency": transparencia})
+                                     "seconds": duracion, **preparado})
 
         threading.Thread(target=trabajar, daemon=True).start()
 
@@ -515,7 +526,9 @@ class Falso:
         if not isinstance(transparencia, bool):
             self.error(id_, "BAD_REQUEST", "«print_transparency» debe ser true o false.")
             return None
-        if ruta is None:
+        if "plot_style" not in datos:
+            return {"plot_style": ESTILO_POR_DEFECTO, "print_transparency": transparencia}
+        if ruta is None or (isinstance(ruta, str) and ruta.strip().casefold() == "ninguna"):
             return {"plot_style": None, "print_transparency": transparencia}
         if not isinstance(ruta, str) or not Path(ruta).is_file():
             self.error(id_, "BAD_REQUEST", f"No existe el archivo de «plot_style»: {ruta}",

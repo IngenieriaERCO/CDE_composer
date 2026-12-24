@@ -99,9 +99,10 @@ def main(argv: list[str]) -> int:
     prefijo = a.output_prefix
     prefijo.parent.mkdir(parents=True, exist_ok=True)
     doc.save(prefijo.with_suffix(".pdf"))
-    estilo = None
-    if a.plot_style and a.plot_style != "ninguna":
-        estilo = {"name": Path(a.plot_style).name, "sha256": "f" * 64}
+    # Como el real: sin --plot-style, la V2 por defecto; "ninguna", sin CTB.
+    ctb = a.plot_style or "CTB_ERCO_V2.ctb"
+    estilo = (None if ctb.strip().casefold() == "ninguna"
+              else {"name": Path(ctb).name, "sha256": "f" * 64})
     manifiesto = {
         "manifest_version": "1.5",
         "units": {"name": "m", "millimeters_per_unit": spec.get("mm_por_unidad", 1000)},

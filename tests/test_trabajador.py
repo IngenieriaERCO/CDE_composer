@@ -207,7 +207,7 @@ def test_resolver_comando(tmp_path):
 
 def previar(t, sesion, ref, **kw):
     return t.pedir("preview", {"session": sesion, "ref": ref, "long_side_px": 300,
-                               "include_hidden_layers": None}, **kw)
+                               "include_hidden_layers": None, "plot_style": None}, **kw)
 
 
 def test_preview_png_transparente_con_la_marca_donde_dice_la_matriz(trabajador, tmp_path):

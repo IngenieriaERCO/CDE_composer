@@ -40,7 +40,7 @@ def exportado(tmp_path):
         carga = t.pedir("load", {"dxf": str(ruta), "units": None, "margin_mm": 5.0})
         r = t.pedir("export", {"session": carga["session"], "output_dir": str(salida),
                                "jobs": [{"job": "j1", "ref": "BLOQUE1#1", "scale": "1:5000",
-                                         "package": "BLOQUE1_1-5000"}], "options": {}})
+                                         "package": "BLOQUE1_1-5000"}], "options": {"plot_style": None}})
     finally:
         t.cerrar()
     pagina = (957.18 / 5 + 10, 1350.019 / 5 + 10)

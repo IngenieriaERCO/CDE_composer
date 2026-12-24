@@ -62,6 +62,15 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## «Sin CTB» explícito al exportar y en las vistas previas (2026-12-24, probado a mano y aprobado)
+
+- **Qué pasaba**: con «sin CTB», el pedido no llevaba `plot_style`, y el Exportador, sin esa clave, usa su CTB por defecto
+  (la V2). El paquete salía con la V2 y se rechazaba («se pidió sin CTB»); la vista previa se veía con la V2.
+- **Ahora** `estilos_impresion.opciones` manda siempre `plot_style`: la ruta de la tabla o `null` (sin CTB). También al medir
+  la caja de «Agregar bloque» cuando no hay un estilo que preparar.
+- **Pruebas**: el trabajador y el `cli` simulados ponen la V2 si falta la clave, como el Exportador real.
+- **Lo ya hecho no cambia**: ni planos ni paquetes; los nombres (`_p…`, `_t`) son los mismos.
+
 ## v0.0.2, lote A, commit 3: notas `.txt` de cualquier carpeta o de SharePoint (2026-12-23, probado a mano y aprobado)
 
 - **«Cargar notas de un archivo»** en el panel Notas: «Desde este equipo…» y «Desde SharePoint…» (solo `.txt`, última

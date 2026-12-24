@@ -25,7 +25,7 @@ def test_todo_el_model_space_con_sus_grupos(armar, tmp_path):  # noqa: F811
     assert r["tarea"]["tipo"] == "previa_zona"
     assert app.canal.tarea(r["tarea"]["id"]).datos == {
         "session": "s-1", "zone": None, "layers": None, "exclude_layers": None, "scale": None,
-        "long_side_px": 1500, "include_hidden_layers": None}
+        "long_side_px": 1500, "include_hidden_layers": None, "plot_style": None}
     previa = _terminada(app, r)
     assert [g["numero"] for g in previa["grupos"]] == [1, 2]
     assert previa["vista"] == [0.0, 0.0, 1000.0, 500.0] and previa["zona"] is None

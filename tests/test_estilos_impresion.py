@@ -69,7 +69,9 @@ def test_marca_y_opciones_del_pedido(tmp_path):
     assert marca(None, True) == ""
     assert marca(e.sha256, True) == "_p" + e.sha256[:6]
     assert marca(e.sha256, False) == "_p" + e.sha256[:6] + "_t" and marca(None, False) == "_t"
-    assert opciones(None, True) == {}  # el pedido de siempre
+    # «Sin CTB» va explícito: sin la clave, el Exportador usa su CTB por defecto (la V2).
+    assert opciones(None, True) == {"plot_style": None}
+    assert opciones(None, False) == {"plot_style": None, "print_transparency": False}
     assert opciones(e, False) == {"plot_style": str(e.ruta), "print_transparency": False}
 
 

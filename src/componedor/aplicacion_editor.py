@@ -593,6 +593,8 @@ class AplicacionEditor:
         """Encola, en un solo turno: `load`, la vista de todo el dibujo (su caja) y `texts` (la
         escala escrita). Foto de la tarea."""
         canal, hallado = self._asegurar_canal(), {}
+        # Sin estilo que preparar, la caja se mide sin CTB (dicho: si no, el Exportador pone la suya).
+        dibujar = preparar if preparar is not None else pedido_preparar(None, True)
 
         def al_turno(pedir, tarea: Tarea) -> dict:
             firma = firma_archivo(ruta)
@@ -608,14 +610,13 @@ class AplicacionEditor:
                                    f"su tamaño en la hoja.", "Póngalas en AutoCAD (UNITS: metros) "
                                    "y guárdelo de nuevo.")
             self._esperar_preparada(catalogo["sesion"], tarea)
-            respuesta = pedir("preview", {**pedido_previa_zona(catalogo["sesion"]),
-                                          **(preparar or {})})
+            respuesta = pedir("preview", {**pedido_previa_zona(catalogo["sesion"]), **dibujar})
             if respuesta.get("bounds") is None:
                 raise FalloDeTarea("VACIO", f"«{ruta.name}» no tiene nada visible en el Model "
                                    f"Space.", "Revíselo en AutoCAD (capas apagadas o congeladas).")
             previa = leer_previa_zona(respuesta, self.carpeta_previas)
             caja = [*previa["caja_cad"]["min"], *previa["caja_cad"]["max"]]
-            caja = self._caja_dibujada(catalogo["sesion"], caja, preparar, pedir)
+            caja = self._caja_dibujada(catalogo["sesion"], caja, dibujar, pedir)
             try:
                 zona = zona_completa(caja)
             except BloqueInvalido as e:
@@ -629,14 +630,14 @@ class AplicacionEditor:
                              procesar=lambda data, t: self._al_abrir_bloque(data, ruta, hallado)
                              ).foto()
 
-    def _caja_dibujada(self, sesion: str, caja: list[float], preparar: dict | None, pedir
+    def _caja_dibujada(self, sesion: str, caja: list[float], dibujar: dict, pedir
                        ) -> list[float]:
         """La caja del bloque hasta donde llega la tinta de verdad (los textos largos se salen
         de su caja estimada). Ver bloque_archivo.caja_con_tinta."""
         for _ in range(MAX_AMPLIACIONES):
             previa = leer_previa_zona(
                 pedir("preview", {**pedido_previa_zona(sesion, vista=vista_ampliada(caja)),
-                                  **(preparar or {})}), self.carpeta_previas)
+                                  **dibujar}), self.carpeta_previas)
             caja, toca = caja_con_tinta(previa["png"], previa["cad_a_px"], caja)
             if not toca:
                 break

@@ -1,7 +1,8 @@
 """Estilo de impresión al exportar desde el editor: tabla CTB y transparencia de los rellenos.
 
 El Exportador (manifiesto 1.4) acepta en `export` y `preview`:
-- `plot_style`: la RUTA de una tabla `.ctb` de AutoCAD (colores, grises, grosores al imprimir);
+- `plot_style`: la RUTA de una tabla `.ctb` de AutoCAD (colores, grises, grosores al imprimir) o
+  `null`: sin CTB. Va SIEMPRE: si falta, el Exportador usa su CTB por defecto (la V2);
 - `print_transparency`: con `false` no dibuja los rellenos con transparencia del 80 % o más.
 
 Reglas del Componedor:
@@ -105,11 +106,9 @@ def marca(sha256: str | None, imprimir_transparencia: bool) -> str:
 
 
 def opciones(estilo: EstiloImpresion | None, imprimir_transparencia: bool) -> dict:
-    """Lo que va en `options` de export (o en `data` de preview). Sin opciones, nada: el
-    pedido queda igual que antes del manifiesto 1.4."""
-    datos = {}
-    if estilo is not None:
-        datos["plot_style"] = str(estilo.ruta)
+    """Lo que va en `options` de export (o en `data` de preview). «Sin CTB» se dice con
+    `plot_style: None`: sin la clave, el Exportador pone su CTB por defecto (la V2)."""
+    datos = {"plot_style": str(estilo.ruta) if estilo is not None else None}
     if not imprimir_transparencia:
         datos["print_transparency"] = False
     return datos
