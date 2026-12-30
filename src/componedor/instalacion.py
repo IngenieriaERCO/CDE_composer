@@ -118,6 +118,9 @@ def revisar(config: Path | str) -> list[Linea]:
         if importlib.util.find_spec(libreria) is None:
             anotar(AVISO, f"{libreria} no está instalado: no hay «Abrir» ni «Guardar» en SharePoint. "
                           "Instálelo con: pip install -e .")
+    if importlib.util.find_spec("comtypes") is None:
+        anotar(AVISO, "comtypes no está instalado: no se pueden poner tablas de Excel con imágenes o dibujos. "
+                      "Instálelo con: pip install -e .")
     if importlib.util.find_spec("rasterio") is None:
         anotar(AVISO, "rasterio no está instalado: no hay ortofoto de fondo. Instálelo con: "
                       "pip install -e .")

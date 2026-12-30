@@ -139,3 +139,51 @@ def cerrar_job(p: ProcesoEnJob) -> None:
         p.proceso.wait(timeout=5)
     except subprocess.TimeoutExpired:
         pass
+
+
+class ProcesoAjeno:
+    """Un proceso que este no lanzó como hijo (el Excel que abre Windows por COM), sujeto por su «handle»: mientras
+    esté abierto, Windows no le da ese número a otro proceso, así que nunca se cierra uno equivocado."""
+
+    _TERMINAR, _ESPERAR, _CONSULTAR = 0x0001, 0x00100000, 0x1000
+
+    def __init__(self, handle: int):
+        self._handle: int | None = handle
+
+    @classmethod
+    def abrir(cls, pid, programa: str) -> "ProcesoAjeno | None":
+        """El proceso `pid`, si existe y su programa es `programa` («EXCEL.EXE»); si no, None."""
+        if not ES_WINDOWS or not isinstance(pid, int) or pid <= 0:
+            return None
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.argtypes, k.OpenProcess.restype = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], wintypes.HANDLE
+        k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                                                 ctypes.POINTER(wintypes.DWORD)]
+        handle = k.OpenProcess(cls._TERMINAR | cls._ESPERAR | cls._CONSULTAR, False, pid)
+        if not handle:
+            return None
+        proceso = cls(handle)
+        nombre, largo = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+        if (not k.QueryFullProcessImageNameW(handle, 0, nombre, ctypes.byref(largo))
+                or nombre.value.rsplit("\\", 1)[-1].lower() != programa.lower()):
+            proceso.soltar()
+            return None
+        return proceso
+
+    def cerrar_si_sigue(self, espera_s: float) -> bool:
+        """Espera a que termine solo; si no, lo cierra. True si hubo que cerrarlo."""
+        if self._handle is None:
+            return False
+        k = ctypes.WinDLL("kernel32")
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        if k.WaitForSingleObject(self._handle, int(espera_s * 1000)) == 0:
+            return False
+        k.TerminateProcess(self._handle, 1)
+        k.WaitForSingleObject(self._handle, 5000)
+        return True
+
+    def soltar(self) -> None:
+        if self._handle is not None:
+            _kernel32().CloseHandle(self._handle)
+            self._handle = None

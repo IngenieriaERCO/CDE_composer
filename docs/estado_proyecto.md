@@ -62,6 +62,20 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## v0.0.2, lote D: tablas de Excel con todo lo que se ve (en curso)
+
+Decidido (2026-12-30): el Excel instalado convierte a PDF las tablas con imágenes, formas, gráficos o lápiz; las demás
+siguen como hoy. Sin Excel, o si falla, esa tabla no deja componer y se dice por qué. Letra: la del Excel. El rango
+automático no cambia; se avisa si hay dibujos fuera. El plano sigue en la versión 14.
+
+- **1 (2026-12-30, probado a mano y aprobado)**: la conversión, todavía sin conectar al plano ni al editor.
+  `excel_com.py` (proceso aparte que maneja un Excel nuevo e invisible por COM, con `comtypes`) y `tablas_con_excel.py`
+  (copia temporal, tiempo límite de 120 s, recorte al rango, PDF guardado en `%LOCALAPPDATA%/Componedor/tablas_excel/`
+  por contenido; se borra a los 60 días sin uso). Para verla: `tabla-pdf <libro> --con-excel --rango … --salida …`.
+  Unos 12 s la primera vez (casi todo, los ajustes de página de Excel); guardada, al instante.
+- **2**: usarla al componer. **3**: vista previa del editor y aviso de dibujos fuera del rango.
+- La prueba con el Excel de verdad se corre con `COMPONEDOR_EXCEL_REAL=1` (`test_tablas_con_excel.py`).
+
 ## v0.0.2: «Acceso denegado» momentáneo al bajar de SharePoint (2026-12-30, probado a mano y aprobado)
 
 - **Causa**: Windows no deja reemplazar un archivo abierto. En la caché, un hilo del editor leía `indice.json` mientras

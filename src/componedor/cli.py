@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import shutil
 import sys
 import webbrowser
 from dataclasses import dataclass, replace
@@ -103,6 +104,7 @@ from componedor.simbolo_dxf import (
 )
 from componedor.simbolo_dxf import texto_informe as texto_simbolo
 from componedor.simbolos import InformeExtraccion, extraer_simbolos
+from componedor.tablas_con_excel import tabla_de_excel
 from componedor.tablas_excel import leer_tabla, texto_tabla
 from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, tabla_a_pdf
 from componedor.trabajador import TrabajadorNoDisponible, resolver_comando
@@ -1176,6 +1178,8 @@ def main(argv: list[str] | None = None) -> int:
     p_tp.add_argument("--hoja", help="La hoja (por defecto, la primera visible).")
     p_tp.add_argument("--rango", help="El rango, p. ej. A1:H13.")
     p_tp.add_argument("--config", type=Path, help="componedor.json (letra y separadores).")
+    p_tp.add_argument("--con-excel", action="store_true",
+                      help="Que la convierta el Excel instalado, con sus imágenes y dibujos (al 100 %%).")
     p_tp.add_argument("--sobrescribir", action="store_true", help="Reemplaza el PDF si ya existe.")
 
     p_rosa = sub.add_parser("convertir-rosa",
@@ -1404,6 +1408,13 @@ def _ejecutar(args) -> int:
             _exigir_que_no_exista(args.salida, args.sobrescribir)
             config = leer_config_tablas(args.config)
             tabla = leer_tabla(args.excel, args.hoja, args.rango, config.separador_decimal, config.separador_miles)
+            if args.con_excel:
+                x = tabla_de_excel(args.excel, tabla.hoja, tabla.rango)
+                args.salida.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(x.pdf, args.salida)
+                print(f"Tabla «{tabla.nombre}» ({tabla.rango}), {'convertida ahora' if x.convertida else 'ya guardada'}: "
+                      f"{pt_a_mm(x.ancho_pt):.1f} × {pt_a_mm(x.alto_pt):.1f} mm → {args.salida}")
+                return 0
             fuentes = cargar_fuentes(config)
             m = maquetar_tabla(tabla, args.ancho_mm, fuentes)
             args.salida.parent.mkdir(parents=True, exist_ok=True)

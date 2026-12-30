@@ -13,6 +13,8 @@ requires-python = ">=3.12"
 # openpyxl: leer las tablas de Excel (.xlsx) que se ponen en el plano (autorizado 2026-12-02).
 # msal: inicio de sesión de Microsoft Entra para leer SharePoint con Microsoft Graph (autorizado 2026-12-11).
 # truststore: que msal confíe en los certificados de Windows (filtro Netskope de ERCO; autorizado 2026-12-11).
+# comtypes: que Excel convierta a PDF las tablas con imágenes, formas o gráficos (COM, sin PowerShell; autorizado
+#   2026-12-30).
 # cde-exportador-vectorial: el Exportador Vectorial (repo CDE_extractor, comando cde-exporter), versión EXACTA.
 #   No está en PyPI, por eso va en los extras y no aquí: «dev» (desarrollo) lo baja de GitHub en el commit fijado;
 #   «zip» (el ZIP de cada versión) usa el wheel de vendor/. La versión pedida es la «==X.Y.Z» de «zip»: es la que
@@ -21,7 +23,7 @@ requires-python = ">=3.12"
 # ezdxf, Pillow, fonttools y pydantic-settings: las que usa el Exportador, fijadas a la versión menor con que
 #   se probó (2026-12-16) para que el dibujo exportado no cambie con una actualización.
 dependencies = ["pymupdf>=1.24,<2", "rasterio>=1.4,<2", "openpyxl>=3.1,<4", "msal>=1.30,<2",
-                "truststore>=0.9,<1",
+                "truststore>=0.9,<1", "comtypes>=1.4,<2",
                 "ezdxf~=1.4.5", "Pillow~=12.3.0", "fonttools~=4.67.0", "pydantic-settings~=2.15.0"]
 
 [project.optional-dependencies]
