@@ -34,6 +34,7 @@ import pymupdf
 from componedor import excel_com, temporal_local
 from componedor.proceso_windows import ProcesoAjeno, cerrar_job, lanzar_en_job
 from componedor.renombrar import reemplazar
+from componedor.unidades import mm_a_pt
 
 VERSION = 1  # súbala si cambia la conversión: los PDF guardados dejan de valer
 TIEMPO_S = 120.0  # Excel en frío puede tardar medio minuto
@@ -224,6 +225,49 @@ def recortar(crudo: Path, destino: Path) -> None:
             hoja = nuevo.new_page(width=zona.width, height=zona.height)
             hoja.show_pdf_page(hoja.rect, doc, 0, clip=zona)
             nuevo.save(destino, garbage=3, deflate=True)
+
+
+def pdf_a_medida(tabla: TablaDeExcel, ancho_mm: float, alto_mm: float) -> pymupdf.Document:
+    """La tabla en una página de ese tamaño: fondo blanco (tapa la ortofoto, como las demás tablas) y encima la de
+    Excel, centrada y sin deformarla (su proporción difiere menos de un 1 % de la que calcula tablas_excel.py)."""
+    doc = pymupdf.open()
+    pagina = doc.new_page(width=mm_a_pt(ancho_mm), height=mm_a_pt(alto_mm))
+    pagina.draw_rect(pagina.rect, color=None, fill=(1, 1, 1), width=0)
+    with pymupdf.open(tabla.pdf) as origen:
+        pagina.show_pdf_page(pagina.rect, origen, 0)
+    return doc
+
+
+def verificar_puesta(page: pymupdf.Page, doc: pymupdf.Document, destino: pymupdf.Rect, trazos: list[dict],
+                     nombre: str, tol_pt: float) -> list[str]:
+    """En la hoja ya guardada: los trazos de la tabla están donde los lleva `destino` y cada letra suya, en su punto
+    (± `tol_pt`). `trazos`: los que la hoja tiene de esta tabla."""
+    problemas = []
+    propios, puestos = (_union(t) for t in (doc[0].get_drawings(), trazos))
+    dx, dy = destino.x0, destino.y0
+    if propios is not None and (puestos is None or max(
+            abs(a - b) for a, b in zip(puestos, propios + (dx, dy, dx, dy))) > tol_pt):
+        problemas.append(f"tabla '{nombre}': sus trazos no quedaron en su sitio")
+    en_hoja: dict[str, list] = {}
+    for c, (x, y) in _letras(page):
+        en_hoja.setdefault(c, []).append((x, y))
+    faltan = [c for c, (x, y) in _letras(doc[0])
+              if not any(abs(a - x - dx) <= tol_pt and abs(b - y - dy) <= tol_pt for a, b in en_hoja.get(c, ()))]
+    if faltan:
+        problemas.append(f"tabla '{nombre}': {len(faltan)} letra(s) no quedaron en su sitio")
+    return problemas
+
+
+def _union(trazos: list[dict]) -> pymupdf.Rect | None:
+    if not trazos:
+        return None
+    return pymupdf.Rect(min(t["rect"].x0 for t in trazos), min(t["rect"].y0 for t in trazos),
+                        max(t["rect"].x1 for t in trazos), max(t["rect"].y1 for t in trazos))
+
+
+def _letras(page: pymupdf.Page) -> list[tuple[str, tuple[float, float]]]:
+    return [(ch["c"], ch["origin"]) for b in page.get_text("rawdict")["blocks"] for linea in b.get("lines", [])
+            for s in linea["spans"] for ch in s["chars"] if not ch["c"].isspace()]
 
 
 def _borrar_sin_uso(carpeta: Path) -> None:

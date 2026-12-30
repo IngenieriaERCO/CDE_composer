@@ -100,6 +100,7 @@ class Tabla:
     columnas_ocultas: list[int] = field(default_factory=list)
     filas_ocultas: list[int] = field(default_factory=list)
     combinadas: list[tuple[int, int, int, int]] = field(default_factory=list)
+    avisos_rango: list[str] = field(default_factory=list)  # los de `avisos` que son del rango, no de cómo se dibuja
 
     @property
     def ancho_mm(self) -> float:
@@ -221,7 +222,8 @@ def leer_tabla(ruta: Path | str, hoja: str | None = None, rango: str | None = No
     tabla = Tabla(ruta, huella(ruta), nombre_hoja, visibles, rango_txt, anchos, altos, avisos=avisos,
                   columnas=cols, filas=filas,
                   columnas_ocultas=[c for c in range(c0, c1 + 1) if c not in ix],
-                  filas_ocultas=[f for f in range(f0, f1 + 1) if f not in iy], combinadas=combinadas)
+                  filas_ocultas=[f for f in range(f0, f1 + 1) if f not in iy], combinadas=combinadas,
+                  avisos_rango=list(avisos_previos))
     tabla.imagenes = len(getattr(ws, "_images", [])) + _imagenes_en_celda(ruta)
     if tabla.imagenes:
         avisos.append(f"La hoja trae {tabla.imagenes} imagen(es): todavía no se dibujan en el plano.")

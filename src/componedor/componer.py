@@ -174,6 +174,7 @@ from componedor.simbolos import (
     dibujar_simbolos,
     verificar_simbolos,
 )
+from componedor.tablas_con_excel import verificar_puesta
 from componedor.tablas_hoja import TablaColocada, preparar_tablas
 from componedor.tablas_pdf import verificar_tabla
 from componedor.textos_pdf import corregir_tounicode, escribir_textos, verificar_textos
@@ -959,7 +960,7 @@ def _componer_y_verificar(formato: Formato, colocados: list[tuple], salida: Path
     return ResultadoComposicion(salida, informe, [c for *_, c in colocados], rosa=informe_rosa,
                                 ortofoto=informe_orto, cuadriculas=cuadriculas,
                                 localizacion=localizacion,
-                                tablas=[(t.id, t.rect, t.maquetada.letra_min_mm) for t in tablas],
+                                tablas=[(t.id, t.rect, t.letra_min_mm) for t in tablas],
                                 rosas=[(r.indice + 1, caja) for r, caja in rosas_hoja])
 
 
@@ -1114,12 +1115,15 @@ def _verificar(ruta: Path, formato: Formato, informe: InformePlantilla | None,
         # mosaico de la ortofoto: los detalles nunca traen imágenes nuevas (no se rasteriza).
         imagenes = len(page.get_image_info())
         mosaicos = len(ortofoto.mosaicos) if ortofoto is not None else 0
-        esperadas = imagenes_base + len(firmas) + mosaicos + (1 if localizacion else 0)
+        de_tablas = sum(t.imagenes for t in tablas)  # las fotos de las tablas convertidas por Excel
+        esperadas = imagenes_base + len(firmas) + mosaicos + (1 if localizacion else 0) + de_tablas
         if imagenes != esperadas:
             firmas_txt = f" + {len(firmas)} firma(s)" if firmas else ""
             orto_txt = f" + {mosaicos} mosaico(s) de la ortofoto" if mosaicos else ""
             if localizacion:
                 orto_txt += " + 1 imagen de localización"
+            if de_tablas:
+                orto_txt += f" + {de_tablas} de las tablas de Excel"
             problemas.append(f"la hoja tiene {imagenes} imágenes y debía tener {esperadas} (hoja "
                              f"base {imagenes_base}{firmas_txt}{orto_txt}): no se debe "
                              f"rasterizar ningún detalle")
@@ -1146,6 +1150,8 @@ def _verificar_tabla(page: pymupdf.Page, t: TablaColocada, trazos: list[dict], a
     bordes) y cada texto en su celda (tablas_pdf.verificar_tabla)."""
     problemas = []
     destino = rect_papel_a_pdf(t.rect, alto_hoja_mm)
+    if t.maquetada is None:  # la convirtió Excel (tablas_con_excel.py)
+        return verificar_puesta(page, t.documento, destino, trazos, t.id, mm_a_pt(TOL_VERIFICACION_MM))
     if trazos:
         caja = pymupdf.Rect(trazos[0]["rect"])
         for d in trazos[1:]:
