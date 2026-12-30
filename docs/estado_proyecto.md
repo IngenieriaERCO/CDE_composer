@@ -62,6 +62,17 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## v0.0.2, lote C: dos guías de instalación (2026-12-25, probado a mano y aprobado)
+
+- **Usuario**: `docs/instalar_zip.md` (`LEAME.md` en el ZIP), solo ZIP: instalar, bloqueo de Windows, actualizar sin
+  perder nada y mover la carpeta. **Desarrollo**: `docs/desarrollo.md` (no va en el ZIP). Se retiraron
+  `instalacion_y_uso.md` e `instalar_paso_a_paso.md`.
+- **Mover la carpeta, comprobado con una instalación real del ZIP 0.0.1**: en el mismo equipo todo sigue funcionando y
+  `Instalar.bat` pasa sin apartar `.venv`. Apartarlo solo hace falta si falla el Python de base (se quitó Python 3.12):
+  el mensaje de `Instalar.bat` ahora lo dice así.
+- `DOCS_PERMITIDOS`: seis documentos. En `Instalar.bat` y los documentos, «quien mantiene el Componedor» en vez de un nombre.
+- **Sigue**: subir la versión a 0.0.2 (commit aparte) y armar el ZIP.
+
 ## v0.0.2, lote B: barra lateral más simple (2026-12-24, probado a mano y aprobado)
 
 - **«Rosas de 8 puntas» y «Ortofoto» plegables**: cerradas si están vacías, con una línea de ayuda. Se abren solas al
@@ -190,7 +201,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 - **Pendiente**: «Componer PDF» también deja carpetas con copias `.componiendo-…_hojaN_ortofoto` en `editor\`.
 - **Sigue**: commit 3 (arriba).
 
-## F6 — ZIP de instalación con `Instalar.bat` (2026-12-21, sin commit; falta que Luis lo pruebe a mano)
+## F6 — ZIP de instalación con `Instalar.bat` (2026-12-21, commit 549533e)
 
 - **Qué es**: `dist\Componedor_0.0.1.zip` (112 MB), para instalar sin Git, sin cuenta de GitHub, sin internet y sin
   administrador. Lleva el Componedor (lo de git, sin pruebas ni herramientas), `LEAME.md` (`docs/instalar_zip.md`, «solo
@@ -1092,8 +1103,7 @@ servidor). Los dos planos que se conservan componen idéntico a antes; el PGRD, 
   de entorno); datos sintéticos (DXF y paquetes como los de pytest, nombres ficticios); los resultados siguen
   en `data/verificacion/` (ignorada).
 - **Opcional: `revisar-instalacion` más completo.** Que cuente los DXF de la carpeta de bloques
-  (`carpeta_bloques`) y revise la de ortofotos. Hoy no las mira; la guía corta
-  ([instalar_paso_a_paso.md](instalar_paso_a_paso.md)) le pide a quien instala que las revise a mano.
+  (`carpeta_bloques`) y revise la de ortofotos. Hoy no las mira.
 - **4.4 — en pausa, se va a redefinir.** El alcance anterior (tablas de cantidades de
   movimiento de tierras, escala de colores de cortes y rellenos) queda como referencia hasta la
   nueva definición. La imagen de localización en su recuadro ya está hecha (ver arriba).

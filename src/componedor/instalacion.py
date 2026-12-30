@@ -199,7 +199,7 @@ def _sin_exportador(programa: str, local: Path) -> str:
         exe = Path("C:/ERCO/CDE_Extractor/.venv/Scripts/cde-exporter.exe")
         paso1 = ("1. Busque cde-exporter.exe: está en la carpeta del exportador, en .venv\\Scripts\\ "
                  "(por ejemplo C:\\ERCO\\CDE_Extractor\\.venv\\Scripts\\cde-exporter.exe). Si no está, "
-                 "instale el exportador (docs\\instalacion_y_uso.md, punto 3).")
+                 "instale el exportador (docs/desarrollo.md del repositorio, punto 3).")
     contenido = {"comando": exe.as_posix()}
     return (f"Exportador: {que} Sin él no hay «Agregar bloque» ni «Exportar»; el resto del editor "
             f"funciona. Para conectarlo:\n"

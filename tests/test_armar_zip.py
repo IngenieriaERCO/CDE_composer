@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -35,6 +36,7 @@ def test_la_version_y_el_exportador_salen_del_pyproject():
     ("tests/test_cli.py", False), ("tools/armar_zip.py", False), ("vendor/README.md", False),
     ("CLAUDE.md", False), (".gitignore", False), (".gitattributes", False),
     ("docs/instalar_zip.md", False),  # va, pero como LEAME.md
+    ("docs/desarrollo.md", False),  # la guía de desarrollo es solo del repositorio
     ("docs/estado_proyecto.md", False), ("docs/historial_proyecto.md", False),  # de desarrollo
     ("docs/un_documento_nuevo.md", False),  # un documento nuevo no entra hasta agregarlo a la lista
     ("src/componedor/__pycache__/cli.cpython-312.pyc", False), ("src/componedor.egg-info/PKG-INFO", False),
@@ -46,10 +48,44 @@ def test_que_archivos_del_repositorio_van(ruta, va):
 def test_los_documentos_del_zip_salen_de_la_lista_permitida():
     assert AZ.DOCS_PERMITIDOS == {f"docs/{n}.md" for n in (
         "contrato_paquete", "editor", "formato_editor_datos", "formato_plano", "formato_proyecto",
-        "instalacion_y_uso", "instalar_paso_a_paso", "servidor_editor")}
+        "servidor_editor")}
     assert all(AZ.incluir(d) for d in AZ.DOCS_PERMITIDOS)
     docs = {r for r in AZ.archivos_del_arbol() if r.startswith("docs/")}
     assert docs == {d for d in AZ.DOCS_PERMITIDOS if (AZ.RAIZ / d).is_file()}
+
+
+def _enlaces(ruta: str) -> list[str]:
+    """Los archivos que enlaza un .md (sin los de internet ni los de la misma página)."""
+    texto = (AZ.RAIZ / ruta).read_text(encoding="utf-8")
+    destinos = [m.split("#")[0] for m in re.findall(r"\]\(([^)\s]+)\)", texto)]
+    return [d for d in destinos if d and "://" not in d]
+
+
+def test_los_enlaces_de_las_guias_existen_y_en_el_zip_no_se_rompen():
+    """En el repositorio existe todo lo que enlazan; en el ZIP, ningún documento enlaza algo que no va."""
+    van = set(AZ.archivos_del_arbol())
+    guias = ["README.md", "vendor/README.md", "docs/desarrollo.md", "docs/instalar_zip.md", *sorted(AZ.DOCS_PERMITIDOS)]
+    for guia in guias:
+        for destino in _enlaces(guia):
+            ruta = ((AZ.RAIZ / guia).parent / destino).resolve()
+            assert ruta.exists(), f"{guia} → {destino}"
+            if guia in van and ruta.is_file():
+                assert ruta.relative_to(AZ.RAIZ).as_posix() in van, f"{guia} → {destino} no va en el ZIP"
+    assert _enlaces("docs/instalar_zip.md") == []  # en el ZIP es LEAME.md, en otra carpeta
+
+
+def test_la_guia_de_usuario_es_solo_del_zip():
+    texto = (AZ.RAIZ / "docs" / "instalar_zip.md").read_text(encoding="utf-8")
+    assert not re.search(r"(?i)\bgit\b|github|\bclon|\bpip\b|powershell|https?://|sharepoint\.com|unblock-file", texto)
+    for carpeta in ("firmas", "notas", "simbolos", "planos", "editor", "resultados", "data\\input"):
+        assert f"| `{carpeta}` |" in texto, carpeta  # lo que hay que copiar al actualizar
+    assert "versiones 13 y 14 necesitan el Componedor 0.0.2" in texto
+
+
+def test_la_instalacion_no_quita_la_marca_de_descarga_de_windows():
+    for bat in ("Instalar.bat", "Abrir editor.bat", "Componer.bat"):
+        texto = (AZ.RAIZ / bat).read_text(encoding="utf-8").lower()
+        assert "unblock-file" not in texto and "zone.identifier" not in texto, bat
 
 
 def test_un_documento_fuera_de_la_lista_hace_fallar_la_revision():

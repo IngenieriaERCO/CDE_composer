@@ -1840,7 +1840,7 @@ se trabaja en `dev` (commit 8e03b55: reglas de Git en CLAUDE.md).
    - `load`: 13,1 s (lectura 3,7 s); arranque del trabajador: 5,7 s.
    - Los 9,5 min del día anterior: un ensayo propio colgado desde el 17-11 gastaba CPU
      (detenido) y corrían pruebas a la vez.
-6. **Documento para el jefe de proyecto**: [instalacion_y_uso.md](instalacion_y_uso.md).
+6. **Documento para el jefe de proyecto**: `instalacion_y_uso.md` (retirado el 2026-12-25; hoy [desarrollo.md](desarrollo.md)).
 
 **Pruebas**: **1101** pasan y 1 se salta (la larga con el real). ruff: los mismos 173 hallazgos.
 Verificación en Edge todo OK:
@@ -4363,7 +4363,7 @@ Decisiones del jefe de proyecto: Python 3.12 por usuario, sin TI (el instalador 
 comprobado; si algo lo bloquea, se detiene); las carpetas de datos viajan vacías; el Exportador y todas las librerías
 van como wheels para instalar sin internet; ningún `.exe` de pip (se borran del `.venv`); versión 0.0.1 en un solo
 lugar; `componedor.json` con los ids de Entra sí va (no son secretos); nada de PowerShell ni de quitar la marca de
-descarga de Windows (si Windows bloquea el ZIP, se consulta a Alan).
+descarga de Windows (si Windows bloquea el ZIP, se consulta a quien mantiene el Componedor).
 
 - `tools/armar_zip.py` (nuevo): `git ls-files` (lo ignorado nunca entra) sin `tests/`, `tools/` ni `vendor/`;
   `LEAME.md`; el instalador de Python 3.12.10 (la última 3.12 con instalador para Windows; tamaño y MD5 de la API de

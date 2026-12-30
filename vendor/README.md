@@ -30,7 +30,7 @@ Desde la carpeta del Componedor, en PowerShell.
 
 **Desde el ZIP (sin Git)**: `Instalar.bat` lo instala, con todo lo demás, desde la carpeta `wheels\` del ZIP y sin
 internet. Ese ZIP lo arma `tools\armar_zip.py`, que hace el wheel del Exportador del commit fijado en el extra `dev`
-(como en «Generar el wheel», abajo) y baja los de las demás librerías; vea [docs/instalar_zip.md](../docs/instalar_zip.md).
+(como en «Generar el wheel», abajo) y baja los de las demás librerías; vea [docs/desarrollo.md](../docs/desarrollo.md).
 
 El Componedor lanza el Exportador con su mismo Python: `python -P -m cde_exporter.cli worker …`
 (`-P`, Python 3.11 o más: la carpeta de trabajo no entra al buscador de módulos). No hace falta

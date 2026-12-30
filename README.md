@@ -5,32 +5,13 @@ Exportador Vectorial, sin abrir AutoCAD.
 
 ## Instalación
 
-**Sin Git, sin internet y sin administrador (F6)**: el ZIP `Componedor_<versión>.zip`, con `Instalar.bat`. La guía va
-dentro del ZIP como `LEAME.md` ([docs/instalar_zip.md](docs/instalar_zip.md)). El ZIP lo arma
-`tools\armar_zip.py` (en un equipo con internet; deja el ZIP en `dist\`, que no va a git) y trae el instalador
-oficial de Python 3.12.10, el Exportador y todas las librerías. La versión del Componedor está en un solo lugar:
-`version` de `pyproject.toml` (hoy **0.0.1**), que `revisar-instalacion` muestra al abrir el editor.
+- **Para usarlo**: el ZIP de la versión, sin Git ni internet. La guía es `LEAME.md`, en la carpeta del ZIP (en el
+  repositorio, `docs/instalar_zip.md`). Empiece por ahí: también dice cómo actualizar.
+- **Para desarrollarlo**: `docs/desarrollo.md`, en el repositorio (no va en el ZIP).
 
-**Copia de desarrollo (Windows, PowerShell)**: para instalar todo en otro PC (este repositorio, el Exportador `CDE_Extractor`, los archivos de
-ERCO que no están en git y cómo conectarlos), siga
-[docs/instalacion_y_uso.md](docs/instalacion_y_uso.md) (versión corta para quien no programa, como lista para
-ir marcando: [docs/instalar_paso_a_paso.md](docs/instalar_paso_a_paso.md)). En resumen, para el Componedor:
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-```
-
-**El Exportador Vectorial viaja con el Componedor** (F4): esa última orden lo baja de GitHub (hace
-falta Git) y lo instala en el mismo `.venv`, en la versión exacta de `pyproject.toml` (hoy **0.2.0**). En la
-ZIP, sin Git, lo instala `Instalar.bat` desde `wheels\` (vea arriba). Después de un `git pull` que cambie esa versión hay que correr otra vez
-`python -m pip install -e ".[dev]"`: `revisar-instalacion` lo avisa. El Componedor lo lanza con su mismo
-Python, `python -P -m cde_exporter.cli worker …` (`-P` pide Python 3.11 o más), sin buscarlo en el PATH, y
-toma la CTB de ERCO de dentro de ese paquete. Nombres: paquete `cde-exportador-vectorial`, comando
-`cde-exporter`, repositorio `CDE_extractor`. `revisar-instalacion` muestra las dos versiones; si falta el
-Exportador o es otra versión lo marca **FALTA**, pero el editor abre igual y lo dice al exportar.
+El Exportador Vectorial se instala con el Componedor, en el mismo `.venv` y en la versión exacta de `pyproject.toml`.
+`revisar-instalacion` muestra las dos versiones; si falta el Exportador o es otra versión lo marca **FALTA**, pero el
+editor abre igual y lo dice al exportar.
 
 ## Uso diario: dos accesos directos (doble clic)
 
@@ -683,4 +664,4 @@ componer.
 python -m pytest -q
 ```
 
-Estado del proyecto: ver [docs/estado_proyecto.md](docs/estado_proyecto.md).
+Estado del proyecto: `docs/estado_proyecto.md`, en el repositorio (no va en el ZIP).

@@ -11,7 +11,7 @@ Qué lleva el ZIP (una carpeta `Componedor_<versión>/`):
 - los archivos del repositorio que están en git o por agregar (`git ls-files`; lo ignorado nunca entra), salvo las
   pruebas, las herramientas, `vendor/` y los de desarrollo (`CLAUDE.md`, `.gitignore`, `.gitattributes`); de
   `docs/`, solo los de `DOCS_PERMITIDOS` (el estado y el historial del proyecto no van);
-- `LEAME.md`: la guía de instalación (`docs/instalar_zip.md`);
+- `LEAME.md`: la guía de usuario (`docs/instalar_zip.md`; la de desarrollo, `docs/desarrollo.md`, no va);
 - `instalador/python-3.12.10-amd64.exe`: el instalador oficial de python.org (SHA-256 comprobado);
 - `wheels/`: el Exportador (wheel hecho del commit fijado en el extra `dev` de pyproject.toml) y todas las
   librerías para Windows de 64 bits y Python 3.12, con las versiones del `.venv` que corre este script, más
@@ -54,8 +54,7 @@ LEAME = ("docs/instalar_zip.md", "LEAME.md")
 # hasta que se agregue aquí, después de revisar que esté limpio (datos sintéticos, sin nombres reales).
 DOCS_PERMITIDOS = frozenset({
     "docs/contrato_paquete.md", "docs/editor.md", "docs/formato_editor_datos.md", "docs/formato_plano.md",
-    "docs/formato_proyecto.md", "docs/instalacion_y_uso.md", "docs/instalar_paso_a_paso.md",
-    "docs/servidor_editor.md",
+    "docs/formato_proyecto.md", "docs/servidor_editor.md",
 })
 # Carpetas de datos: viajan vacías, solo con su README.md.
 SOLO_README = ("planos/", "firmas/", "notas/", "data/", "resultados/", "editor/", "simbolos/", "_para_borrar/")

@@ -41,7 +41,7 @@ if not "%CODIGO%"=="0" (
   if "%CODIGO%"=="1625" echo Una política de este equipo no deja instalar programas.
   if "%CODIGO%"=="1260" echo Una política de este equipo ^(AppLocker o similar^) bloqueó el instalador.
   echo Es posible que el antivirus o una política de ERCO lo bloqueen. No se intentó de otra forma:
-  echo consulte con Alan o con TI. El registro de la instalación quedó en:
+  echo consulte con quien mantiene el Componedor o con TI. El registro de la instalación quedó en:
   echo   %TEMP%\componedor_instalar_python.log
   goto :fallo
 )
@@ -83,7 +83,7 @@ if errorlevel 1 (
 :revisar_venv
 ".venv\Scripts\python.exe" -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)" >nul 2>&1
 if errorlevel 1 (
-  echo El entorno .venv no funciona ^(¿se movió la carpeta del Componedor después de instalar?^).
+  echo El entorno .venv no funciona ^(¿se quitó Python 3.12, o se copió la carpeta de otro equipo?^).
   echo Muévalo a _para_borrar\ y corra otra vez Instalar.bat.
   goto :fallo
 )
@@ -114,7 +114,7 @@ for %%F in (".venv\Scripts\*.exe") do (
   )
 )
 if defined QUEDAN (
-  echo Windows o el antivirus no dejó borrar esos archivos. No se intentó de otra forma: consulte con Alan.
+  echo Windows o el antivirus no dejó borrar esos archivos. No se intentó de otra forma: consulte con quien mantiene el Componedor.
   goto :fallo
 )
 
