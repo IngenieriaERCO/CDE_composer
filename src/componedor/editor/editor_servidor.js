@@ -90,6 +90,8 @@
       vistaTabla: (archivo, hoja) => pedir("POST", "/api/tablas/vista", { archivo, hoja: hoja || null }),
       // sha256 (opcional): para hallar por nombre + huella una tabla que el plano guardó solo con su nombre.
       abrirTabla: (archivo, hoja, rango, sha256) => pedir("POST", "/api/tablas/abrir", { archivo, hoja: hoja || null, rango: rango || null, sha256: sha256 || null }),
+      // Con imágenes o dibujos: la misma ficha, como la da Excel (tarda; el editor la espera de fondo).
+      convertirTabla: (archivo, hoja, rango, sha256) => pedir("POST", "/api/tablas/excel", { archivo, hoja: hoja || null, rango: rango || null, sha256: sha256 || null }),
       // «Agregar bloque»: lo elige el cuadro nativo; al abrir un plano, por su SHA-256.
       elegirBloque: (estilo) => pedir("POST", "/api/bloque/elegir", estilo ? { estilo } : {}),
       // `actual` ({drive, item}): la versión actual de un DXF de SharePoint, de la caché (decisión B, F5).

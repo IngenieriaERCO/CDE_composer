@@ -20,7 +20,7 @@ from componedor.colocar import motivo_fuera_de_zona
 from componedor.configuracion import ConfigTablas
 from componedor.formato import RectMM
 from componedor.tablas_con_excel import ErrorExcel, pdf_a_medida, tabla_de_excel
-from componedor.tablas_dibujos import dibujos_de
+from componedor.tablas_dibujos import aviso_fuera, dentro_y_fuera
 from componedor.tablas_excel import Tabla, TablaInvalida, leer_tabla
 from componedor.tablas_pdf import (
     LETRA_MINIMA_MM,
@@ -51,15 +51,10 @@ class TablaColocada:
         return len(self.documento[0].get_image_info()) if self.maquetada is None else 0
 
 
-def con_dibujos(tabla: Tabla) -> bool:
-    """¿Hay alguna imagen, forma, gráfico o trazo de lápiz dentro del rango de la tabla?"""
-    from openpyxl.utils import range_boundaries
-
-    rango = range_boundaries(tabla.rango)
-    return any(d.toca(rango) for d in dibujos_de(tabla.archivo, tabla.hoja))
+MOTIVO_EXCEL = "tiene imágenes o dibujos, y esos solo los puede convertir Excel."
 
 
-def _letra_minima(doc: pymupdf.Document) -> float | None:
+def letra_minima(doc: pymupdf.Document) -> float | None:
     tamanos = [s["size"] for b in doc[0].get_text("dict")["blocks"] for linea in b.get("lines", [])
                for s in linea["spans"] if s["text"].strip()]
     return pt_a_mm(min(tamanos)) * MAYUSCULA_EM if tamanos else None
@@ -106,17 +101,19 @@ def preparar_tablas(plano, zona: RectMM, ocupados: list[tuple[str, RectMM]],
             continue
         cambio = t.sha256 is not None and t.sha256 != tabla.sha256
         try:
-            if con_dibujos(tabla):
+            dentro, fuera = dentro_y_fuera(tabla.archivo, tabla.hoja, tabla.rango)
+            if dentro:
                 doc = pdf_a_medida(tabla_de_excel(ruta, tabla.hoja, tabla.rango), m.ancho_mm, m.alto_mm)
-                colocada = TablaColocada(t.id, rect, None, doc, cambio, _letra_minima(doc))
+                colocada = TablaColocada(t.id, rect, None, doc, cambio, letra_minima(doc))
                 suyos = _avisos_de_excel(tabla, colocada.letra_min_mm)
             else:
                 colocada = TablaColocada(t.id, rect, m, tabla_a_pdf(m, fuentes), cambio, m.letra_min_mm)
-                suyos = m.avisos
+                suyos = list(m.avisos)
+            suyos += aviso_fuera(fuera, tabla.rango)
         except ErrorExcel as e:
-            errores.append(f"tabla '{t.id}': tiene imágenes o dibujos, y esos solo los puede convertir Excel. {e}")
+            errores.append(f"tabla '{t.id}': {MOTIVO_EXCEL} {e}")
             continue
-        except ValueError as e:  # dibujos_de: no se sabe si los tiene
+        except ValueError as e:  # dentro_y_fuera: no se sabe si los tiene
             errores.append(f"tabla '{t.id}': {e}")
             continue
         if cambio:

@@ -17,7 +17,7 @@ ancho de columna = 1,985 mm; las filas salen un 5,5 % más altas que su alto en 
 
 Se avisa (en `Tabla.avisos`, nunca en silencio): fórmulas sin valor guardado, formatos de número
 no reconocidos, texto girado, sangría, rellenos con trama, bordes dobles, varios espacios seguidos
-(un hueco que con otra letra cambia de largo) e imágenes (todavía no se dibujan: T4).
+(un hueco que con otra letra cambia de largo). Las imágenes y dibujos de la hoja los ve tablas_dibujos.py.
 """
 
 import colorsys
@@ -92,7 +92,6 @@ class Tabla:
     rellenos: list[Relleno] = field(default_factory=list)
     segmentos: list[Segmento] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
-    imagenes: int = 0
     # Para elegir el rango en el editor: las columnas y filas de Excel visibles (en el orden de
     # anchos_mm y altos_mm), las ocultas del rango y las combinadas de la hoja (c0, f0, c1, f1).
     columnas: list[int] = field(default_factory=list)
@@ -224,9 +223,6 @@ def leer_tabla(ruta: Path | str, hoja: str | None = None, rango: str | None = No
                   columnas_ocultas=[c for c in range(c0, c1 + 1) if c not in ix],
                   filas_ocultas=[f for f in range(f0, f1 + 1) if f not in iy], combinadas=combinadas,
                   avisos_rango=list(avisos_previos))
-    tabla.imagenes = len(getattr(ws, "_images", [])) + _imagenes_en_celda(ruta)
-    if tabla.imagenes:
-        avisos.append(f"La hoja trae {tabla.imagenes} imagen(es): todavía no se dibujan en el plano.")
 
     hechas = set()
     sin_valor_guardado = []
@@ -367,16 +363,6 @@ def _bordes_acumulados(medidas):
     for m in medidas:
         salida.append(salida[-1] + m)
     return salida
-
-
-def _imagenes_en_celda(ruta: Path) -> int:
-    """Imágenes «Colocar en celda» de Excel 365 (xl/richData): openpyxl no las ve."""
-    try:
-        with zipfile.ZipFile(ruta) as z:
-            return sum(1 for n in z.namelist() if n.startswith("xl/media/")) if any(
-                n.startswith("xl/richData/") for n in z.namelist()) else 0
-    except (zipfile.BadZipFile, OSError):
-        return 0
 
 
 # --- estilos ------------------------------------------------------------------------------------

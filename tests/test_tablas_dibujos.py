@@ -12,12 +12,12 @@ from PIL import Image as Foto
 from test_tablas import cuadro, libro, obra, requiere_narrow, _proyecto  # noqa: F401 - `obra` es una fixture
 from test_tablas_con_excel import excel_falso, guardadas_propias  # noqa: F401 - fixtures
 
-from componedor import tablas_hoja
+from componedor import cli, tablas_hoja
 from componedor.componer import PlanoNoComponible, componer_plano
 from componedor.componer_proyecto import componer_archivo_proyecto
 from componedor.formato import cargar_formato
 from componedor.plano_proyecto import leer_proyecto
-from componedor.tablas_dibujos import Dibujo, dibujos_de
+from componedor.tablas_dibujos import Dibujo, aviso_fuera, dentro_y_fuera, dibujos_de
 from componedor.tablas_excel import leer_tabla
 from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, tabla_a_pdf
 
@@ -156,7 +156,23 @@ def test_sin_dibujos_en_el_rango_sale_como_siempre_y_sin_excel(obra, excel_falso
     with tabla_a_pdf(m, fuentes) as esperado:
         assert t.documento[0].read_contents() == esperado[0].read_contents()
     assert t.maquetada is not None and t.imagenes == 0 and errores == [] and pedidos() == []
-    assert avisos == [f"Tabla 'T1': {a}" for a in m.avisos]
+    assert avisos == [f"Tabla 'T1': {a}" for a in m.avisos] + [
+        "Tabla 'T1': 1 imagen o dibujo queda fuera del rango A1:C5 y no sale en el plano: si lo necesita, amplíe el rango."]
+
+
+def test_dentro_y_fuera_del_rango(tmp_path):
+    _con_foto(tmp_path / "t.xlsx", "H20")
+    assert [len(x) for x in dentro_y_fuera(tmp_path / "t.xlsx", "Sheet", "A1:C5")] == [0, 1]
+    dentro, fuera = dentro_y_fuera(tmp_path / "t.xlsx", "Sheet", "A1:M40")
+    assert len(dentro) == 1 and aviso_fuera(fuera, "A1:M40") == []
+    assert aviso_fuera(dentro * 2, "A1:C5") == [
+        "2 imágenes o dibujos quedan fuera del rango A1:C5 y no salen en el plano: si los necesita, amplíe el rango."]
+
+
+def test_tabla_pdf_sin_excel_dice_que_faltan_los_dibujos(tmp_path, capsys):
+    _con_foto(tmp_path / "t.xlsx")
+    assert cli.main(["tabla-pdf", str(tmp_path / "t.xlsx"), "--salida", str(tmp_path / "s.pdf")]) == 0
+    assert "Trae 1 imagen(es) o dibujo(s) que aquí no salen: use --con-excel." in capsys.readouterr().out
 
 
 @requiere_narrow

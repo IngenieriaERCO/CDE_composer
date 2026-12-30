@@ -69,23 +69,16 @@ def carpeta_guardadas() -> Path:
 def tabla_de_excel(ruta: Path | str, hoja: str, rango: str) -> TablaDeExcel:
     """El PDF de `rango` de `hoja`, convirtiéndolo solo si hace falta. Lanza `ErrorExcel`."""
     ruta = Path(ruta)
-    rango = rango.replace("$", "").upper()
-    if not _RANGO.match(rango):
-        raise ErrorExcel(excel_com.FALLO, f"El rango «{rango}» no es válido (se espera algo como A1:H13).")
-    try:
-        contenido = ruta.read_bytes()
-    except OSError:
-        raise ErrorExcel(excel_com.NO_ABRE, f"No se pudo leer el Excel «{ruta.name}».") from None
-    clave = json.dumps([VERSION, hashlib.sha256(contenido).hexdigest(), hoja, rango], ensure_ascii=False)
-    guardada = carpeta_guardadas() / f"{hashlib.sha256(clave.encode('utf-8')).hexdigest()[:32]}.pdf"
+    contenido, guardada = _ubicar(ruta, hoja, rango)
+    lista = _ya_guardada(guardada)
+    if lista is not None:
+        return lista  # sin esperar a la conversión de otra tabla
     with _UNO_A_LA_VEZ:
-        medidas = _medidas(guardada)
-        if medidas:
-            with contextlib.suppress(OSError):
-                os.utime(guardada)  # recién usada
-            return TablaDeExcel(guardada, *medidas, False)
+        lista = _ya_guardada(guardada)  # la pudo convertir otro pedido mientras tanto
+        if lista is not None:
+            return lista
         try:
-            _convertir(ruta, contenido, hoja, rango, guardada)
+            _convertir(ruta, contenido, hoja, rango.replace("$", "").upper(), guardada)
         except OSError:
             raise ErrorExcel(excel_com.FALLO, _mensaje(ruta, "no se pudo escribir en la carpeta temporal de este "
                                                              "equipo")) from None
@@ -94,6 +87,39 @@ def tabla_de_excel(ruta: Path | str, hoja: str, rango: str) -> TablaDeExcel:
         if not medidas:
             raise ErrorExcel(excel_com.FALLO, _mensaje(ruta, "el PDF que dio Excel no se puede leer"))
         return TablaDeExcel(guardada, *medidas, True)
+
+
+def tabla_guardada(ruta: Path | str, hoja: str, rango: str) -> TablaDeExcel | None:
+    """La de `tabla_de_excel` si ya está convertida; None si haría falta abrir Excel (no lo abre)."""
+    return _ya_guardada(_ubicar(Path(ruta), hoja, rango)[1])
+
+
+def esperar_conversion(segundos: float) -> None:
+    """Al cerrar: deja terminar la conversión en marcha (hasta `segundos`), para no dejar un Excel a medias."""
+    if _UNO_A_LA_VEZ.acquire(timeout=segundos):
+        _UNO_A_LA_VEZ.release()
+
+
+def _ubicar(ruta: Path, hoja: str, rango: str) -> tuple[bytes, Path]:
+    """El contenido del libro y dónde va (o está) el PDF de ese rango."""
+    rango = rango.replace("$", "").upper()
+    if not _RANGO.match(rango):
+        raise ErrorExcel(excel_com.FALLO, f"El rango «{rango}» no es válido (se espera algo como A1:H13).")
+    try:
+        contenido = ruta.read_bytes()
+    except OSError:
+        raise ErrorExcel(excel_com.NO_ABRE, f"No se pudo leer el Excel «{ruta.name}».") from None
+    clave = json.dumps([VERSION, hashlib.sha256(contenido).hexdigest(), hoja, rango], ensure_ascii=False)
+    return contenido, carpeta_guardadas() / f"{hashlib.sha256(clave.encode('utf-8')).hexdigest()[:32]}.pdf"
+
+
+def _ya_guardada(guardada: Path) -> TablaDeExcel | None:
+    medidas = _medidas(guardada)
+    if not medidas:
+        return None
+    with contextlib.suppress(OSError):
+        os.utime(guardada)  # recién usada
+    return TablaDeExcel(guardada, *medidas, False)
 
 
 def _mensaje(ruta: Path, motivo: str) -> str:

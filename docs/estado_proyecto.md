@@ -78,8 +78,11 @@ automático no cambia; se avisa si hay dibujos fuera. El plano sigue en la versi
   rango; solo entonces convierte. La tabla ocupa el mismo sitio de antes (la de Excel, centrada y sin deformar, sobre
   fondo blanco). Si no se puede, no se compone y se dice qué tabla y por qué. Las tablas sin dibujos en el rango no
   cambian: las 15 de `data/input/tablas`, idénticas con el código de antes y el nuevo.
-- **3**: vista previa del editor (hoy sigue mostrando la tabla sin dibujos y avisa que «todavía no se dibujan») y aviso
-  de dibujos fuera del rango.
+- **3 (2026-12-30, probado a mano y aprobado)**: la vista previa del editor. Al poner la tabla o abrir el plano se ve
+  como siempre y, de fondo, el editor pide la de Excel (`/api/tablas/excel`, de a una) y la cambia al llegar; si ya
+  estaba convertida, sale de una vez. Si no se puede, queda sin los dibujos y una advertencia dice por qué no deja
+  componer. En el cuadro «Agregar tabla» no se convierte: solo una nota. Los dibujos fuera del rango se avisan (editor y
+  PDF), en lugar de «todavía no se dibujan en el plano». Las 15 tablas de `data/input/tablas`: misma imagen y ficha.
 - La prueba con el Excel de verdad se corre con `COMPONEDOR_EXCEL_REAL=1` (`test_tablas_con_excel.py`).
 
 ## v0.0.2: «Acceso denegado» momentáneo al bajar de SharePoint (2026-12-30, probado a mano y aprobado)

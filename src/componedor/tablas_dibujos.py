@@ -93,6 +93,24 @@ def dibujos_de(ruta: Path | str, hoja: str) -> list[Dibujo]:
         raise ValueError(f"No se pudieron leer los dibujos de «{Path(ruta).name}»: {type(e).__name__}.") from None
 
 
+def dentro_y_fuera(ruta: Path | str, hoja: str, rango: str) -> tuple[list[Dibujo], list[Dibujo]]:
+    """Los dibujos de la hoja que tocan `rango` («A1:H13») y los que quedan fuera. ValueError, como `dibujos_de`."""
+    from openpyxl.utils import range_boundaries
+
+    limites = range_boundaries(rango)
+    todos = dibujos_de(ruta, hoja)
+    return [d for d in todos if d.toca(limites)], [d for d in todos if not d.toca(limites)]
+
+
+def aviso_fuera(fuera: list[Dibujo], rango: str) -> list[str]:
+    """[aviso] si hay dibujos fuera del rango; [] si no."""
+    if not fuera:
+        return []
+    uno = len(fuera) == 1
+    return [f"{len(fuera)} {'imagen o dibujo queda' if uno else 'imágenes o dibujos quedan'} fuera del rango {rango} y no "
+            f"{'sale' if uno else 'salen'} en el plano: si {'lo' if uno else 'los'} necesita, amplíe el rango."]
+
+
 # --- dentro de una celda --------------------------------------------------------------------------------------
 
 def _en_celdas(z: zipfile.ZipFile, hoja) -> list[Dibujo]:

@@ -6,16 +6,22 @@ import shutil
 import subprocess
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import openpyxl
+import pymupdf
 import pytest
 from conftest import ZONA_A1
 from test_tablas import cuadro, libro, requiere_narrow
+from test_tablas_con_excel import excel_falso, guardadas_propias  # noqa: F401
+from test_tablas_dibujos import SIN_EXCEL, _con_foto
 
 import componedor
 from componedor.aplicacion_editor import AplicacionEditor, ErrorAplicacion
 from componedor.servidor import ServidorEditor
+from componedor.tablas_excel import leer_tabla
+from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, png_tabla
 
 NODE = shutil.which("node")
 JS = Path(componedor.__file__).parent / "editor"
@@ -106,7 +112,7 @@ def js(codigo, entrada=None):
     script = (f"const T = require({json.dumps(str(JS / 'editor_tablas.js'))});"
               f"const P8 = require({json.dumps(str(JS / 'editor_proyecto.js'))});"
               "const entrada = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
-              f"const r = (() => {{ {codigo} }})(); process.stdout.write(JSON.stringify(r));")
+              f"Promise.resolve((() => {{ {codigo} }})()).then((r) => process.stdout.write(JSON.stringify(r)));")
     r = subprocess.run([NODE, "-e", script], input=json.dumps(entrada), capture_output=True, text=True,
                        encoding="utf-8", check=False)
     assert r.returncode == 0, r.stderr
@@ -161,6 +167,123 @@ def test_proyecto_version_9_solo_con_tablas():
       const sin = P8.objetoProyecto([hoja([])], datos, {});
       return [con.version, con.hojas[0].tablas.length, sin.version, 'tablas' in sin.hojas[0]];""", T1)
     assert r == [9, 1, 8, False]
+
+
+# --- Tablas con imágenes o dibujos: las convierte Excel, de fondo (lote D) -----------------------------
+
+CUADRO = "../data/input/tablas/003_CUADRO.xlsx"
+
+
+@requiere_narrow
+def test_sin_dibujos_la_ficha_es_la_de_siempre(carpetas, excel_falso):  # noqa: F811
+    pedidos = excel_falso()
+    app = app_de(carpetas)
+    f = app.tablas.abrir(CUADRO)["tabla"]
+    tabla, fuentes = leer_tabla(carpetas / "data/input/tablas/003_CUADRO.xlsx"), cargar_fuentes()
+    m = maquetar_tabla(tabla, None, fuentes)
+    assert app.tablas.png(f["url"].rsplit("/", 1)[1]) == png_tabla(m, fuentes)
+    assert f["avisos"] == m.avisos and f["excel"] is None and f["letra_mm"] == round(m.letra_min_mm, 4)
+    assert app.tablas.convertir(CUADRO)["tabla"] | {"url": 0} == f | {"url": 0} and pedidos() == []
+
+
+@requiere_narrow
+def test_con_dibujos_primero_la_de_siempre_y_luego_la_de_excel(carpetas, excel_falso):  # noqa: F811
+    pedidos = excel_falso()
+    app = app_de(carpetas)
+    antes = app.tablas.abrir(CUADRO)["tabla"]
+    _con_foto(carpetas / "data/input/tablas/003_CUADRO.xlsx")
+    f = app.tablas.abrir(CUADRO)["tabla"]
+    assert f["excel"] == "pendiente" and pedidos() == []  # abrir nunca espera a Excel
+    x = app.tablas.convertir(CUADRO, f["hoja"], f["rango"], f["sha256"])["tabla"]
+    assert x["excel"] == "convertida" and len(pedidos()) == 1
+    assert x["natural_mm"] == f["natural_mm"] == antes["natural_mm"]  # el sitio y el tamaño no cambian
+    a, b = (app.tablas.png(y["url"].rsplit("/", 1)[1]) for y in (f, x))
+    assert a != b and pymupdf.Pixmap(a).irect == pymupdf.Pixmap(b).irect
+    assert app.tablas.abrir(CUADRO)["tabla"] | {"url": 0} == x | {"url": 0} and len(pedidos()) == 1  # guardada: de una vez
+
+
+@requiere_narrow
+def test_sin_excel_convertir_dice_por_que_y_se_ve_la_de_siempre(carpetas, excel_falso):  # noqa: F811
+    excel_falso(SIN_EXCEL)
+    _con_foto(carpetas / "data/input/tablas/003_CUADRO.xlsx")
+    app = app_de(carpetas)
+    with pytest.raises(ErrorAplicacion, match="Excel no está instalado en este equipo") as e:
+        app.tablas.convertir(CUADRO)
+    assert e.value.estado_http == 409 and str(carpetas) not in str(e.value)
+    assert app.tablas.abrir(CUADRO)["tabla"]["excel"] == "pendiente"
+    with pytest.raises(ErrorAplicacion):
+        app.tablas.convertir("../secreto.xlsx")
+
+
+@requiere_narrow
+def test_dibujos_fuera_del_rango_se_avisan(carpetas, excel_falso):  # noqa: F811
+    pedidos = excel_falso()
+    _con_foto(carpetas / "data/input/tablas/003_CUADRO.xlsx", "H20")
+    f = app_de(carpetas).tablas.abrir(CUADRO)["tabla"]
+    assert f["excel"] is None and "1 imagen o dibujo queda fuera del rango A1:C5" in f["avisos"][-1]
+    assert app_de(carpetas).tablas.abrir(CUADRO, rango="A1:M40")["tabla"]["excel"] == "pendiente" and pedidos() == []
+
+
+@requiere_narrow
+def test_mientras_convierte_el_servidor_atiende_lo_demas(carpetas, excel_falso, tmp_path):  # noqa: F811
+    seguir = tmp_path / "seguir"
+    excel_falso(f"import time\nfin = time.time() + 60\nwhile not pathlib.Path({str(seguir)!r}).exists() and time.time() < fin:"
+                f" time.sleep(0.05)\n" + SIN_EXCEL)
+    _con_foto(carpetas / "data/input/tablas/003_CUADRO.xlsx")
+    s = ServidorEditor(app_de(carpetas), 0)
+    s.iniciar()
+
+    def pedir(ruta, cuerpo=None):
+        h = {"X-Componedor-Token": s.token, "Origin": s.origen, "Content-Type": "application/json"}
+        datos = json.dumps(cuerpo).encode() if cuerpo is not None else None
+        try:
+            with urllib.request.urlopen(urllib.request.Request(s.origen + ruta, datos, h), timeout=90) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+    try:
+        with ThreadPoolExecutor(1) as hilo:
+            tarda = hilo.submit(pedir, "/api/tablas/excel", {"archivo": CUADRO})
+            try:
+                assert pedir("/api/estado")[0] == 200
+                assert pedir("/api/tablas/abrir", {"archivo": CUADRO})[1]["tabla"]["excel"] == "pendiente"
+                assert not tarda.done()
+            finally:
+                seguir.write_text("", encoding="utf-8")
+            assert tarda.result()[0] == 409
+    finally:
+        s.detener()
+
+
+@pytestmark_node
+def test_cola_de_conversiones_de_a_una():
+    r = js("""const orden = [], F = (n) => ({n, excel: 'pendiente', sha256: 's', avisos: ['v'], src: 'v', letra_mm: 1});
+      let activas = 0, max = 0, pintadas = 0;
+      const a = F('a'), b = F('b'), c = F('c'), d = F('d'), quitada = F('q'), sin = {n: 'x', excel: null};
+      const poner = T.colaExcel(async (f) => {
+        orden.push(f.n); max = Math.max(max, ++activas);
+        await new Promise((r) => setTimeout(r, 5));
+        activas--;
+        if (f.n === 'b') throw new Error('No hay Excel.');
+        return {sha256: f.n === 'd' ? 'otro' : 's', excel: 'convertida', avisos: [], src: 'nueva', letra_mm: 2, natural_mm: [9, 9]};
+      }, () => pintadas++, (f) => f !== quitada);
+      for (const f of [a, a, b, quitada, sin, null, {error: 'x'}, c, d]) poner(f);
+      return poner(null).then(() => ({orden, max, pintadas, a, b, c, d, quitada}));""")
+    assert r["orden"] == ["a", "b", "c", "d"] and r["max"] == 1 and r["pintadas"] == 4
+    assert r["a"] == {"n": "a", "excel": "convertida", "sha256": "s", "avisos": [], "src": "nueva", "letra_mm": 2}
+    assert (r["b"]["excel"], r["b"]["motivo"], r["b"]["src"]) == ("fallida", "No hay Excel.", "v")
+    assert r["c"]["src"] == "nueva" and r["d"]["excel"] == "fallida" and r["quitada"]["excel"] == "pendiente"
+
+
+@pytestmark_node
+def test_lo_que_dice_una_tabla_con_dibujos():
+    info = T1["info"] | {"excel": "fallida", "motivo": "«t.xlsx» no se pudo convertir con Excel: no hay."}
+    r = js("return [T.advertencias([entrada], [], [0, 0, 841, 594])].concat(['pendiente', 'fallida', 'convertida', null]"
+           ".map((excel) => T.textoExcel({excel})), T.textoExcel(null));", T1 | {"info": info})
+    (falla,) = [a for a in r[0] if a["nivel"] == "muy_fuerte"]
+    assert falla["corto"] == "La tabla 'T1' tiene dibujos: «t.xlsx» no se pudo convertir con Excel: no hay (no deja componer)."
+    assert "no hay." in falla["texto"] and "Volver a leer el Excel" in falla["texto"]
+    assert "Convirtiendo" in r[1] and "Sin sus dibujos" in r[2] and r[3:] == ["", "", ""]
 
 
 # --- Elegir el rango: la hoja con sus encabezados (servidor) y la lógica del rango (Node) -----------

@@ -1162,6 +1162,8 @@
     const estadoTexto = t.info && t.info.error ? "No se pudo leer: " + t.info.error
       : !t.info ? (PT() && PT().disponible ? "Leyendo la tabla…" : "Sin vista previa (abra el editor con «Abrir editor.bat»).") : "";
     if (estadoTexto) nodoSvg("text", { class: "estado-bloque", x: r.x + 3, y: r.y + 14 }, g).textContent = estadoTexto;
+    const deExcel = T.textoExcel(t.info); // debajo: la tabla ya se ve
+    if (deExcel) nodoSvg("text", { class: "estado-bloque", x: r.x + 3, y: r.y + r.alto + 11 }, g).textContent = deExcel;
     g.addEventListener("pointerdown", (ev) => empezarArrastre(ev, t));
     if (t.id === estado.seleccion) {
       const tir = nodoSvg("rect", { class: "tirador", x: r.x + r.ancho - TIRADOR_PX / 2, y: r.y - TIRADOR_PX / 2,
@@ -3965,7 +3967,9 @@
     return n;
   }
 
-  window.EditorUI = { agregarBloque, agregarTabla, cambiarRangoTabla, tablas: () => estado.tablas, rosas: () => estado.rosas,
+  window.EditorUI = { agregarBloque, agregarTabla, cambiarRangoTabla, tablas: () => estado.tablas,
+    // ¿Alguna tabla del proyecto usa esa ficha? (la de una tabla quitada o con otro rango ya no se convierte).
+    fichaEnUso: (f) => estado.tablas.concat(...estado.hojas.map((h) => h.tablas || [])).some((t) => t.info === f), rosas: () => estado.rosas,
     // «Sacar convención de la hoja» (editor_panel_simbolo_hoja.js): la lista de símbolos del editor (la
     // misma de Convenciones), avisar que cambió, la hoja activa, y el lienzo para dibujar el rectángulo.
     simbolos: () => (DATOS_ROTULO ? DATOS_ROTULO.simbolos : null), simbolosCambiaron,

@@ -105,6 +105,7 @@ from componedor.simbolo_dxf import (
 from componedor.simbolo_dxf import texto_informe as texto_simbolo
 from componedor.simbolos import InformeExtraccion, extraer_simbolos
 from componedor.tablas_con_excel import tabla_de_excel
+from componedor.tablas_dibujos import aviso_fuera, dentro_y_fuera
 from componedor.tablas_excel import leer_tabla, texto_tabla
 from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, tabla_a_pdf
 from componedor.trabajador import TrabajadorNoDisponible, resolver_comando
@@ -1422,7 +1423,9 @@ def _ejecutar(args) -> int:
                 doc.save(args.salida)
             print(f"Tabla «{tabla.nombre}» ({tabla.rango}): {m.ancho_mm:.1f} × {m.alto_mm:.1f} mm, letra más chica "
                   f"{m.letra_min_mm or 0:.2f} mm → {args.salida}")
-            for a in m.avisos:
+            dentro, fuera = dentro_y_fuera(args.excel, tabla.hoja, tabla.rango)
+            faltan = [f"Trae {len(dentro)} imagen(es) o dibujo(s) que aquí no salen: use --con-excel."] if dentro else []
+            for a in m.avisos + faltan + aviso_fuera(fuera, tabla.rango):
                 print(f"  Aviso: {a}")
         elif args.subcomando == "convertir-rosa":
             _exigir_que_no_exista(args.salida, args.sobrescribir)

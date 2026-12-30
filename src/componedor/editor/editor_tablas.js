@@ -105,6 +105,12 @@
           "(" + mm1(t.ancho) + " × " + mm1(alto(t)) + " mm): muévala o achíquela; componer no la acepta así.",
           corto: "La tabla '" + t.id + "' se sale del área: muévala o achíquela (no deja componer)." });
       }
+      if (t.info && t.info.excel === "fallida") {
+        lista.push({ nivel: "muy_fuerte", ids: [t.id], texto: "La tabla '" + t.id + "' tiene imágenes o dibujos, y esos " +
+          "solo los puede convertir Excel. " + t.info.motivo + " Se ve sin ellos, y así no deja componer. Para " +
+          "intentarlo otra vez: «Volver a leer el Excel».",
+          corto: "La tabla '" + t.id + "' tiene dibujos: " + t.info.motivo.replace(/\.$/, "") + " (no deja componer)." });
+      }
       const l = letra(t);
       if (l !== null && l < LETRA_MINIMA_MM - 1e-9) {
         lista.push({ nivel: "aviso", ids: [t.id], texto: "La tabla '" + t.id + "' queda con letra de " +
@@ -133,6 +139,44 @@
       }
     });
     return lista;
+  }
+
+  /** Lo que dice la tabla mientras se convierte con Excel, o si no se pudo; "" si no hay nada que decir. */
+  function textoExcel(info) {
+    if (!info) return "";
+    if (info.excel === "pendiente") return "Convirtiendo con Excel…";
+    return info.excel === "fallida" ? "Sin sus dibujos: no se pudo convertir." : "";
+  }
+
+  /**
+   * Cola de conversiones: de a una (Excel hace una a la vez, y así los demás pedidos del editor no esperan por ellas).
+   * `convertir(ficha)`: promesa con la ficha nueva; `alTerminar()`: repintar; `sirve(ficha)`: ¿sigue en alguna hoja?
+   * La que da es la función para encolar una ficha: solo hace algo si está "pendiente", y la cambia ahí mismo
+   * (la comparten las copias de la tabla y lo que se deshace).
+   */
+  function colaExcel(convertir, alTerminar, sirve) {
+    let cola = Promise.resolve();
+    const encoladas = new WeakSet();
+    return (ficha) => {
+      if (!ficha || ficha.excel !== "pendiente" || encoladas.has(ficha)) return cola;
+      encoladas.add(ficha);
+      cola = cola.then(async () => {
+        if (!sirve(ficha)) {
+          encoladas.delete(ficha);
+          return;
+        }
+        try {
+          const nueva = await convertir(ficha);
+          if (nueva.sha256 !== ficha.sha256) throw new Error("El Excel cambió mientras se convertía.");
+          for (const k of ["src", "avisos", "letra_mm", "excel"]) ficha[k] = nueva[k];
+        } catch (err) {
+          ficha.excel = "fallida";
+          ficha.motivo = err.message;
+        }
+        alTerminar();
+      });
+      return cola;
+    };
   }
 
   /** Las tablas de una hoja del plano.json: {tablas, errores}. opciones.sp: versión 12 (SharePoint). */
@@ -280,5 +324,5 @@
 
   return { letraColumna, numeroColumna, leerRango, textoRango, expandirCombinadas, enEje, rangoDeArrastre, rectDeRango,
     ANCHO_MIN_MM, LETRA_MINIMA_MM, alto, rect, escala, letra, anchoPorTirador, anchoInicial,
-    centroLimitado, advertencias, leer, paraGuardar, ponerSp, idLibre, interseccion };
+    centroLimitado, advertencias, textoExcel, colaExcel, leer, paraGuardar, ponerSp, idLibre, interseccion };
 });

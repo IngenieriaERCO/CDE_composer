@@ -82,7 +82,7 @@ RUTAS_GET = ("/", "/api/estado", "/api/exportados", "/api/ortofoto", "/api/local
               "/api/personas", "/api/tablas", "/api/simbolos", "/api/sharepoint/estado", "/api/componer/resultados")
 RUTAS_POST = ("/api/dxf/elegir", "/api/dxf/recargar", "/api/dxf/revisar", "/api/previa", "/api/previa/zona",
               "/api/exportar", "/api/exportar/zona",
-              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/plano/copia_v12", "/api/plano/copia_local", "/api/tablas/abrir", "/api/tablas/vista",
+              "/api/bloque/elegir", "/api/bloque/abrir", "/api/personas/matricula", "/api/plano/copia_v12", "/api/plano/copia_local", "/api/tablas/abrir", "/api/tablas/excel", "/api/tablas/vista",
               "/api/trabajador/reiniciar", "/api/trabajador/detener", "/api/latido",
               "/api/ortofoto/elegir", "/api/ortofoto/abrir", "/api/ortofoto/quitar", "/api/ortofoto/previa",
               "/api/localizacion/elegir", "/api/localizacion/sharepoint", "/api/notas/elegir",
@@ -337,6 +337,9 @@ def _manejador(servidor: ServidorEditor):
             if ruta == "/api/tablas/abrir":
                 return app.tablas.abrir(cuerpo.get("archivo"), cuerpo.get("hoja"), cuerpo.get("rango"),
                                         cuerpo.get("sha256"))
+            if ruta == "/api/tablas/excel":  # tarda (abre Excel): va en su hilo, como cada pedido
+                return app.tablas.convertir(cuerpo.get("archivo"), cuerpo.get("hoja"), cuerpo.get("rango"),
+                                            cuerpo.get("sha256"))
             if ruta == "/api/personas/matricula":
                 return app.matricula(cuerpo.get("nombre"))
             if ruta == "/api/plano/copia_v12":  # el plano de antes, al pasar a la versión 12, 13 o 14

@@ -312,9 +312,12 @@ def _tounicode(page: pymupdf.Page, nombre: str, texto: str, fuente: pymupdf.Font
 def png_tabla(m: TablaMaquetada, fuentes: FuentesTabla, px_max: int = 2400, cuadricula: bool = False) -> bytes:
     """La vista previa del editor: el mismo PDF, como imagen (a lo sumo `px_max` de ancho)."""
     with tabla_a_pdf(m, fuentes, cuadricula) as doc:
-        page = doc[0]
-        zoom = min(px_max / page.rect.width, 300 / 72)
-        return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False).tobytes("png")
+        return png_pagina(doc[0], px_max)
+
+
+def png_pagina(page: pymupdf.Page, px_max: int = 2400) -> bytes:
+    zoom = min(px_max / page.rect.width, 300 / 72)
+    return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False).tobytes("png")
 
 
 def verificar_tabla(page: pymupdf.Page, m: TablaMaquetada, origen_pt: tuple[float, float],

@@ -468,7 +468,8 @@ Con `Abrir editor.bat` y `carpeta_tablas` en `componedor.json` (`data/input/tabl
    - Si el rango corta una **celda combinada**, se agranda para incluirla entera (se avisa).
    - Las filas y columnas **ocultas** se ven como una línea gruesa (no salen en el plano).
    - **Automático** vuelve al rango con datos. Se puede elegir **otra hoja** del libro.
-   Debajo, la vista previa de lo elegido (igual que saldrá en el PDF), su tamaño en Excel al 100 % y los
+   Debajo, la vista previa de lo elegido (igual que saldrá en el PDF; si tiene imágenes o dibujos, sin ellos, y lo
+   dice), su tamaño en Excel al 100 % y los
    avisos. Si lo elegido es el rango automático, el plano guarda «automático»: si el Excel crece, la
    tabla crece con él; si no, guarda ese rango fijo.
 3. **Poner en la hoja**: queda centrada en el área de dibujo, a su tamaño de Excel o, si no entra,
@@ -488,7 +489,14 @@ tabla, si la letra queda de menos de 2 mm, y lo que avise la lectura del Excel (
 varios espacios seguidos, fórmulas sin valor guardado…). Si el Excel cambió desde que se puso, se
 muestra (y se compone) la versión de ahora, con aviso.
 
-En el PDF la tabla es **vector**: rellenos, bordes y texto real en Arial Narrow, con fondo blanco. Los
+**Con imágenes, formas, gráficos o lápiz** dentro del rango, la tabla la convierte el Excel instalado, con su propia
+letra. En la hoja se ve primero sin los dibujos, con «Convirtiendo con Excel…» debajo, y a los pocos segundos como saldrá
+en el PDF; mientras tanto se puede seguir trabajando. Solo tarda la primera vez: queda guardada mientras no cambien el
+Excel ni el rango. Si no se puede (p. ej. no hay Excel), se queda sin los dibujos y una advertencia dice por qué; así no
+deja componer. **Volver a leer el Excel** lo intenta otra vez. Los dibujos **fuera** del rango no salen: se avisa cuántos
+son, para ampliar el rango si hacen falta.
+
+En el PDF, una tabla sin dibujos es **vector**: rellenos, bordes y texto real en Arial Narrow, con fondo blanco. Los
 bordes tienen grosor fijo (fino 0,13 mm, medio 0,25 mm, grueso 0,5 mm). Un plano con tablas se guarda
 como **versión 9** (`tablas` en cada hoja); uno sin tablas sigue en la 8.
 
@@ -1178,7 +1186,6 @@ arriba, una **pestaña por hoja** (con cuántas advertencias tiene) y «+»:
 - Las miniaturas son imágenes de baja resolución, solo para ubicar; la exactitud la da
   `componer` (verifica cada dibujo a ±0,1 mm).
 - Un detalle que no cabe en el área de dibujo no se puede colocar (reexpórtelo a otra escala).
-- Las tablas de Excel todavía no muestran las imágenes que traiga el Excel (se avisa).
 - La vista previa no muestra la **imagen de las firmas** (solo su caja). La tabla de cantidades y la
   escala de colores no existen todavía (subfase 4.4, en pausa).
 - Las posiciones de los detalles que usa la vista previa son las del editor, antes de

@@ -1280,6 +1280,7 @@ class AplicacionEditor:
             shutil.rmtree(carpeta, ignore_errors=True)
 
     def cerrar(self) -> None:
+        self.tablas.cerrar()
         if self.componer is not None:
             self.componer.cerrar()
         self._descartar_simbolos()

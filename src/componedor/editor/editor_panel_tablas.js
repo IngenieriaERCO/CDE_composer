@@ -59,6 +59,13 @@
     return urls.get(url);
   }
 
+  /** Una tabla con imágenes o dibujos: se ve como siempre y, cuando Excel la convierte (de fondo), como saldrá. */
+  const convertir = T.colaExcel(async (f) => {
+    const nueva = (await cliente.convertirTabla(f.archivo_plano, f.hoja, f.rango, f.sha256)).tabla;
+    nueva.src = await imagen(nueva.url);
+    return nueva;
+  }, () => { if (UI()) UI().refrescar(); }, (f) => !!UI() && UI().fichaEnUso(f));
+
   async function cargarInfo(t) {
     try {
       const r = await cliente.abrirTabla(t.archivo, t.hoja, t.rango, t.sha256);
@@ -71,6 +78,7 @@
       t.info = { error: err.message };
     }
     if (UI()) UI().refrescar();
+    convertir(t.info);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -150,6 +158,10 @@
       const partes = [nodo("div", { class: "dato" }, "Rango " + ficha.rango + (ficha.rango === e.vista.rango_auto ? " (automático)" : "") +
         " · tamaño del Excel (al 100 %): " + mm1(n[0]) + " × " + mm1(n[1]) + " mm" +
         (ficha.letra_mm ? " · letra " + mm1(ficha.letra_mm) + " mm" : "") + ". En la hoja se agranda o achica con el tirador.")];
+      if (ficha.excel === "pendiente") {
+        partes.push(nodo("div", { class: "dato", id: "nota-excel" }, "Tiene imágenes o dibujos: aquí se ve sin ellos. Al ponerla " +
+          "en la hoja, Excel la convierte (unos segundos) y se ve completa."));
+      }
       for (const a of ficha.avisos) partes.push(nodo("div", { class: "aviso-tabla" }, a));
       const mini = nodo("div", { class: "vista-tabla" });
       mini.appendChild(nodo("img", { src: ficha.src, alt: "Vista previa de " + ficha.rango, id: "vista-tabla" }));
@@ -215,6 +227,7 @@
         rango: f.rango === v.rango_auto ? null : f.rango, info: Object.assign({}, f, { cambio: false }) };
       if (e.destino) UI().cambiarRangoTabla(e.destino, datos);
       else UI().agregarTabla(datos);
+      convertir(datos.info);
       dialogo.close();
     });
     partes.push(ficha, poner);

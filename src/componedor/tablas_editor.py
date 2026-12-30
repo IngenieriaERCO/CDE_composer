@@ -7,6 +7,9 @@ previa. Solo lee; nunca escribe en la carpeta de tablas.
 - `abrir(archivo_plano, hoja, rango)`: lee la tabla y prepara su vista previa (PNG, el mismo
   dibujo que `componer`). El editor manda la ruta del plano; aquí se exige que caiga DENTRO de la
   carpeta de tablas o de la carpeta local de SharePoint de este equipo (nunca se lee otra cosa).
+- Con imágenes o dibujos dentro del rango (lote D), la que se ve es la de Excel, como al componer. Si ya está convertida,
+  `abrir` la da de una vez; si no, da la de siempre con `excel: "pendiente"` y el editor pide `convertir` aparte, que
+  tarda (Excel) sin detener lo demás: cada pedido va en su hilo. Si no se puede, `convertir` dice por qué.
 - Una tabla de SharePoint (F5, R1b) está en la caché de este equipo y el plano la nombra con
   «sp:<ruta en la biblioteca>» (más su biblioteca y su id, `sp` en la ficha): se busca en la caché. Si no está:
   «no está en este equipo: conéctese a SharePoint una vez para bajarlo» (cache_sharepoint.no_esta).
@@ -25,13 +28,18 @@ from componedor.aplicacion_editor import ErrorAplicacion
 from componedor.cache_sharepoint import CacheSharePoint, no_esta
 from componedor.configuracion import ConfigTablas
 from componedor.plano_sharepoint import es_sp, ruta_sp
+from componedor.tablas_con_excel import ErrorExcel, esperar_conversion, pdf_a_medida, tabla_de_excel, tabla_guardada
+from componedor.tablas_dibujos import aviso_fuera, dentro_y_fuera
 from componedor.tablas_excel import TablaInvalida, leer_tabla
-from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, png_tabla
+from componedor.tablas_hoja import letra_minima
+from componedor.tablas_pdf import cargar_fuentes, maquetar_tabla, png_pagina, png_tabla
 
 MAX_PREVIAS = 48
 EXTRA = 2  # columnas y filas vacías que se muestran después de la tabla al elegir el rango
 MAX_COLUMNAS, MAX_FILAS = 80, 400
 PREFIJO_OCULTO = "000_"
+PENDIENTE, CONVERTIDA = "pendiente", "convertida"  # `excel` en la ficha; None: no tiene dibujos en el rango
+ESPERA_AL_CERRAR_S = 20.0
 
 
 class TablasEditor:
@@ -104,6 +112,16 @@ class TablasEditor:
         return hallada
 
     def abrir(self, archivo_plano, hoja=None, rango=None, sha256=None) -> dict:
+        return self._ficha(archivo_plano, hoja, rango, sha256, convertir=False)
+
+    def convertir(self, archivo_plano, hoja=None, rango=None, sha256=None) -> dict:
+        """La ficha de `abrir`, con la tabla como la da Excel: lo abre si hace falta (tarda)."""
+        return self._ficha(archivo_plano, hoja, rango, sha256, convertir=True)
+
+    def cerrar(self) -> None:
+        esperar_conversion(ESPERA_AL_CERRAR_S)
+
+    def _ficha(self, archivo_plano, hoja, rango, sha256, convertir: bool) -> dict:
         ruta = self._ruta(archivo_plano, sha256)
         for nombre, valor in (("hoja", hoja), ("rango", rango)):
             if valor is not None and not (isinstance(valor, str) and 0 < len(valor) <= 100):
@@ -112,17 +130,33 @@ class TablasEditor:
             tabla = leer_tabla(ruta, hoja or None, rango or None, self.config.separador_decimal,
                                self.config.separador_miles)
             fuentes = cargar_fuentes(self.config)
-        except TablaInvalida as e:
+            dentro, fuera = dentro_y_fuera(ruta, tabla.hoja, tabla.rango)
+        except ValueError as e:  # TablaInvalida, o no se sabe si tiene dibujos: componer tampoco la acepta
             raise ErrorAplicacion(400, str(e)) from None
         m = maquetar_tabla(tabla, None, fuentes)
-        ident = self._guardar_png(png_tabla(m, fuentes))
+        letra, avisos, excel, de_excel = m.letra_min_mm, list(m.avisos), None, None
+        if dentro:
+            excel = PENDIENTE
+            try:
+                de_excel = (tabla_de_excel if convertir else tabla_guardada)(ruta, tabla.hoja, tabla.rango)
+            except ErrorExcel as e:
+                if convertir:
+                    raise ErrorAplicacion(409, str(e)) from None
+        if de_excel is None:
+            png = png_tabla(m, fuentes)
+        else:
+            # Al tamaño que se calcula aquí: el sitio y la escala de la tabla no cambian al convertirla.
+            with pdf_a_medida(de_excel, m.ancho_mm, m.alto_mm) as doc:
+                png, letra = png_pagina(doc[0]), letra_minima(doc)
+            avisos, excel = list(tabla.avisos_rango), CONVERTIDA
+        ident = self._guardar_png(png)
         return {"tabla": {
             "archivo_plano": self._para_plano(ruta), "nombre": tabla.nombre, "sha256": tabla.sha256,
             "hoja": tabla.hoja, "hojas": tabla.hojas, "rango": tabla.rango,
             "natural_mm": [round(m.ancho_mm, 3), round(m.alto_mm, 3)],
             # Altura de las mayúsculas más chicas a tamaño natural (en la hoja: por la escala).
-            "letra_mm": round(m.letra_min_mm, 4) if m.letra_min_mm else None,
-            "avisos": m.avisos, "imagenes": tabla.imagenes, "url": f"/api/tablas/previa/{ident}",
+            "letra_mm": round(letra, 4) if letra else None,
+            "avisos": avisos + aviso_fuera(fuera, tabla.rango), "excel": excel, "url": f"/api/tablas/previa/{ident}",
             # De SharePoint (F5, R1b): lo que el plano guarda además de «sp:…» (biblioteca, id, quickXor…).
             "sp": self._extras_sp(ruta)}}
 
