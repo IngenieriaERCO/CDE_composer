@@ -62,6 +62,17 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
+## v0.0.2: «Acceso denegado» momentáneo al bajar de SharePoint (2026-12-30, probado a mano y aprobado)
+
+- **Causa**: Windows no deja reemplazar un archivo abierto. En la caché, un hilo del editor leía `indice.json` mientras
+  otro lo reemplazaba (o el antivirus revisaba lo recién bajado) y no se reintentaba. Al revés, una lectura negada valía
+  como índice vacío: si pasaba justo al guardar, se perdían las anotaciones de los demás archivos.
+- **Arreglo** (`cache_sharepoint.py`): el índice se lee y se reemplaza por turnos dentro del proceso; los renombres usan
+  `renombrar.reemplazar` (hasta 5 reintentos, unos 4 s); un índice que no se pudo leer nunca se guarda vacío. Si sigue
+  negado, mensaje claro sin rutas. Vale para bloques, tablas, imagen y notas.
+- **Medido** (15 s leyendo y guardando a la vez): de 927 rechazos y 977 lecturas vacías a ninguno.
+- **Sin tocar**: ortofotos (otra vía, `colocar_sin_pisar`).
+
 ## v0.0.2, lote C: dos guías de instalación (2026-12-25, probado a mano y aprobado)
 
 - **Usuario**: `docs/instalar_zip.md` (`LEAME.md` en el ZIP), solo ZIP: instalar, bloqueo de Windows, actualizar sin
@@ -183,8 +194,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 - **Intermitente conocida, por volver robusta**: `test_destino_pdf.py::test_un_pdf_que_aparece_un_instante_antes_no_se_pisa`
   (`sin_restos`: queda un temporal un instante con el equipo ocupado). Falló una vez en la suite completa en 4 partes a
   la vez; sola pasa 7 de 7. Vale solo si pasa al repetirla sola.
-- **Visto, sin tocar**: el índice de la caché de SharePoint se renombra sin reintentar; con el equipo ocupado, Windows
-  puede dar un «Acceso denegado» momentáneo y la descarga falla (al repetirla pasa).
+- El «Acceso denegado» momentáneo del índice de la caché de SharePoint: arreglado (sección propia, 2026-12-30).
 
 ## v0.0.2, lote A, commit 1: copias de la imagen de localización (2026-12-23, probado a mano y aprobado)
 

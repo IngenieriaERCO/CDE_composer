@@ -1,11 +1,14 @@
 """Caché local de SharePoint (cache_sharepoint.py) con un Graph falso local (sin red). Todo en tmp_path."""
 
+import errno
 import json
+import threading
+from pathlib import Path
 
 import pytest
 from graph_falso import DRIVE, GraphFalso, habilitar, proyecto_sintetico
 
-from componedor import cache_sharepoint, sharepoint_local
+from componedor import cache_sharepoint, renombrar, sharepoint_local
 from componedor import graph_lectura as gl
 from componedor.cache_sharepoint import CacheSharePoint, ErrorCache
 
@@ -168,3 +171,129 @@ def test_indice_es_json_legible(falso, tmp_path):
     _traer(cache, falso, ids["planta"])
     datos = json.loads((tmp_path / "cache" / "indice.json").read_text(encoding="utf-8"))
     assert datos["version"] == 1 and len(datos["archivos"]) == 1
+
+
+# --- «Acceso denegado» momentáneo (WinError 5/32) -----------------------------------------------------------
+
+
+def _negado() -> PermissionError:
+    e = PermissionError(errno.EACCES, "Acceso denegado", r"C:\carpeta\privada")
+    e.winerror = 5
+    return e
+
+
+@pytest.fixture
+def esperas(monkeypatch):
+    pedidas: list[float] = []
+    monkeypatch.setattr(renombrar, "_esperar", pedidas.append)
+    return pedidas
+
+
+def _negar_reemplazo(monkeypatch, destino: str, veces: int) -> None:
+    """os.replace que niega `veces` veces el reemplazo de un archivo con ese nombre."""
+    real, quedan = renombrar.os.replace, [veces]
+
+    def falso(origen, a):
+        if Path(a).name == destino and quedan[0]:
+            quedan[0] -= 1
+            raise _negado()
+        return real(origen, a)
+
+    monkeypatch.setattr(renombrar.os, "replace", falso)
+
+
+def _negar_lectura_del_indice(monkeypatch, veces: int) -> None:
+    real, quedan = Path.read_text, [veces]
+
+    def falso(self, *a, **kw):
+        if self.name == "indice.json" and quedan[0]:
+            quedan[0] -= 1
+            raise PermissionError(errno.EACCES, "Permission denied")  # como lo da open(): sin WinError
+        return real(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "read_text", falso)
+
+
+@pytest.mark.parametrize("clave", ["planta", "tabla"])
+@pytest.mark.parametrize("cual", ["archivo", "indice"])
+def test_negado_un_instante_la_descarga_termina(falso, tmp_path, monkeypatch, esperas, clave, cual):
+    ids = proyecto_sintetico(falso)
+    cache = CacheSharePoint(tmp_path / "cache")
+    _negar_reemplazo(monkeypatch, "indice.json" if cual == "indice" else falso.items[ids[clave]].nombre, 2)
+    c = _traer(cache, falso, ids[clave])
+    assert c.bajada and cache.en_cache(DRIVE, ids[clave]) == c.ruta
+    assert esperas == [0.1, 0.25] and falso.descargas[ids[clave]] == 1  # no se baja otra vez
+
+
+@pytest.mark.parametrize("cual", ["PLANTA_EJEMPLO.dxf", "indice.json"])
+def test_si_sigue_negado_mensaje_claro_y_sin_restos(falso, tmp_path, monkeypatch, esperas, cual):
+    ids = proyecto_sintetico(falso)
+    cache = CacheSharePoint(tmp_path / "cache")
+    _negar_reemplazo(monkeypatch, cual, 99)
+    with pytest.raises(ErrorCache, match="PLANTA_EJEMPLO.dxf.*vuelva a intentarlo") as e:
+        _traer(cache, falso, ids["planta"])
+    assert "privada" not in str(e.value) and "WinError" not in str(e.value)
+    assert not [p for p in (tmp_path / "cache").rglob("*") if p.suffix in (".tmp", ".parcial")]
+
+
+def test_indice_ocupado_al_leer_se_reintenta(falso, tmp_path, monkeypatch, esperas):
+    ids = proyecto_sintetico(falso)
+    cache = CacheSharePoint(tmp_path / "cache")
+    c = _traer(cache, falso, ids["planta"])
+    _negar_lectura_del_indice(monkeypatch, 2)
+    assert cache.en_cache(DRIVE, ids["planta"]) == c.ruta and esperas == [0.1, 0.25]
+
+
+def test_indice_que_no_se_puede_leer_no_se_guarda_vacio(falso, tmp_path, monkeypatch, esperas):
+    """Antes, una lectura negada valía como índice vacío y al guardar se perdían los demás archivos."""
+    ids = proyecto_sintetico(falso)
+    cache = CacheSharePoint(tmp_path / "cache")
+    planta = _traer(cache, falso, ids["planta"])
+    with monkeypatch.context() as m:
+        _negar_lectura_del_indice(m, 999)
+        with pytest.raises(ErrorCache, match="vuelva a intentarlo"):
+            _traer(cache, falso, ids["corte"])
+    assert cache.en_cache(DRIVE, ids["planta"]) == planta.ruta
+
+
+def test_el_nombre_viejo_ocupado_no_impide_la_descarga(falso, tmp_path, monkeypatch):
+    ids = proyecto_sintetico(falso)
+    cache = CacheSharePoint(tmp_path / "cache")
+    _traer(cache, falso, ids["planta"])
+    falso.items[ids["planta"]].nombre = "PLANTA_NUEVA.dxf"
+    falso.cambiar(ids["planta"], b"nueva")
+    real = Path.unlink
+
+    def ocupado(self, *a, **kw):
+        if self.name == "PLANTA_EJEMPLO.dxf":
+            raise _negado()
+        return real(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "unlink", ocupado)
+    c = _traer(cache, falso, ids["planta"])
+    assert c.ruta.name == "PLANTA_NUEVA.dxf" and cache.en_cache(DRIVE, ids["planta"]) == c.ruta
+
+
+def test_leer_y_guardar_el_indice_a_la_vez(tmp_path):
+    """De verdad, con hilos y dos CacheSharePoint: ni «Acceso denegado» al guardar ni índice vacío al leer."""
+    escribe, lee = CacheSharePoint(tmp_path), CacheSharePoint(tmp_path)
+    entradas = {f"d|{i}": {"nombre": "x" * 40} for i in range(50)}
+    escribe._guardar_indice(entradas)
+    fin, vacias = threading.Event(), []
+
+    def leer():
+        while not fin.is_set():
+            if len(lee._indice()) != 50:
+                vacias.append(1)
+
+    hilos = [threading.Thread(target=leer) for _ in range(3)]
+    for h in hilos:
+        h.start()
+    try:
+        for _ in range(100):
+            escribe._guardar_indice(entradas)
+    finally:
+        fin.set()
+        for h in hilos:
+            h.join()
+    assert vacias == []

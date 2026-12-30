@@ -18,9 +18,13 @@
   la dirección y se empieza de nuevo, hasta `REINTENTOS_DESCARGA` veces (R1b).
 - `ruta_sp` es la ruta del archivo desde la raíz de su biblioteca (la del `sp:` del plano). `buscar_sp` da la
   copia de un `sp:` y `referencia` lo contrario: de una copia, lo que el plano guarda de ella.
+- «Acceso denegado» momentáneo: Windows no deja reemplazar un archivo que otro tiene abierto. En este proceso, el
+  índice se lee y se reemplaza por turnos (`_TURNO_INDICE`); ante otro programa (el antivirus, otro editor) se
+  reintenta (`renombrar.reemplazar`). Un índice que no se pudo leer nunca se guarda como si estuviera vacío.
 - Solo escribe dentro de su carpeta. No borra nada en SharePoint ni archivos del usuario.
 """
 
+import contextlib
 import hashlib
 import http.client
 import json
@@ -35,7 +39,7 @@ from pathlib import Path
 from urllib import error, request
 
 from componedor import graph_lectura as gl
-from componedor import sharepoint_local
+from componedor import renombrar, sharepoint_local
 from componedor.graph_lectura import Ficha
 from componedor.quickxor import QuickXor
 
@@ -43,6 +47,8 @@ INDICE = "indice.json"
 TROZO = 1024 * 1024
 REINTENTOS_DESCARGA = 3  # si la descarga se corta por tiempo de espera o conexión caída
 ESPERA_S = 60  # tiempo de espera de lectura de la descarga
+ESPERAS_LECTURA_S = (0.1, 0.25, 0.5)  # si otro programa tiene el índice ocupado justo al leerlo
+_TURNO_INDICE = threading.Lock()  # de todo el proceso: hay varias CacheSharePoint sobre la misma carpeta
 _PROHIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
@@ -67,6 +73,11 @@ def no_esta(nombre: str) -> str:
     El MISMO texto en todos los casos: bloques, tablas, vista previa, «Componer» y al abrir el plano (el editor lo
     repite en editor_bloque_archivo.js, `noEstaSp`)."""
     return f"«{nombre}» no está en este equipo: conéctese a SharePoint una vez para bajarlo"
+
+
+def _ocupado(nombre: str) -> str:
+    return (f"Windows no dejó guardar «{nombre}» en este equipo (puede tenerlo abierto otro programa, por ejemplo "
+            f"el antivirus): espere un momento y vuelva a intentarlo.")
 
 
 def es_de_la_cache(ruta: Path | str) -> bool:
@@ -107,19 +118,42 @@ class CacheSharePoint:
 
     # --- índice ---------------------------------------------------------------------------------
 
-    def _indice(self) -> dict:
+    def _leer_indice(self) -> str:
+        for espera in (*ESPERAS_LECTURA_S, None):
+            try:
+                with _TURNO_INDICE:
+                    return (self.base / INDICE).read_text(encoding="utf-8")
+            except PermissionError:  # al abrir, Python no da el WinError: se reintenta cualquiera
+                if espera is None:
+                    raise
+                renombrar._esperar(espera)
+        raise AssertionError("inalcanzable")  # pragma: no cover
+
+    def _indice(self, para_guardar: bool = False) -> dict:
+        """Las entradas; {} si no hay índice o está dañado. Si existe y no se pudo leer: {} al consultar, y el error
+        con `para_guardar` (guardar encima perdería las entradas de los demás archivos)."""
         try:
-            datos = json.loads((self.base / INDICE).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            datos = json.loads(self._leer_indice())
+        except (FileNotFoundError, ValueError):
+            return {}
+        except OSError:
+            if para_guardar:
+                raise
             return {}
         return datos.get("archivos", {}) if isinstance(datos, dict) and isinstance(datos.get("archivos"), dict) else {}
 
     def _guardar_indice(self, archivos: dict) -> None:
         self.base.mkdir(parents=True, exist_ok=True)
         temporal = self.base / f"{INDICE}.{os.getpid()}.{threading.get_ident()}.tmp"
-        temporal.write_text(json.dumps({"version": 1, "archivos": archivos}, ensure_ascii=False, indent=1) + "\n",
-                            encoding="utf-8", newline="\n")
-        os.replace(temporal, self.base / INDICE)
+        try:
+            temporal.write_text(json.dumps({"version": 1, "archivos": archivos}, ensure_ascii=False, indent=1) + "\n",
+                                encoding="utf-8", newline="\n")
+            with _TURNO_INDICE:
+                renombrar.reemplazar(temporal, self.base / INDICE)
+        except OSError:
+            with contextlib.suppress(OSError):
+                temporal.unlink(missing_ok=True)
+            raise
 
     @staticmethod
     def _clave(drive: str, item: str) -> str:
@@ -173,7 +207,10 @@ class CacheSharePoint:
             raise ErrorCache(f"«{f.nombre}» es una carpeta, no un archivo.")
         actual = self.vigente(f)
         if actual is not None:
-            self._anotar_uso(f.drive, f.item, ruta_sp)
+            try:
+                self._anotar_uso(f.drive, f.item, ruta_sp)
+            except PermissionError:
+                raise ErrorCache(_ocupado(f.nombre)) from None
             e = self.entrada(f.drive, f.item) or {}
             return Copia(actual, False, e.get("quickxor_coincide"), e.get("sha256", ""))
         carpeta = self.carpeta(f.drive, f.item)
@@ -187,20 +224,24 @@ class CacheSharePoint:
             nombre = nombre_local(f.nombre)
             destino = carpeta / nombre
             with self._candado:
-                os.replace(parcial, destino)
+                renombrar.reemplazar(parcial, destino)
                 for viejo in carpeta.iterdir():  # el mismo archivo con su nombre de antes (renombrado)
                     if viejo.is_file() and viejo.name != nombre and not viejo.name.endswith(".parcial"):
-                        viejo.unlink(missing_ok=True)
+                        with contextlib.suppress(PermissionError):  # ocupado: se quita en la próxima descarga
+                            viejo.unlink(missing_ok=True)
                 coincide = None if not f.quickxor else qx == f.quickxor
-                archivos = self._indice()
+                archivos = self._indice(para_guardar=True)
                 archivos[self._clave(f.drive, f.item)] = {
                     "drive": f.drive, "item": f.item, "nombre": nombre, "bytes": bajados, "etag": f.etag,
                     "ctag": f.ctag, "modificado": f.modificado, "quickxor": f.quickxor,
                     "quickxor_coincide": coincide, "sha256": sha, "ruta_sp": ruta_sp, "usado": _ahora()}
                 self._guardar_indice(archivos)
             return Copia(destino, True, coincide, sha)
+        except PermissionError:
+            raise ErrorCache(_ocupado(f.nombre)) from None
         finally:
-            parcial.unlink(missing_ok=True)
+            with contextlib.suppress(PermissionError):  # que no tape el mensaje de arriba
+                parcial.unlink(missing_ok=True)
 
     def _bajar_con_reintentos(self, f: Ficha, url: Callable[[], str], parcial: Path, avance, cancelado
                               ) -> tuple[str, str, int]:
@@ -257,7 +298,7 @@ class CacheSharePoint:
 
     def _anotar_uso(self, drive: str, item: str, ruta_sp: str | None) -> None:
         with self._candado:
-            archivos = self._indice()
+            archivos = self._indice(para_guardar=True)
             e = archivos.get(self._clave(drive, item))
             if e is None:
                 return
