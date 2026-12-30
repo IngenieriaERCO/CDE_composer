@@ -3,7 +3,8 @@
 **Solo para uso interno de ERCO.** No comparta el ZIP fuera de la empresa.
 
 El ZIP trae todo, también Python: no hace falta internet ni permiso de administrador. Sirve en Windows 10 u 11 de
-64 bits, con unos 700 MB libres.
+64 bits, con unos 700 MB libres. Solo para poner en el plano tablas de Excel **con imágenes o dibujos** hace falta tener
+Excel instalado.
 
 El ZIP de cada versión se descarga de la carpeta de SharePoint que le indique quien mantiene el Componedor.
 

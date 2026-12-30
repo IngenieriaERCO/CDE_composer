@@ -1,4 +1,4 @@
-# Estado del proyecto (2026-12-24)
+# Estado del proyecto (2026-12-30)
 
 Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase está en
 [historial_proyecto.md](historial_proyecto.md).
@@ -62,7 +62,7 @@ Lo que hay hoy, lo último que se hizo y lo que falta. El detalle de cada fase e
 | Barra E2a + E2b | Barra negra compacta bajo 1307 px (letra 12 px, sin separadores); −, +, Ajustar, Vista limpia y «Paso» bajan a la fila de las pestañas, a la derecha y fuera del `<nav>`; aviso bajo la barra con corte en 1163 px. Un renglón hasta 1080 px (antes 1392), 1164 con «Cargar DXF». Límite conocido: a ~1024 px (zoom 150 % con Windows al 125 %) la barra sigue en dos renglones. Solo `editor.css` y `editor.html` | commit «Editor: barra compacta con zoom alto y zoom/Paso en la fila de pestañas (fases E2a y E2b, solo estilo)» |
 | Pestañas E2c | Panel derecho en dos pestañas, «Selección» (Selección, Rosas, Ortofoto, En el plano, Advertencias) y «Rótulo» (rótulo con Localización, Notas y Convenciones), fijas arriba; clic y ← →. Pasa sola a «Selección» al seleccionar algo nuevo en la misma hoja (una llamada en `pintarPropiedades`); «En el plano» lleva las propiedades a la vista; desplazamiento por pestaña; contador de advertencias. La oculta sin `display:none` (cajas que crecen). `editor_pestanas_panel.js` (un `<script>` más); 18 scripts de `data/verificacion` abren «Rótulo» (originales en `_antes_E2c/`) | commit «Editor: pestañas Selección y Rótulo en el panel derecho (fase E2c)» |
 
-## v0.0.2, lote D: tablas de Excel con todo lo que se ve (en curso)
+## v0.0.2, lote D: tablas de Excel con todo lo que se ve (2026-12-30, probado a mano y aprobado)
 
 Decidido (2026-12-30): el Excel instalado convierte a PDF las tablas con imágenes, formas, gráficos o lápiz; las demás
 siguen como hoy. Sin Excel, o si falla, esa tabla no deja componer y se dice por qué. Letra: la del Excel. El rango
@@ -105,7 +105,8 @@ automático no cambia; se avisa si hay dibujos fuera. El plano sigue en la versi
   `Instalar.bat` pasa sin apartar `.venv`. Apartarlo solo hace falta si falla el Python de base (se quitó Python 3.12):
   el mensaje de `Instalar.bat` ahora lo dice así.
 - `DOCS_PERMITIDOS`: seis documentos. En `Instalar.bat` y los documentos, «quien mantiene el Componedor» en vez de un nombre.
-- **Sigue**: subir la versión a 0.0.2 (commit aparte) y armar el ZIP.
+- **Versión**: 0.0.2 desde el 2026-12-30 (`pyproject.toml`). Pasar de la 0.0.1 a la 0.0.2 como dice la guía, comprobado
+  con dos instalaciones reales y datos inventados. **Sigue**: armar el ZIP.
 
 ## v0.0.2, lote B: barra lateral más simple (2026-12-24, probado a mano y aprobado)
 

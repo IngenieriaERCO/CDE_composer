@@ -14,7 +14,7 @@ _spec = importlib.util.spec_from_file_location("armar_zip", RAIZ / "tools" / "ar
 AZ = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(AZ)
 
-R = "Componedor_0.0.1"
+R = "Componedor_0.0.2"
 
 
 def _zip(**archivos) -> dict[str, bytes]:
@@ -24,7 +24,7 @@ def _zip(**archivos) -> dict[str, bytes]:
 
 def test_la_version_y_el_exportador_salen_del_pyproject():
     p = AZ.leer_proyecto()
-    assert p["version"] == "0.0.1"
+    assert p["version"] == "0.0.2"
     assert p["exportador"] == "cde-exportador-vectorial==0.2.0"
     assert p["exportador_git"].startswith("cde-exportador-vectorial @ git+https://github.com/")
     assert "pymupdf>=1.24,<2" in p["dependencias"] and not any("pytest" in d for d in p["dependencias"])

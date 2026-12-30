@@ -64,7 +64,7 @@ def test_el_pyproject_del_repositorio_fija_el_exportador():
     assert re.fullmatch(r"cde-exportador-vectorial @ git\+https://github\.com/IngenieriaERCO/CDE_extractor"
                         r"@[0-9a-f]{40}", de_git)
     assert extras["zip"] == [f"cde-exportador-vectorial=={EI.version_fijada()}"]
-    assert EI.version_componedor() == proyecto["version"] == "0.0.1"  # un solo lugar: pyproject.toml
+    assert EI.version_componedor() == proyecto["version"] == "0.0.2"  # un solo lugar: pyproject.toml
 
 
 def test_falta_o_es_otra_version_y_lo_dice_claro(monkeypatch, sin_exportador):
